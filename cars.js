@@ -1,0 +1,940 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GRADIENT, createKitMaterials, assignKitMaterials, setKitColours } from './kit/materials.js';
+import { RIM_STYLES, buildRim } from './kit/rims.js';
+import { AERO_OPTIONS, createSurface, buildAero } from './kit/aero.js';
+import { BODYWORK_DEFAULTS, prepareBodywork, applyBodywork, bodyworkOffsets } from './kit/bodywork.js';
+import { SECTIONS, assembleBody, ATLAS_COLS, ATLAS_ROWS } from './kit/sections.js';
+import { buildLowPoly } from './lowpoly.js';
+
+export { RIM_STYLES, AERO_OPTIONS, SECTIONS };
+
+// Every car model. `paint` / `rims` are the palette colours of the body paint and rims
+// in that model's texture; `mirrors` is a box around the wing mirrors (body-local
+// metres) so they can be cut out, or null if the model has none.
+const OUTLINE_BOLD = 1.5;
+
+export const MODELS = [
+  {
+    // Toyota GT86, boiled down to ~6 k triangles by dev/lowpoly-convert.mjs and laid into
+    // the F599 file's palette and layout by lowpoly.js. Its own size: 2.61 m wheelbase,
+    // 1.57 m track.
+    id: 'toyota-gt86', name: 'Toyota GT86',
+    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/toyota-gt86/gt86_lp.glb',
+      { wheel: { radius: 0.317, rimRadius: 0.222, width: 0.225 } }), // its converted wheels came out lumpy: clean built ones (215/45 R17)
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#e2541c', rims: '#2a2c30' }, // orange, dark wheels
+    physics: { likeTrack: 1.81 }, // drive like the F599 the handling was tuned on (drive.js)
+  },
+  {
+    // Ferrari Daytona SP3, the same way (~5 k triangles). 2.64 m wheelbase, 1.69 m track.
+    id: 'ferrari-daytona-sp3', name: 'Ferrari Daytona SP3',
+    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/ferrari-daytona-sp3/sp3_lp.glb', { wheel: { // clean built wheels (its own came out as a tangle): 265/30 R20 front, 345/30 R21 rear
+      front: { radius: 0.338, rimRadius: 0.255, width: 0.255 }, rear: { radius: 0.358, rimRadius: 0.27, width: 0.33 } } }),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#b0101c', rims: '#2a2c30' }, // rosso, dark wheels
+    physics: { likeTrack: 1.81 }, // drive like the F599 the handling was tuned on (drive.js)
+  },
+  {
+    // 1963 Alpine A110 (low-poly model by KrStolorz, Sketchfab), cut to ~7 k triangles the
+    // same way. Its own size: 2.11 m wheelbase, 1.30 m track.
+    id: 'alpine-a110', name: 'Alpine A110',
+    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/alpine-a110/alpine_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#457dba' }, // Alpine blue
+    physics: { likeTrack: 1.81 }, // drive like the F599 the handling was tuned on (drive.js)
+  },
+  {
+    // Mazda RX-7 (FD), cut from a 34 k-triangle Sketchfab model to ~6.5 k the same way.
+    // Its own size: 2.38 m wheelbase, 1.42 m track.
+    id: 'mazda-rx7', name: 'Mazda RX-7',
+    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/mazda-rx7/rx7_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#f4f1e8', rims: '#c9ccd2' }, // white, silver wheels
+    physics: { likeTrack: 1.81 }, // drive like the F599 the handling was tuned on (drive.js)
+  },
+  {
+    // Lotus Elise S1 (Sketchfab, 750 k triangles, doors posed open: dev/fixlotus.mjs swings
+    // them shut about their hinges first), cut to ~8 k. 2.33 m wheelbase, 1.42 m track.
+    id: 'lotus-elise', name: 'Lotus Elise',
+    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/lotus-elise/elise_lp.glb',
+      { wheel: { radius: 0.335, rimRadius: 0.235, width: 0.205 } }), // clean built wheels (its own weld into lumps)
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#f2c230', rims: '#2a2c30' }, // yellow, dark wheels
+    physics: { likeTrack: 1.81 }, // drive like the F599 the handling was tuned on (drive.js)
+  },
+  {
+    // Porsche Cayman S (981), cut from a 90 k-triangle Sketchfab model to ~6.6 k the same
+    // way. Its own size: 2.42 m wheelbase, 1.48 m track.
+    id: 'porsche-cayman', name: 'Porsche Cayman S',
+    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/porsche-cayman/cayman_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#1d3f8f', rims: '#c9ccd2' }, // sapphire blue, silver wheels
+    physics: { likeTrack: 1.81 }, // drive like the F599 the handling was tuned on (drive.js)
+  },
+  {
+    // Nissan IDx NISMO (the 2013 concept), cut from a 90 k-triangle Sketchfab model to
+    // ~7.3 k the same way. Its own size: 2.47 m wheelbase, 1.48 m track.
+    id: 'nissan-idx', name: 'Nissan IDx NISMO',
+    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/nissan-idx/idx_lp.glb', { wheel: { // clean built wheels (its own rims came out a flat disc), wider at the back
+      front: { radius: 0.279, rimRadius: 0.205, width: 0.255 }, rear: { radius: 0.278, rimRadius: 0.205, width: 0.29 } } }),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#eef0f2', rims: '#2a2c30' }, // white, dark wheels
+    physics: { likeTrack: 1.81 }, // drive like the F599 the handling was tuned on (drive.js)
+  },
+  {
+    id: 'ferrari-f599', name: 'Ferrari F599',
+    url: './models/ferrari-f599/source/ferrari-f599.glb',
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: { minX: 0.86, minY: 0.9, maxY: 1.1, minZ: -0.02, maxZ: 0.3 },
+  },
+  {
+    id: 'corvette-stingray', name: 'Corvette Stingray',
+    url: './models/corvette-stingray/source/corvette-stingray.glb',
+    paint: [201, 179, 138], rims: [138, 141, 145],
+    mirrors: null,
+  },
+  {
+    id: 'porsche-panamera', name: 'Porsche Panamera',
+    url: './models/porsche-panamera/source/porsche-panamera.glb',
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: { minX: 0.86, minY: 0.88, maxY: 1.14, minZ: 0.2, maxZ: 0.64 },
+  },
+  {
+    id: 'honda-civic-type-r', name: 'Honda Civic Type R',
+    url: './models/honda-civic-type-r/source/honda-civic-type-r.glb',
+    paint: [20, 40, 79], rims: [110, 115, 120],
+    mirrors: { minX: 0.88, minY: 0.9, maxY: 1.1, minZ: 0.52, maxZ: 0.88 },
+  },
+];
+
+const WHEELS = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'];
+const AERO_SLOTS = ['spoiler', 'hood', 'splitter', 'skirts', 'diffuser', 'mirrors'];
+
+// Palette colours shared by every model (paint and rims vary per model, see MODELS).
+const SRC = {
+  paint: [110, 15, 31],
+  trim: [28, 28, 28],
+  rims: [138, 141, 145],
+  tyres: [28, 28, 28],
+  windows: [16, 22, 28],
+};
+
+// Stock config for a model: the shared defaults with that model's own paint and rims.
+export function defaultConfigFor(id) {
+  const model = MODELS.find((m) => m.id === id);
+  return { ...DEFAULT_CONFIG, paint: rgbHex(model.paint), rims: rgbHex(model.rims), ...model.config };
+}
+
+export const DEFAULT_CONFIG = {
+  // Colours
+  paint: '#6e0f1f',
+  trim: '#1c1c1c',
+  rims: '#8a8d91',
+  tyres: '#1c1c1c',
+  windowTint: '#2e4152', // tint colour of the windows
+  glassTint: 0.3,        // tint darkness: 0 = tint colour, 1 = blacked out
+  headlights: 2,         // emissive strength of head/tail lights
+  // Stance
+  rideHeight: 0,         // body offset in metres (negative = lowered)
+  wheelScale: 1,
+  track: 0,              // extra wheel offset outward, metres
+  camber: 0,             // degrees, negative = tops of wheels tilt in
+  // Body sections: 'own' or the id of the model to borrow that section from
+  frontFrom: 'own',
+  cabinFrom: 'own',
+  rearFrom: 'own',
+  // Parts
+  rimStyle: 'stock',
+  spoiler: 'none',
+  hood: 'stock',
+  splitter: 'none',
+  skirts: 'none',
+  diffuser: 'none',
+  mirrors: 'stock',
+  aeroFinish: 'carbon',  // 'carbon' | 'paint'
+  // Bodywork
+  ...BODYWORK_DEFAULTS,
+  // Look
+  shading: 'cel',        // 'cel' | 'realistic'
+  outline: true,         // silhouette outlines (drawn by the viewer)
+  outlineWidth: 0.006, // × OUTLINE_BOLD when drawn
+  edges: true,           // ink lines along hard creases
+};
+
+// Stock body pieces of every model loaded so far, so any car can borrow sections of
+// another (see kit/sections.js). Filled by loadCar; ensureDonors() loads the rest.
+const DONORS = new Map();
+let donorsLoading = null;
+
+export function ensureDonors() {
+  donorsLoading ??= Promise.all(MODELS.filter((m) => !DONORS.has(m.id)).map((m) => loadCar(m.id)));
+  return donorsLoading;
+}
+
+const BODY_ROLES = ['body', 'window', 'lamp', 'mirror', 'mirrorWindow'];
+
+const EDGE_ANGLE = 22; // degrees between faces before a crease gets an ink line
+const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x000000 });
+edgeMaterial.userData.outlineParameters = { visible: false };
+
+// Loads a car model by id and gives it the same userData shape as createCar():
+//   parts        – { name: object } for each component (body + four wheels)
+//   wheels       – wheel objects (spin on local X)
+//   frontPivots  – front wheels (steer on Y)
+// plus userData.tuning, used by applyConfig().
+export async function loadCar(id, config = defaultConfigFor(id)) {
+  const info = MODELS.find((m) => m.id === id);
+  const gltf = await new GLTFLoader().loadAsync(info.url);
+  const model = info.build ? await info.build(gltf.scene) : gltf.scene;
+  const src = { ...SRC, paint: info.paint, rims: info.rims };
+
+  const car = new THREE.Group();
+  car.name = id;
+  car.add(model);
+
+  // Wheels are children of the body; lift them to the top level so each can be shown,
+  // hidden, exploded and tuned on its own. Steer (Y), then camber (Z), then spin (X).
+  const wheels = WHEELS.map((n) => model.getObjectByName(n)).filter(Boolean);
+  const body = wheels[0].parent;
+  for (const w of wheels) {
+    model.attach(w);
+    w.rotation.order = 'YZX';
+  }
+  // Some models scale the body node; bake that into the geometry so body-local units are
+  // metres for every car (the kit and bodywork rely on it).
+  bakeScale(body);
+  for (const w of wheels) bakeScale(w);
+
+  // Centre on x/z and sit on the ground.
+  const bounds = new THREE.Box3().setFromObject(model);
+  const centre = bounds.getCenter(new THREE.Vector3());
+  model.position.set(-centre.x, -bounds.min.y, -centre.z);
+  car.updateMatrixWorld(true);
+
+  const lift = model.position.y;
+  const wheelBase = wheels.map((w) => {
+    const b = new THREE.Box3().setFromObject(w);
+    const centreY = lift + w.position.y;
+    return { pos: w.position.clone(), radius: centreY - b.min.y, gap: b.min.y };
+  });
+
+  // Sort meshes by role.
+  const bodyMeshes = [];
+  const wheelMeshes = [];
+  let glass = null;
+  const glassMeshes = [];
+  let mainMat = null;
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    o.receiveShadow = true;
+    if (o.material.name === 'Car_Glass') {
+      glass = o.material;
+      o.castShadow = false;
+      glassMeshes.push(o);
+    } else {
+      mainMat = o.material;
+      (wheels.includes(o) ? wheelMeshes : bodyMeshes).push(o);
+    }
+  });
+
+  const image = mainMat.map.image;
+  const base = readPixels(image);
+  // The body draws from an atlas holding every model's palette, so borrowed sections
+  // keep their own texture; the wheels use this model's palette directly.
+  const bodyLook = makeLook(mainMat, image.width * ATLAS_COLS, image.height * ATLAS_ROWS);
+  const wheelLook = makeLook(mainMat, image.width, image.height);
+  const shell = bodyMeshes[0];
+
+  // Measure the car and sample its stock surface before anything is cut or reshaped.
+  const layout = measureLayout(shell.geometry, wheelBase, info.mirrors);
+  const surface = createSurface(shell.geometry.clone(), layout);
+
+  // Cut the fused body into pieces we can treat separately: the mirrors, then the
+  // windows (painted onto the body in one palette colour).
+  const mb = info.mirrors;
+  const mirrors = mb && splitTriangles(shell, (c) =>
+    Math.abs(c.x) > mb.minX && c.y > mb.minY && c.y < mb.maxY && c.z > mb.minZ && c.z < mb.maxZ, 'mirrors');
+  const isWindow = (c, rgb) => near(rgb, src.windows);
+  const shellWindows = splitTriangles(shell, isWindow, 'windows', base);
+  const mirrorWindows = mirrors && splitTriangles(mirrors, isWindow, 'windows', base);
+
+  // Record the stock pieces (body-local) so this and every other car can use them, then
+  // empty the originals: the visible body is always rebuilt from sections.
+  car.updateMatrixWorld(true);
+  const toBody = (m) => {
+    const g = m.geometry.clone();
+    g.applyMatrix4(new THREE.Matrix4().copy(body.matrixWorld).invert().multiply(m.matrixWorld));
+    return g;
+  };
+  const pieces = { body: bodyMeshes, window: [shellWindows], lamp: glassMeshes, mirror: [mirrors], mirrorWindow: [mirrorWindows] };
+  const donor = {
+    id, index: MODELS.indexOf(info), layout, src, base,
+    emissive: mainMat.emissiveMap ? readPixels(mainMat.emissiveMap.image) : null,
+    geos: Object.fromEntries(Object.entries(pieces).map(([k, ms]) => [k, ms.filter(Boolean).map(toBody)])),
+  };
+  if (!DONORS.has(id)) DONORS.set(id, donor);
+  for (const m of Object.values(pieces).flat().filter(Boolean)) {
+    m.geometry = emptyGeometry();
+    m.castShadow = false;
+  }
+
+  const asm = Object.fromEntries(BODY_ROLES.map((role) => {
+    const m = new THREE.Mesh(emptyGeometry(), mainMat);
+    m.name = `body-${role}`;
+    m.castShadow = role !== 'lamp';
+    m.receiveShadow = true;
+    return [role, m];
+  }));
+  body.add(asm.body, asm.window, asm.lamp, asm.mirror);
+  asm.mirror.add(asm.mirrorWindow);
+
+  // Each wheel: split the stock rim from the tyre, and measure where a new rim goes.
+  const rimMounts = wheels.map((w) => {
+    const side = Math.sign(w.position.x) || 1;
+    const stock = splitTriangles(w, (c, rgb) => near(rgb, src.rims), 'stock-rim', base);
+    if (stock) wheelMeshes.push(stock);
+    const outer = extremeX(stock ? stock.geometry : w.geometry, side);
+    const rimR = maxRadius(stock ? stock.geometry : w.geometry);
+    const tyreInner = minRadius(w.geometry, rimR + 0.005) ?? rimR * 1.1;
+    const custom = new THREE.Group();
+    custom.position.x = outer - side * 0.004;
+    custom.rotation.y = side * Math.PI / 2;
+    w.add(custom);
+    return { wheel: w, stock, custom, radius: tyreInner - 0.003, style: null };
+  });
+
+  // Bolt-on parts ride on the body (so they follow ride height and the exploded view).
+  const kitRoot = new THREE.Group();
+  kitRoot.name = 'kit';
+  body.add(kitRoot);
+  const kitSlots = Object.fromEntries(AERO_SLOTS.map((s) => {
+    const g = new THREE.Group();
+    g.name = s;
+    kitRoot.add(g);
+    return [s, { group: g, option: null }];
+  }));
+
+
+  const parts = {};
+  if (body) {
+    body.userData.explode = new THREE.Vector3(0, 0, 0);
+    parts.body = body;
+  }
+  for (const w of wheels) {
+    const side = Math.sign(w.position.x) || 1;
+    w.userData.explode = new THREE.Vector3(side * 0.9, 0, 0);
+    parts[w.name] = w;
+  }
+
+  const kitMats = createKitMaterials();
+  const tailGlow = { value: TAIL_OFF };
+  for (const m of [bodyLook.standard, bodyLook.toon]) addTailGlow(m, tailGlow);
+  offsetSurfaces([bodyLook.standard, bodyLook.toon, wheelLook.standard, wheelLook.toon,
+    ...Object.values(kitMats).flatMap((p) => [p.standard, p.toon])]);
+
+  car.userData = {
+    model: info,
+    parts,
+    wheels,
+    frontPivots: wheels.filter((w) => w.name.startsWith('Wheel_F')),
+    tuning: {
+      lift, body, bodyBaseY: body ? body.position.y : 0, wheelBase,
+      bodyMeshes: [asm.body, asm.mirror], wheelMeshes, glass,
+      glassMeshes: [asm.lamp], windowMeshes: [asm.window, asm.mirrorWindow], mirrors: asm.mirror, shell: asm.body,
+      ...createGlass(), base, bodyLook, wheelLook, donor, asm, hybridKey: null, tailGlow,
+      surface, layout, src, rimMounts, kitRoot, kitSlots, kitMats, bodyworkGeos: [], bodyworkKey: null,
+      ownMaterials: [bodyLook.standard, bodyLook.toon, wheelLook.standard, wheelLook.toon,
+        ...Object.values(kitMats).flatMap((p) => [p.standard, p.toon])],
+    },
+  };
+  applyConfig(car, config);
+  return car;
+}
+
+// Applies a (partial) config to a car from loadCar(). Cheap enough to call every
+// time a slider moves; parts and bodywork only rebuild when their settings change.
+export function applyConfig(car, config) {
+  const t = car.userData.tuning;
+  const c = { ...defaultConfigFor(car.userData.model.id), ...config };
+  const SRC = t.src;
+  const cel = c.shading === 'cel';
+
+  // --- Body sections (front / cabin / rear, each from any loaded model) ---
+  const picks = Object.fromEntries(SECTIONS.map((s) => {
+    const want = c[`${s}From`];
+    return [s, (want && want !== 'own' && DONORS.get(want)) || t.donor];
+  }));
+  const hybridKey = SECTIONS.map((s) => picks[s].id).join('|');
+  if (hybridKey !== t.hybridKey) {
+    const geos = assembleBody(t.donor.layout, picks);
+    for (const role of BODY_ROLES) {
+      t.asm[role].geometry.dispose();
+      t.asm[role].geometry = geos[role];
+    }
+    t.bodyworkGeos = prepareBodywork(BODY_ROLES.map((r) => geos[r]));
+    // Re-measure and re-sample the new shape so bodywork and bolt-on parts fit it.
+    // The outer shape includes the glass (a fastback's boot is mostly rear window).
+    const stock = geos.window.attributes.position.count ? mergeGeometries([geos.body, geos.window], false) : geos.body.clone();
+    const box = new THREE.Box3().setFromBufferAttribute(stock.attributes.position);
+    if (geos.mirror.attributes.position.count) box.union(new THREE.Box3().setFromBufferAttribute(geos.mirror.attributes.position));
+    t.layout = measureLayout(box, t.wheelBase, mirrorBox(geos.mirror));
+    t.surface = createSurface(stock, t.layout, geos.window.attributes.position.count ? geos.window.clone() : null);
+    t.bodyworkKey = null;
+    for (const k of Object.values(t.kitSlots)) k.option = null;
+    t.hybridKey = hybridKey;
+  }
+
+  // --- Bodywork (reshapes the stock geometry) ---
+  const bwKey = JSON.stringify(Object.keys(BODYWORK_DEFAULTS).map((k) => c[k]));
+  const bodyworkChanged = bwKey !== t.bodyworkKey;
+  if (bodyworkChanged) {
+    applyBodywork(t.bodyworkGeos, c, t.layout);
+    t.bodyworkKey = bwKey;
+  }
+  const off = bodyworkOffsets(c);
+
+  // --- Paint & materials ---
+  const windowColour = new THREE.Color(c.windowTint).lerp(new THREE.Color(0x020304), c.glassTint);
+  paintAtlas(t.bodyLook, [...DONORS.values()], (d) => [
+    [d.src.paint, hex(c.paint)],
+    [d.src.trim, hex(c.trim)],
+    [d.src.windows, hex('#' + windowColour.getHexString())],
+  ]);
+  repaint(t.wheelLook, t.base, [[SRC.rims, hex(c.rims)], [SRC.tyres, hex(c.tyres)]]);
+  for (const m of t.bodyMeshes) m.material = cel ? t.bodyLook.toon : t.bodyLook.standard;
+  for (const m of t.wheelMeshes) m.material = cel ? t.wheelLook.toon : t.wheelLook.standard;
+  t.bodyLook.toon.emissiveIntensity = t.bodyLook.standard.emissiveIntensity = c.headlights;
+
+  // Glossy glass in both shading modes.
+  t.windowGlass.color.copy(windowColour);
+  for (const m of t.windowMeshes) m.material = t.windowGlass;
+  for (const m of t.glassMeshes) m.material = t.lampGlass;
+
+  // --- Aero parts ---
+  for (const slot of AERO_SLOTS) {
+    const k = t.kitSlots[slot];
+    const option = c[slot];
+    if (k.option !== option) {
+      k.group.clear();
+      if (!(slot === 'mirrors' && option === 'stock')) k.group.add(buildAero(slot, option, t.surface));
+      k.option = option;
+    }
+  }
+  if (t.mirrors) t.mirrors.visible = c.mirrors === 'stock';
+  t.kitSlots.splitter.group.position.z = off.front;
+  t.kitSlots.spoiler.group.position.z = -off.rear;
+  t.kitSlots.diffuser.group.position.z = -off.rearEdge;
+  t.kitSlots.hood.group.position.y = off.hood;
+  setKitColours(t.kitMats, c);
+  assignKitMaterials(t.kitRoot, t.kitMats, { cel, aeroFinish: c.aeroFinish });
+
+  // --- Rims ---
+  for (const r of t.rimMounts) {
+    if (r.style !== c.rimStyle) {
+      r.custom.clear();
+      r.custom.add(buildRim(c.rimStyle, r.radius));
+      r.style = c.rimStyle;
+    }
+    if (r.stock) r.stock.visible = c.rimStyle === 'stock';
+    assignKitMaterials(r.custom, t.kitMats, { cel, aeroFinish: c.aeroFinish });
+  }
+
+  // --- Ride height & stance ---
+  if (t.body) {
+    t.body.position.y = t.bodyBaseY + c.rideHeight;
+    t.body.userData.home = t.body.position.clone();
+  }
+  car.userData.wheels.forEach((w, i) => {
+    const b = t.wheelBase[i];
+    const side = Math.sign(b.pos.x) || 1;
+    w.scale.setScalar(c.wheelScale);
+    // Keep the tyre on the ground as it grows or shrinks.
+    w.position.set(b.pos.x + side * (c.track + off.wheelTrack), b.gap + b.radius * c.wheelScale - t.lift, b.pos.z);
+    w.rotation.z = side * THREE.MathUtils.degToRad(-c.camber);
+    w.userData.home = w.position.clone();
+  });
+
+  // --- Silhouette outlines (drawn by the viewer's OutlineEffect), per car ---
+  // Drawn half again as thick as the garage's width setting: a bolder ink line round the
+  // car (saved settings keep their slider value). The tremble flag (fx.js) is kept.
+  for (const m of t.ownMaterials) m.userData.outlineParameters = { visible: c.outline, thickness: c.outlineWidth * OUTLINE_BOLD, tremble: m.userData.outlineParameters?.tremble };
+
+  // --- Ink lines along creases ---
+  const inked = [...t.bodyMeshes, ...t.windowMeshes, ...t.wheelMeshes];
+  t.kitRoot.traverse((o) => o.isMesh && inked.push(o));
+  for (const r of t.rimMounts) r.custom.traverse((o) => o.isMesh && inked.push(o));
+  for (const m of inked) updateEdges(m, c.edges, bodyworkChanged);
+}
+
+// Gives the glass something to reflect (e.g. a PMREM-filtered RoomEnvironment).
+// Only the glass uses it, so the paint keeps its own look.
+export function setGlassEnvironment(car, envMap) {
+  const t = car.userData.tuning;
+  for (const m of [t.windowGlass, t.lampGlass]) {
+    m.envMap = envMap;
+    m.needsUpdate = true;
+  }
+}
+
+// Adds (or refreshes) a LineSegments child drawing the mesh's hard edges.
+function updateEdges(mesh, show, geometryChanged) {
+  let lines = mesh.children.find((o) => o.userData.isEdges);
+  if (lines && geometryChanged && mesh.geometry.userData.stockPosition) {
+    lines.geometry.dispose();
+    lines.geometry = seamlessEdges(mesh.geometry);
+  }
+  if (!lines && show) {
+    lines = new THREE.LineSegments(seamlessEdges(mesh.geometry), edgeMaterial);
+    lines.userData.isEdges = true;
+    lines.raycast = () => {};
+    mesh.add(lines);
+  }
+  if (lines) lines.visible = show;
+}
+
+// Crease lines for a mesh, minus the ones lying along a body-swap seam: the two sections
+// meet there edge to edge, so a line would only mark the join, not a crease.
+function seamlessEdges(geometry) {
+  const edges = new THREE.EdgesGeometry(geometry, EDGE_ANGLE);
+  const seams = geometry.userData.seams;
+  if (!seams?.length) return edges;
+  const p = edges.attributes.position;
+  const keep = [];
+  for (let i = 0; i < p.count; i += 2) {
+    const z0 = p.getZ(i);
+    const z1 = p.getZ(i + 1);
+    if (seams.some((z) => Math.abs(z0 - z) < 2e-3 && Math.abs(z1 - z) < 2e-3)) continue;
+    keep.push(p.getX(i), p.getY(i), z0, p.getX(i + 1), p.getY(i + 1), z1);
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
+  edges.dispose();
+  return out;
+}
+
+// Brake lights. The model's glow map paints the tail-light rims pure red (head lights
+// white, indicators orange), so the shader picks out the red glow and scales it: dark
+// with the brakes off, bright with them on. The lamp centres share a dark palette
+// colour with the rest of the car, so a red lens is laid over each lamp as well, and
+// every lamp gets a soft halo that only shows while it is lit.
+const TAIL_OFF = 0.06, TAIL_ON = 6;
+function addTailGlow(material, uniform) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.tailGlow = uniform;
+    shader.fragmentShader = 'uniform float tailGlow;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      #ifdef USE_EMISSIVEMAP
+        vec3 tailTex = texture2D(emissiveMap, vEmissiveMapUv).rgb;
+        float isTail = smoothstep(0.2, 0.4, tailTex.r - max(tailTex.g, tailTex.b) * 2.0);
+        totalEmissiveRadiance *= mix(1.0, tailGlow, isTail);
+        // Lit, the lamp runs hot: a little orange-white in the core, not just flat red.
+        totalEmissiveRadiance += isTail * smoothstep(1.0, 6.0, tailGlow) * vec3(0.0, 0.32, 0.2);
+        // Off, a tail lamp is deep red, not lit-looking: darken its own colour too.
+        diffuseColor.rgb *= mix(1.0, clamp(0.3 + tailGlow * 0.12, 0.0, 1.0), isTail);
+      #endif`);
+  };
+  material.customProgramCacheKey = () => 'tailGlow';
+  material.needsUpdate = true;
+}
+
+// Brake lights from the brake pedal (0..1): on as soon as the pedal is touched. An LED
+// light comes on almost at once and goes off as fast.
+export function setBrakeLights(car, pedal, dt = 1 / 60) {
+  const t = car?.userData?.tuning;
+  const u = t?.tailGlow;
+  if (!u) return;
+  const want = pedal > 0.02 ? TAIL_ON : TAIL_OFF;
+  u.value += (want - u.value) * (1 - Math.exp(-dt / 0.03));
+  const lit = (u.value - TAIL_OFF) / (TAIL_ON - TAIL_OFF);
+  const { lenses, halos } = tailLamps(t);
+  for (const lens of lenses) {
+    lens.material.opacity = 0.15 + 0.85 * lit;
+    lens.material.color.setRGB(0.25 + 0.75 * lit, 0.02 + 0.08 * lit, 0.02 + 0.06 * lit);
+  }
+  for (const halo of halos) {
+    halo.material.opacity = 0.85 * lit;
+    halo.visible = lit > 0.01;
+  }
+}
+
+let haloTexture = null;
+function haloMap() {
+  if (haloTexture) return haloTexture;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,1)');
+  r.addColorStop(0.25, 'rgba(255,255,255,0.55)');
+  r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 64, 64);
+  haloTexture = new THREE.CanvasTexture(c);
+  return haloTexture;
+}
+
+// The tail lamps, found from the body triangles whose glow texel is red, grouped into
+// lamps by touching triangles. Each lamp gets a halo at its centre, and a lens (a disc
+// facing the way the lamp faces, as wide as its rim) when only the rim is red. Rebuilt
+// whenever the body mesh is rebuilt (garage changes).
+function tailLamps(t) {
+  const mesh = t.asm?.body, geo = mesh?.geometry;
+  if (!geo || t.lensKey === geo.uuid) return { lenses: t.lenses ?? [], halos: t.halos ?? [] };
+  for (const l of [...(t.lenses ?? []), ...(t.halos ?? [])]) { l.removeFromParent(); l.geometry.dispose(); l.material.dispose(); }
+  t.lensKey = geo.uuid;
+  t.lenses = [];
+  t.halos = [];
+  const out = { lenses: t.lenses, halos: t.halos };
+  const tex = t.bodyLook.standard.emissiveMap, pos = geo.attributes.position, uv = geo.attributes.uv;
+  if (!tex?.image || !pos || !uv) return out;
+  const glow = readPixels(tex.image).data;
+  const { width: w, height: h } = tex.image;
+  const redAt = (u, v) => {
+    const px = Math.min(w - 1, Math.max(0, Math.floor(u * w)));
+    const py = Math.min(h - 1, Math.max(0, Math.floor((tex.flipY ? 1 - v : v) * h)));
+    const o = (py * w + px) * 4;
+    return glow[o] > 150 && glow[o + 1] < 60 && glow[o + 2] < 60;
+  };
+  const isRed = (k) => redAt(uv.getX(k), uv.getY(k));
+  const n = geo.index ? geo.index.count : pos.count;
+  const at = (k) => (geo.index ? geo.index.getX(k) : k);
+  const tris = [];
+  for (let i = 0; i < n; i += 3) {
+    const [i0, i1, i2] = [at(i), at(i + 1), at(i + 2)];
+    const u = (uv.getX(i0) + uv.getX(i1) + uv.getX(i2)) / 3, v = (uv.getY(i0) + uv.getY(i1) + uv.getY(i2)) / 3;
+    if (!redAt(u, v)) continue;
+    const tri = [i0, i1, i2].map((k) => new THREE.Vector3().fromBufferAttribute(pos, k));
+    if (tri[0].z + tri[1].z + tri[2].z > 0) continue; // tail lamps only (the rear half)
+    tris.push(tri);
+  }
+  // Group into lamps: triangles whose corners (nearly) touch belong to the same lamp.
+  const group = tris.map((_, i) => i);
+  const root = (i) => (group[i] === i ? i : (group[i] = root(group[i])));
+  for (let i = 0; i < tris.length; i++) {
+    for (let j = i + 1; j < tris.length; j++) {
+      if (root(i) === root(j)) continue;
+      if (tris[i].some((p) => tris[j].some((q) => p.distanceToSquared(q) < 0.02 * 0.02))) group[root(i)] = root(j);
+    }
+  }
+  const lamps = new Map();
+  tris.forEach((tri, i) => { const r = root(i); if (!lamps.has(r)) lamps.set(r, []); lamps.get(r).push(tri); });
+  const probe = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  for (const lamp of lamps.values()) {
+    const centre = new THREE.Vector3(), normal = new THREE.Vector3(), box = new THREE.Box3();
+    let area = 0;
+    for (const [p, q, r] of lamp) {
+      centre.add(p).add(q).add(r);
+      box.expandByPoint(p).expandByPoint(q).expandByPoint(r);
+      const nrm = new THREE.Vector3().subVectors(q, p).cross(new THREE.Vector3().subVectors(r, p));
+      area += nrm.length() / 2;
+      normal.add(nrm.z > 0 ? nrm.negate() : nrm); // some models wind faces the other way
+    }
+    const size = box.getSize(new THREE.Vector3());
+    if (area < 4e-4 || Math.max(size.x, size.y) < 0.04) continue; // a reflector or a stray texel, not a lamp
+    centre.divideScalar(lamp.length * 3);
+    normal.normalize();
+    // Tail lights face backwards (-z). A red strip lying on the deck or roof (a third
+    // brake light) still glows through the shader, but gets no halo or lens: from behind
+    // a halo there would float above the car.
+    if (normal.z > -0.3) continue;
+    let radius = Infinity; // fill the rim's inner edge
+    for (const tri of lamp) for (const p of tri) radius = Math.min(radius, p.distanceTo(centre));
+    radius = Math.max(radius * 1.1, 0.03);
+    // The rim is a bezel; the lamp face sits somewhere inside it. Find it by casting a
+    // ray in at the centre (in the mesh's own space).
+    const ray = new THREE.Raycaster(centre.clone().addScaledVector(normal, 0.5), normal.clone().negate(), 0, 1);
+    const hit = ray.intersectObject(probe, false)[0];
+    const face = hit ? hit.point.clone() : centre.clone();
+
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: haloMap(), color: 0xff3020, blending: THREE.AdditiveBlending,
+      transparent: true, opacity: 0, depthWrite: false, toneMapped: false,
+    }));
+    halo.name = 'tail-halo';
+    halo.raycast = () => {}; // not a surface: never picked or hit
+    halo.position.copy(face).addScaledVector(normal, 0.05);
+    // Shaped like the lamp: a round lamp gets a round glow, a slim strip a streak.
+    halo.scale.set(Math.min(0.5, Math.max(0.2, size.x * 1.5)), Math.min(0.4, Math.max(0.1, size.y * 1.8)), 1);
+    halo.renderOrder = 3;
+    halo.visible = false;
+    mesh.add(halo);
+    t.halos.push(halo);
+
+    // A lamp whose face is red all over glows by itself (the shader): no lens needed.
+    if (hit && isRed(hit.face.a) && isRed(hit.face.b) && isRed(hit.face.c)) continue;
+    // Nor does a slim strip: a disc only fits a lamp it sits inside.
+    if (radius > 0.6 * Math.min(size.x, size.y)) continue;
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(radius, 24),
+      new THREE.MeshBasicMaterial({ color: 0x400404, transparent: true, opacity: 0.15, depthWrite: false, toneMapped: false }));
+    lens.name = 'tail-lens';
+    lens.position.copy(face).addScaledVector(normal, 0.006);
+    lens.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+    lens.renderOrder = 2;
+    mesh.add(lens);
+    t.lenses.push(lens);
+  }
+  probe.material.dispose();
+  return out;
+}
+
+function offsetSurfaces(materials) {
+  for (const m of materials) {
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = 1;
+    m.polygonOffsetUnits = 1;
+  }
+}
+
+// Glossy glass: windows are opaque (the model has no interior to see into), the
+// headlight covers are clear.
+function createGlass() {
+  const gloss = { metalness: 0, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, ior: 1.5 };
+  const windowGlass = new THREE.MeshPhysicalMaterial({
+    ...gloss, name: 'WindowGlass', envMapIntensity: 1.6,
+    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+  });
+  const lampGlass = new THREE.MeshPhysicalMaterial({
+    ...gloss, name: 'LampGlass', color: 0x0b1118, envMapIntensity: 2,
+    transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide,
+  });
+  for (const m of [windowGlass, lampGlass]) m.userData.outlineParameters = { visible: false };
+  return { windowGlass, lampGlass };
+}
+
+// Moves every triangle for which test(centroid, paletteRGB) is true out of `mesh` into a
+// new child mesh (same material), which is returned — or null if nothing matched.
+function splitTriangles(mesh, test, name, base) {
+  const g = mesh.geometry;
+  const pos = g.attributes.position;
+  const uv = g.attributes.uv;
+  const index = g.index ? g.index.array : [...Array(pos.count).keys()];
+  const keep = [];
+  const take = [];
+  const c = new THREE.Vector3();
+  const rgb = [0, 0, 0];
+  for (let i = 0; i < index.length; i += 3) {
+    c.set(0, 0, 0);
+    let u = 0;
+    let v = 0;
+    for (let k = 0; k < 3; k++) {
+      const a = index[i + k];
+      c.x += pos.getX(a) / 3;
+      c.y += pos.getY(a) / 3;
+      c.z += pos.getZ(a) / 3;
+      if (uv) {
+        u += uv.getX(a) / 3;
+        v += uv.getY(a) / 3;
+      }
+    }
+    if (base) {
+      const px = Math.min(base.width - 1, Math.max(0, Math.floor(u * base.width)));
+      const py = Math.min(base.height - 1, Math.max(0, Math.floor(v * base.height)));
+      const o = (py * base.width + px) * 4;
+      rgb[0] = base.data[o];
+      rgb[1] = base.data[o + 1];
+      rgb[2] = base.data[o + 2];
+    }
+    (test(c, rgb) ? take : keep).push(index[i], index[i + 1], index[i + 2]);
+  }
+  if (!take.length) return null;
+  const split = g.clone();
+  g.setIndex(keep);
+  split.setIndex(take);
+  const out = new THREE.Mesh(split, mesh.material);
+  out.name = `${mesh.name || 'mesh'}_${name}`;
+  out.castShadow = mesh.castShadow;
+  out.receiveShadow = true;
+  mesh.add(out);
+  return out;
+}
+
+// Car dimensions in body-local metres, used to fit the kit and bodywork to any model.
+function measureLayout(shape, wheelBase, mirrorBox) {
+  let b = shape;
+  if (shape.isBufferGeometry) {
+    shape.computeBoundingBox();
+    b = shape.boundingBox;
+  }
+  const axle = (front) => {
+    const ws = wheelBase.filter((w) => (w.pos.z > 0) === front);
+    const avg = (f) => ws.reduce((sum, w) => sum + f(w), 0) / ws.length;
+    return { z: avg((w) => w.pos.z), y: avg((w) => w.pos.y), r: avg((w) => w.radius) };
+  };
+  const L = {
+    front: b.max.z, rear: b.min.z, top: b.max.y,
+    half: Math.max(-b.min.x, b.max.x),
+    fa: axle(true), ra: axle(false),
+    track: wheelBase.reduce((sum, w) => sum + Math.abs(w.pos.x), 0) / wheelBase.length, // wheel centre x
+  };
+  L.mirror = mirrorBox
+    ? { x: mirrorBox.minX + 0.02, y: (mirrorBox.minY + mirrorBox.maxY) / 2 - 0.05, z: (mirrorBox.minZ + mirrorBox.maxZ) / 2 }
+    : { x: L.half * 0.9, y: L.top * 0.72, z: L.fa.z - 1.3 };
+  return L;
+}
+
+// Box around the right-hand mirror (same shape as MODELS[].mirrors), or null.
+function mirrorBox(g) {
+  const p = g.attributes.position;
+  const b = { minX: Infinity, minY: Infinity, maxY: -Infinity, minZ: Infinity, maxZ: -Infinity };
+  let n = 0;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    if (x <= 0) continue;
+    n++;
+    b.minX = Math.min(b.minX, x);
+    b.minY = Math.min(b.minY, p.getY(i));
+    b.maxY = Math.max(b.maxY, p.getY(i));
+    b.minZ = Math.min(b.minZ, p.getZ(i));
+    b.maxZ = Math.max(b.maxZ, p.getZ(i));
+  }
+  return n ? b : null;
+}
+
+function emptyGeometry() {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));
+  return g;
+}
+
+// Folds an object's scale into its (and its direct mesh children's) geometry.
+function bakeScale(obj) {
+  const s = obj.scale.clone();
+  if (s.x === 1 && s.y === 1 && s.z === 1) return;
+  const m = new THREE.Matrix4().makeScale(s.x, s.y, s.z);
+  if (obj.isMesh) obj.geometry.applyMatrix4(m);
+  for (const child of obj.children) {
+    child.position.multiply(s);
+    if (child.isMesh) child.geometry.applyMatrix4(m);
+  }
+  obj.scale.set(1, 1, 1);
+}
+
+function rgbHex([r, g, b]) {
+  return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+function near(rgb, ref) {
+  return Math.abs(rgb[0] - ref[0]) <= 2 && Math.abs(rgb[1] - ref[1]) <= 2 && Math.abs(rgb[2] - ref[2]) <= 2;
+}
+
+function usedVertices(g) {
+  return g.index ? new Set(g.index.array) : [...Array(g.attributes.position.count).keys()];
+}
+
+function extremeX(g, side) {
+  const p = g.attributes.position;
+  let best = -Infinity;
+  for (const i of usedVertices(g)) best = Math.max(best, p.getX(i) * side);
+  return best * side;
+}
+
+function maxRadius(g) {
+  const p = g.attributes.position;
+  let r = 0;
+  for (const i of usedVertices(g)) r = Math.max(r, Math.hypot(p.getY(i), p.getZ(i)));
+  return r;
+}
+
+function minRadius(g, above) {
+  const p = g.attributes.position;
+  let r = Infinity;
+  for (const i of usedVertices(g)) {
+    const d = Math.hypot(p.getY(i), p.getZ(i));
+    if (d > above) r = Math.min(r, d);
+  }
+  return Number.isFinite(r) ? r : null;
+}
+
+function canvasTexture(width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.flipY = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  return { canvas, tex };
+}
+
+// A paint texture of the given size, with standard and toon materials using it. When it
+// is larger than the model's own palette (the body atlas) it gets its own glow atlas.
+function makeLook(src, width, height) {
+  const { canvas, tex } = canvasTexture(width, height);
+  const atlas = width !== src.map.image.width;
+  const glow = atlas && src.emissiveMap ? canvasTexture(width, height) : null;
+  const emissiveMap = glow ? glow.tex : src.emissiveMap;
+
+  const standard = src.clone();
+  standard.map = tex;
+  standard.emissiveMap = emissiveMap;
+  const toon = new THREE.MeshToonMaterial({
+    map: tex,
+    gradientMap: GRADIENT,
+    emissive: src.emissive.clone(),
+    emissiveMap,
+    emissiveIntensity: src.emissiveIntensity,
+    side: src.side,
+  });
+  return { canvas, tex, standard, toon, glow };
+}
+
+function readPixels(image) {
+  const c = document.createElement('canvas');
+  c.width = image.width;
+  c.height = image.height;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(image, 0, 0);
+  return ctx.getImageData(0, 0, c.width, c.height);
+}
+
+function repaint(look, base, swaps) {
+  look.canvas.getContext('2d').putImageData(swapped(base, swaps), 0, 0);
+  look.tex.needsUpdate = true;
+}
+
+// Repaints each donor's palette into its cell of the atlas (and copies its glow map).
+function paintAtlas(look, donors, swapsFor) {
+  const ctx = look.canvas.getContext('2d');
+  for (const d of donors) {
+    const x = (d.index % ATLAS_COLS) * d.base.width;
+    const y = Math.floor(d.index / ATLAS_COLS) * d.base.height;
+    ctx.putImageData(swapped(d.base, swapsFor(d)), x, y);
+    if (look.glow && d.emissive && !look.glow.drawn?.has(d.id)) {
+      look.glow.canvas.getContext('2d').putImageData(d.emissive, x, y);
+      (look.glow.drawn ??= new Set()).add(d.id);
+      look.glow.tex.needsUpdate = true;
+    }
+  }
+  look.tex.needsUpdate = true;
+}
+
+function swapped(base, swaps) {
+  const out = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height);
+  const px = out.data;
+  for (let i = 0; i < px.length; i += 4) {
+    for (const [src, dst] of swaps) {
+      if (near([px[i], px[i + 1], px[i + 2]], src)) {
+        px[i] = dst[0];
+        px[i + 1] = dst[1];
+        px[i + 2] = dst[2];
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+function hex(s) {
+  const n = parseInt(s.replace('#', ''), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}

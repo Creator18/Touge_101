@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Dev tool: look at a source model's materials before converting it.
+     dev/matview.html?f=../mazda_rx-7_car.glb&hl=Material.011&view=side
+     hl: material to paint red (others grey); view: side | front | top | back | iso -->
+<html><head><style>body{margin:0;background:#fff}#l{position:fixed;left:6px;top:6px;font:12px monospace;white-space:pre;background:#fffc}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><div id="l"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xffffff);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(3, 5, 4); scene.add(sun);
+const g = await new GLTFLoader().loadAsync(q.get('f'));
+const hl = (q.get('hl') || '').split(',').filter(Boolean);
+const tally = {};
+g.scene.traverse((o) => {
+  if (!o.isMesh) return;
+  const n = o.material.name;
+  o.userData.m = n;
+  tally[n] = (tally[n] || 0) + 1;
+  if (q.get('raw')) return;
+  const on = hl.includes(n) || hl.includes(o.name);
+  o.material = new THREE.MeshLambertMaterial({ color: on ? 0xff2020 : 0xbbbbbb, transparent: !on && hl.length > 0, opacity: hl.length ? 0.25 : 1, side: THREE.DoubleSide });
+});
+scene.add(g.scene);
+const box = new THREE.Box3().setFromObject(g.scene), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+const d = Math.max(s.x, s.y, s.z) * 1.1;
+const cam = new THREE.OrthographicCamera(-d * innerWidth / innerHeight / 2, d * innerWidth / innerHeight / 2, d / 2, -d / 2, 0.01, 100);
+const V = { side: [1, 0, 0], front: [0, 0, 1], back: [0, 0, -1], top: [0, 1, 0.001], iso: [1, 0.7, 1], sidez: [0, 0, 1], up: [0, -1, 0.001] }[q.get('view') || 'iso'];
+cam.position.copy(c).add(new THREE.Vector3(...V).normalize().multiplyScalar(d * 3)); cam.lookAt(c);
+if (q.get('grid')) {
+  // One tile per material, that material red.
+  const names = Object.keys(tally), cols = 4, rows = Math.ceil(names.length / cols);
+  const W = innerWidth / cols, H = innerHeight / rows;
+  cam.left = -d * W / H / 2; cam.right = d * W / H / 2; cam.updateProjectionMatrix();
+  r.setScissorTest(true); r.autoClear = false; r.clear();
+  const lab = document.getElementById('l'); lab.style.display = 'none';
+  names.forEach((n, i) => {
+    g.scene.traverse((o) => { if (o.isMesh) { const on = o.userData.m === n; o.material.color.set(on ? 0xff2020 : 0xcccccc); o.material.opacity = on ? 1 : 0.15; o.material.transparent = !on; o.material.depthWrite = on; } });
+    const x = (i % cols) * W, y = innerHeight - (Math.floor(i / cols) + 1) * H;
+    r.setViewport(x, y, W, H); r.setScissor(x, y, W, H); r.render(scene, cam);
+    const t = document.createElement('div'); t.textContent = n + ' (' + tally[n] + ')';
+    Object.assign(t.style, { position: 'fixed', left: x + 4 + 'px', top: (Math.floor(i / cols)) * H + 2 + 'px', font: '11px monospace' });
+    document.body.appendChild(t);
+  });
+} else r.render(scene, cam);
+document.getElementById('l').textContent = `size ${s.x.toFixed(2)} × ${s.y.toFixed(2)} × ${s.z.toFixed(2)}  centre ${c.toArray().map(v => v.toFixed(2))}\n` + (hl.join(',') || '');
+window.done = true;
+</script></body></html>

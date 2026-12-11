@@ -1,0 +1,2015 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import {
+  HALF, STEP, TUNNEL_W, SURFACES, COL, FUJI, TUNNEL_NAMES, random, smooth, toon, Tris, Props, makeFuji, mirrorInSea,
+  canvasSign, warningArrow, chevron, speedLimit, plaque, banner,
+} from './track.js';
+import { addCut } from './fx.js';
+
+// An endless coast road, generated as you drive: the same world as track.js (cliff and
+// forest rising on one side, guardrail, sakura and the slope down to the sea on the
+// other, tunnels through the spurs, a lay-by now and then, Fuji far across the water),
+// but open-ended, both ways from the start line.
+//
+//   const world = createWorld(seed);         same interface as createTrack:
+//   world.surface(x, z), world.collide(x, z), world.start, world.at(metres, lane),
+//   world.update(dt, camera)                 streams the land in and out around the camera
+//   world.metresAt(x, z)                     how far along the road a point is
+//
+// The centre line is planned a segment at a time (straights, bends with eased-in
+// curvature, tunnel and lay-by stretches) and kept as plain numbers, so it costs nothing
+// to plan far ahead; the physics and the test driver work off that alone. Only the
+// meshes are streamed: in chunks of 128 m, the land and road out to ~1.8 km ahead of where
+// the camera looks (into the fog), the roadside (rails, signs, trees) out to ~1 km, a few
+// hundred metres behind; chunks farther away are thrown out. Everything in a chunk comes
+// from the seed and the chunk's number, so a chunk rebuilt later is the same chunk.
+//
+// The coast runs along +z with the sea toward +x, and the road's heading never strays
+// more than ~55° from it, so the road never doubles back on itself. Past the first few
+// metres the land runs straight across the coast (±x), so no two stretches of land
+// can fold over each other, however the road winds.
+
+const DS = STEP;
+const SEA = -44.6;
+const VAL = 1, MTN = -1;  // sea on the driver's left (traffic keeps left: the left lane has the view)
+const LAY_W = 6;
+const RAVINE_FLOOR = -19;  // m: the ravine under an arch bridge
+const RIVER_BED = -6.5;    // m: the river's bed under a river bridge
+const RIVER_Y = -4.6;      // m: its water
+const C = 64;             // samples per chunk
+const NEAR = 2.6;         // past this far beyond the road edge, the land runs straight across the coast
+const BOUND = 0.95;       // the most the road heads away from the coast's line, rad
+const S_CAP = 8;          // samples between the mountain's facet columns
+const FUJI_BEARING = 0.55; // Fuji: ahead, this far round toward the sea (rad)
+// Toward the sun: golden hour, low (13° up) over the sea, ahead and well round to the
+// left of the road (bearing 0.85 rad from +z toward +x, past Fuji). index.html puts the
+// sun light here, the sky's sun disc and the god rays; the forest shafts slant along it.
+export const SUN_DIR = (() => { const b = 0.85, e = 13 * Math.PI / 180; return [Math.sin(b) * Math.cos(e), Math.sin(e), Math.cos(b) * Math.cos(e)]; })();
+const SUN = SUN_DIR;
+const BROADLEAF = [0x3f6b35, 0x4d7a3a, 0x355e30, 0x5a8540, 0x46703a];
+
+// ---- the centre line ----
+function makePath(seed) {
+  // st, bl: which stretch of road a sample is on (stretches are the roads between
+  // tunnels, numbered from 0 at the start, up ahead and down behind) and, inside a tunnel,
+  // how far through it the sample is, 0 → 1 in index order: the land changes there.
+  const fwd = [{ x: 0, z: 0, h: 0, k: 0, tun: -1, br: -1, lay: 0, st: 0, bl: 0 }];
+  const bwd = [];
+  const tunnels = [];  // { a, b, name }: first and last sample
+  const bridges = [];  // { a, b, kind }: first and last sample over the ravine or river
+  const laybys = [];   // first sample of each lay-by's 33
+  const gen = (d) => ({ d, rand: random(seed * 7919 + (d > 0 ? 13 : 977)), sinceTun: 140, sinceBr: 200, sinceLay: 60, first: true, st: 0 });
+  const gens = { 1: gen(1), [-1]: gen(-1) };
+  const last = (d) => (d > 0 ? [fwd[fwd.length - 1], fwd.length - 1] : bwd.length ? [bwd[bwd.length - 1], -bwd.length] : [fwd[0], 0]);
+  function push(d, k, tun, lay, st, bl, br = -1) {
+    const [s, i] = last(d);
+    const h = s.h + (d * (s.k + k) * DS) / 2;
+    const hm = (s.h + h) / 2;
+    const n = { x: s.x + d * DS * Math.sin(hm), z: s.z + d * DS * Math.cos(hm), h, k, tun, br, lay, st, bl };
+    (d > 0 ? fwd : bwd).push(n);
+    return i + d;
+  }
+  function grow(d) {
+    const g = gens[d], r = g.rand;
+    const [s] = last(d);
+    const seg = []; // [k, tunnel, lay-by shift]; k in the order the samples are laid (d)
+    const straight = (n, st) => { for (let j = 0; j < n; j++) seg.push([0, -1, 0, st]); };
+    // A bend that changes the heading by dh (in the order laid), radius R at its tightest,
+    // the curvature eased in and out over a third of R or so.
+    const bend = (dh, R) => {
+      const sg = d * Math.sign(dh), a = Math.abs(dh);
+      let kk = 1 / R;
+      const nr = Math.max(3, Math.min(12, Math.round((R * 0.35) / DS)));
+      if (a < kk * DS * nr) kk = a / (DS * nr);
+      const nc = Math.max(0, Math.round((a - kk * DS * nr) / (kk * DS)));
+      for (let j = 0; j < nr; j++) seg.push([(sg * kk * (j + 0.5)) / nr, -1, 0]);
+      for (let j = 0; j < nc; j++) seg.push([sg * kk, -1, 0]);
+      for (let j = nr - 1; j >= 0; j--) seg.push([(sg * kk * (j + 0.5)) / nr, -1, 0]);
+    };
+    let tunnel = null, bridge = null, lay = false;
+    if (g.first) { g.first = false; straight(d > 0 ? 40 : 30); }
+    else {
+      const u = r();
+      if (g.sinceTun > 320 && u < 0.14 && Math.abs(s.h) < 0.55) {
+        // Through a spur: a long, gentle stretch, straight before and after.
+        straight(6);
+        const n = 35 + Math.floor(r() * 40);
+        const dh = THREE.MathUtils.clamp((r() - 0.5) * 0.5 - (d * s.x) / 400, -0.3, 0.3);
+        tunnel = { a: Infinity, b: -Infinity, name: TUNNEL_NAMES[Math.floor(r() * TUNNEL_NAMES.length)] };
+        // Stretch before and after (in index order) and how far through, in index order.
+        const lo = d > 0 ? g.st : g.st - 1;
+        for (let j = 0; j < n; j++) seg.push([(d * dh) / (n * DS), tunnels.length, 0, lo, d > 0 ? (j + 0.5) / n : 1 - (j + 0.5) / n]);
+        straight(6, g.st + d);
+        g.sinceTun = 0;
+      } else if (g.sinceBr > 300 && g.sinceTun > 80 && u >= 0.14 && u < 0.24 && Math.abs(s.h) < 0.6) {
+        // Over a ravine: a bridge, a near-straight span with straights before and after.
+        // Like a tunnel it is a transition: the land changes from one stretch's to the next
+        // down in the ravine under it.
+        straight(6);
+        const n = 18 + Math.floor(r() * 16);
+        const dh = THREE.MathUtils.clamp((r() - 0.5) * 0.16 - (d * s.x) / 600, -0.1, 0.1);
+        // Two kinds: a red steel arch over a deep ravine, or a low concrete girder bridge on
+        // piers over a wide river (picked from its own numbers: the road's layout stays).
+        bridge = { a: Infinity, b: -Infinity, kind: random(seed * 31 + bridges.length * 101 + (d > 0 ? 7 : 3))() < 0.5 ? 'river' : 'arch' };
+        const lo = d > 0 ? g.st : g.st - 1;
+        for (let j = 0; j < n; j++) seg.push([(d * dh) / (n * DS), -1, 0, lo, d > 0 ? (j + 0.5) / n : 1 - (j + 0.5) / n, bridges.length]);
+        straight(6, g.st + d);
+        g.sinceBr = 0;
+      } else if (g.sinceLay > 260 && u < 0.3 && Math.abs(s.h) < 0.7) {
+        straight(4);
+        for (let j = 0; j <= 32; j++) seg.push([0, -1, LAY_W * (j < 4 ? smooth(j / 4) : j > 28 ? smooth((32 - j) / 4) : 1)]);
+        straight(4);
+        lay = true;
+        g.sinceLay = 0;
+      } else if (u < 0.55) straight(5 + Math.floor(r() * (r() < 0.3 ? 50 : 22)));
+      else {
+        const p = r();
+        const R = p < 0.28 ? 14 + r() * 16 : p < 0.72 ? 30 + r() * 45 : 80 + r() * 140;
+        // Toward a heading picked at random, pulled back toward the coast's line the
+        // farther the road has wandered off it.
+        const target = THREE.MathUtils.clamp((r() * 2 - 1) * BOUND - (d * s.x) / 260, -BOUND, BOUND);
+        let dh = target - s.h;
+        if (Math.abs(dh) < 0.3) { dh = dh >= 0 ? 0.45 : -0.45; if (Math.abs(s.h + dh) > BOUND) dh = -dh; }
+        bend(dh, R);
+      }
+    }
+    if (tunnel) tunnels.push(tunnel);
+    if (bridge) bridges.push(bridge);
+    let layFirst = Infinity;
+    let st = g.st;
+    for (const [k, tun, sh, s1, bl, br = -1] of seg) {
+      const through = tun >= 0 || br >= 0; // in a tunnel or on a bridge: between two stretches
+      if (!through && s1 !== undefined) st = s1; // after one: the next stretch
+      const i = push(d, k, tun, sh, through ? s1 : st, through ? bl : 0, br);
+      if (tun >= 0) { tunnels[tun].a = Math.min(tunnels[tun].a, i); tunnels[tun].b = Math.max(tunnels[tun].b, i); }
+      if (br >= 0) { bridges[br].a = Math.min(bridges[br].a, i); bridges[br].b = Math.max(bridges[br].b, i); }
+      if (sh > 0) layFirst = Math.min(layFirst, i);
+    }
+    if (lay) laybys.push(layFirst - (d > 0 ? 0 : 0));
+    g.st = st;
+    g.sinceTun += seg.length;
+    g.sinceBr += seg.length;
+    g.sinceLay += seg.length;
+  }
+  return {
+    get(i) {
+      while (i >= fwd.length) grow(1);
+      while (-i - 1 >= bwd.length) grow(-1);
+      return i >= 0 ? fwd[i] : bwd[-i - 1];
+    },
+    range: () => [-bwd.length, fwd.length - 1],
+    tunnels, bridges, laybys,
+  };
+}
+
+export function createWorld(seed = 1) {
+  const path = makePath(seed);
+  const S = (i) => path.get(i);
+  const group = new THREE.Group();
+  group.name = 'world';
+
+  // ---- deterministic noise, by sample number ----
+  const H0 = Math.imul(seed | 0, 0x9e3779b1) ^ 0x5bd1e995;
+  function hash(a, b = 0, c = 0) {
+    let h = H0 ^ Math.imul(a | 0, 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) ^ Math.imul(b | 0, 0xcc9e2d51);
+    h = Math.imul(h ^ (h >>> 12), 0x297a2d39) ^ Math.imul(c | 0, 0x1b873593);
+    h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+    h ^= h >>> 13;
+    h = Math.imul(h, 0xc2b2ae35);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+  const ids = new Map();
+  const ch = (name) => {
+    let v = ids.get(name);
+    if (v === undefined) { v = 0x811c9dc5; for (const c of name) v = Math.imul(v ^ c.charCodeAt(0), 16777619); ids.set(name, v); }
+    return v;
+  };
+  const noise = (name, i, span = 8) => {
+    const c = ch(name), f = i / span, k = Math.floor(f);
+    const a = hash(c, k) * 2 - 1, b = hash(c, k + 1) * 2 - 1;
+    return a + (b - a) * smooth(f - k);
+  };
+
+  // ---- along the road ----
+  const tangent = (i) => { const h = S(i).h; return [Math.sin(h), Math.cos(h)]; };
+  // A point `off` metres to the left of the centre line (along the road's normal).
+  const pt = (i, off, y) => { const p = S(i); return [p.x + Math.cos(p.h) * off, y, p.z - Math.sin(p.h) * off]; };
+  // A point on the land `off` metres out from the centre line on `side`: along the
+  // normal for the first metres past the edge, then straight across the coast.
+  function landPt(i, side, off, y) {
+    const p = S(i);
+    const base = HALF + (side === VAL ? p.lay : 0) + NEAR;
+    const o = Math.min(off, base);
+    return [p.x + Math.cos(p.h) * o * side + (off > base ? side * (off - base) : 0), y, p.z - Math.sin(p.h) * o * side];
+  }
+  const absK = (i, span) => { let m = 0; for (let j = -span; j <= span; j++) m = Math.max(m, Math.abs(S(i + j).k)); return m; };
+  // (a bridge counts too: the roadside keeps clear of both)
+  const tunnelNear = (i, span) => { for (let j = -span; j <= span; j++) { const p = S(i + j); if (p.tun >= 0 || p.br >= 0) return true; } return false; };
+  // How far down into the ravine the land under a bridge sample goes: 0 at the abutments,
+  // 1 across the middle of the span.
+  const ravine = (i) => {
+    const p = S(i);
+    if (p.br < 0) return 0;
+    const b = path.bridges[p.br], t = (i - b.a + 0.5) / (b.b - b.a + 1);
+    return smooth(THREE.MathUtils.clamp(Math.min(t, 1 - t) / (b.kind === 'river' ? 0.12 : 0.24), 0, 1));
+  };
+  const ravineKind = (i) => { const p = S(i); return p.br >= 0 ? path.bridges[p.br].kind : null; };
+  const BRIDGE_RAIL = HALF + 0.75; // the bridge's parapet rail, from the centre line
+  // Barriers, measured from the centre line: guardrail on the valley side (out past a
+  // lay-by), the foot of the cliff on the mountain side, walls in a tunnel.
+  const limit = (i, side) => { const p = S(i); return p.tun >= 0 ? TUNNEL_W : p.br >= 0 ? BRIDGE_RAIL : (isCliff(i, side) ? HALF + 1.05 : HALF + 0.85) + (side === VAL ? p.lay : 0); };
+
+  // ---- what's where: found by walking along the centre line from the last answer ----
+  function scan(x, z) {
+    const [a, b] = path.range();
+    let best = 0, bd = Infinity;
+    for (let j = a; j <= b; j++) { const p = S(j), d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; best = j; } }
+    return best;
+  }
+  function climb(hint, x, z) {
+    const d = (j) => { const p = S(j); return (p.x - x) ** 2 + (p.z - z) ** 2; };
+    let i = hint.i, di = d(i);
+    if (di > 80 * 80) { i = scan(x, z); di = d(i); }
+    for (let a = d(i + 1); a < di; a = d(i + 1)) { i++; di = a; }
+    for (let a = d(i - 1); a < di; a = d(i - 1)) { i--; di = a; }
+    hint.i = i;
+    return i;
+  }
+  const phys = { i: 0 }, view = { i: 0 }, phys2 = { i: 0 };
+  const hit = { i: 0, u: 0, d: 0, lx: 0, lz: 0 };
+  // `hint`: where the last lookup for this car ended (each car keeps its own, so two cars
+  // far apart don't each send the other's lookups back to a full scan).
+  function nearest(x, z, hint = phys) {
+    const c = climb(hint, x, z);
+    let bestD = Infinity;
+    for (let i = c - 2; i <= c + 1; i++) {
+      const a = S(i), b = S(i + 1);
+      const ex = b.x - a.x, ez = b.z - a.z;
+      const u = THREE.MathUtils.clamp(((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez), 0, 1);
+      const px = a.x + ex * u, pz = a.z + ez * u;
+      const dist = Math.hypot(x - px, z - pz);
+      if (dist < bestD) {
+        bestD = dist;
+        hit.i = i;
+        hit.u = u;
+        const h = a.h + (b.h - a.h) * u;
+        hit.lx = Math.cos(h);
+        hit.lz = -Math.sin(h);
+        hit.d = (x - px) * hit.lx + (z - pz) * hit.lz;
+      }
+    }
+    return hit;
+  }
+  function surface(x, z, hint) {
+    const h = nearest(x, z, hint);
+    const a = Math.abs(h.d);
+    if (a <= HALF) return SURFACES.asphalt;
+    const side = Math.sign(h.d);
+    const p = S(h.i);
+    if (side === VAL && a <= HALF + p.lay) return SURFACES.asphalt;
+    if (a > HALF + 30) return SURFACES.grass;
+    if (p.tun >= 0) return SURFACES.shoulder;
+    return isCliff(h.i, side) ? SURFACES.gutter : SURFACES.shoulder;
+  }
+  function collide(x, z, hint) {
+    const h = nearest(x, z, hint);
+    const side = Math.sign(h.d) || 1;
+    const lim = limit(h.i, side) + (limit(h.i + 1, side) - limit(h.i, side)) * h.u;
+    const pen = Math.abs(h.d) - lim;
+    return pen > 0 ? { nx: -side * h.lx, nz: -side * h.lz, pen } : null;
+  }
+
+  // ---- the land, in cross-sections along the road ----
+  // Each stretch between tunnels has its own lie of the land: the sea-side (+x, VAL) is
+  // the valley falling to the sea or a cliff (with a headland beyond it, then the sea),
+  // the mountain side (−x, MTN) a cliff or a wooded bank; so cliff and trees can swap
+  // sides, or you run between trees on both sides, or between two cliffs. Stretch 0 (the
+  // start) is the classic coast. Inside a tunnel one stretch's land morphs into the next,
+  // out of sight. Each side is a list of [offset from the road edge, height, kind].
+  const LAYOUTS = [
+    { name: 'coast', val: 'valley', mtn: 'cliff' },
+    { name: 'swapped', val: 'cliff', mtn: 'wood' },
+    { name: 'woods', val: 'valley', mtn: 'wood' },
+    { name: 'gorge', val: 'cliff', mtn: 'cliff' },
+  ];
+  const layoutOf = (st) => {
+    if (st === 0) return LAYOUTS[0];
+    const u = hash(ch('layout'), st);
+    return LAYOUTS[u < 0.34 ? 0 : u < 0.56 ? 1 : u < 0.8 ? 2 : 3];
+  };
+  // How much of a cliff side `side` is at sample i (0 or 1, in between inside tunnels).
+  function cliffness(i, side) {
+    const p = S(i), key = side === VAL ? 'val' : 'mtn';
+    const a = layoutOf(p.st)[key] === 'cliff' ? 1 : 0;
+    if (!(p.bl > 0)) return a;
+    const b = layoutOf(p.st + 1)[key] === 'cliff' ? 1 : 0;
+    return a + (b - a) * smooth(p.bl);
+  }
+  const isCliff = (i, side) => cliffness(i, side) > 0.5;
+  // Profiles, [offset, height, kind, noise], sampled on each side's own offsets.
+  const CLIFF = [
+    [0.1, 0.03, 'gutter', 0], [0.25, -0.3, 'gutter', 0], [0.75, -0.3, 'gutter', 0], [0.9, 0.05, 'gutter', 0],
+    [1.15, 0.05, 'base', 0], [2.4, 5, 'rock', 1.6], [4.2, 12, 'rock', 2.6], [7.2, 20, 'rock', 3.4], [12, 26, 'moss', 3.6], [20, 33, 'forest', 3],
+  ];
+  const HEADLAND = [ // past a sea-side cliff: wooded top, then down to the water
+    [28, 38, 'forest', 3], [40, 44, 'forest', 4], [50, 46, 'forest', 4], [75, 38, 'forest', 5], [95, 24, 'forest', 5],
+    [120, 2, 'slope', 4], [145, -26, 'rock', 3], [170, -44.5, 'sea', 0],
+  ];
+  const VALLEY = [
+    [0.9, 0.015, 'shoulder', 0], [2.6, -0.35, 'verge', 0.1], [6, -4, 'slope', 1], [14, -12, 'slope', 2.4], [28, -23, 'slope', 3.4],
+    [50, -34, 'slope', 4], [80, -41, 'beach', 1.2], [110, -44.5, 'sea', 0], [170, -44.5, 'sea', 0],
+  ];
+  const WOOD = [ // a wooded bank rising gently from a grass verge
+    [0.1, 0.015, 'shoulder', 0], [0.25, -0.05, 'verge', 0], [0.75, -0.18, 'verge', 0.05], [0.9, -0.12, 'verge', 0.1],
+    [1.15, 0, 'verge', 0.1], [2.4, 0.5, 'verge', 0.3], [4.2, 1.4, 'woods', 0.6], [7.2, 3, 'woods', 1], [12, 6, 'woods', 1.6], [20, 11, 'forest', 2.2],
+  ];
+  const OFFS = {
+    // (5.6, 9.5, 15, 17: closer across the house plots, so a house's terrace has crisp edges)
+    [MTN]: [0.1, 0.25, 0.75, 0.9, 1.15, 2.4, 4.2, 5.6, 7.2, 9.5, 12, 15, 17, 20],
+    [VAL]: [0.1, 0.25, 0.75, 0.9, 1.15, 2.4, 4.2, 5.6, 7.2, 9.5, 12, 15, 17, 20, 28, 40, 50, 75, 95, 120, 145, 170],
+  };
+  const sample = (prof, o) => {
+    if (o <= prof[0][0]) return prof[0];
+    for (let k = 1; k < prof.length; k++) {
+      const q = prof[k];
+      if (o <= q[0]) { const a = prof[k - 1], f = (o - a[0]) / (q[0] - a[0]); return [o, a[1] + (q[1] - a[1]) * f, q[2], a[3] + (q[3] - a[3]) * f]; }
+    }
+    return prof[prof.length - 1];
+  };
+  const PROFILE = {
+    [MTN]: { cliff: OFFS[MTN].map((o) => sample(CLIFF, o)), other: OFFS[MTN].map((o) => sample(WOOD, o)) },
+    [VAL]: { cliff: OFFS[VAL].map((o) => sample([...CLIFF, ...HEADLAND], o)), other: OFFS[VAL].map((o) => sample(VALLEY, o)) },
+  };
+  // The land as laid out (sectionRaw), and as built (section): the same, but cut and
+  // filled level under each house, a terrace the house stands on.
+  const sections = new Map(), rawSections = new Map();
+  function section(i, side) {
+    const key = i * 2 + (side === VAL ? 1 : 0);
+    let sec = sections.get(key);
+    if (sec) return sec;
+    sec = sectionRaw(i, side);
+    const k0 = Math.round(i / HOUSE_GRID);
+    for (let k = k0 - 1; k <= k0 + 1; k++) {
+      const h = houseSite(k, side);
+      if (!h || Math.abs(i - h.i) * DS > h.w / 2 + 6) continue;
+      const loc = h.frame.local;
+      sec = sec.map((q) => {
+        const [x, , z] = landPt(i, side, q[0], 0), [lx, lz] = loc(x, z);
+        return Math.abs(lx) <= h.w / 2 + 1.3 && lz >= -h.d / 2 - 1.1 && lz <= h.d / 2 + 3.1 ? [q[0], h.pad, q[2]] : q;
+      });
+    }
+    if (sections.size > 60000) sections.clear();
+    sections.set(key, sec);
+    return sec;
+  }
+  function sectionRaw(i, side) {
+    const key = i * 2 + (side === VAL ? 1 : 0);
+    let sec = rawSections.get(key);
+    if (sec) return sec;
+    const w = cliffness(i, side), P = PROFILE[side];
+    const shift = side === VAL ? S(i).lay : 0;
+    sec = OFFS[side].map((o, k) => {
+      const c = P.cliff[k], v = P.other[k];
+      const y = v[1] + (c[1] - v[1]) * w, nz = v[3] + (c[3] - v[3]) * w;
+      let oo = o, yy = y + nz * noise(`${side}${k}`, i);
+      // A rock face is rough: each point of it pushed in or out and up or down a little,
+      // sample to sample (a lumpier, slower wobble on top), never past its neighbours.
+      if (w > 0.5 && k >= 5) {
+        const r = (w - 0.5) * 2 * (noise(`lattice${side}`, i) >= 0.35 ? 0.12 : 1), gap = Math.min(o - OFFS[side][k - 1], (OFFS[side][k + 1] ?? o + 3) - o);
+        const jo = (hash(ch(`rough${side}`), i, k) - 0.5) * 0.8 + 0.5 * noise(`roughO${side}${k}`, i, 3);
+        const jy = (hash(ch(`roughY${side}`), i, k) - 0.5) * 2 + 0.6 * noise(`roughY${side}${k}`, i, 3);
+        oo += r * gap * 0.38 * Math.max(-1, Math.min(1, jo));
+        yy += r * (0.35 + 0.035 * Math.abs(y)) * jy;
+      }
+      return [HALF + shift + oo, yy, w > 0.5 ? c[2] : v[2]];
+    });
+    // Under a bridge the land falls away into the ravine: rock walls down to a mossy floor
+    // (a river runs along it, down to the sea).
+    const f = ravine(i);
+    if (f > 0 && ravineKind(i) === 'river') {
+      // a wide river valley: grassy banks down to a shingle bed under the water
+      sec = sec.map((q, k) => {
+        const floor = RIVER_BED + 0.6 * noise(`riv${side}`, i + k * 7);
+        const y = q[1] + (Math.min(q[1], floor) - q[1]) * f;
+        return [q[0], y, y < RIVER_Y + 0.6 ? 'beach' : f > 0.15 ? 'verge' : q[2]];
+      });
+    } else if (f > 0) {
+      sec = sec.map((q, k) => {
+        const floor = RAVINE_FLOOR + 2.5 * noise(`rav${side}`, i + k * 7);
+        const y = q[1] + (Math.min(q[1], floor) - q[1]) * f;
+        return [q[0], y, f > 0.85 && y < floor + 1 ? 'moss' : f > 0.15 ? 'rock' : q[2]];
+      });
+    }
+    if (rawSections.size > 60000) rawSections.clear();
+    rawSections.set(key, sec);
+    return sec;
+  }
+  function heightAt(i, side, off, raw = false) {
+    const sec = raw ? sectionRaw(i, side) : section(i, side);
+    if (off <= sec[0][0]) return sec[0][1];
+    for (let k = 1; k < sec.length; k++) {
+      if (off <= sec[k][0]) return sec[k - 1][1] + (sec[k][1] - sec[k - 1][1]) * ((off - sec[k - 1][0]) / (sec[k][0] - sec[k - 1][0]));
+    }
+    return sec[sec.length - 1][1];
+  }
+  // The land's height at a world point (x, z) on `side`, as the land mesh has it, found
+  // near sample `hint`. Past NEAR beyond the edge the land's lines run straight across the
+  // coast (landPt), so a point there is not "off metres along sample i's normal": find
+  // the two samples whose across-lines it falls between, and its offset along each.
+  function landHeightXZ(x, z, side, hint, raw = false) {
+    let best = null;
+    const across = (i) => {
+      const p = S(i), base = HALF + (side === VAL ? p.lay : 0) + NEAR;
+      return { z: p.z - Math.sin(p.h) * base * side, x0: p.x + Math.cos(p.h) * base * side, base };
+    };
+    let a = across(hint - 30);
+    for (let i = hint - 30; i < hint + 30; i++) {
+      const b = across(i + 1);
+      if (a.z !== b.z && (z - a.z) * (z - b.z) <= 0) {
+        const t = (z - a.z) / (b.z - a.z);
+        const oa = a.base + (x - a.x0) * side, ob = b.base + (x - b.x0) * side;
+        if (oa >= a.base - 0.01 && ob >= b.base - 0.01) {
+          const ya = heightAt(i, side, oa, raw), y = ya + (heightAt(i + 1, side, ob, raw) - ya) * t;
+          const d = Math.abs(i - hint);
+          if (!best || d < best.d) best = { y, d };
+        }
+      }
+      a = b;
+    }
+    if (best) return best.y;
+    // nearer the road: along the normal
+    const h = nearest(x, z, { i: hint });
+    return heightAt(h.i, side, Math.abs(h.d), raw);
+  }
+  // The mountain above the cliffs: big facets, in columns every S_CAP samples, running
+  // inland from the cliff top up to a ridge (higher here and there in peaks) and down its
+  // far side into the haze.
+  const RING_D = [30, 75, 140, 230, 380, 950];
+  const RING_U = [0.3, 0.58, 0.8, 0.94, 1, 0.7];
+  const cliffTop = (i) => { const sec = section(i, MTN), t = sec[sec.length - 1]; return landPt(i, MTN, t[0], t[1]); };
+  const ridgeAt = (i) => 135 + 55 * noise('ridge', i, 110) + 30 * noise('ridge2', i, 36) + 90 * Math.max(0, noise('peak', i, 70));
+  function ringPoint(m, r) {
+    const [x0, y0, z0] = cliffTop(m * S_CAP);
+    const ridge = ridgeAt(m * S_CAP), u = RING_U[r];
+    const jr = hash(ch('jr'), m, r) - 0.5, jh = hash(ch('jh'), m, r) - 0.5, jz = hash(ch('jz'), m, r) - 0.5;
+    let y = y0 + (ridge - y0) * u + jh * 16 * (1 - u * 0.5);
+    // Behind a bridge the ravine runs on up into the mountain as a valley, climbing and
+    // narrowing inland until it is gone by the ridge.
+    let v = 0, kind = null;
+    for (let q = -S_CAP / 2; q <= S_CAP / 2; q += 2) { const f = ravine(m * S_CAP + q); if (f > v) { v = f; kind = ravineKind(m * S_CAP + q); } }
+    if (v > 0) {
+      const vr = v * [1, 0.85, 0.6, 0.35, 0.1, 0][r];
+      const floor = kind === 'river' ? RIVER_BED + 3 + RING_D[r] * 0.09 : RAVINE_FLOOR + 4 + RING_D[r] * 0.14;
+      y += (Math.min(y, floor) - y) * vr;
+    }
+    return [x0 - RING_D[r] * (1 + jr * 0.2), y, z0 + jz * 5];
+  }
+  // A point on the mountain above sample i: across ring r → r+1 (r = -1: from the cliff top).
+  function capPoint(i, r, u) {
+    const m = Math.floor(i / S_CAP), f = (i - m * S_CAP) / S_CAP;
+    const ring = (q) => {
+      if (q < 0) return cliffTop(i);
+      const a = ringPoint(m, q), b = ringPoint(m + 1, q);
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+    };
+    const a = ring(r), b = ring(r + 1);
+    return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+  }
+
+  // ---- waterfalls ----
+  // Now and then a stream comes down the cliff on the mountain side as a waterfall, runs
+  // under the road (which crosses it on a short bridge: a concrete parapet on the sea
+  // side) and out down the slope to the sea. Sites on a fixed grid, each decided from its
+  // own number: only on the classic coast (cliff above, open slope below), on a gentle
+  // stretch, away from tunnels, bridges and lay-bys.
+  const WF_GRID = 120;
+  const wfCache = new Map();
+  function waterfallSite(k) {
+    if (wfCache.has(k)) return wfCache.get(k);
+    let site = null;
+    const i = k * WF_GRID + Math.floor(hash(ch('wfAt'), k) * 60) - 30;
+    if (i > 60 && hash(ch('wf'), k) < 0.32 && !tunnelNear(i, 30) && absK(i, 6) < 1 / 45) {
+      let ok = true;
+      for (let j = -6; j <= 7 && ok; j++) ok = isCliff(i + j, MTN) && !isCliff(i + j, VAL) && !(S(i + j).lay > 0);
+      if (ok) site = { i };
+    }
+    if (wfCache.size > 5000) wfCache.clear();
+    wfCache.set(k, site);
+    return site;
+  }
+  // The waterfall within `span` samples of sample i, if any.
+  function waterfallNear(i, span) {
+    const k0 = Math.round(i / WF_GRID);
+    for (let k = k0 - 1; k <= k0 + 1; k++) { const w = waterfallSite(k); if (w && Math.abs(w.i - i) <= span) return w; }
+    return null;
+  }
+
+  // ---- shared materials and parts ----
+  const groundMat = toon({ vertexColors: true });
+  groundMat.userData.outlineParameters = { visible: false };
+  // The road itself: the same, but never cut away for the camera (fx.js); everything else
+  // round it is, where it comes between the camera and the car.
+  const roadMat = groundMat.clone();
+  roadMat.userData.outlineParameters = { visible: false };
+  addCut(groundMat);
+  const propMat = toon({ vertexColors: true });
+  addCut(propMat);
+  const farMat = toon({ vertexColors: true });
+  farMat.userData.outlineParameters = { visible: false };
+  const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  lampMat.userData.outlineParameters = { visible: false };
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
+  const windowGlowMat = new THREE.MeshBasicMaterial({ color: 0xffbd70 }); // lit shoji at golden hour
+  glowMat.userData.outlineParameters = { visible: false };
+  const mirrorMat = toon({ color: 0xcfe3f0, emissive: 0x334455 });
+  mirrorMat.userData.outlineParameters = { visible: false };
+  const plaqueBlue = toon({ color: 0x23426b });
+  const bannerRed = toon({ color: 0xd2402e });
+  const signTex = {
+    left: canvasSign((g) => warningArrow(g, 1)), right: canvasSign((g) => warningArrow(g, -1)),
+    chevL: canvasSign((g) => chevron(g, 1), 64, 96), chevR: canvasSign((g) => chevron(g, -1), 64, 96),
+    limit: canvasSign(speedLimit),
+  };
+  const signMat = Object.fromEntries(Object.entries(signTex).map(([k, t]) => {
+    const m = toon({ map: t, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
+    m.userData.outlineParameters = { visible: false };
+    return [k, m];
+  }));
+  // Light you can see: soft additive beams (sun shafts through the trees, the cones under
+  // the tunnel lamps) and pools of lamplight on the tunnel's road and walls.
+  const beamMat = (color, mode) => {
+    const m = new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(color) }, uTime: { value: 0 }, uMode: { value: mode } },
+      vertexShader: `attribute float strength;
+        varying float vS; varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+        void main() {
+          vUv = uv; vS = strength;
+          vec4 w = modelMatrix * vec4(position, 1.0);
+          vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uTime; uniform float uMode;
+        varying float vS; varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+        void main() {
+          vec3 v = cameraPosition - vW;
+          float d = length(v);
+          // Brightest through the middle of the beam, fading to nothing at its edges.
+          float edge = pow(abs(dot(normalize(vN), v / d)), 2.2);
+          // Sun shafts fade in from the canopy and out before the ground; lamp cones are
+          // brightest at the lamp.
+          float along = uMode < 0.5 ? smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.7, vUv.y) : 0.2 + 0.8 * vUv.y * vUv.y;
+          float dust = 0.78 + 0.22 * sin(uTime * 0.8 + vW.x * 0.6 + vW.z * 0.45 + vUv.y * 7.0);
+          float seen = smoothstep(0.4, 2.5, d) * (1.0 - smoothstep(90.0, 280.0, d));
+          gl_FragColor = vec4(uColor * edge * along * dust * vS * seen, 1.0);
+        }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    });
+    m.userData.outlineParameters = { visible: false };
+    return m;
+  };
+  const sunShaftMat = beamMat(0xb0702c, 0); // golden-hour light
+  const lampConeMat = beamMat(0x24170a, 1);
+  const poolMat = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(0xff9a3c) } },
+    vertexShader: `attribute float strength; varying float vS; varying vec2 vUv;
+      void main() { vUv = uv; vS = strength; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 uColor; varying float vS; varying vec2 vUv;
+      void main() { float r = length(vUv * 2.0 - 1.0); float a = 1.0 - smoothstep(0.0, 1.0, r); gl_FragColor = vec4(uColor * a * a * vS, 1.0); }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  poolMat.userData.outlineParameters = { visible: false };
+  // Running water (river bridges, waterfalls): flat cel blue with white streaks that run
+  // downstream (the texture scrolls in update()). Its v coordinate is metres downstream.
+  function waterTexture(fall) {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 256;
+    const x = c.getContext('2d');
+    x.fillStyle = fall ? '#8fcde0' : '#3f86a8';
+    x.fillRect(0, 0, 64, 256);
+    const r = random(fall ? 91 : 37);
+    x.fillStyle = fall ? '#f4fbff' : '#a9d6e6';
+    for (let n = 0; n < (fall ? 26 : 14); n++) {
+      const w = fall ? 2 + r() * 5 : 6 + r() * 14, h = fall ? 40 + r() * 90 : 6 + r() * 10;
+      const px = r() * 64, py = r() * 256;
+      for (const dy of [0, -256, 256]) x.fillRect(px, py + dy, w, h); // wraps top to bottom
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.magFilter = THREE.NearestFilter;
+    return t;
+  }
+  const riverTex = waterTexture(false), fallTex = waterTexture(true);
+  const riverMat = toon({ map: riverTex, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const fallMat = toon({ map: fallTex, side: THREE.DoubleSide, emissive: 0x3a6a78, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  riverMat.userData.outlineParameters = fallMat.userData.outlineParameters = { visible: false };
+  // Splash where a waterfall lands: white droplets thrown up and out, falling back,
+  // over and over (each its own phase), inked like everything else.
+  const splashMat = toon({ color: 0xffffff, emissive: 0x9fbac4 });
+  const splashGeo = new THREE.IcosahedronGeometry(1, 0);
+  const SPLASH_N = 70;
+  const splashes = []; // { mesh, seeds }
+  // Water quads with their own uv (u across the flow, v metres downstream / 4).
+  class Water {
+    constructor() { this.p = []; this.uv = []; }
+    quad(a, b, c, d, ua, ub, uc, ud) { this.p.push(...a, ...b, ...c, ...a, ...c, ...d); this.uv.push(...ua, ...ub, ...uc, ...ua, ...uc, ...ud); }
+    geometry() {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+      g.computeVertexNormals();
+      return g;
+    }
+  }
+  // A beam from `a` (uv.y 0, radius ra) to `b` (uv.y 1, radius rb), of brightness k.
+  function beamGeometry(a, b, ra, rb, k) {
+    const dir = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const len = dir.length();
+    const geo = new THREE.CylinderGeometry(rb, ra, len, 10, 1, true);
+    geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
+    geo.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+    geo.setAttribute('strength', new THREE.Float32BufferAttribute(new Array(geo.attributes.position.count).fill(k), 1));
+    return geo;
+  }
+  const shaftGeometry = (ground, top, r, k) => beamGeometry(ground, top, r * 1.25, r, k);
+  // A flat quad of lamplight: centre c, half-extents along u and v (vectors), brightness k.
+  function poolGeometry(c, u, v, k) {
+    const p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [c[0] + u[0] * a + v[0] * b, c[1] + u[1] * a + v[1] * b, c[2] + u[2] * a + v[2] * b]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([...p[0], ...p[1], ...p[2], ...p[0], ...p[2], ...p[3]], 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(18).fill(0).map((_, n) => (n % 3 === 1 ? 1 : 0)), 3));
+    geo.setAttribute('strength', new THREE.Float32BufferAttribute(new Array(6).fill(k), 1));
+    return geo;
+  }
+  const shared = [splashMat, splashGeo, riverTex, fallTex, riverMat, fallMat, windowGlowMat, groundMat, roadMat, propMat, farMat, lampMat, glowMat, mirrorMat, plaqueBlue, bannerRed, sunShaftMat, lampConeMat, poolMat, ...Object.values(signTex), ...Object.values(signMat)];
+
+  // ---- the road rises and falls ----
+  // The height of the road is a smooth function of z (the road always heads along +z, so
+  // each z is one place on the road): a few long swells over each other, up to ~10%
+  // steep, the start on a level spot. Everything built is lifted by it afterwards (see
+  // lift): land at road height by the full amount, down toward the sea by less, so the
+  // shore stays on the water.
+  const EP = [0, 1, 2].map((k) => (hash(ch('elev'), k) < 0.5 ? 1 : -1) * Math.PI / 2);
+  const E0 = (z) => 9 * Math.sin(z / 310 + EP[0]) + 6 * Math.sin(z / 150 + EP[1]) + 2.2 * Math.sin(z / 63 + EP[2]);
+  const Ez0 = E0(0);
+  const elevation = (z) => E0(z) - Ez0;
+  const liftY = (y, z) => y + elevation(z) * THREE.MathUtils.clamp((y - SEA) / -SEA, 0, 1);
+  let sharedGeo = null;
+  function lift(root) {
+    sharedGeo ??= new Set(Object.values(GEO).flat());
+    root.traverse((o) => {
+      if (!o.isMesh || o.name === 'reflection') return;
+      if (o.position.lengthSq() === 0 && !sharedGeo.has(o.geometry) && !o.userData.lifted) {
+        const p = o.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) p.setY(i, liftY(p.getY(i), p.getZ(i)));
+        if (!o.userData.keepNormals) o.geometry.computeVertexNormals();
+        o.geometry.computeBoundingBox();
+        o.geometry.computeBoundingSphere();
+        o.userData.lifted = true;
+      } else o.position.y = liftY(o.position.y, o.position.z);
+    });
+  }
+  // ---- ink: manga detail lines along the creases of the land and everything on it ----
+  // Only edges shared by two faces that meet at more than `deg` degrees: a chunk's open
+  // borders (where it meets the next chunk) get no line, so no seams are drawn.
+  const inkMat = addCut(new THREE.LineBasicMaterial({ color: 0x15100c, transparent: true, opacity: 0.6 }));
+  inkMat.userData.outlineParameters = { visible: false };
+  shared.push(inkMat);
+  function creaseEdges(geo, deg) {
+    const p = geo.attributes.position, idx = geo.index, n = idx ? idx.count : p.count;
+    const cosT = Math.cos((deg * Math.PI) / 180), open = new Map(), out = [];
+    const v = [0, 0, 0].map(() => new THREE.Vector3()), nrm = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+    const key = (q) => `${Math.round(q.x * 500)},${Math.round(q.y * 500)},${Math.round(q.z * 500)}`;
+    for (let t = 0; t < n; t += 3) {
+      for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, idx ? idx.getX(t + k) : t + k);
+      nrm.crossVectors(e1.subVectors(v[1], v[0]), e2.subVectors(v[2], v[0]));
+      const len = nrm.length();
+      if (!(len > 1e-9)) continue;
+      nrm.divideScalar(len);
+      const ks = [key(v[0]), key(v[1]), key(v[2])];
+      for (let k = 0; k < 3; k++) {
+        const a = ks[k], b = ks[(k + 1) % 3];
+        const ek = a < b ? `${a}|${b}` : `${b}|${a}`;
+        const other = open.get(ek);
+        if (other) {
+          open.delete(ek);
+          if (other[0] * nrm.x + other[1] * nrm.y + other[2] * nrm.z < cosT) {
+            const A = v[k], B = v[(k + 1) % 3];
+            out.push(A.x, A.y, A.z, B.x, B.y, B.z);
+          }
+        } else open.set(ek, [nrm.x, nrm.y, nrm.z]);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+    return g;
+  }
+  function ink(root) {
+    const todo = [];
+    root.traverse((o) => {
+      if (!o.isMesh || o.userData.inked) return;
+      const deg = o.material === propMat ? 24 : o.material === groundMat || o.material === roadMat ? 32 : 0;
+      if (deg) todo.push([o, deg]);
+    });
+    for (const [o, deg] of todo) {
+      const lines = new THREE.LineSegments(creaseEdges(o.geometry, deg), inkMat);
+      lines.raycast = () => {};
+      lines.matrixAutoUpdate = false;
+      o.add(lines);
+      o.userData.inked = true;
+    }
+  }
+  // The road under (x, z): its height, slope (dy/dx, dy/dz) and how it curves (second
+  // derivatives), for the physics.
+  const groundOut = { y: 0, gx: 0, gz: 0, hxx: 0, hxz: 0, hzz: 0 };
+  function ground(x, z) {
+    const y = elevation(z);
+    groundOut.y = y;
+    groundOut.gz = elevation(z + 0.5) - elevation(z - 0.5);
+    groundOut.hzz = elevation(z + 1) - 2 * y + elevation(z - 1);
+    return groundOut;
+  }
+  const GEO = {
+    trunk: new THREE.CylinderGeometry(0.16, 0.26, 2.6, 5),
+    blossom: new THREE.IcosahedronGeometry(1.5, 0),
+    cedar: [new THREE.ConeGeometry(2, 3.6, 7), new THREE.ConeGeometry(1.55, 3.2, 7), new THREE.ConeGeometry(1, 2.8, 7)],
+    rock: new THREE.DodecahedronGeometry(1, 0),
+    pole: new THREE.CylinderGeometry(0.12, 0.16, 9, 6),
+    post: new THREE.CylinderGeometry(0.06, 0.06, 0.85, 6),
+    signPost: new THREE.CylinderGeometry(0.04, 0.04, 2.6, 5),
+    crossArm: new THREE.BoxGeometry(2, 0.12, 0.12),
+    sign: new THREE.PlaneGeometry(1, 1),
+    mirrorDisc: new THREE.CircleGeometry(0.36, 12),
+  };
+
+  // ---- a chunk's land, road and tunnels (seen from far: built out into the fog) ----
+  const chunkRand = (kind, c) => random(Math.floor(hash(ch(kind), c) * 4294967296) | 0);
+  function buildTerrain(c) {
+    const i0 = c * C, i1 = i0 + C;
+    S(i1 + 200); S(i0 - 200); // the centre line planned well past both ends
+    const rand = chunkRand('terrain', c);
+    const tone = (hex, amount) => new THREE.Color(hex).multiplyScalar(1 + (rand() - 0.5) * amount);
+    const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+    const colourOf = (kind, y) => {
+      switch (kind) {
+        case 'gutter': case 'base': return tone(COL.concrete, 0.06);
+        case 'rock': return tone(pick(COL.rock), 0.1);
+        case 'moss': return tone(COL.moss, 0.15);
+        case 'forest': return tone(pick(COL.forest), 0.12);
+        case 'woods': return tone(0x4f6b34, 0.14); // shaded floor of the wood
+        case 'shoulder': return tone(0x6c6c68, 0.08);
+        case 'verge': return tone(pick(COL.grass), 0.1);
+        case 'slope': return tone(y < -26 ? 0x5c8a45 : pick(COL.grass), 0.12);
+        case 'beach': return tone(COL.sand, 0.08);
+        default: return tone(COL.sea, 0.05);
+      }
+    };
+    const g = new THREE.Group();
+    const own = [];
+    const land = new Tris(), road = new Tris(), bore = new Tris(), lamps = new Tris();
+    const glow = [], pools = [];
+    const props = new Props(), far = new Props();
+
+    for (let i = i0; i < i1; i++) {
+      const j = i + 1;
+      for (const side of [MTN, VAL]) {
+        const a = section(i, side), b = section(j, side);
+        const edge = side === VAL ? HALF + S(i).lay : HALF, edgeJ = side === VAL ? HALF + S(j).lay : HALF;
+        // (not on a bridge: its deck edge is there, the land far below)
+        if (!(ravine(i) > 0.01 || ravine(j) > 0.01)) land.quad(pt(i, side * edge, 0.015), landPt(i, side, a[0][0], a[0][1]), landPt(j, side, b[0][0], b[0][1]), pt(j, side * edgeJ, 0.015), tone(isCliff(i, side) ? COL.concrete : 0x6c6c68, 0.06));
+        for (let k = 0; k < a.length - 1; k++) {
+          land.quad(
+            landPt(i, side, a[k][0], a[k][1]), landPt(i, side, a[k + 1][0], a[k + 1][1]),
+            landPt(j, side, b[k + 1][0], b[k + 1][1]), landPt(j, side, b[k][0], b[k][1]),
+            colourOf(a[k + 1][2], a[k + 1][1]),
+          );
+        }
+      }
+    }
+    // The mountain: from the cliff top (every sample) to the first ring of facets
+    // (every S_CAP), then ring to ring up over the ridge.
+    for (let m = i0 / S_CAP; m < i1 / S_CAP; m++) {
+      const c1 = ringPoint(m, 0);
+      for (let i = m * S_CAP; i < (m + 1) * S_CAP; i++) land.tri(cliffTop(i), cliffTop(i + 1), c1, colourOf('forest', 0));
+      land.tri(cliffTop((m + 1) * S_CAP), ringPoint(m + 1, 0), c1, colourOf('forest', 0));
+      for (let r = 0; r < RING_D.length - 1; r++) {
+        const kind = r === 0 || r === 4 ? 'forest' : r === 1 ? (hash(ch('mix'), m) < 0.6 ? 'forest' : 'moss') : 'rock';
+        land.tri(ringPoint(m, r), ringPoint(m + 1, r), ringPoint(m + 1, r + 1), colourOf(kind, 0));
+        land.tri(ringPoint(m, r), ringPoint(m + 1, r + 1), ringPoint(m, r + 1), colourOf(kind, 0));
+      }
+    }
+
+    // The road: four lane strips, the lay-by, white edge lines; down the middle a yellow
+    // line through the bends (no overtaking), white dashes on the straights.
+    const lanes = [-HALF, -HALF / 2, 0, HALF / 2, HALF];
+    const white = new THREE.Color(COL.white), yellow = new THREE.Color(COL.yellow);
+    for (let i = i0; i < i1; i++) {
+      const j = i + 1;
+      for (let l = 0; l < 4; l++) {
+        road.quad(pt(i, lanes[l], 0.02), pt(i, lanes[l + 1], 0.02), pt(j, lanes[l + 1], 0.02), pt(j, lanes[l], 0.02), tone(rand() < 0.04 ? COL.patch : COL.asphalt, 0.06));
+      }
+      const li = S(i).lay, lj = S(j).lay;
+      if (li > 0 || lj > 0) road.quad(pt(i, VAL * HALF, 0.021), pt(i, VAL * (HALF + li), 0.021), pt(j, VAL * (HALF + lj), 0.021), pt(j, VAL * HALF, 0.021), tone(COL.asphalt, 0.05));
+      for (const s of [1, -1]) road.quad(pt(i, s * (HALF - 0.32), 0.028), pt(i, s * (HALF - 0.17), 0.028), pt(j, s * (HALF - 0.17), 0.028), pt(j, s * (HALF - 0.32), 0.028), white);
+      if (absK(i, 12) > 1 / 110) road.quad(pt(i, -0.08, 0.028), pt(i, 0.08, 0.028), pt(j, 0.08, 0.028), pt(j, -0.08, 0.028), yellow);
+      else if (((i % 5) + 5) % 5 < 2) road.quad(pt(i, -0.07, 0.028), pt(i, 0.07, 0.028), pt(j, 0.07, 0.028), pt(j, -0.07, 0.028), white);
+    }
+
+    // Tunnels that begin in this chunk, whole.
+    for (const tun of path.tunnels) {
+      if (tun.a < i0 || tun.a >= i1) continue;
+      const len = tun.b - tun.a + 1;
+      const inner = [[-TUNNEL_W, 0], [-TUNNEL_W, 4.1], [-TUNNEL_W * 0.82, 5.6], [-TUNNEL_W * 0.45, 6.5], [0, 6.8], [TUNNEL_W * 0.45, 6.5], [TUNNEL_W * 0.82, 5.6], [TUNNEL_W, 4.1], [TUNNEL_W, 0]];
+      // The hillside over the bore, from the cliff (−, the mountain side) across to the
+      // valley slope (+).
+      // Each side, bottom to top: tucked into a cliff (or the wooded bank), or standing out
+      // over the valley slope; inside, it follows the land as it changes.
+      const sideShell = (i, side) => {
+        const w = cliffness(i, side), n = noise(`shell${side}`, i);
+        const cl = [[TUNNEL_W + 2.5, 0], [TUNNEL_W + 3, 6 + n], [TUNNEL_W + 3.2, 8.5 + n]];
+        const va = [[TUNNEL_W + 11, -6], [TUNNEL_W + 7, -1.5], [TUNNEL_W + 3.5, 5.5 + n]];
+        return cl.map((c, k) => [side * VAL * (va[k][0] + (c[0] - va[k][0]) * w), va[k][1] + (c[1] - va[k][1]) * w]);
+      };
+      const outerAt = (i) => {
+        const n = (k) => noise(`shell${k}`, i);
+        return [
+          ...sideShell(i, MTN),
+          [-(TUNNEL_W * 0.6), 10 + n(2) * 1.5], [0, 11 + n(3) * 2], [TUNNEL_W * 0.6, 10 + n(4) * 1.5],
+          ...sideShell(i, VAL).reverse(),
+        ];
+      };
+      const W = (i, o, y) => pt(i, o * VAL, y);
+      for (let s = 0; s < len; s++) {
+        const i = tun.a + s, j = i + 1;
+        const mid = [S(i).x, 3.2, S(i).z];
+        for (let k = 0; k < inner.length - 1; k++) {
+          // Grimy concrete: dark in there, lit by its lamps.
+          const col = k === 0 || k === inner.length - 2 ? tone(0x77746c, 0.05) : tone(0x5a5752, 0.06);
+          bore.quad(W(i, ...inner[k]), W(i, ...inner[k + 1]), W(j, ...inner[k + 1]), W(j, ...inner[k]), col, mid, 1);
+        }
+        const oa = outerAt(i), ob = outerAt(j);
+        for (let k = 0; k < oa.length - 1; k++) {
+          land.quad(W(i, ...oa[k]), W(i, ...oa[k + 1]), W(j, ...ob[k + 1]), W(j, ...ob[k]), colourOf(oa[k + 1][1] > 8 ? 'forest' : 'rock', 0), mid, -1);
+        }
+        // Sodium lamps along both walls, each throwing a cone of light down onto the road
+        // and a pool of light on the road and the wall round it.
+        if (s % 5 === 2) {
+          const [tx, tz] = tangent(i);
+          for (const o of [-TUNNEL_W + 0.06, TUNNEL_W - 0.06]) {
+            const sg = Math.sign(o);
+            const [x, , z] = W(i, o, 0);
+            const a = [x - tx * 0.6, 3.55, z - tz * 0.6], b = [x + tx * 0.6, 3.55, z + tz * 0.6];
+            lamps.quad(a, b, [b[0], 3.8, b[2]], [a[0], 3.8, a[2]], new THREE.Color(0xffd890), [S(i).x, 3.6, S(i).z], 1);
+            const k = 0.75 + rand() * 0.35;
+            glow.push(beamGeometry(W(i, sg * (TUNNEL_W - 2.4), 0.03), W(i, sg * (TUNNEL_W - 0.3), 3.5), 1.9, 0.14, k));
+            const across = W(i, sg * 1, 0), c0 = W(i, 0, 0);
+            const n = [across[0] - c0[0], 0, across[2] - c0[2]];
+            pools.push(poolGeometry(W(i, sg * (TUNNEL_W - 2), 0.035), [tx * 3, 0, tz * 3], [n[0] * 2.4, 0, n[2] * 2.4], 0.28 * k));
+            pools.push(poolGeometry(W(i, sg * (TUNNEL_W - 0.04), 2.9), [tx * 2.6, 0, tz * 2.6], [0, 1.9, 0], 0.22 * k));
+          }
+        }
+      }
+      // Portals: concrete faces between the bore and the hillside, a header, a plaque.
+      for (const [s, dir] of [[0, -1], [len, 1]]) {
+        const i = tun.a + s;
+        const oa = outerAt(i);
+        const [tx, tz] = tangent(i);
+        const out = [S(i).x + tx * dir * 5, 3, S(i).z + tz * dir * 5];
+        const concrete = tone(0xcfccc3, 0.04);
+        const shellFor = (k) => oa[Math.min(oa.length - 1, Math.round((k / (inner.length - 1)) * (oa.length - 1)))];
+        for (let k = 0; k < inner.length - 1; k++) land.quad(W(i, ...inner[k]), W(i, ...inner[k + 1]), W(i, ...shellFor(k + 1)), W(i, ...shellFor(k)), concrete, out, 1);
+        const [hx, , hz] = W(i, 0, 0);
+        const yaw = Math.atan2(tx, tz);
+        props.add(new THREE.BoxGeometry(TUNNEL_W * 2 + 2.4, 1.1, 0.9), 0xd8d5cc, hx + tx * dir * 0.4, 7.4, hz + tz * dir * 0.4, yaw);
+        const tex = canvasSign((gg) => plaque(gg, tun.name), 256, 64);
+        const face = toon({ map: tex });
+        own.push(tex, face);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.85, 0.08), [plaqueBlue, plaqueBlue, plaqueBlue, plaqueBlue, face, face]);
+        m.position.set(hx + tx * dir * 0.9, 7.4, hz + tz * dir * 0.9);
+        m.rotation.y = yaw;
+        g.add(m);
+      }
+    }
+
+    // ---- water: river bridges and waterfalls ----
+    const water = new Water(), falls = new Water();
+    const lerp3 = (A, B, t) => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t];
+    // A point `off` from the centre line on `side`, `dy` over the land, at fractional sample fi.
+    const lpOff = (fi, side, off, dy) => { const a = Math.floor(fi); return lerp3(landPt(a, side, off, heightAt(a, side, off) + dy), landPt(a + 1, side, off, heightAt(a + 1, side, off) + dy), fi - a); };
+    // Section point k of each sample (its own offset and height), moved by dOff / dy.
+    const lpK = (fi, side, k, dOff, dy) => { const a = Math.floor(fi), sa = section(a, side)[k], sb = section(a + 1, side)[k]; return lerp3(landPt(a, side, sa[0] + dOff, sa[1] + dy), landPt(a + 1, side, sb[0] + dOff, sb[1] + dy), fi - a); };
+    const dist3 = (A, B) => Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]);
+    // A strip of water along a list of points (centre line of the flow, each with its
+    // half-width in samples), sample-centred at fi; v runs downstream in metres / 4.
+    // `ridge` = [height, width, colour]: a rocky lip raised along both banks.
+    function stream(into, fi, pts, ridge) {
+      let v = 0;
+      const rr = random(Math.floor(fi * 13) + 5);
+      for (let n = 0; n < pts.length - 1; n++) {
+        const [p0, w0] = pts[n], [p1, w1] = pts[n + 1];
+        const a0 = p0(fi - w0), b0 = p0(fi + w0), a1 = p1(fi - w1), b1 = p1(fi + w1);
+        const dv = dist3(lerp3(a0, b0, 0.5), lerp3(a1, b1, 0.5)) / 4;
+        into.quad(a0, b0, b1, a1, [0, v], [1, v], [1, v + dv], [0, v + dv]);
+        if (ridge) {
+          const [h, w, col] = ridge, out = (P, Q, k) => lerp3(P, Q, -k / Math.max(dist3(P, Q), 0.1)); // past P, away from Q
+          const k0 = w * 0.35;
+          // a chain of uneven rocks along each bank, overlapping into one lumpy ridge
+          for (const [P, Q] of [[out(a0, b0, k0), out(a1, b1, k0)], [out(b0, a0, k0), out(b1, a1, k0)]]) {
+            const n = Math.max(1, Math.ceil(dist3(P, Q) / (w * 0.7)));
+            for (let m = 0; m < n; m++) {
+              const R = lerp3(P, Q, (m + rr()) / n), r = w * (0.45 + rr() * 0.3);
+              props.add(GEO.rock || new THREE.IcosahedronGeometry(1, 0), tone(col, 0.18), R[0], R[1] + h * 0.15, R[2], rr() * 6,
+                new THREE.Vector3(r, h * (0.8 + rr() * 0.5), r * (1 + rr() * 0.6)), rr() - 0.5);
+            }
+          }
+        }
+        v += dv;
+      }
+    }
+
+    // A river bridge: a low concrete girder bridge on piers over a wide river, with a
+    // light steel railing; the river runs under it from the mountain out to the sea.
+    function riverBridge(br) {
+      const len = br.b - br.a + 1, concrete = 0xcfccc3, RAIL = 0xe2e4e6, W = (i, o, y) => pt(i, o, y);
+      for (let s = 0; s < len; s++) {
+        const i = br.a + s, j = i + 1, mid = [S(i).x, -0.5, S(i).z], ct = tone(concrete, 0.04);
+        for (const sd of [1, -1]) {
+          land.quad(W(i, sd * HALF, 0.02), W(j, sd * HALF, 0.02), W(j, sd * HALF, 0.2), W(i, sd * HALF, 0.2), ct, mid, 1);
+          land.quad(W(i, sd * HALF, 0.2), W(j, sd * HALF, 0.2), W(j, sd * (HALF + 1.4), 0.2), W(i, sd * (HALF + 1.4), 0.2), ct);
+          // the deck's edge beam, a darker band down to the girders
+          land.quad(W(i, sd * (HALF + 1.4), 0.2), W(j, sd * (HALF + 1.4), 0.2), W(j, sd * (HALF + 1.4), -1.2), W(i, sd * (HALF + 1.4), -1.2), tone(0xa9a59c, 0.04), mid, -1);
+          // railing: top and middle rails on a post every sample
+          const a = W(i, sd * BRIDGE_RAIL, 0), b = W(j, sd * BRIDGE_RAIL, 0);
+          props.beam([a[0], 1.0, a[2]], [b[0], 1.0, b[2]], 0.09, 0.09, RAIL);
+          props.beam([a[0], 0.55, a[2]], [b[0], 0.55, b[2]], 0.06, 0.06, RAIL);
+          props.beam([a[0], 0.2, a[2]], [a[0], 1.0, a[2]], 0.08, 0.08, RAIL);
+        }
+        land.quad(W(i, -(HALF + 1.4), -1.2), W(j, -(HALF + 1.4), -1.2), W(j, HALF + 1.4, -1.2), W(i, HALF + 1.4, -1.2), tone(concrete, 0.04), [S(i).x, -10, S(i).z], 1);
+      }
+      // piers: a pair of round columns on a footing, a cap beam across under the deck
+      for (let s = 5; s < len - 3; s += 6) {
+        const i = br.a + s, [tx, tz] = tangent(i), yaw = Math.atan2(tx, tz), c0 = W(i, 0, 0);
+        const foot = RIVER_BED - 1, top = -1.2, h = top - foot;
+        for (const sd of [1, -1]) { const c = W(i, sd * (HALF - 0.8), 0); props.add(new THREE.CylinderGeometry(0.7, 0.8, h, 10), concrete, c[0], foot + h / 2, c[2]); }
+        props.add(new THREE.BoxGeometry((HALF + 1.0) * 2, 0.9, 1.5), concrete, c0[0], top - 0.45, c0[2], yaw);
+        props.add(new THREE.BoxGeometry((HALF + 0.4) * 2, 1.2, 3.4), 0xb9b5ab, c0[0], RIVER_Y - 0.5, c0[2], yaw); // the footing, awash
+        // white water breaking on the footing's upstream end
+        const up = W(i, -(HALF + 0.9), 0);
+        props.add(new THREE.IcosahedronGeometry(0.55, 0), 0xf2f7f9, up[0], RIVER_Y + 0.1, up[2], 0, new THREE.Vector3(1.6, 0.5, 1));
+      }
+      for (const s of [0, len]) {
+        const i = br.a + s, [tx, tz] = tangent(i), c0 = W(i, 0, 0), dir = s === 0 ? -1 : 1;
+        props.add(new THREE.BoxGeometry((HALF + 1.6) * 2, 5, 2.4), concrete, c0[0] + tx * dir * 0.7, -3.4, c0[2] + tz * dir * 0.7, Math.atan2(tx, tz));
+      }
+      // The water: level across the river bed (the banks rise out of it), then down the
+      // slope to the sea where the land falls away below the bed.
+      const yW = (y) => (y < RIVER_BED - 0.8 ? y + 0.25 : RIVER_Y);
+      for (let q = br.a; q <= br.b; q++) {
+        const deep = Math.min(ravine(q), ravine(q + 1));
+        if (deep < 0.05) continue;
+        for (const side of [MTN, VAL]) {
+          const a = section(q, side), b = section(q + 1, side);
+          for (let k = 0; k < a.length - 1; k++) {
+            const ys = [a[k][1], a[k + 1][1], b[k + 1][1], b[k][1]];
+            if (Math.min(...ys) > RIVER_Y + 0.3) continue;
+            if (Math.max(...ys) < RIVER_BED - 0.8 && deep < 0.9) continue; // down the slope: only the middle of the river
+            const P = [landPt(q, side, a[k][0], yW(ys[0])), landPt(q, side, a[k + 1][0], yW(ys[1])), landPt(q + 1, side, b[k + 1][0], yW(ys[2])), landPt(q + 1, side, b[k][0], yW(ys[3]))];
+            const v = (o) => (side * o) / 4, u0 = (q * DS) / 4, u1 = ((q + 1) * DS) / 4;
+            water.quad(P[0], P[1], P[2], P[3], [u0, v(a[k][0])], [u0, v(a[k + 1][0])], [u1, v(b[k + 1][0])], [u1, v(b[k][0])]);
+          }
+        }
+        // under the deck, joining the two sides
+        const am = section(q, MTN)[0], av = section(q, VAL)[0], bm = section(q + 1, MTN)[0], bv = section(q + 1, VAL)[0];
+        water.quad(landPt(q, MTN, am[0], RIVER_Y), landPt(q, VAL, av[0], RIVER_Y), landPt(q + 1, VAL, bv[0], RIVER_Y), landPt(q + 1, MTN, bm[0], RIVER_Y),
+          [(q * DS) / 4, -am[0] / 4], [(q * DS) / 4, av[0] / 4], [((q + 1) * DS) / 4, bv[0] / 4], [((q + 1) * DS) / 4, -bm[0] / 4]);
+      }
+    }
+
+    // A waterfall down the cliff on the mountain side; the stream runs under the road and
+    // out of a culvert down the slope on the sea side to the water.
+    function waterfall(i) {
+      const c = i + 0.5, top = section(i, MTN).length - 1, BASE_K = 4;
+      // down the cliff face, a little proud of the rock, widening as it falls
+      const fall = [];
+      for (let k = top; k >= BASE_K; k--) {
+        const t = (top - k) / (top - BASE_K);
+        fall.push([(fi) => lpK(fi, MTN, k, -0.35 - 0.25 * t, 0.05), 0.45 + 0.75 * t]);
+      }
+      stream(falls, c, fall, [0.75, 0.9, 0x7b6250]);
+      // the splash, at the foot of the fall
+      {
+        const B = lpK(c, MTN, BASE_K, -0.9, 0.0), [ux, uz] = tangent(i);
+        const ox = -Math.cos(S(i).h) * MTN, oz = Math.sin(S(i).h) * MTN; // toward the road
+        const mesh = new THREE.InstancedMesh(splashGeo, splashMat, SPLASH_N);
+        mesh.position.set(B[0], B[1], B[2]);
+        mesh.frustumCulled = false;
+        mesh.userData.inked = true;
+        const rs = random(i * 17 + 1), seeds = [];
+        for (let n = 0; n < SPLASH_N; n++) {
+          const a = (rs() - 0.5) * 2.6; // fan out round the road side
+          const sp = 1.0 + rs() * 2.4, along = (rs() - 0.5) * 3.4;
+          seeds.push({ ph: rs(), rate: 0.9 + rs() * 0.8, vx: (ox * Math.cos(a) + ux * Math.sin(a)) * sp, vz: (oz * Math.cos(a) + uz * Math.sin(a)) * sp,
+            vy: 2.8 + rs() * 4.0, x0: ux * along, z0: uz * along, r: 0.14 + rs() * 0.24 });
+        }
+        splashes.push({ mesh, seeds });
+        g.add(mesh);
+        // a ring of white spikes, the splash's crown, standing in the pool
+        for (let n = 0; n < 9; n++) {
+          const a = (n / 9) * Math.PI * 2, rr2 = 0.9 + rs() * 0.5, ht = 0.6 + rs() * 0.9;
+          const x = B[0] + (ux * Math.cos(a) + ox * Math.sin(a)) * rr2 * 1.4, z = B[2] + (uz * Math.cos(a) + oz * Math.sin(a)) * rr2;
+          props.add(new THREE.ConeGeometry(0.22, ht, 4), 0xf4f8fa, x, B[1] + ht / 2 - 0.1, z, rs() * 6, null, (rs() - 0.5) * 0.6);
+        }
+      }
+      // the pool it lands in, filling the gutter at the cliff's foot, into a drain grate
+      const gy = -0.12;
+      stream(water, c, [[(fi) => lpOff(fi, MTN, HALF + 1.15, 0.1), 1.6], [(fi) => { const a = Math.floor(fi); return lerp3(landPt(a, MTN, HALF + 0.1, gy), landPt(a + 1, MTN, HALF + 0.1, gy), fi - a); }, 1.6]]);
+      const g0 = landPt(i - 1, MTN, HALF + 0.5, -0.32), g1 = landPt(i + 2, MTN, HALF + 0.5, -0.32);
+      props.beam(g0, g1, 0.14, 0.62, 0x1b1f22);
+      // white water where it lands
+      const rf = random(i * 7 + 3);
+      for (let n = 0; n < 5; n++) {
+        const p = landPt(i - 1 + Math.floor(rf() * 3), MTN, HALF + 0.8 + rf() * 0.6, 0);
+        const r = 0.35 + rf() * 0.45;
+        props.add(new THREE.IcosahedronGeometry(r, 0), 0xf2f7f9, p[0], 0.05 + r * 0.3, p[2], rf() * 6, new THREE.Vector3(1, 0.7, 1));
+      }
+      // the road crosses it: a concrete parapet in place of the guardrail on the sea side
+      const pa = pt(i - 3, HALF + 0.95, 0), pb = pt(i + 4, HALF + 0.95, 0);
+      props.beam(pa, pb, 0.8, 0.36, 0xd6d2c8);
+      props.beam([pa[0], 0.8, pa[2]], [pb[0], 0.8, pb[2]], 0.08, 0.44, 0xb8b3a8);
+      // the culvert's mouth in a headwall down the bank, and the stream on down the slope
+      const oh = HALF + 3.2, yh = heightAt(i, VAL, oh), [tx, tz] = tangent(i), yaw = Math.atan2(tx, tz);
+      const hw = landPt(i, VAL, oh, yh);
+      const hwc = lerp3(hw, landPt(i + 1, VAL, oh, yh), 0.5);
+      props.add(new THREE.BoxGeometry(0.5, 2.4, 4.6), 0xcfccc3, hwc[0], yh + 0.2, hwc[2], yaw);
+      const mo = landPt(i, VAL, oh + 0.2, yh);
+      const moc = lerp3(mo, landPt(i + 1, VAL, oh + 0.2, yh), 0.5);
+      props.add(new THREE.BoxGeometry(0.2, 1.0, 1.7), 0x101417, moc[0], yh - 0.05, moc[2], yaw);
+      const down = [[(fi) => lpOff(fi, VAL, oh + 0.35, 0.18), 0.45]];
+      const sec = section(i, VAL);
+      for (let k = 0; k < sec.length; k++) {
+        if (sec[k][0] <= oh + 0.8) continue;
+        if (sec[k][1] < SEA + 0.4) break;
+        const t = Math.min(1, (sec[k][0] - oh) / 60);
+        down.push([(fi) => lpK(fi, VAL, k, 0, 0.16), 0.45 + 0.9 * t]);
+      }
+      stream(water, c, down, [0.35, 0.6, 0x6f6a5c]);
+      for (let n = 0; n < 3; n++) {
+        const p = landPt(i + Math.floor(rf() * 2), VAL, oh + 0.6 + rf() * 0.8, 0);
+        props.add(new THREE.IcosahedronGeometry(0.3 + rf() * 0.25, 0), 0xf2f7f9, p[0], yh - 0.45, p[2], rf() * 6, new THREE.Vector3(1, 0.6, 1));
+      }
+    }
+    for (let k = Math.floor(i0 / WF_GRID) - 1; k <= Math.floor(i1 / WF_GRID) + 1; k++) {
+      const w = waterfallSite(k);
+      if (w && w.i >= i0 && w.i < i1) waterfall(w.i);
+    }
+
+    // Bridges that begin in this chunk, whole: a red steel through-arch over the ravine.
+    // The concrete deck under the road with a kerb and a red parapet rail each side, an
+    // arch rib over each kerb carrying the deck on hangers, braced across overhead,
+    // concrete abutments at the ends; the river along the ravine floor below.
+    for (const br of path.bridges) {
+      if (br.a < i0 || br.a >= i1) continue;
+      if (br.kind === 'river') { riverBridge(br); continue; }
+      const len = br.b - br.a + 1;
+      const RED = 0xc23a2c, concrete = 0xcfccc3, RISE = 9.5, RIB = HALF + 1.25;
+      const W = (i, o, y) => pt(i, o, y);
+      const archY = (s) => 1.0 + RISE * Math.sin(Math.PI * THREE.MathUtils.clamp(s / len, 0, 1));
+      for (let s = 0; s < len; s++) {
+        const i = br.a + s, j = i + 1;
+        const mid = [S(i).x, -0.5, S(i).z];
+        const ct = tone(concrete, 0.04);
+        for (const sd of [1, -1]) {
+          // kerb: its inner face, top, outer face down to the deck's underside
+          land.quad(W(i, sd * HALF, 0.02), W(j, sd * HALF, 0.02), W(j, sd * HALF, 0.22), W(i, sd * HALF, 0.22), ct, mid, 1);
+          land.quad(W(i, sd * HALF, 0.22), W(j, sd * HALF, 0.22), W(j, sd * (HALF + 1.6), 0.22), W(i, sd * (HALF + 1.6), 0.22), ct);
+          land.quad(W(i, sd * (HALF + 1.6), 0.22), W(j, sd * (HALF + 1.6), 0.22), W(j, sd * (HALF + 1.6), -1.3), W(i, sd * (HALF + 1.6), -1.3), ct, mid, -1);
+          // parapet: a red rail on posts
+          const a = W(i, sd * BRIDGE_RAIL, 0), b = W(j, sd * BRIDGE_RAIL, 0);
+          props.beam([a[0], 1.0, a[2]], [b[0], 1.0, b[2]], 0.12, 0.12, RED);
+          props.beam([a[0], 0.6, a[2]], [b[0], 0.6, b[2]], 0.07, 0.07, RED);
+          props.add(GEO.post, RED, a[0], 0.62, a[2]);
+          // the arch rib, and a hanger down to the deck every other sample
+          const ra = W(i, sd * RIB, 0), rb = W(j, sd * RIB, 0);
+          props.beam([ra[0], archY(s) - 0.3, ra[2]], [rb[0], archY(s + 1) - 0.3, rb[2]], 0.6, 0.55, RED);
+          if (s % 2 === 1) props.beam([ra[0], 0.22, ra[2]], [ra[0], archY(s) - 0.3, ra[2]], 0.12, 0.12, RED);
+        }
+        // the deck's underside
+        land.quad(W(i, -(HALF + 1.6), -1.3), W(j, -(HALF + 1.6), -1.3), W(j, HALF + 1.6, -1.3), W(i, HALF + 1.6, -1.3), tone(concrete, 0.04), [S(i).x, -10, S(i).z], 1);
+        // braced across overhead where the arch is high enough (well over any car)
+        if (s % 3 === 0 && archY(s) > 7.5) {
+          const l = W(i, -RIB, 0), r2 = W(i, RIB, 0);
+          props.beam([l[0], archY(s) - 0.2, l[2]], [r2[0], archY(s) - 0.2, r2[2]], 0.35, 0.35, RED);
+        }
+      }
+      // abutments: a concrete block under each end of the deck, down into the bank
+      for (const s of [0, len]) {
+        const i = br.a + s, [tx, tz] = tangent(i), c0 = W(i, 0, 0), dir = s === 0 ? -1 : 1;
+        props.add(new THREE.BoxGeometry((HALF + 1.8) * 2, 7, 2.2), concrete, c0[0] + tx * dir * 0.6, -4.8, c0[2] + tz * dir * 0.6, Math.atan2(tx, tz));
+        // the rib's feet
+        for (const sd of [1, -1]) { const f = W(i, sd * RIB, 0); props.add(new THREE.BoxGeometry(1.2, 1.4, 1.6), concrete, f[0], 0.45, f[2], Math.atan2(tx, tz)); }
+      }
+      // the river down the ravine floor, from the mountain out toward the sea
+      const im = Math.round((br.a + br.b) / 2);
+      for (const side of [MTN, VAL]) {
+        for (let q = im - 2; q < im + 2; q++) {
+          const a = section(q, side), b = section(q + 1, side);
+          for (let k = 0; k < a.length - 1; k++) {
+            if (a[k][1] > RAVINE_FLOOR + 3 || b[k][1] > RAVINE_FLOOR + 3) continue;
+            land.quad(landPt(q, side, a[k][0], a[k][1] + 0.3), landPt(q, side, a[k + 1][0], a[k + 1][1] + 0.3), landPt(q + 1, side, b[k + 1][0], b[k + 1][1] + 0.3), landPt(q + 1, side, b[k][0], b[k][1] + 0.3), tone(0x3f86a8, 0.05));
+          }
+        }
+      }
+      // and under the deck, joining the two sides
+      for (let q = im - 2; q < im + 2; q++) {
+        const am = section(q, MTN)[0], av = section(q, VAL)[0], bm = section(q + 1, MTN)[0], bv = section(q + 1, VAL)[0];
+        land.quad(landPt(q, MTN, am[0], am[1] + 0.3), landPt(q, VAL, av[0], av[1] + 0.3), landPt(q + 1, VAL, bv[0], bv[1] + 0.3), landPt(q + 1, MTN, bm[0], bm[1] + 0.3), tone(0x3f86a8, 0.05));
+      }
+    }
+
+    // Now and then a small wooded island offshore.
+    if (rand() < 0.3) {
+      const p = S(i0 + Math.floor(rand() * C));
+      const h = 14 + rand() * 30;
+      far.add(new THREE.ConeGeometry(30 + rand() * 40, h, 6), tone(0x55804a, 0.15).getHex(), p.x + 520 + rand() * 320, h / 2 - 45, p.z + (rand() - 0.5) * 100, rand() * 6);
+    }
+
+    const landMesh = new THREE.Mesh(land.geometry(), groundMat);
+    landMesh.receiveShadow = landMesh.castShadow = true;
+    const roadMesh = new THREE.Mesh(road.geometry(), roadMat);
+    roadMesh.receiveShadow = true;
+    g.add(landMesh, roadMesh);
+    if (bore.p.length) { const m = new THREE.Mesh(bore.geometry(), groundMat); m.receiveShadow = m.castShadow = true; g.add(m); } // it keeps the sun out
+    if (lamps.p.length) g.add(new THREE.Mesh(lamps.geometry(), lampMat));
+    if (glow.length) {
+      const m = new THREE.Mesh(mergeGeometries(glow), lampConeMat);
+      m.userData.keepNormals = true;
+      m.renderOrder = 5;
+      g.add(m);
+    }
+    if (pools.length) {
+      const m = new THREE.Mesh(mergeGeometries(pools), poolMat);
+      m.userData.keepNormals = true;
+      m.renderOrder = 4;
+      g.add(m);
+    }
+    if (props.list.length) g.add(props.mesh(propMat));
+    if (water.p.length) { const m = new THREE.Mesh(water.geometry(), riverMat); m.receiveShadow = true; g.add(m); }
+    if (falls.p.length) { const m = new THREE.Mesh(falls.geometry(), fallMat); m.renderOrder = 2; g.add(m); }
+    if (far.list.length) {
+      const m = far.mesh(farMat);
+      m.castShadow = false;
+      g.add(m, mirrorInSea(m.geometry, SEA, 260, true));
+      own.push(g.children.at(-1).material);
+    }
+    return { group: g, own };
+  }
+
+  // ---- a chunk's roadside: rails, signs, trees (built nearer in) ----
+  // ---- houses: now and then a hamlet of old Japanese houses by the road ----
+  // Plots on a fixed grid along the road (every HOUSE_GRID samples, each side), each
+  // decided from its own number alone, so every chunk (and the trees in it) agrees on
+  // where the houses are. Mostly in hamlets (where a slow noise is high), the odd one
+  // on its own; never on a cliff, in a lay-by or near a tunnel, and only where the
+  // ground under it is fairly even (a slope is taken up by a stone terrace wall).
+  const HOUSE_GRID = 14;
+  const HOUSE_FALL = 12; // m: the most the ground may fall across a plot (they're hillside houses)
+  const houseCache = new Map();
+  function houseSite(k, side) {
+    const key = k * 2 + (side > 0 ? 1 : 0);
+    if (houseCache.has(key)) return houseCache.get(key);
+    let site = null;
+    const r = random(Math.floor(hash(ch(`house${side}`), k) * 4294967296) | 0);
+    const i = k * HOUSE_GRID + Math.floor(r() * 6) - 3;
+    const q = noise(`hamlet${side}`, i, 90);
+    const chance = q > 0.2 ? 0.7 : q > -0.1 ? 0.1 : 0;
+    if (i > 40 && r() < chance) {
+      const w = 7 + r() * 3, d = 5 + r() * 2;
+      const span = Math.ceil((w / 2 + 3) / DS);
+      let ok = !tunnelNear(i, span + 10) && !waterfallNear(i, span + 8);
+      for (let j = -span; j <= span && ok; j++) ok = !isCliff(i + j, side) && !(side === VAL && S(i + j).lay > 0);
+      if (ok) {
+        const offF = limit(i, side) + 4.5 + r() * 3; // the front wall, from the centre line
+        // The land under the house as laid out; the house gets a level terrace cut into it
+        // (section()), at the mean of it, so nothing of the house runs into the hill.
+        const at = plotFrame(i, side, offF, d);
+        const yAt = (a, b) => { const [x, z] = at(a, b); return landHeightXZ(x, z, side, i, true); };
+        let lo = Infinity, hi = -Infinity, sum = 0, n = 0;
+        for (const a of [-w / 2 - 0.45, 0, w / 2 + 0.45]) for (const b of [-d / 2 - 0.45, 0, d / 2 + 0.45]) {
+          const y = yAt(a, b); lo = Math.min(lo, y); hi = Math.max(hi, y); sum += y; n++;
+        }
+        // Nothing of the plot (eaves, garden wall, lantern) comes within the rail: on a bend
+        // a corner can swing toward the road, so each one is checked against its nearest road.
+        let clear = true;
+        for (const a of [-w / 2 - 1.3, 0, w / 2 + 1.3]) for (const b of [-d / 2 - 1, d / 2 + 1, d / 2 + 2.8]) {
+          const [x, z] = at(a, b), hh = nearest(x, z, { i });
+          if (side * hh.d < limit(hh.i, side) + 0.8) clear = false;
+        }
+        const pad = sum / n;
+        if (clear && hi - lo < HOUSE_FALL) site = { i, side, w, d, offF, lo: pad, pad, floor: pad + 0.35, frame: at, seed: r() };
+      }
+    }
+    if (houseCache.size > 20000) houseCache.clear();
+    houseCache.set(key, site);
+    return site;
+  }
+  // A house's plot frame: its centre past the front wall, local +z toward the road;
+  // at(lx, lz) gives the world (x, z) of a point of the plot.
+  function plotFrame(i, side, offF, d) {
+    const [cx, , cz] = landPt(i, side, offF + d / 2, 0);
+    const road = pt(i, 0, 0);
+    const yaw = Math.atan2(road[0] - cx, road[2] - cz);
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const at = (lx, lz) => [cx + rx * lx + fx * lz, cz + rz * lx + fz * lz];
+    at.yaw = yaw;
+    at.local = (x, z) => [(x - cx) * rx + (z - cz) * rz, (x - cx) * fx + (z - cz) * fz];
+    return at;
+  }
+  // Is (sample i, `off` m out on `side`) on a house plot (house, garden and a margin)?
+  function onHousePlot(i, side, off) {
+    const k0 = Math.round(i / HOUSE_GRID);
+    for (let k = k0 - 1; k <= k0 + 1; k++) {
+      const h = houseSite(k, side);
+      if (h && Math.abs(i - h.i) * DS < h.w / 2 + 3.5 && off > h.offF - 4 && off < h.offF + h.d + 3) return true;
+    }
+    return false;
+  }
+  // A hipped roof: eaves w x d (plus overhang o all round) at y = 0, ridge rh above.
+  function hipRoof(w, d, o, rh) {
+    const ex = w / 2 + o, ez = d / 2 + o, rl = Math.max(0.15, (w - d) / 2);
+    const E = [[-ex, 0, ez], [ex, 0, ez], [ex, 0, -ez], [-ex, 0, -ez]], R0 = [-rl, rh, 0], R1 = [rl, rh, 0];
+    const tris = [E[0], E[1], R1, E[0], R1, R0, E[2], E[3], R0, E[2], R0, R1, E[1], E[2], R1, E[3], E[0], R0, E[0], E[3], E[2], E[0], E[2], E[1]];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(), 3));
+    return g;
+  }
+
+  function buildDetail(c) {
+    const i0 = c * C, i1 = i0 + C;
+    S(i1 + 200); S(i0 - 200);
+    const rand = chunkRand('detail', c);
+    const tone = (hex, amount) => new THREE.Color(hex).multiplyScalar(1 + (rand() - 0.5) * amount);
+    const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+    const g = new THREE.Group();
+    const own = [];
+    const props = new Props();
+    const petals = new Tris();
+    const signs = new THREE.Group();
+    const addSign = (mat, w, h, x, y, z, yaw) => {
+      const m = new THREE.Mesh(GEO.sign, mat);
+      m.scale.set(w, h, 1);
+      m.position.set(x, y, z);
+      m.rotation.y = yaw;
+      m.castShadow = true;
+      signs.add(m);
+    };
+    const yawAt = (i) => { const [tx, tz] = tangent(i); return Math.atan2(tx, tz); };
+
+    // White guardrail along the open sides (not under a cliff), posts every 4 m.
+    for (let i = i0; i < i1; i++) {
+      const j = i + 1;
+      if (S(i).tun >= 0 || S(j).tun >= 0 || S(i).br >= 0 || S(j).br >= 0) continue; // a bridge has its own parapet
+      for (const side of [VAL, MTN]) {
+        if (isCliff(i, side) || isCliff(j, side)) continue;
+        if (side === VAL && waterfallNear(i, 3)) continue; // the stream crossing's parapet
+        const a = pt(i, side * (limit(i, side) + 0.1), 0), b = pt(j, side * (limit(j, side) + 0.1), 0);
+        props.beam([a[0], 0.48, a[2]], [b[0], 0.48, b[2]], 0.3, 0.07, COL.rail);
+        if (i % 2 === 0) { const p = pt(i, side * (limit(i, side) + 0.2), 0); props.add(GEO.post, COL.post, p[0], 0.42, p[2]); }
+      }
+    }
+    // Slope protection: a concrete lattice on some stretches of cliff.
+    for (let i = i0; i < i1; i++) for (const side of [MTN, VAL]) {
+      if (tunnelNear(i, 1) || waterfallNear(i, 6) || noise(`lattice${side}`, i) < 0.35) continue;
+      const j = i + 1;
+      if (!isCliff(i, side) || !isCliff(j, side)) continue;
+      const sec = section(i, side), secJ = section(j, side);
+      for (let k = 5; k <= 7; k++) props.beam(landPt(i, side, sec[k][0] - 0.1, sec[k][1] + 0.05), landPt(j, side, secJ[k][0] - 0.1, secJ[k][1] + 0.05), 0.3, 0.3, 0xcfcac0);
+      if (i % 3 === 0) for (let k = 4; k < 7; k++) props.beam(landPt(i, side, sec[k][0] - 0.1, sec[k][1]), landPt(i, side, sec[k + 1][0] - 0.1, sec[k + 1][1]), 0.3, 0.3, 0xcfcac0);
+    }
+    // The rock face itself: outcrops bulging from it and ledges along its strata, the same
+    // lumpy chains as a waterfall's banks (not where the face is netted in concrete).
+    for (let i = i0; i < i1; i++) for (const side of [MTN, VAL]) {
+      const j = i + 1;
+      if (tunnelNear(i, 1) || !isCliff(i, side) || !isCliff(j, side) || waterfallNear(i, 2)) continue;
+      if (noise(`lattice${side}`, i) >= 0.35) continue;
+      const sec = section(i, side), secJ = section(j, side), top = Math.min(sec.length, secJ.length) - 1;
+      if (top < 5) continue;
+      // outcrops
+      for (let n = 0; n < 2; n++) {
+        if (rand() < 0.35) continue;
+        const k = 5 + Math.floor(rand() * (top - 5)), f = rand(), t = rand(); // (not down by the gutter)
+        const lo = landPt(i, side, sec[k][0] + (sec[k + 1][0] - sec[k][0]) * t, sec[k][1] + (sec[k + 1][1] - sec[k][1]) * t);
+        const hi = landPt(j, side, secJ[k][0] + (secJ[k + 1][0] - secJ[k][0]) * t, secJ[k][1] + (secJ[k + 1][1] - secJ[k][1]) * t);
+        const P = [lo[0] + (hi[0] - lo[0]) * f, lo[1] + (hi[1] - lo[1]) * f, lo[2] + (hi[2] - lo[2]) * f];
+        const sz = 0.45 + rand() * 0.8;
+        props.add(GEO.rock, tone(pick(COL.rock), 0.15), P[0], P[1], P[2], rand() * 6, new THREE.Vector3(sz * (1 + rand() * 0.6), sz * (0.6 + rand() * 0.5), sz), (rand() - 0.5) * 0.8);
+      }
+      // ledges: two strata per stretch, lumpy rock chains along the face
+      for (const tag of ['a', 'b']) {
+        if (noise(`strata${side}${tag}`, i) < 0.45) continue;
+        const k = 4 + Math.floor(hash(ch(`strataK${side}${tag}`), Math.floor(i / 40)) * (top - 4));
+        const A = landPt(i, side, sec[k][0] - 0.1, sec[k][1]), B = landPt(j, side, secJ[k][0] - 0.1, secJ[k][1]);
+        for (let m = 0; m < 3; m++) {
+          const f = (m + rand()) / 3, r = 0.35 + rand() * 0.25;
+          props.add(GEO.rock, tone(pick(COL.rock), 0.2), A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, A[2] + (B[2] - A[2]) * f, rand() * 6,
+            new THREE.Vector3(r * 1.6, r * 0.7, r * 1.2), (rand() - 0.5) * 0.5);
+        }
+      }
+    }
+    // Boulders that have come down at the foot of the cliff.
+    for (let n = 0; n < C / 6; n++) {
+      const i = i0 + Math.floor(rand() * C);
+      const side = rand() < 0.5 ? MTN : VAL;
+      if (tunnelNear(i, 1) || rand() < 0.5 || !isCliff(i, side)) continue;
+      const s = 0.25 + rand() * 0.5;
+      const [x, , z] = pt(i, side * (HALF + (side === VAL ? S(i).lay : 0) + 1.6 + rand() * 0.6), 0);
+      props.add(GEO.rock, pick(COL.rock), x, s * 0.4, z, rand() * 6, new THREE.Vector3(s, s * 0.7, s));
+    }
+    // Utility poles on the valley side every 36 m, wires to the one before.
+    const poleTops = (i) => {
+      if (tunnelNear(i, 6) || S(i).lay > 0) return null;
+      const side = !isCliff(i, VAL) ? VAL : !isCliff(i, MTN) ? MTN : 0;
+      if (!side) return null;
+      const off = limit(i, side) + 1.3;
+      const [x, , z] = pt(i, side * off, 0);
+      const y0 = heightAt(i, side, off) - 0.3;
+      const yaw = yawAt(i) + Math.PI / 2;
+      return { x, z, y0, yaw, tops: [-0.8, 0, 0.8].map((f) => [x + Math.sin(yaw) * f, y0 + 8.5, z + Math.cos(yaw) * f]) };
+    };
+    for (let i = i0 + ((18 - (i0 % 18)) % 18); i < i1; i += 18) {
+      const p = poleTops(i);
+      if (!p) continue;
+      props.add(GEO.pole, 0xb2aea6, p.x, p.y0 + 4.5, p.z);
+      props.add(GEO.crossArm, 0x6e6a63, p.x, p.y0 + 8.4, p.z, p.yaw);
+      const prev = poleTops(i - 18);
+      if (prev) p.tops.forEach((t, k) => props.beam([prev.tops[k][0], prev.tops[k][1] - 0.15, prev.tops[k][2]], [t[0], t[1] - 0.15, t[2]], 0.03, 0.03, 0x2a2a2a));
+    }
+
+    // Signs: yellow curve warnings before the tight bends, chevrons round them, curve
+    // mirrors at the blind ones, speed limits after the start and tunnels.
+    // Every post goes where it's clear: searched along the road near where it's wanted
+    // (and on either side) for a stretch with no tunnel mouth or bridge, waterfall
+    // crossing, lay-by, house plot, utility pole or other sign, standing on the ground
+    // there; against a cliff only if nothing else will do (then in the gutter, under the
+    // rock face). Trees keep clear of the posts (nearHouse).
+    const postAt = [];
+    const poleNear = (j) => { const m = ((j % 18) + 18) % 18; return m <= 2 || m >= 16; };
+    function postSpot(i, prefer, out, order) {
+      for (const pass of [0, 1]) for (const d of order) for (const side of [prefer, -prefer]) {
+        const j = i + d;
+        if (tunnelNear(j, 6) || waterfallNear(j, 7) || poleNear(j)) continue;
+        if (side === VAL && (S(j - 3).lay > 0 || S(j).lay > 0 || S(j + 3).lay > 0)) continue;
+        const cliff = isCliff(j - 1, side) || isCliff(j, side) || isCliff(j + 1, side);
+        if (cliff !== (pass === 1)) continue;
+        const off = cliff ? HALF + 0.85 : limit(j, side) + out;
+        if (onHousePlot(j, side, off + 1)) continue;
+        const [x, , z] = pt(j, side * off, 0);
+        if (postAt.some((q) => Math.hypot(q[0] - x, q[1] - z) < 4)) continue;
+        postAt.push([x, z]);
+        return { j, side, x, z, y: cliff ? -0.1 : heightAt(j, side, off) };
+      }
+      return null;
+    }
+    const BEFORE = [0, -1, -2, -3, -4, -5, -6, -7, -8, -10, -12, 1, 2, 3];
+    const AROUND = [0, -1, 1, -2, 2, -3, 3, -4, 4, -6, 6, -8, 8];
+    for (let b = i0; b < i1; b++) {
+      if (!(Math.abs(S(b).k) > 1 / 38 && Math.abs(S(b - 1).k) <= 1 / 38)) continue;
+      let end = b;
+      while (Math.abs(S(end).k) > 1 / 38 && end - b < 120) end++;
+      const turn = Math.sign(S(b + 3).k) || 1; // + left
+      const outside = -turn;
+      const w = postSpot(b - 22, VAL, 0.7, BEFORE);
+      if (w) {
+        props.add(GEO.signPost, 0xb8b8b8, w.x, w.y + 1.3, w.z);
+        addSign(turn > 0 ? signMat.left : signMat.right, 0.95, 0.95, w.x, w.y + 2.35, w.z, yawAt(w.j) + Math.PI);
+      }
+      for (let k = b; k <= end; k += 3) {
+        // on the rail at the outside of the bend (inside the parapet on a bridge)
+        if (tunnelNear(k, 1) && S(k).br < 0) continue;
+        if (S(k).tun >= 0 || waterfallNear(k, 4)) continue;
+        const off = S(k).br >= 0 ? BRIDGE_RAIL - 0.12 : limit(k, outside) + 0.15;
+        const [x, , z] = pt(k, outside * off, 0);
+        addSign(turn > 0 ? signMat.chevL : signMat.chevR, 0.45, 0.68, x, 1.1, z, yawAt(k) + Math.PI);
+      }
+      if (absK(b + 6, 6) > 1 / 26) {
+        const sp = postSpot(Math.round((b + end) / 2), outside, 0.6, AROUND);
+        if (sp) {
+          const { x, y, z } = sp;
+          props.add(new THREE.CylinderGeometry(0.05, 0.05, 2.9, 6), 0xf07a1a, x, y + 1.45, z);
+          const face = yawAt(sp.j) + Math.PI;
+          props.add(new THREE.CylinderGeometry(0.42, 0.42, 0.1, 12), 0xf07a1a, x, y + 3.1, z, face, null, Math.PI / 2);
+          const m = new THREE.Mesh(GEO.mirrorDisc, mirrorMat);
+          m.position.set(x + Math.sin(face) * 0.06, y + 3.1, z + Math.cos(face) * 0.06);
+          m.rotation.y = face;
+          signs.add(m);
+        }
+      }
+    }
+    for (const i of [12, ...path.tunnels.map((t) => t.b + 8)]) {
+      if (i < i0 || i >= i1) continue;
+      const sp = postSpot(i, VAL, 0.7, [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14]);
+      if (!sp) continue;
+      props.add(GEO.signPost, 0xb8b8b8, sp.x, sp.y + 1.3, sp.z);
+      addSign(signMat.limit, 0.8, 0.8, sp.x, sp.y + 2.3, sp.z, yawAt(sp.j) + Math.PI);
+    }
+    // The lay-by: vending machines glowing at the back, a torii framing the view,
+    // stone lanterns, a bench.
+    for (const first of path.laybys) {
+      const i = first + 16;
+      if (i < i0 || i >= i1) continue;
+      const yaw = yawAt(i);
+      const [tx, tz] = tangent(i);
+      const lx = Math.cos(S(i).h) * VAL, lz = -Math.sin(S(i).h) * VAL;
+      const back = HALF + LAY_W - 0.2;
+      const at = (along, off) => { const p = pt(i + Math.round(along / DS), VAL * off, 0); return [p[0], p[2]]; };
+      {
+        const [x, z] = at(0, back + 0.2);
+        for (const f of [-1.6, 1.6]) props.add(new THREE.CylinderGeometry(0.18, 0.2, 3.6, 8), COL.torii, x + tx * f, 1.8, z + tz * f);
+        props.add(new THREE.BoxGeometry(0.3, 0.25, 4.2), COL.torii, x, 3.0, z, yaw);   // nuki
+        props.add(new THREE.BoxGeometry(0.4, 0.3, 4.9), COL.torii, x, 3.72, z, yaw);   // kasagi
+        props.add(new THREE.BoxGeometry(0.42, 0.14, 5.3), 0x1d1f24, x, 3.94, z, yaw);  // its black top
+        props.add(new THREE.BoxGeometry(0.2, 0.7, 0.35), COL.torii, x, 3.35, z, yaw);  // gakuzuka
+      }
+      for (const [along, body] of [[-14, 0xf4f4f2], [-12.8, 0xd6402f]]) {
+        const [x, z] = at(along, back - 0.4);
+        props.add(new THREE.BoxGeometry(1.1, 1.85, 0.75), body, x, 0.93, z, yaw - Math.PI / 2);
+        props.add(new THREE.BoxGeometry(0.9, 0.9, 0.05), 0x3b6fb0, x - lx * 0.4, 1.25, z - lz * 0.4, yaw + Math.PI / 2);
+        const glow = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.9), glowMat);
+        glow.position.set(x - lx * 0.42, 1.65, z - lz * 0.42);
+        glow.rotation.y = yaw;
+        signs.add(glow);
+      }
+      for (const along of [-5, 5]) {
+        const [x, z] = at(along, back - 0.3);
+        props.add(new THREE.BoxGeometry(0.7, 0.25, 0.7), 0x9a968e, x, 0.12, z, yaw);
+        props.add(new THREE.CylinderGeometry(0.14, 0.18, 0.9, 6), 0xa7a39a, x, 0.7, z);
+        props.add(new THREE.BoxGeometry(0.55, 0.45, 0.55), 0xa7a39a, x, 1.37, z, yaw);
+        props.add(new THREE.ConeGeometry(0.55, 0.4, 4), 0x8f8b83, x, 1.8, z, yaw + Math.PI / 4);
+      }
+      {
+        const [x, z] = at(9, back - 0.6);
+        props.add(new THREE.BoxGeometry(0.5, 0.08, 1.8), 0x8a6140, x, 0.45, z, yaw);
+        for (const f of [-0.7, 0.7]) props.add(new THREE.BoxGeometry(0.4, 0.45, 0.08), 0x4a4a4a, x + tx * f, 0.22, z + tz * f, yaw);
+      }
+    }
+
+    // Trees: a row of sakura lining the valley side of the road, more down the slope,
+    // cedars lower down and across the mountain above the cliffs, a few sakura among them.
+    // No tree on a house's plot: its foot and its crown (radius r) kept clear of the
+    // house, its terrace and garden front ("houses should not overlap with trees either").
+    const treeHint = { i: i0 };
+    function nearHouse(x, z, r) {
+      const ni = nearest(x, z, treeHint).i;
+      if (waterfallNear(ni, Math.ceil((4 + r) / DS))) return true; // (nor in a stream)
+      for (const q of postAt) if (Math.hypot(q[0] - x, q[1] - z) < r + 1.4) return true; // (nor through a sign)
+      const k0 = Math.round(ni / HOUSE_GRID);
+      for (let k = k0 - 1; k <= k0 + 1; k++) for (const side of [VAL, MTN]) {
+        const h = houseSite(k, side);
+        if (!h) continue;
+        const [lx, lz] = h.frame.local(x, z);
+        if (Math.abs(lx) < h.w / 2 + 1.3 + r && lz > -h.d / 2 - 1.1 - r && lz < h.d / 2 + 3.1 + r) return true;
+      }
+      return false;
+    }
+    function sakura(x, y, z, own = false) {
+      if (!own && nearHouse(x, z, 4)) return;
+      const s = (0.8 + rand() * 0.6) * 1.35;
+      const lean = (rand() - 0.5) * 0.3;
+      const yaw = rand() * Math.PI * 2;
+      // Tilted about its foot, so the foot stays where it's planted.
+      const hl = 1.3 * s;
+      props.add(GEO.trunk, COL.trunk, x + Math.sin(yaw) * Math.sin(lean) * hl, y + Math.cos(lean) * hl, z + Math.cos(yaw) * Math.sin(lean) * hl, yaw, new THREE.Vector3(s, s, s), lean);
+      const puffs = 3 + Math.floor(rand() * 3);
+      for (let k = 0; k < puffs; k++) {
+        const a = (k / puffs) * Math.PI * 2 + rand();
+        const r = k === 0 ? 0 : 1.1 * s;
+        const ps = s * (0.7 + rand() * 0.45);
+        props.add(GEO.blossom, tone(pick(COL.sakura), 0.08).getHex(), x + Math.cos(a) * r, y + s * (2.9 + rand() * 0.9), z + Math.sin(a) * r, rand() * 6, new THREE.Vector3(ps, ps * 0.8, ps));
+      }
+      for (let k = 0; k < 7; k++) {
+        const a = rand() * Math.PI * 2, r = rand() * 2.6 * s;
+        const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, py = y + 0.06;
+        const q = 0.18 + rand() * 0.2;
+        petals.tri([px, py, pz], [px + q, py, pz + q * 0.3], [px + q * 0.2, py, pz + q], tone(pick(COL.sakura), 0.1));
+      }
+    }
+    function cedar(x, y, z) {
+      if (nearHouse(x, z, 2.8)) return;
+      const s = 0.8 + rand() * 0.7;
+      const sc = new THREE.Vector3(s, s, s);
+      props.add(GEO.trunk, COL.trunk, x, y + 1.3 * s, z, 0, sc);
+      const green = tone(COL.cedar, 0.2).getHex();
+      GEO.cedar.forEach((cg, k) => props.add(cg, green, x, y + s * (3.4 + k * 1.7), z, rand() * 6, sc));
+    }
+    // Broadleaf trees: tall, a wide crown; `lx, lz` leans the crown that far (m) over
+    // toward the road.
+    function broadleaf(x, y, z, lx, lz) {
+      if (nearHouse(x, z, 2) || nearHouse(x + lx * 0.5, z + lz * 0.5, 4.5)) return;
+      const s = 0.9 + rand() * 0.5, tall = 2 + rand() * 0.6;
+      const top = y + 2.6 * s * tall, green = pick(BROADLEAF);
+      // A limb of the tree from a (bottom) to b (top), radius scaled by w.
+      const limb = (a, b, w) => {
+        const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
+        props.add(GEO.trunk, COL.trunk, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, Math.atan2(dx, dz), new THREE.Vector3(w, len / 2.6, w), Math.atan2(Math.hypot(dx, dz), dy));
+      };
+      // The trunk stands up (barely leaning toward the light over the road); a bough or
+      // two carries the crown out over the road.
+      const fork = [x + lx * 0.08, y + 2.6 * s * tall * 0.62, z + lz * 0.08];
+      limb([x, y, z], [fork[0], top - 0.5 * s, fork[2]], s);
+      for (const f of [0.45, 0.8]) limb(fork, [x + lx * f, top - 0.3 * s + (rand() - 0.5) * 0.6, z + lz * f], s * 0.42);
+      const puffs = 4 + Math.floor(rand() * 3);
+      for (let k = 0; k < puffs; k++) {
+        const a = (k / puffs) * Math.PI * 2 + rand(), r = k === 0 ? 0 : (1.3 + rand() * 0.7) * s;
+        const ps = s * (0.95 + rand() * 0.5), f = 0.15 + rand() * 0.75;
+        props.add(GEO.blossom, tone(green, 0.12).getHex(), x + lx * f + Math.cos(a) * r, top + (rand() - 0.2) * 1.4 * s, z + lz * f + Math.sin(a) * r, rand() * 6, new THREE.Vector3(ps * 1.2, ps * 0.75, ps * 1.2));
+      }
+    }
+    // Where a tree stands: the lowest ground across its foot (a metre or so), a little
+    // under it, so on a slope no side of the trunk stands on air.
+    const footY = (i, side, off, sink = 0.35) => Math.min(heightAt(i, side, off - 0.7), heightAt(i, side, off), heightAt(i, side, off + 0.7)) - sink;
+    for (const side of [VAL, MTN]) {
+      const open = (i) => !isCliff(i, side) && !tunnelNear(i, 4) && !(side === VAL && S(i).lay > 0);
+      // Where the wood is thick (and at the road's edge), the trees close in overhead.
+      const thick = (i) => noise(`canopy${side}`, i, 30) > 0.05;
+      for (let i = i0 + ((4 - (i0 % 4)) % 4); i < i1; i += 4) {
+        if (!open(i) || onHousePlot(i, side, limit(i, side) + 3)) continue;
+        if (thick(i)) {
+          // A row of tall trees right by the rail, crowns reaching out over the road.
+          for (const f of [0, 2]) {
+            const off = limit(i, side) + 1.6 + rand() * 1.4;
+            const [x, , z] = landPt(i + f, side, off, 0);
+            const reach = 2.4 + rand() * 2.2, h = S(i + f).h;
+            broadleaf(x, footY(i + f, side, off), z, -Math.cos(h) * side * reach, Math.sin(h) * side * reach);
+          }
+          continue;
+        }
+        if (rand() < (side === VAL ? 0.4 : 0.55)) continue;
+        const off = limit(i, side) + 2.2 + rand() * 1.5;
+        const [x, , z] = landPt(i, side, off, 0);
+        sakura(x, footY(i, side, off), z);
+      }
+      // Behind the first row: the wood itself.
+      for (let n = 0; n < (side === VAL ? 34 : 46); n++) {
+        const i = i0 + Math.floor(rand() * C);
+        if (tunnelNear(i, 2) || isCliff(i, side)) continue;
+        const off = Math.max(limit(i, side) + 3.5, HALF + (side === VAL ? S(i).lay : 0) + 5) + rand() * (side === VAL ? 36 : 16);
+        if (onHousePlot(i, side, off)) continue;
+        const [x, , z] = landPt(i, side, off, 0);
+        const y = footY(i, side, off, 0.45), q = rand();
+        if (q < (thick(i) ? 0.5 : 0.15)) broadleaf(x, y, z, 0, 0);
+        else if (q < 0.7) sakura(x, y, z);
+        else cedar(x, y, z);
+      }
+    }
+    // Lower down the valley slope: cedars.
+    for (let n = 0; n < 22; n++) {
+      const i = i0 + Math.floor(rand() * C);
+      if (isCliff(i, VAL)) continue;
+      const off = HALF + 36 + rand() * 32; // on the slope, short of the beach (~80 m)
+      const [x, , z] = landPt(i, VAL, off, 0);
+      cedar(x, footY(i, VAL, off, 0.45), z);
+    }
+    // Over a sea-side cliff: cedars across the headland.
+    for (let n = 0; n < 40; n++) {
+      const i = i0 + Math.floor(rand() * C);
+      if (!isCliff(i, VAL) || tunnelNear(i, 2)) continue;
+      const off = HALF + S(i).lay + 21 + rand() * 80;
+      const [x, , z] = landPt(i, VAL, off, 0);
+      cedar(x, footY(i, VAL, off, 0.6), z);
+    }
+    for (let n = 0; n < 70; n++) {
+      const i = i0 + Math.floor(rand() * C);
+      const q = rand();
+      const r = q < 0.4 ? -1 : q < 0.75 ? 0 : 1;
+      const [x, y, z] = capPoint(i, r, 0.08 + rand() * 0.84);
+      if (path.bridges.some((b) => i > b.a - 3 * S_CAP && i < b.b + 3 * S_CAP)) continue; // not over a bridge's valley
+      if (rand() < 0.15) sakura(x, y - 0.9, z);
+      else cedar(x, y - 0.9, z);
+    }
+    // Houses on this chunk's plots.
+    const windows = [];
+    for (let k = Math.floor(i0 / HOUSE_GRID) - 1; k <= Math.ceil(i1 / HOUSE_GRID) + 1; k++) {
+      for (const side of [VAL, MTN]) {
+        const h = houseSite(k, side);
+        if (h && h.i >= i0 && h.i < i1) house(h);
+      }
+    }
+    if (windows.length) {
+      const m = new THREE.Mesh(mergeGeometries(windows), windowGlowMat);
+      m.userData.keepNormals = true;
+      g.add(m);
+    }
+    function house(h) {
+      const hr = random(Math.floor(h.seed * 4294967296) | 0);
+      const W = h.w, D = h.d;
+      const at = h.frame, yaw = at.yaw; // the front (local +z) faces the road
+      const box = (w, ht, d, col, lx, y, lz) => { const [x, z] = at(lx, lz); props.add(new THREE.BoxGeometry(w, ht, d), col, x, y, z, yaw); };
+      // the ground under a point of the plot, as the land mesh has it (houses stand past
+      // NEAR, where the land runs straight across the coast, not along the road's normal)
+      const groundAt = (lx, lz) => { const [x, z] = at(lx, lz); return landHeightXZ(x, z, h.side, h.i); };
+      const win = (w, ht, lx, y, lz, ry = 0) => {
+        const gg = new THREE.BoxGeometry(w, ht, 0.05);
+        gg.rotateY(yaw + ry);
+        const [x, z] = at(lx, lz);
+        gg.translate(x, y, z);
+        windows.push(gg);
+      };
+      // Shoji: a lit panel with its timber lattice over it (two bars each way).
+      const shoji = (w, ht, lx, y, lz, ry = 0) => {
+        win(w, ht, lx, y, lz, ry);
+        const nx = Math.sin(ry) * 0.04, nz = Math.cos(ry) * 0.04; // just proud of the panel
+        const along = (t) => [lx + Math.cos(ry) * t + nx, lz - Math.sin(ry) * t + nz];
+        for (const t of [-w / 6, w / 6]) { const [x2, z2] = along(t); box2(0.04, ht, 0.04, 0x2b2119, x2, y, z2, ry); }
+        for (const v of [-ht / 6, ht / 6]) { const [x2, z2] = along(0); box2(w, 0.04, 0.04, 0x2b2119, x2, y + v, z2, ry); }
+        for (const v of [-ht / 2, ht / 2]) { const [x2, z2] = along(0); box2(w + 0.08, 0.06, 0.06, 0x2b2119, x2, y + v, z2, ry); }
+      };
+      // As box, turned a further ry about the vertical.
+      const box2 = (w, ht, d, col, lx, y, lz, ry) => { const [x, z] = at(lx, lz); props.add(new THREE.BoxGeometry(w, ht, d), col, x, y, z, yaw + ry); };
+      // Roof lines: the eave board round the edge, tile courses round the slopes, and
+      // the hips (corner ridges) down from the ridge ends.
+      const roofLines = (y0, w, d, o, rh, col) => {
+        const ex = w / 2 + o, ez = d / 2 + o, rl = Math.max(0.15, (w - d) / 2);
+        const dark = new THREE.Color(col).multiplyScalar(0.55).getHex();
+        const ring = (t, th, lift, c) => {
+          const ax = ex - (ex - rl) * t, az = ez * (1 - t), y = y0 + rh * t + lift;
+          box2(2 * ax, th, 0.07, c, 0, y, az + 0.02, 0);
+          box2(2 * ax, th, 0.07, c, 0, y, -az - 0.02, 0);
+          if (az > 0.2) { box2(0.07, th, 2 * az, c, ax + 0.02, y, 0, 0); box2(0.07, th, 2 * az, c, -ax - 0.02, y, 0, 0); }
+        };
+        ring(0, 0.16, -0.06, 0x2a2018);                       // eave board
+        for (const t of [0.22, 0.42, 0.62, 0.8]) ring(t, 0.05, 0.035, dark); // tile courses
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+          const [ax, az] = at(sx * ex, sz * ez), [bx, bz] = at(sx * rl, 0);
+          props.beam([ax, y0 + 0.02, az], [bx, y0 + rh + 0.02, bz], 0.13, 0.16, 0x262a31);
+        }
+      };
+      const plaster = tone(0xece3d0, 0.06).getHex(), timber = 0x3a291d, boards = 0x45311f;
+      const tiles = (() => { const q = hr(); return tone(q < 0.6 ? 0x3e4858 : q < 0.85 ? 0x34383f : 0x6a4636, 0.1).getHex(); })();
+
+      // The floor just above the highest ground under the house; the stone base up from the
+      // lowest (a terrace wall on a slope).
+      const F = h.floor;
+      const baseH = F - h.lo + 0.5;
+      box(W + 0.9, baseH, D + 0.9, tone(0x8e887c, 0.08).getHex(), 0, F - baseH / 2, 0);
+      // Walls, charred boards along the bottom, timber posts and the head beam.
+      box(W, 2.6, D, plaster, 0, F + 1.3, 0);
+      box(W + 0.06, 0.85, D + 0.06, boards, 0, F + 0.42, 0);
+      const bays = Math.max(3, Math.round(W / 1.8));
+      for (const zz of [-D / 2, D / 2]) for (let t = 0; t <= bays; t++) box(0.17, 2.6, 0.17, timber, -W / 2 + (W * t) / bays, F + 1.3, zz + Math.sign(zz) * 0.05);
+      for (const xx of [-W / 2, W / 2]) for (const t of [-D / 6, D / 6]) box(0.17, 2.6, 0.17, timber, xx + Math.sign(xx) * 0.05, F + 1.3, t);
+      box(W + 0.14, 0.2, D + 0.14, timber, 0, F + 2.5, 0);
+      box(W + 0.1, 0.1, D + 0.1, timber, 0, F + 2.0, 0);   // nageshi: the band at lintel height
+      box(W + 0.1, 0.08, D + 0.1, timber, 0, F + 0.88, 0); // along the top of the boards
+      // Shoji toward the road, most of them lit; a dark lattice in the others.
+      for (let t = 0; t < bays; t++) {
+        const lx = -W / 2 + (W * (t + 0.5)) / bays, ww = (W / bays) * 0.72;
+        if (hr() < 0.6) shoji(ww, 1.05, lx, F + 1.45, D / 2 + 0.06);
+        else box(ww, 1.05, 0.06, 0x2a221c, lx, F + 1.45, D / 2 + 0.06);
+      }
+      for (const sx of [-1, 1]) if (hr() < 0.5) shoji(1.0, 0.8, sx * (W / 2 + 0.06), F + 1.5, 0, sx * Math.PI / 2);
+      // Engawa (the veranda) along the front, a stepping stone up to it.
+      box(W * 0.86, 0.14, 1.1, 0x8b6a4a, 0, F - 0.03, D / 2 + 0.6);
+      box(1.0, 0.22, 0.55, 0x9c968c, 0, F - 0.32, D / 2 + 1.45);
+      // Hipped tile roof, its ridge cap.
+      const two = hr() < 0.3, rh = two ? 0.95 : 1.5 + hr() * 0.5;
+      props.add(hipRoof(W, D, 0.95, rh), tiles, ...((p) => [p[0], F + 2.6, p[1]])(at(0, 0)), yaw);
+      roofLines(F + 2.6, W, D, 0.95, rh, tiles);
+      box(Math.max(0.3, W - D) + 0.5, 0.22, 0.42, 0x262a31, 0, F + 2.6 + rh + 0.04, 0);
+      if (two) {
+        // A smaller upper floor on the lower roof, under its own roof.
+        const w2 = W * 0.58, d2 = D * 0.62, f2 = F + 2.75;
+        box(w2, 2.1, d2, plaster, 0, f2 + 1.05, 0);
+        for (const zz of [-d2 / 2, d2 / 2]) for (const t of [-0.5, 0, 0.5]) box(0.15, 2.1, 0.15, timber, t * w2, f2 + 1.05, zz + Math.sign(zz) * 0.05);
+        box(w2 + 0.12, 0.18, d2 + 0.12, timber, 0, f2 + 2.0, 0);
+        for (const t of [-0.25, 0.25]) if (hr() < 0.75) shoji(w2 * 0.3, 0.8, t * w2, f2 + 1.15, d2 / 2 + 0.06);
+        const rh2 = 1.2 + hr() * 0.3;
+        props.add(hipRoof(w2, d2, 0.75, rh2), tiles, ...((p) => [p[0], f2 + 2.1, p[1]])(at(0, 0)), yaw);
+        roofLines(f2 + 2.1, w2, d2, 0.75, rh2, tiles);
+        box(Math.max(0.3, w2 - d2) + 0.4, 0.2, 0.36, 0x262a31, 0, f2 + 2.1 + rh2 + 0.04, 0);
+      }
+      // The garden front, along the front edge of the terrace: a low stone wall with a gap
+      // for the path, or a clipped hedge, a wall's or hedge's height above the terrace.
+      const gz = D / 2 + 2.6; // on the front edge of the terrace
+      const span = (lx, w) => { const ys = [-w / 2, 0, w / 2].map((t) => groundAt(lx + t, gz)); return [Math.min(...ys), Math.max(...ys)]; };
+      const stand = (w, ht, d, col, lx) => {
+        const [lo, hi] = span(lx, w);
+        if (hi - lo > 1.2) return;
+        const bottom = lo - 0.4, top = hi + ht;
+        box(w, top - bottom, d, col, lx, (top + bottom) / 2, gz);
+      };
+      if (hr() < 0.55) {
+        const half = (W + 2.4) / 2, seg = half - 0.8;
+        for (const sx of [-1, 1]) stand(seg, 0.65, 0.4, 0x9a9488, sx * (0.8 + seg / 2));
+      } else {
+        stand(W + 2.2, 0.75, 0.7, tone(0x3f6a34, 0.15).getHex(), 0);
+      }
+      // A stone lantern by the path; now and then a sakura beside the house.
+      if (hr() < 0.6) {
+        const lx = W / 2 - 0.4, lz = D / 2 + 1.7, y = groundAt(lx, lz);
+        box(0.5, 0.2, 0.5, 0x9a968e, lx, y + 0.1, lz);
+        box(0.18, 0.75, 0.18, 0xa7a39a, lx, y + 0.55, lz);
+        box(0.42, 0.36, 0.42, 0xa7a39a, lx, y + 1.1, lz);
+        const [x, z] = at(lx, lz);
+        props.add(new THREE.ConeGeometry(0.45, 0.32, 4), 0x8f8b83, x, y + 1.44, z, yaw + Math.PI / 4);
+      }
+      if (hr() < 0.45) {
+        // beside the house, its crown clear of the eaves; not where it would reach out
+        // over the road
+        const sx = hr() < 0.5 ? -1 : 1, lx = sx * (W / 2 + 5.2), [x, z] = at(lx, 0);
+        const [ex, ez] = at(lx, 4), hh = nearest(ex, ez, { i: h.i });
+        if (h.side * hh.d > limit(hh.i, h.side) + 0.5) sakura(x, groundAt(lx, 0) - 0.35, z, true);
+      }
+    }
+
+    // Shafts of sun slanting down through gaps in the canopy: only where the side of the
+    // road toward the sun is open wood (thick, no cliff, no tunnel), coming down out of
+    // those trees across the road. The sun is low, so they run long and shallow; each
+    // one's whole length (sampled along it) has to stay over that wood, not a cliff.
+    const shafts = [];
+    for (let i = i0; i < i1; i += 3) {
+      if (tunnelNear(i, 6)) continue;
+      const p = S(i);
+      // Which side the sun is on: VAL's outward direction is (cos h, -sin h).
+      const toward = SUN[0] * Math.cos(p.h) - SUN[2] * Math.sin(p.h);
+      if (Math.abs(toward) < 0.25) continue; // sun along the road: no gap to slant through
+      const side = toward > 0 ? VAL : MTN;
+      const wood = (j) => !isCliff(j, side) && noise(`canopy${side}`, j, 30) > 0.05 && !(side === VAL && S(j).lay > 0) && S(j).tun < 0;
+      if (!wood(i) || noise('shaftOn', i, 14) < -0.35 || rand() < 0.3) continue;
+      // From the far half of the road (or its sun-side edge) up toward the sun.
+      const off = side * HALF * (-0.9 + rand() * 1.5);
+      const [gx, , gz] = pt(i, off, 0);
+      const len = Math.min(30, (6 + rand() * 3) / SUN[1]); // long and low at golden hour
+      // The along-road samples the shaft passes over must all be that same open wood.
+      const along = SUN[0] * Math.sin(p.h) + SUN[2] * Math.cos(p.h); // metres along the road per metre of shaft
+      let ok = true;
+      for (let t = 0.25; t <= 1.001 && ok; t += 0.25) ok = wood(i + Math.round((along * len * t) / DS));
+      if (!ok) continue;
+      shafts.push(shaftGeometry([gx, 0.02, gz], [gx + SUN[0] * len, 0.02 + SUN[1] * len, gz + SUN[2] * len], 0.45 + rand() * 0.9, 0.6 + rand() * 0.9));
+    }
+    if (shafts.length) {
+      const m = new THREE.Mesh(mergeGeometries(shafts), sunShaftMat);
+      m.userData.keepNormals = true;
+      m.renderOrder = 5;
+      g.add(m);
+    }
+
+    if (props.list.length) g.add(props.mesh(propMat));
+    if (petals.p.length) { const m = new THREE.Mesh(petals.geometry(), groundMat); m.receiveShadow = true; g.add(m); }
+    g.add(signs);
+    return { group: g, own };
+  }
+
+  // ---- the sea, and what's far across it (these move with the camera) ----
+  const seaTris = new Tris();
+  {
+    const R = 14000, seg = 48, col = new THREE.Color(COL.sea);
+    for (let k = 0; k < seg; k++) {
+      const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2;
+      for (const [r0, r1] of [[0, 600], [600, 1400], [1400, 3000], [3000, R]]) {
+        seaTris.quad(
+          [Math.cos(a0) * r0, SEA, Math.sin(a0) * r0], [Math.cos(a0) * r1, SEA, Math.sin(a0) * r1],
+          [Math.cos(a1) * r1, SEA, Math.sin(a1) * r1], [Math.cos(a1) * r0, SEA, Math.sin(a1) * r0], col,
+        );
+      }
+    }
+  }
+  // The sea draws first and writes no depth, so what lies mirrored under it shows through.
+  const seaMat = toon({ vertexColors: true, depthWrite: false });
+  seaMat.userData.outlineParameters = { visible: false };
+  const sea = new THREE.Mesh(seaTris.geometry(), seaMat);
+  sea.name = 'sea';
+  sea.renderOrder = -1;
+  sea.receiveShadow = true;
+  sea.frustumCulled = false;
+  group.add(sea);
+  // Far mountains along the far shore and Fuji across the bay keep pace with you along
+  // the coast: so far off, they'd barely move anyway, and this way they never run out.
+  const backdrop = new THREE.Group();
+  backdrop.name = 'backdrop';
+  {
+    const rand = random(seed * 53 + 11);
+    const tone = (hex, amount) => new THREE.Color(hex).multiplyScalar(1 + (rand() - 0.5) * amount);
+    const far = new Props();
+    for (let k = 0; k < 28; k++) {
+      const z = -2800 + k * 200 + rand() * 140, x = 1000 + rand() * 650;
+      const r = rand(), h = 90 + rand() * 160, sides = 5 + Math.floor(rand() * 3), yaw = rand() * 6, col = tone(0x7f9db0, 0.12).getHex();
+      if (Math.abs(Math.atan2(x, z) - FUJI_BEARING) < 0.32) continue; // keep Fuji's view open
+      far.add(new THREE.ConeGeometry(160 + r * 160, h, sides), col, x, h / 2 - 46, z, yaw);
+    }
+    const mesh = far.mesh(farMat);
+    mesh.castShadow = false;
+    mesh.frustumCulled = false;
+    const refl = mirrorInSea(mesh.geometry, SEA, 260, true);
+    refl.frustumCulled = false;
+    shared.push(refl.material);
+    backdrop.add(mesh, refl);
+    const fuji = makeFuji(0, 0, random(seed * 31 + 7));
+    fuji.position.set(Math.sin(FUJI_BEARING) * FUJI.distance, 0, Math.cos(FUJI_BEARING) * FUJI.distance);
+    fuji.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+    backdrop.add(fuji);
+  }
+  group.add(backdrop);
+
+  // ---- streaming ----
+  const terrain = new Map(), detail = new Map();
+  const chunks = new THREE.Group();
+  chunks.name = 'chunks';
+  group.add(chunks);
+  function drop(ch) {
+    chunks.remove(ch.group);
+    ch.group.traverse((o) => { if (o.geometry && !Object.values(GEO).flat().includes(o.geometry)) o.geometry.dispose(); });
+    for (const x of ch.own) x.dispose();
+  }
+  const AHEAD = { terrain: 900, detail: 500 }, BEHIND = { terrain: 200, detail: 125 };
+  const KEEP = { terrain: 15, detail: 9 }; // chunks either way: room to look round without rebuilding
+  const tmp = new THREE.Vector3();
+  // Streams the road round one or more viewpoints ([sample index, direction] each: a
+  // split screen has one per view); chunks near any of them stay.
+  function stream(centres, budgetMs) {
+    const t0 = performance.now();
+    const cis = centres.map(([i]) => Math.floor(i / C));
+    const near = (k, keep) => cis.some((ci) => Math.abs(k - ci) <= keep);
+    for (const [map, kind] of [[terrain, 'terrain'], [detail, 'detail']]) {
+      for (const [k, chk] of map) if (!near(k, KEEP[kind])) { drop(chk); map.delete(k); }
+    }
+    for (const key of sections.keys()) {
+      const si = Math.floor(key / 2);
+      if (!centres.some(([i]) => Math.abs(si - i) <= (KEEP.terrain + 2) * C)) sections.delete(key);
+    }
+    const want = [], seen = new Set();
+    for (const [i, dir] of centres) {
+      const ci = Math.floor(i / C);
+      for (const [map, kind] of [[terrain, 'terrain'], [detail, 'detail']]) {
+        const a = Math.floor((i + dir * AHEAD[kind]) / C), b = Math.floor((i - dir * BEHIND[kind]) / C);
+        for (let k = Math.min(a, b); k <= Math.max(a, b); k++) {
+          if (map.has(k) || seen.has(kind + k)) continue;
+          seen.add(kind + k);
+          want.push({ map, kind, k, d: Math.min(...cis.map((c) => Math.abs(k - c))) + (kind === 'detail' ? 0.5 : 0) });
+        }
+      }
+    }
+    want.sort((p, q) => p.d - q.d);
+    for (const w of want) {
+      // The chunks round the camera at once; the rest a few per frame, nearest first.
+      if (w.d > 1.5 && performance.now() - t0 > budgetMs) break;
+      const chk = w.kind === 'terrain' ? buildTerrain(w.k) : buildDetail(w.k);
+      lift(chk.group);
+      ink(chk.group);
+      w.map.set(w.k, chk);
+      chunks.add(chk.group);
+    }
+    return want.length;
+  }
+  stream([[0, 1]], Infinity); // everything round the start, before the first frame
+
+  // ---- falling petals around the camera ----
+  const prand = random(seed * 17 + 3);
+  const COUNT = 700, BOX = 46;
+  const petalPos = new Float32Array(COUNT * 3), petalVel = new Float32Array(COUNT * 3);
+  for (let k = 0; k < COUNT; k++) {
+    petalPos.set([(prand() - 0.5) * BOX, prand() * 14, (prand() - 0.5) * BOX], k * 3);
+    petalVel.set([0.6 + prand() * 0.8, -(0.35 + prand() * 0.4), 0.2 + prand() * 0.5], k * 3);
+  }
+  const petalGeo = new THREE.BufferGeometry();
+  petalGeo.setAttribute('position', new THREE.BufferAttribute(petalPos, 3));
+  const petalPts = new THREE.Points(petalGeo, new THREE.PointsMaterial({ color: 0xf7bfd3, size: 0.08, sizeAttenuation: true }));
+  petalPts.material.userData.outlineParameters = { visible: false };
+  petalPts.frustumCulled = false;
+  group.add(petalPts);
+  // In a tunnel, the lamps nearest the camera really light: they light the car (and the
+  // walls round it) as it passes under them. A few lights handed on from lamp to lamp,
+  // faded out before they move, so nothing pops.
+  const LAMP_LIGHTS = 6, LAMP_REACH = 22;
+  const lampLights = Array.from({ length: LAMP_LIGHTS }, () => {
+    const l = new THREE.PointLight(0xffb45c, 0, 15, 1.6);
+    group.add(l);
+    return l;
+  });
+  const lampAt = [];
+  function lightLamps(i, fx, fz) {
+    lampAt.length = 0;
+    for (let j = i - 14; j <= i + 16; j++) {
+      const p = S(j);
+      if (p.tun < 0 || (j - path.tunnels[p.tun].a) % 5 !== 2) continue;
+      for (const o of [-TUNNEL_W + 0.5, TUNNEL_W - 0.5]) {
+        const [x, , z] = pt(j, o, 0);
+        lampAt.push({ x, y: liftY(3.3, z), z, d: Math.hypot(x - fx, z - fz) });
+      }
+    }
+    lampAt.sort((a, b) => a.d - b.d);
+    lampLights.forEach((l, k) => {
+      const q = lampAt[k];
+      l.intensity = q ? 9 * (1 - smooth(THREE.MathUtils.clamp((q.d - LAMP_REACH * 0.6) / (LAMP_REACH * 0.4), 0, 1))) : 0;
+      if (q) l.position.set(q.x, q.y, q.z);
+    });
+  }
+  // How deep inside a tunnel the camera is: 0 outside, 1 from ~20 m in.
+  let shade = 0;
+  function tunnelDepth(i) {
+    const p = S(i);
+    if (p.tun < 0) return 0;
+    const t = path.tunnels[p.tun];
+    return smooth(THREE.MathUtils.clamp(Math.min(i - t.a, t.b - i) / 10, 0, 1));
+  }
+  let time = 0;
+  // `more`: other cameras that need the road round them too (a split screen).
+  const views = [];
+  const _sm = new THREE.Matrix4(), _sv = new THREE.Vector3(), _sq = new THREE.Quaternion(), _ss = new THREE.Vector3();
+  function update(dt, camera, more = []) {
+    time += dt;
+    const centres = more.map((cam, n) => {
+      const h = (views[n] ??= { i: 0 });
+      const ii = climb(h, cam.position.x, cam.position.z);
+      cam.getWorldDirection(tmp);
+      const [ux, uz] = tangent(ii);
+      return [ii, tmp.x * ux + tmp.z * uz >= 0 ? 1 : -1];
+    });
+    const c = camera.position;
+    const i = climb(view, c.x, c.z);
+    camera.getWorldDirection(tmp);
+    const [tx, tz] = tangent(i);
+    stream([[i, tmp.x * tx + tmp.z * tz >= 0 ? 1 : -1], ...centres], 6);
+    sea.position.set(c.x, 0, c.z);
+    backdrop.position.set(0, 0, c.z);
+    petalPts.position.y = elevation(c.z);
+    sunShaftMat.uniforms.uTime.value = lampConeMat.uniforms.uTime.value = time;
+    riverTex.offset.y = -time * 0.18; // (v is downstream: the streaks run with the water)
+    fallTex.offset.y = -time * 1.4;
+    for (let n = splashes.length - 1; n >= 0; n--) {
+      const { mesh, seeds } = splashes[n];
+      if (!mesh.parent?.parent) { splashes.splice(n, 1); continue; } // its chunk is gone
+      if (mesh.position.distanceToSquared(c) > 200 * 200) continue;
+      seeds.forEach((d, k) => {
+        const t = (time * d.rate + d.ph) % 1, T = t * 1.1;
+        const y = d.vy * T - 4.9 * T * T;
+        const s = d.r * (1 - t * 0.7) * (y < -0.2 ? 0 : 1);
+        _sm.compose(_sv.set(d.x0 + d.vx * T, Math.max(y, -0.2), d.z0 + d.vz * T), _sq.identity(), _ss.set(s, s * 1.3, s));
+        mesh.setMatrixAt(k, _sm);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    // Light and shade follow a point a little ahead of the camera (about where the car is).
+    const fx = c.x + tmp.x * 6, fz = c.z + tmp.z * 6;
+    const fi = climb(phys2, fx, fz);
+    lightLamps(fi, fx, fz);
+    shade = tunnelDepth(fi);
+    for (let k = 0; k < COUNT; k++) {
+      const o = k * 3;
+      petalPos[o] += (petalVel[o] + Math.sin(time * 1.7 + k) * 0.5) * dt;
+      petalPos[o + 1] += petalVel[o + 1] * dt;
+      petalPos[o + 2] += (petalVel[o + 2] + Math.cos(time * 1.3 + k) * 0.4) * dt;
+      for (const [ax, cc] of [[0, c.x], [2, c.z]]) {
+        const rel = petalPos[o + ax] - cc;
+        if (rel > BOX / 2) petalPos[o + ax] -= BOX;
+        else if (rel < -BOX / 2) petalPos[o + ax] += BOX;
+      }
+      if (petalPos[o + 1] < -1) petalPos[o + 1] += 15;
+    }
+    petalGeo.attributes.position.needsUpdate = true;
+  }
+
+  function dispose() {
+    for (const map of [terrain, detail]) { for (const chk of map.values()) drop(chk); map.clear(); }
+    group.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      for (const m of mats) m.dispose();
+    });
+    for (const x of shared) x.dispose();
+    for (const geo of Object.values(GEO).flat()) geo.dispose();
+  }
+
+  // Start in the left lane (traffic keeps left), behind the line.
+  const s0 = S(0), [t0x, t0z] = tangent(0);
+  const start = { x: s0.x + Math.cos(s0.h) * 2.2 - t0x * 6, z: s0.z - Math.sin(s0.h) * 2.2 - t0z * 6, heading: Math.atan2(t0x, t0z) };
+  // Pose on the road `metres` from the start line, `lane` m to the left of centre.
+  function at(metres, lane = 2.2) {
+    const i = Math.round(metres / DS), p = S(i), [tx, tz] = tangent(i);
+    return { x: p.x + Math.cos(p.h) * lane, z: p.z - Math.sin(p.h) * lane, heading: Math.atan2(tx, tz) };
+  }
+  const metresAt = (x, z) => climb(view, x, z) * DS;
+  return {
+    group, surface, collide, start, at, update, dispose, seed, metresAt, endless: true,
+    // The same road for one more car (driver.setWorld): its own lookups, same answers.
+    forCar() {
+      const hint = { i: 0 };
+      return { surface: (x, z) => surface(x, z, hint), collide: (x, z) => collide(x, z, hint), ground, start, at, metresAt: (x, z) => climb(hint, x, z) * DS };
+    },
+    ground, elevation,
+    get shade() { return shade; },     // 0 → 1: how far into a tunnel (dim the daylight)
+    length: 4000, // a nominal "lap" for the test driver: the road goes on
+    get tunnels() { return path.tunnels.filter((t) => t.a >= 0).map((t) => t.a * DS); },
+    get bridges() { return path.bridges.filter((b) => b.a >= 0).map((b) => b.a * DS); },
+    get bridgeKinds() { return path.bridges.filter((b) => b.a >= 0).map((b) => ({ m: b.a * DS, kind: b.kind })); },
+    // Dev: where the waterfalls are, in metres along the road.
+    waterfalls(k0 = 0, k1 = 60) { const out = []; for (let k = k0; k < k1; k++) { const w = waterfallSite(k); if (w) out.push(w.i * DS); } return out; },
+    get chunks() { return { terrain: terrain.size, detail: detail.size }; },
+    // Dev: the land's height at a world point near sample i (as the houses use it).
+    landHeightXZ: (x, z, side, metres) => landHeightXZ(x, z, side, Math.round(metres / DS)),
+    // Dev: where the houses are, in metres along the road (and which side).
+    houses(k0 = 0, k1 = 200) { const out = []; for (let k = k0; k < k1; k++) for (const side of [VAL, MTN]) { const h = houseSite(k, side); if (h) out.push({ m: h.i * DS, side }); } return out; },
+  };
+}

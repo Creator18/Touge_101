@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Racing – Car Viewer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Narrow:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1116; font-family: system-ui, sans-serif; }
+    .panel { position: fixed; color: #cfd6e0; font-size: 13px; line-height: 1.6;
+             background: rgba(0,0,0,0.5); padding: 8px 12px; border-radius: 6px; }
+    .panel b { color: #fff; }
+    #hud { top: 12px; left: 12px; }
+    #parts { top: 12px; right: 12px; max-height: calc(100% - 48px); overflow: auto; }
+    #parts label { display: block; cursor: pointer; white-space: nowrap; }
+    #garage { left: 12px; top: 120px; bottom: 34px; width: 262px; overflow-y: auto; }
+    #garage .section { margin-top: 6px; color: #8fa0b5; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+    #garage .row { display: grid; grid-template-columns: 82px 1fr 40px; align-items: center; gap: 6px; }
+    #garage input[type=range] { width: 100%; }
+    #garage input[type=color] { width: 100%; height: 20px; border: 0; padding: 0; background: none; }
+    #garage .value { text-align: right; font-variant-numeric: tabular-nums; opacity: .8; }
+    #garage .buttons { display: flex; gap: 6px; margin-top: 8px; }
+    #garage button { flex: 1; background: #2c3442; color: #e6ebf2; border: 1px solid #3d4757; border-radius: 4px; padding: 3px; cursor: pointer; }
+    #garage button:hover { background: #3a4456; }
+    #garage.collapsed > :not(b), #parts.collapsed > :not(b) { display: none !important; }
+    #garage > b:first-child, #parts > b:first-child { cursor: pointer; }
+    #garage > b:first-child::before, #parts > b:first-child::before { content: '▾ '; color: #8fa0b5; }
+    #garage.collapsed > b:first-child::before, #parts.collapsed > b:first-child::before { content: '▸ '; }
+    #garage.collapsed { bottom: auto; }
+    #live { position: fixed; bottom: 12px; left: 12px; color: #7fd18b; font-size: 12px; }
+    #speedo { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); text-align: center;
+              color: #fff; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 2px 6px #000; }
+    #speedo .aids { font-size: 10px; letter-spacing: .1em; opacity: .7; margin-top: 3px; height: 12px; }
+    /* Tachometer (hud.js): ticks lit as the revs climb, the redline zone faintly red
+       even when unlit, a peak marker, km/h in the middle. */
+    .tach2 { position: relative; width: 236px; margin: 0 auto; }
+    .tach-svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+    .t-tick { stroke: rgba(255,255,255,.2); stroke-width: 2.5; stroke-linecap: round; transition: stroke .15s ease-out; }
+    .t-tick[data-lit="true"] { stroke: #fff; }
+    .t-tick.danger { stroke: rgba(255,77,61,.3); }
+    .t-tick.danger[data-lit="true"] { stroke: #ff4d3d; }
+    .t-guide { stroke: rgba(255,255,255,.28); stroke-width: .6; }
+    .t-guide.dashed { stroke-dasharray: 1.5 2.5; stroke: rgba(255,255,255,.35); }
+    .t-band { stroke: rgba(255,77,61,.75); stroke-width: 2.2; }
+    .t-minor line { stroke: rgba(255,255,255,.35); stroke-width: .6; }
+    .t-major line { stroke: rgba(255,255,255,.85); stroke-width: 1.2; }
+    .t-major line.hot, .t-label text.hot { stroke: #ff4d3d; fill: #ff4d3d; }
+    .t-label text { fill: rgba(255,255,255,.75); font-size: 7.5px; font-weight: 600; text-anchor: middle; }
+    .t-peak { stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+    .t-cap { stroke: #ffb400; stroke-width: 1.6; stroke-dasharray: 2 1.5; }
+    .t-mid { position: absolute; left: 0; right: 0; bottom: 24px; text-align: center; line-height: 1; }
+    .t-kmh { font-size: 40px; font-weight: 700; letter-spacing: -.02em; }
+    .t-unit { font-size: 11px; opacity: .7; letter-spacing: .2em; margin-top: 2px; }
+    .t-row { position: relative; display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 2px; height: 22px; font-size: 12px; }
+    .t-gear { min-width: 20px; padding: 1px 6px; border: 1px solid rgba(255,255,255,.5); border-radius: 3px; font-weight: 700; font-size: 14px; }
+    .t-rpm { opacity: .8; letter-spacing: .08em; }
+    .t-shift { position: absolute; left: calc(50% + 62px); display: flex; align-items: center; gap: 5px; font-weight: 700; letter-spacing: .1em;
+               opacity: 0; filter: blur(4px); transform: translateY(2px); transition: opacity .15s, filter .15s, transform .15s; }
+    .t-shift.on { opacity: 1; filter: blur(0); transform: none; transition-duration: .2s; }
+    .t-shift .dot { width: 8px; height: 8px; border-radius: 50%; background: #ff4d3d; box-shadow: 0 0 6px #ff4d3d; }
+    /* Segmented meters (hud.js): a card each, scanlines, corner brackets. */
+    #meters { position: fixed; bottom: 18px; right: calc(50% + 132px); width: 190px; display: grid; gap: 6px; pointer-events: none;
+              color: #e8eef6; font-variant-numeric: tabular-nums; }
+    #meters[hidden] { display: none; }
+    .meter { position: relative; overflow: hidden; padding: 6px 9px 7px; border: 1px solid rgba(95,212,255,.3); border-radius: 4px;
+             background: rgba(12,16,24,.72); backdrop-filter: blur(4px); }
+    .meter .scan { position: absolute; inset: 0; pointer-events: none;
+                   background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255,255,255,.035) 2px, rgba(255,255,255,.035) 4px); }
+    .meter .corner { position: absolute; width: 8px; height: 8px; border-color: rgba(95,212,255,.6); border-style: solid; border-width: 0; }
+    .meter .corner.tl { left: 0; top: 0; border-left-width: 2px; border-top-width: 2px; }
+    .meter .corner.tr { right: 0; top: 0; border-right-width: 2px; border-top-width: 2px; }
+    .meter .corner.bl { left: 0; bottom: 0; border-left-width: 2px; border-bottom-width: 2px; }
+    .meter .corner.br { right: 0; bottom: 0; border-right-width: 2px; border-bottom-width: 2px; }
+    .m-head { display: flex; justify-content: space-between; align-items: baseline; }
+    .m-label { font-size: 9px; letter-spacing: .22em; text-transform: uppercase; opacity: .8; }
+    .m-val { font: 700 12px ui-monospace, Consolas, monospace; color: #5fd4ff; }
+    .meter[data-variant="warning"] .m-val { color: #f59e0b; }
+    .meter[data-variant="critical"] .m-val, .meter[data-variant="brake"] .m-val { color: #ef4444; }
+    .meter[data-variant="cold"] .m-val { color: #8ab4ff; }
+    .m-rule { height: 1px; margin: 3px 0 4px; background: linear-gradient(90deg, rgba(95,212,255,.45), rgba(95,212,255,0) 80%); }
+    .m-segs { display: flex; gap: 3px; }
+    .seg { flex: 1; height: 9px; border-radius: 2px; background: rgba(255,255,255,.09); transition: background .3s, box-shadow .3s, transform .15s; }
+    .seg.on { transition-duration: .15s; }
+    .seg.on.primary { background: #5fd4ff; box-shadow: 0 0 7px rgba(95,212,255,.7); }
+    .seg.on.warning { background: #f59e0b; box-shadow: 0 0 7px rgba(245,158,11,.6); }
+    .seg.on.critical { background: #ef4444; box-shadow: 0 0 7px rgba(239,68,68,.6); animation: segPulse 1s ease-in-out infinite; }
+    .seg.on.brake { background: #ef4444; box-shadow: 0 0 7px rgba(239,68,68,.6); }
+    .seg.on.cold { background: #8ab4ff; box-shadow: 0 0 7px rgba(138,180,255,.6); }
+    .seg.last { transform: scaleY(1.15); }
+    @keyframes segPulse { 50% { opacity: .55; } }
+    .m-scale { position: relative; height: 4px; margin-top: 3px; border-top: 1px solid rgba(255,255,255,.12); }
+    .m-scale div { position: absolute; top: 0; width: 1px; height: 4px; background: rgba(255,255,255,.4); }
+    /* Minimap (minimap.js): a manga panel cut into the top-left corner (it bleeds off
+       the screen's edges, slanted inked cuts on the inside); the next corner in a caption
+       box laid along the lower cut. */
+    #minimap { position: fixed; left: 0; top: 0; pointer-events: none; }
+    #minimap canvas { display: block; }
+    /* Top right while driving outside a race (race.js puts the rank and time there in a race). */
+    #freeroam { display: none; position: fixed; top: 16px; right: 18px; text-align: right; transform: rotate(-4deg); transform-origin: right top;
+      font-family: Anton, Impact, 'Arial Black', sans-serif; color: #fbf7f0; pointer-events: none; }
+    body.driving #freeroam { display: block; }
+    body:has(#race) #freeroam { display: none !important; }
+    #freeroam .fr-tag { display: inline-flex; align-items: baseline; gap: 8px; padding: 4px 22px 6px 14px; background: #e0141f; clip-path: polygon(0 6%, 100% 0, 94% 100%, 3% 92%); }
+    #freeroam .fr-tag b { font-weight: 400; font-size: 46px; line-height: 1; -webkit-text-stroke: 3px #0d0b0b; paint-order: stroke fill; text-shadow: 4px 4px 0 #0d0b0b; }
+    #freeroam .fr-tag span { font-size: 30px; line-height: 1; color: #0d0b0b; }
+    #freeroam .fr-time { display: block; width: max-content; margin: -6px 18px 0 auto; padding: 3px 14px 2px 10px; background: #0d0b0b; font-size: 24px; letter-spacing: .04em;
+      transform: skewX(-12deg); box-shadow: 4px 4px 0 #fbf7f0; font-variant-numeric: tabular-nums; }
+    #freeroam .fr-time small { font-size: 12px; letter-spacing: .18em; color: #e0141f; margin-right: 8px; }
+    #minimap .mm-call { position: absolute; left: 10px; top: 218px; padding: 4px 14px 2px 10px;
+      background: #0d0b0b; color: #fbf7f0; box-shadow: 4px 4px 0 #e0141f;
+      font: 400 15px Anton, Impact, 'Arial Black', sans-serif; letter-spacing: .06em; transform: rotate(-5.9deg) skewX(-10deg); transform-origin: left top; white-space: nowrap; }
+    #minimap .mm-call b { font-weight: 400; font-size: 18px; margin-left: 4px; padding: 0 5px; background: #fbf7f0; color: #0d0b0b; }
+    #minimap .mm-arrow { margin-right: 6px; color: #e0141f; }
+    #minimap .mm-red { color: #0d0b0b; background: #e0141f; padding: 0 5px; }
+    /* While driving, only the tachometer and minimap are on screen (for now): no panels, meters,
+       weight gauge, force read-outs or status lines. */
+    body.driving .panel, body.driving #meters, body.driving #forces, body.driving .flabel,
+    body.driving #speedo .aids, body.driving #speedo .drift, body.driving #live { display: none !important; }
+    #speedo .drift { font-size: 15px; font-weight: 700; color: #ffb400; letter-spacing: .08em; height: 20px; }
+    .flabel { position: fixed; transform: translate(-50%, -50%); font-size: 11px; font-weight: 700; color: #fff;
+              text-shadow: 0 1px 3px #000, 0 0 2px #000; pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    #forces { position: fixed; right: 12px; top: 64px; width: 230px; padding: 8px 10px; border-radius: 8px;
+              background: rgba(0,0,0,.45); color: #cfd6e0; font-size: 11.5px; line-height: 1.55; pointer-events: none;
+              font-variant-numeric: tabular-nums; }
+    #forces b { color: #fff; }
+    #forces canvas { display: block; width: 100px; height: 100px; margin: 6px auto 0; }
+    #forces .bar { height: 5px; border-radius: 3px; margin: 1px 0 4px; background: rgba(255,255,255,.12); position: relative; overflow: hidden; }
+    #forces .bar i { position: absolute; top: 0; bottom: 0; left: 50%; }
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #cfd6e0; font-size: 15px; pointer-events: none; }
+    .tag { position: fixed; transform: translate(-50%, -100%); padding: 3px 10px; border-radius: 12px;
+           background: rgba(0,0,0,0.55); color: #cfd6e0; font-size: 12px; white-space: nowrap; cursor: pointer;
+           border: 1px solid transparent; user-select: none; }
+    .tag:hover { color: #fff; }
+    .tag.selected { color: #fff; border-color: #ffb400; background: rgba(40,30,0,0.75); }
+  </style>
+  <link rel="stylesheet" href="./menu.css" />
+  <script type="importmap">
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div id="hud" class="panel">
+    <b>Car viewer</b><br />
+    Drag to orbit · scroll to zoom · click a car to tune it<br />
+    <b>Space</b> turntable · <b>E</b> exploded view<br />
+    <b>←/→</b> steer · <b>M</b> next view · <b>Esc</b> car select<br />
+    <b>Enter</b> drive
+  </div>
+  <div id="speedo" hidden><div class="drift"></div><div class="tachroot"></div><div class="aids"></div></div>
+  <div id="meters" hidden></div>
+  <div id="minimap" hidden></div>
+  <div id="freeroam"><div class="fr-tag"><b>FREE</b><span>ROAM</span></div><span class="fr-time"><small>TIME</small><span class="t">0:00.0</span></span></div>
+  <div id="forces" hidden></div>
+  <div id="weight" hidden></div>
+  <div id="parts" class="panel"><b>Components</b></div>
+  <div id="garage" class="panel" hidden></div>
+  <div id="live"></div>
+  <div id="loading">Loading cars…</div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { OutlineEffect } from './outline-effect.js';
+    import { FX, setTremble } from './fx.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { createCar } from './car.js';
+    import { MODELS, loadCar, applyConfig, setGlassEnvironment, defaultConfigFor, ensureDonors, setBrakeLights } from './cars.js';
+    import { createGarage } from './garage.js';
+    import { createDriver, createChaseCamera } from './drive.js';
+    import { createSkidMarks } from './skids.js';
+    import { createTyreSmoke } from './smoke.js';
+    import { createWake } from './wake.js';
+    import { createBlob } from './blob.js';
+    import { createWorld, SUN_DIR } from './world.js';
+    import { createSpeedLines } from './manga.js';
+    import { createAudio, soundPanel } from './audio.js';
+    import { createSpeedLens } from './lens.js';
+    import { createHud } from './hud.js';
+    import { createMinimap } from './minimap.js';
+    import { createCarMenu } from './menu.js';
+
+    // Views: the showroom (all models side by side), each model alone, then the
+    // procedural car built in code.
+    const VIEWS = ['showroom', ...MODELS.map((m) => m.id), 'procedural'];
+
+    // ---- view state survives live reloads ----
+    const state = {
+      cam: null, target: null, turntable: false, exploded: false,
+      hidden: [], view: 'showroom', selected: MODELS[0].id, driving: false, drive: null,
+      ...JSON.parse(sessionStorage.getItem('viewer') || '{}'),
+    };
+    if (!VIEWS.includes(state.view)) state.view = 'showroom';
+    if (state.view === 'showroom') state.driving = false; // you drive one car at a time
+    if (state.view !== 'showroom' && !state.cam) Object.assign(state, { cam: [5.2, 2.2, 5.8], target: [0, 0.6, 0] });
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // (see-through behind the car select)
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap; // crisp edges suit the cel look
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x232a38);
+    scene.fog = new THREE.Fog(0x232a38, 20, 55);
+
+    const camera = new THREE.PerspectiveCamera(45, innerWidth / Math.max(1, innerHeight) || 1.5, 0.1, 150);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    if (state.cam && !state.cam.every(Number.isFinite)) delete state.cam; // a NaN view saved from a hidden pane
+    if (state.cam) camera.position.set(...state.cam);
+    if (state.target) controls.target.set(...state.target);
+    controls.enableDamping = true;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05;
+
+    const hemi = new THREE.HemisphereLight(0xbfd4ff, 0x30302a, 0.6);
+    scene.add(hemi);
+    // Sun high and slightly to the side so shadows land under and beside the cars.
+    const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+    sun.position.set(4, 12, 3);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.bias = -0.0003;
+    sun.shadow.normalBias = 0.015;
+    const shadowHalf = 4; // tight box = sharper shadows (the showroom's front car sits at the origin)
+    Object.assign(sun.shadow.camera, { left: -shadowHalf, right: shadowHalf, top: shadowHalf, bottom: -shadowHalf, near: 1, far: 30 });
+    sun.shadow.camera.updateProjectionMatrix();
+    scene.add(sun);
+    scene.add(sun.target);
+
+    const ground = new THREE.Mesh(
+      new THREE.CircleGeometry(400, 96),
+      new THREE.MeshStandardMaterial({ color: 0x5b616b, roughness: 1 }), // mid-grey so shadows read
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    ground.material.userData.outlineParameters = { visible: false };
+    scene.add(ground);
+    const grid = new THREE.GridHelper(160, 160, 0x737a85, 0x666d78);
+    grid.position.y = 0.001;
+    grid.material.userData.outlineParameters = { visible: false };
+    scene.add(grid);
+
+    const outline = new OutlineEffect(renderer, { defaultThickness: 0.006, defaultColor: [0, 0, 0] });
+    const envMap = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+
+    // ---- per-car tuning config, kept between visits ----
+    const configKey = (id) => `carConfig:${id}`;
+    if (localStorage.getItem('ferrariConfig') && !localStorage.getItem(configKey('ferrari-f599'))) {
+      localStorage.setItem(configKey('ferrari-f599'), localStorage.getItem('ferrariConfig')); // older save
+    }
+    const configs = Object.fromEntries(MODELS.map((m) => [
+      m.id, { ...defaultConfigFor(m.id), ...JSON.parse(localStorage.getItem(configKey(m.id)) || '{}') },
+    ]));
+
+    // ---- load the cars for this view ----
+    const ids = state.view === 'showroom' ? MODELS.map((m) => m.id) : state.view === 'procedural' ? [] : [state.view];
+    const cars = await Promise.all(ids.map((id) => loadCar(id, configs[id])));
+    if (state.view === 'procedural') cars.push(createCar());
+    document.getElementById('loading').remove();
+
+    const SPACING = 3.9;
+    const spots = []; // one per car: a group that holds the car at its place in the row
+    // The showroom is the car select: the cars stand on turntables round a roulette ring
+    // that turns to bring the chosen one to the front (the origin), under a fixed camera.
+    const carousel = cars.length > 1;
+    const ring = new THREE.Group();
+    const RING_R = Math.max(8, (cars.length * 7) / (Math.PI * 2));
+    ring.position.z = -RING_R;
+    if (carousel) scene.add(ring);
+    // Each car's measurements, taken square on before it's placed (for the menu's card).
+    const dimsOf = (car) => {
+      car.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(car), size = box.getSize(new THREE.Vector3());
+      const ws = (car.userData.wheels ?? []).map((w) => car.worldToLocal(w.getWorldPosition(new THREE.Vector3())));
+      const span = (k) => (ws.length ? Math.max(...ws.map((p) => p[k])) - Math.min(...ws.map((p) => p[k])) : 0);
+      return { length: size.z, width: size.x, height: size.y, wheelbase: span('z'), track: span('x') };
+    };
+    const carDims = cars.map(dimsOf);
+    const turntables = [];
+    cars.forEach((car, i) => {
+      const spot = new THREE.Group();
+      if (carousel) {
+        const a = (i / cars.length) * Math.PI * 2;
+        spot.position.set(Math.sin(a) * RING_R, 0, Math.cos(a) * RING_R);
+        spot.rotation.y = a;
+        // the turntable: a black disc with a red rim and a white inner ring, the car on it
+        const tt = new THREE.Group();
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 2.85, 0.16, 48), new THREE.MeshToonMaterial({ color: 0x141112 }));
+        disc.position.y = -0.08;
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.09, 6, 64), new THREE.MeshBasicMaterial({ color: 0xe0141f }));
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = 0.0;
+        const inner = new THREE.Mesh(new THREE.RingGeometry(2.38, 2.46, 64), new THREE.MeshBasicMaterial({ color: 0xfbf7f0 }));
+        inner.rotation.x = -Math.PI / 2;
+        inner.position.y = 0.004;
+        disc.receiveShadow = true;
+        for (const m of [rim, inner]) m.material.userData.outlineParameters = { visible: false };
+        tt.add(disc, rim, inner);
+        spot.add(tt);
+        turntables.push(tt);
+        ring.add(spot);
+      } else {
+        spot.position.x = (i - (cars.length - 1) / 2) * SPACING;
+        scene.add(spot);
+      }
+      spot.add(car);
+      spots.push(spot);
+      // Turned three-quarters toward the camera in the showroom.
+      car.rotation.y = carousel ? 0.7 : state.rotY?.[car.name] ?? 0;
+      addContactShadow(car);
+      if (car.userData.tuning) setGlassEnvironment(car, envMap);
+      for (const p of Object.values(car.userData.parts)) p.userData.home = p.position.clone();
+    });
+    // ---- driving: one car (single-car views), chase camera, speedo ----
+    // (let: a race can put another car under the page's driving, see swapDriveCar below)
+    let driveCar = cars.length === 1 ? cars[0] : null;
+    let driver = driveCar && createDriver(driveCar, state.drive ?? {});
+    let chase = createChaseCamera(camera, driveCar ?? cars[0]);
+    const speedo = document.getElementById('speedo');
+    const speedoDrift = speedo.querySelector('.drift');
+    const speedoAids = speedo.querySelector('.aids');
+    const meters = document.getElementById('meters');
+    const gauges = createHud(speedo.querySelector('.tachroot'), meters);
+    const minimapEl = document.getElementById('minimap');
+    const minimap = createMinimap(minimapEl);
+    const weightGauge = document.getElementById('weight');
+    let weightDot = null, weightRead = null;
+    let weightTyres = [];
+    // Weight on the wheels, bottom left: the car seen from above (nose up) as a hard-edged
+    // ink cut-out, each tyre a slanted block that grows and turns red with its load (black
+    // and shaking when it slides), the centre of mass a red burst, front/rear and
+    // left/right shares in big numbers. Seen from behind, the car's +x is screen left.
+    const WG = { w: 76, h: 118 }; // the car's box, px
+    function buildWeightGauge() {
+      const wheels = driveCar?.userData.wheels ?? [];
+      weightGauge.innerHTML = `<div class="w-edge"></div><div class="w-tag">WEIGHT</div>
+        <div class="w-car"><svg viewBox="0 0 76 118" preserveAspectRatio="none"><polygon class="w-body" points="38,2 58,10 64,34 62,58 66,88 60,112 16,112 10,88 14,58 12,34 18,10"/><polygon class="w-glass" points="38,30 52,36 50,54 26,54 24,36"/><polyline class="w-axle" points="14,24 62,24"/><polyline class="w-axle" points="14,92 62,92"/></svg><div class="cg"></div></div>
+        <div class="w-read"><div><small>F</small><b class="wf">50</b><i>/</i><b class="wr">50</b><small>R</small></div><div class="w-lr"><small>L</small><b class="wl">50</b><i>|</i><b class="wrr">50</b><small>R</small></div></div>`;
+      const car = weightGauge.querySelector('.w-car');
+      weightDot = car.querySelector('.cg');
+      weightRead = { f: weightGauge.querySelector('.wf'), r: weightGauge.querySelector('.wr'), l: weightGauge.querySelector('.wl'), rr: weightGauge.querySelector('.wrr') };
+      weightTyres = wheels.map((w) => {
+        const el = document.createElement('div');
+        el.className = 'tyre';
+        el.style.left = `${w.position.x > 0 ? 2 : WG.w - 16}px`;
+        el.style.top = `${w.position.z > 0 ? 12 : 80}px`;
+        car.appendChild(el);
+        return { el, front: w.position.z > 0, left: w.position.x > 0 };
+      });
+    }
+    const PAPER_RGB = [251, 247, 240], RED_RGB = [224, 20, 31];
+    let weightFrame = 0;
+    function showWeight(d) {
+      if (!weightDot) return;
+      weightDot.style.left = `${WG.w / 2 - d.weightX * 26}px`;
+      weightDot.style.top = `${WG.h / 2 - d.weightZ * 34}px`;
+      let sum = 0, front = 0, left = 0;
+      weightTyres.forEach(({ el, front: f, left: l }, i) => {
+        const n = d.loads[i] ?? 1;
+        sum += n; if (f) front += n; if (l) left += n;
+        el.style.transform = `skewY(${l ? -8 : 8}deg) scale(${(0.7 + 0.35 * Math.min(2, n)).toFixed(3)})`;
+        const t = THREE.MathUtils.clamp((n - 0.75) / 0.7, 0, 1);
+        el.style.background = `rgb(${PAPER_RGB.map((c, k) => Math.round(c + (RED_RGB[k] - c) * t)).join(',')})`;
+        el.style.opacity = n < 0.35 ? 0.45 : 1;
+        el.classList.toggle('slide', d.marks[i] > 0.05);
+      });
+      if (sum > 0 && (weightFrame = (weightFrame + 1) % 4) === 0) {
+        const fp = Math.round((front / sum) * 100), lp = Math.round((left / sum) * 100);
+        weightRead.f.textContent = fp; weightRead.r.textContent = 100 - fp;
+        weightRead.l.textContent = lp; weightRead.rr.textContent = 100 - lp;
+      }
+    }
+    const skids = driveCar ? createSkidMarks(scene) : null;
+    // Sound (audio.js): the car you drive; a race adds a voice for the other car.
+    const audio = createAudio();
+    window.__audio = audio;
+    const carVoice = driveCar ? audio.voice() : null;
+    let wasHit = false;
+    const soundHint = document.createElement('div');
+    soundHint.id = 'soundHint';
+    soundHint.textContent = 'Click or press a key for sound · U mutes · P sound settings';
+    const soundUI = soundPanel(audio);
+    Object.assign(soundHint.style, { position: 'fixed', left: '50%', bottom: '8px', transform: 'translateX(-50%)', zIndex: 40, font: '700 11px system-ui', letterSpacing: '1px', background: '#fbf6ea', color: '#111', border: '2px solid #111', padding: '3px 8px', display: 'none', pointerEvents: 'none' });
+    document.body.appendChild(soundHint);
+    const smoke = driveCar ? createTyreSmoke(scene) : null;
+    const wake = driveCar ? createWake(scene) : null;
+    let throttle = 0;
+
+    // Force overlay (V): each tyre's force (orange, 1 m per 2 kN), the net force on
+    // the car (red, same scale) and its velocity (blue, 1 m per 4 m/s), on the ground.
+    const forceView = { on: false, group: new THREE.Group(), tyres: [], net: null, vel: null };
+    function arrow(color) {
+      const a = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, color, 0.35, 0.22);
+      a.traverse((o) => {
+        if (o.material) { o.material.depthTest = false; o.material.transparent = true; o.material.opacity = 0.9; }
+        o.renderOrder = 10;
+      });
+      forceView.group.add(a);
+      return a;
+    }
+    if (driveCar) {
+      forceView.tyres = driveCar.userData.wheels.map(() => arrow(0xff9a1f));
+      forceView.net = arrow(0xff3b3b);
+      forceView.vel = arrow(0x3fb6ff);
+      forceView.dv = arrow(0xff3b3b);   // Δv over the next 0.5 s, from the velocity's tip
+      forceView.next = arrow(0x9fdcff); // the velocity 0.5 s from now
+      forceView.next.traverse((o) => { if (o.material) o.material.opacity = 0.45; });
+      forceView.group.visible = false;
+      scene.add(forceView.group);
+    }
+    const arrowDir = new THREE.Vector3();
+    const arrowAt = new THREE.Vector3();
+    function setArrow(a, x, z, fx, fz, scale) {
+      const len = Math.hypot(fx, fz) * scale;
+      a.visible = len > 0.05;
+      if (!a.visible) return;
+      arrowDir.set(fx, 0, fz).normalize();
+      a.position.set(x, (driveCar?.position.y ?? 0) + 0.06, z);
+      a.setDirection(arrowDir);
+      a.setLength(len, Math.min(0.35, len * 0.4), Math.min(0.22, len * 0.25));
+    }
+    // Magnitudes: a kN label at the tip of each arrow, and a panel giving the net force
+    // as what it does: the acceleration it produces in each direction (a = F / m), in
+    // the car's frame and along/across the direction of travel, plus a g-g diagram.
+    const forcePanel = document.getElementById('forces');
+    forcePanel.innerHTML = '<div class="txt"></div><canvas width="200" height="200"></canvas>';
+    const forceText = forcePanel.querySelector('.txt');
+    const gg = forcePanel.querySelector('canvas');
+    const ggc = gg.getContext('2d');
+    const ggTrail = [];
+    function drawGG(ax, ay) {
+      // Car seen from above, nose up: dot = the car's acceleration vector. Ring = 1 g.
+      const W = gg.width;
+      const c = W / 2;
+      const R = W * 0.4; // 1 g
+      ggc.clearRect(0, 0, W, W);
+      ggc.strokeStyle = 'rgba(255,255,255,.25)';
+      ggc.lineWidth = 2;
+      for (const r of [0.5, 1]) { ggc.beginPath(); ggc.arc(c, c, R * r, 0, Math.PI * 2); ggc.stroke(); }
+      ggc.beginPath(); ggc.moveTo(c, c - R * 1.15); ggc.lineTo(c, c + R * 1.15); ggc.moveTo(c - R * 1.15, c); ggc.lineTo(c + R * 1.15, c); ggc.stroke();
+      ggc.fillStyle = 'rgba(207,214,224,.75)';
+      ggc.font = '20px system-ui';
+      ggc.textAlign = 'center';
+      ggc.fillText('nose', c, 22); ggc.fillText('tail', c, W - 8);
+      ggc.textAlign = 'left'; ggc.fillText('L', 4, c - 6);
+      ggc.textAlign = 'right'; ggc.fillText('R', W - 4, c - 6);
+      ggc.textAlign = 'left'; ggc.fillText('1 g', c + R * 0.72, c - R * 0.72);
+      // +side is the car's left, which is screen left here; forward is up.
+      const x = c - (ay / 9.81) * R;
+      const y = c - (ax / 9.81) * R;
+      ggTrail.push([x, y]);
+      if (ggTrail.length > 45) ggTrail.shift();
+      ggTrail.forEach(([tx, ty], i) => {
+        ggc.fillStyle = `rgba(255,59,59,${(i / ggTrail.length) * 0.4})`;
+        ggc.beginPath(); ggc.arc(tx, ty, 4, 0, Math.PI * 2); ggc.fill();
+      });
+      ggc.strokeStyle = '#ff3b3b'; ggc.lineWidth = 3;
+      ggc.beginPath(); ggc.moveTo(c, c); ggc.lineTo(x, y); ggc.stroke();
+      ggc.fillStyle = '#ff3b3b'; ggc.beginPath(); ggc.arc(x, y, 8, 0, Math.PI * 2); ggc.fill();
+    }
+    const labels = [];
+    function label(i) {
+      if (!labels[i]) {
+        labels[i] = document.createElement('div');
+        labels[i].className = 'flabel';
+        document.body.appendChild(labels[i]);
+      }
+      return labels[i];
+    }
+    const tip = new THREE.Vector3();
+    function placeLabel(i, x, z, fx, fz, scale, text, color) {
+      const el = label(i);
+      const len = Math.hypot(fx, fz) * scale;
+      tip.set(x + fx * scale + (fx / (Math.hypot(fx, fz) || 1)) * 0.35, (driveCar?.position.y ?? 0) + 0.1, z + fz * scale + (fz / (Math.hypot(fx, fz) || 1)) * 0.35).project(camera);
+      el.style.display = len > 0.05 && tip.z < 1 ? '' : 'none';
+      el.style.left = `${((tip.x + 1) / 2) * innerWidth}px`;
+      el.style.top = `${((1 - tip.y) / 2) * innerHeight}px`;
+      el.style.color = color;
+      el.textContent = text;
+    }
+    function hideLabels() { labels.forEach((el) => { el.style.display = 'none'; }); }
+    function bar(value, max, color) {
+      const f = Math.max(-1, Math.min(1, value / max)) * 50;
+      return `<div class="bar"><i style="background:${color};${f >= 0 ? `left:50%;width:${f}%` : `left:${50 + f}%;width:${-f}%`}"></i></div>`;
+    }
+    function showForces() {
+      forceView.group.visible = forceView.on && state.driving;
+      forcePanel.hidden = !forceView.group.visible;
+      if (!forceView.group.visible) { hideLabels(); return; }
+      const d = driver.state;
+      driveCar.userData.wheels.forEach((w, i) => {
+        w.getWorldPosition(arrowAt);
+        const f = d.tyreForces[i];
+        setArrow(forceView.tyres[i], arrowAt.x, arrowAt.z, f.x, f.y, 1 / 2000);
+        placeLabel(i, arrowAt.x, arrowAt.z, f.x, f.y, 1 / 2000, `${(f.length() / 1000).toFixed(1)}`, '#ffc27a');
+      });
+      const p = driveCar.position;
+      setArrow(forceView.net, p.x, p.z, d.netForce.x, d.netForce.y, 1 / 2000);
+      setArrow(forceView.vel, p.x, p.z, d.vel.x, d.vel.y, 1 / 4);
+      // Force changes velocity, it doesn't set it: Δv = (F / m) × 0.5 s, drawn from the
+      // velocity's tip at the same scale, and the velocity it leads to.
+      const DT = 0.5;
+      const dvx = (d.netForce.x / d.mass) * DT;
+      const dvz = (d.netForce.y / d.mass) * DT;
+      setArrow(forceView.dv, p.x + d.vel.x / 4, p.z + d.vel.y / 4, dvx, dvz, 1 / 4);
+      setArrow(forceView.next, p.x, p.z, d.vel.x + dvx, d.vel.y + dvz, 1 / 4);
+      const net = d.netForce.length();
+      placeLabel(4, p.x, p.z, d.netForce.x, d.netForce.y, 1 / 2000, `${(net / 1000).toFixed(1)} kN`, '#ff8a8a');
+      const v = d.vel.length();
+      placeLabel(5, p.x, p.z, d.vel.x, d.vel.y, 1 / 4, `${(v * 3.6).toFixed(0)} km/h`, '#8fd3ff');
+      // Tread temperatures, laid out FL FR / RL RR: blue cold, green in the grip
+      // window, red overheated (the % is the grip the temperature leaves).
+      const tyreTemps = (d) => {
+        const ws = driveCar?.userData.wheels ?? [];
+        const at = (front, left) => ws.findIndex((w) => (w.position.z > 0) === front && (w.position.x > 0) === left);
+        const one = (i) => {
+          if (i < 0 || d.temps?.[i] === undefined) return '–';
+          const c = d.temps[i];
+          const col = c < 75 ? '#7fb2ff' : c <= 100 ? '#7fd18b' : '#ff5a3c';
+          const g = d.tempGrip[i] < 0.995 ? ` ${(d.tempGrip[i] * 100).toFixed(0)}%` : '';
+          return `<b style="color:${col}">${c.toFixed(0)}°</b>${g}`;
+        };
+        return `${one(at(true, true))} ${one(at(true, false))} · ${one(at(false, true))} ${one(at(false, false))}`;
+      };
+      // The net force as acceleration, a = F / m, in each direction.
+      const m = d.mass;
+      const G = 9.81;
+      const ax = d.netCar.x / m; // car frame: + forward
+      const ay = d.netCar.y / m; // car frame: + toward the car's left
+      let along = 0;
+      let across = 0;
+      if (v > 0.5) {
+        const ux = d.vel.x / v;
+        const uz = d.vel.y / v;
+        along = (d.netForce.x * ux + d.netForce.y * uz) / m;
+        across = (d.netForce.x * uz - d.netForce.y * ux) / m; // + = toward the car's left
+      }
+      const radius = Math.abs(across) > 0.3 ? (v * v) / Math.abs(across) : Infinity;
+      const side = (x) => (x > 0.05 ? 'left' : x < -0.05 ? 'right' : '');
+      const acc = (x) => `<b>${Math.abs(x).toFixed(1)} m/s²</b> (${(Math.abs(x) / G).toFixed(2)} g)`;
+      forceText.innerHTML = `<b>Net force ${(net / 1000).toFixed(1)} kN</b> = ${m} kg × ${(net / m).toFixed(1)} m/s²<br />
+        along the car: ${ax >= 0 ? 'toward the nose' : 'toward the tail'} ${acc(ax)}
+        ${bar(ax, G, ax >= 0 ? '#7fd18b' : '#ff8a5a')}
+        car sideways: ${side(ay)} ${acc(ay)}
+        ${bar(-ay, G, '#ff3b3b')}
+        along travel: ${along >= 0 ? 'speeding up' : 'slowing'} ${acc(along)}<br />
+        across travel: ${side(across)} ${acc(across)}${isFinite(radius) ? ` → curve radius <b>${radius.toFixed(0)} m</b>` : ''}<br />
+        tyres ${tyreTemps(d)}`;
+      drawGG(ax, ay);
+    }
+    let brakePedal = 0, brakeHeld = 0;
+
+    // Marks: each tyre leaves one as soon as it's past its grip (spinning, locked, or
+    // sliding sideways beyond its peak), darker the further past and the more load on it.
+    const wheelPoint = new THREE.Vector3();
+    let frameDt = 1 / 60;
+    const carForward = new THREE.Vector3();
+    const wakeVel = new THREE.Vector3();
+    // The tyres' wake (wake.js): cel spikes streaming back off each tyre while that car is
+    // on the throttle and the tyre isn't smoking (the smoke takes over past ~0.15). Every
+    // car on the road has its own: this one, and any other (race/race.js: window.__otherCars,
+    // each with userData.driver).
+    const otherWakes = new Map();
+    function layWake(car, d, wk) {
+      carForward.set(Math.sin(d.heading), 0, Math.cos(d.heading));
+      wakeVel.set(d.vel.x, 0, d.vel.y);
+      const pushing = (d.input?.throttle ?? 0) > 0.05;
+      car.userData.wheels.forEach((w, i) => {
+        w.getWorldPosition(wheelPoint);
+        wheelPoint.y = course?.ground ? course.ground(wheelPoint.x, wheelPoint.z).y : 0;
+        wk.emit(i, wheelPoint, wakeVel, carForward, d.surfaces?.[i], frameDt, pushing && (d.marks[i] ?? 0) <= 0.15);
+      });
+    }
+    // A contact shadow under every car on the road (blob.js), always there.
+    const blobs = new Map();
+    function updateBlobs(list, onRoad) {
+      const want = list.filter(Boolean);
+      for (const [c, b] of blobs) if (!want.includes(c)) { b.dispose(); blobs.delete(c); }
+      const ground = onRoad && course?.ground ? (x, z) => course.ground(x, z) : null; // the showroom floor is y = 0
+      for (const c of want) {
+        if (!blobs.has(c)) blobs.set(c, createBlob(scene, c));
+        blobs.get(c).update(ground);
+        // and its underside shaded dark (kit/materials.js), on every material it wears
+        // (the garage can swap them, so checked each frame)
+        c.traverse((o) => {
+          if (!o.isMesh || /^Wheel_/.test(o.name) || /^Wheel_/.test(o.parent?.name ?? '')) return; // (wheels: centred on their hubs, and dark anyway)
+          for (const m of [].concat(o.material)) if (m.defines?.CAR_UNDERSIDE === undefined && (m.isMeshStandardMaterial || m.isMeshToonMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) /* lit ones only */ { m.defines = { ...m.defines, CAR_UNDERSIDE: '' }; m.needsUpdate = true; }
+        });
+      }
+    }
+    function updateWakes(dt) {
+      layWake(driveCar, driver.state, wake);
+      wake.update(dt);
+      const others = (window.__otherCars ?? []).filter((c) => c.userData.driver && c.userData.wheels);
+      for (const [c, wk] of otherWakes) if (!others.includes(c)) { wk.dispose(); otherWakes.delete(c); }
+      for (const c of others) {
+        if (!otherWakes.has(c)) otherWakes.set(c, createWake(scene));
+        const wk = otherWakes.get(c);
+        layWake(c, c.userData.driver.state, wk);
+        wk.update(dt);
+      }
+    }
+    function layTyreMarks() {
+      // The driver works out how far past its grip each tyre is (spinning, locked, or
+      // sliding sideways beyond its peak) and how much load it carries.
+      const d = driver.state;
+      carForward.set(Math.sin(d.heading), 0, Math.cos(d.heading));
+      driveCar.userData.wheels.forEach((w, i) => {
+        w.getWorldPosition(wheelPoint);
+        wheelPoint.y = course?.ground ? course.ground(wheelPoint.x, wheelPoint.z).y : 0; // the road under it
+        skids.update(i, wheelPoint, carForward, d.marks[i] ?? 0);
+        // Smoke where a tyre is working hard past its grip (a mark that's darkening).
+        smoke.emit(i, wheelPoint, d.vel, ((d.marks[i] ?? 0) - 0.15) / 0.85, frameDt);
+      });
+      skids.flush();
+    }
+    let course = null;
+    // The mountain road: built from a seed (kept across reloads); N makes a new one.
+    // Golden hour: a low sun over the sea (SUN_DIR, world.js), warm haze toward the
+    // horizon, the sky going blue overhead; the fill light cool, so the shade reads blue.
+    const SKY = 0xe7b48c;        // haze at the horizon (fog)
+    const SUN_COLOR = 0xffb066;
+    const HEMI_DAY = 0.62;
+    function makeSky() {
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          sunDir: { value: new THREE.Vector3(...SUN_DIR) },
+          zenith: { value: new THREE.Color(0x3d5f9c) },
+          mid: { value: new THREE.Color(0x9fa6c4) },
+          horizon: { value: new THREE.Color(0xf4ab70) },
+          glow: { value: new THREE.Color(0xffc27a) },
+          disc: { value: new THREE.Color(0xfff0cc) },
+        },
+        vertexShader: `varying vec3 vDir;
+          void main() { vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
+        fragmentShader: `uniform vec3 sunDir, zenith, mid, horizon, glow, disc; varying vec3 vDir;
+          void main() {
+            vec3 d = normalize(vDir);
+            float h = max(d.y, 0.0);
+            // Warm low down, through a soft lilac band, to blue overhead.
+            vec3 c = mix(horizon, mid, smoothstep(0.0, 0.22, h));
+            c = mix(c, zenith, smoothstep(0.18, 0.75, h));
+            // Below the horizon (seen only past the sea's edge): the haze.
+            c = mix(c, horizon * 0.92, smoothstep(0.0, -0.08, d.y));
+            float s = max(dot(d, sunDir), 0.0);
+            // The sun's glow: wide and warm along the horizon, tight round the disc.
+            float wide = pow(s, 6.0) * (0.55 + 0.45 * (1.0 - smoothstep(0.0, 0.35, h)));
+            c += glow * (wide * 0.75 + pow(s, 64.0) * 0.9);
+            c = mix(c, disc * 1.6, smoothstep(0.99935, 0.99965, s));
+            // Alpha 2 marks open sky for the god rays (lens.js): the sea, which writes
+            // no depth, would otherwise pass for sky.
+            gl_FragColor = vec4(c, 2.0);
+            #include <colorspace_fragment>
+          }`,
+        side: THREE.BackSide, depthWrite: false, fog: false,
+      });
+      mat.userData.outlineParameters = { visible: false };
+      const sky = new THREE.Mesh(new THREE.SphereGeometry(8000, 48, 24), mat);
+      sky.frustumCulled = false;
+      sky.renderOrder = -10;
+      sky.onBeforeRender = (r, sc, cam) => sky.position.copy(cam.position);
+      return sky;
+    }
+    function buildRoad(seed, placeOnStart) {
+      if (course) { scene.remove(course.group); course.dispose(); }
+      course = createWorld(seed);
+      scene.add(course.group);
+      state.trackSeed = seed;
+      driver.setWorld(course);
+      driver.setStart(course.start);
+      // A car left somewhere off this road (a saved spot from another road) starts over.
+      if (!placeOnStart && driveCar && course.collide(driveCar.position.x, driveCar.position.z)) placeOnStart = true;
+      if (placeOnStart) {
+        driver.reset();
+        chase.reset();
+        skids.clear();
+        state.onTrack = true;
+      }
+    }
+    function enterWorld() {
+      // Daylight over the sea: sky, haze, a long view, and a shadow area big enough for
+      // the cliffs and trees around the car.
+      ground.visible = false;
+      grid.visible = false;
+      scene.background = new THREE.Color(SKY);
+      scene.add(makeSky());
+      scene.fog = new THREE.Fog(SKY, 180, 2100);
+      sun.color.set(SUN_COLOR);
+      sun.intensity = 3.1;
+      hemi.color.set(0x8ea4d4);       // sky fill: cool, the shade goes blue
+      hemi.groundColor.set(0x5c3b2a); // warm bounce off the land
+      camera.far = 9000; // Fuji, far across the sea
+      camera.updateProjectionMatrix();
+      // The sun is low: shadows run long, so the shadow box reaches far toward the sun.
+      Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 260 });
+      sun.shadow.camera.updateProjectionMatrix();
+      sun.shadow.normalBias = 0.05; // big, steep terrain: no shadow acne on the rock
+    }
+    const hud = document.getElementById('hud');
+    const viewerHelp = hud.innerHTML;
+    const driveHelp = `<b>Driving – ${driveCar?.userData.model?.name ?? 'car'}</b><br />
+      <b>W / ↑</b> throttle · <b>S / ↓</b> brake, reverse<br />
+      <b>A D / ← →</b> steer · <b>Shift / Space</b> handbrake<br />
+      <b>Q / E</b> shift · <b>T</b> traction ctrl · <b>B</b> ABS · <b>V</b> arrows<br />
+      <b>S</b> brakes to half pedal (steers), held over 0.8 s it presses on to a lock · heel-toe: braking with <b>S</b>, tap <b>W</b> to blip: the automatic shifts down on your blip (manual: tap <b>W</b> as you press <b>Q</b>). <b>H</b> rev-match aid · <b>G</b> steering: feel / direct · <b>O</b> suspension: oversteer / balanced<br />
+      <span style="color:#ff9a1f">tyre forces</span> · <span style="color:#ff3b3b">net force, and the velocity change it makes in 0.5 s</span><br />
+      <span style="color:#3fb6ff">velocity now</span> · <span style="color:#9fdcff">velocity in 0.5 s</span><br />
+      <b>R</b> rev cap: off → 3000 → … → 7000 rpm, caps the torque you put down (the automatic shifts up at it) · <b>Backspace</b> back to start · <b>N</b> new road · <b>C</b> clear tyre marks · <b>Enter</b> leave the car`;
+    const roamClock = document.querySelector('#freeroam .t');
+    let roamT = 0, roamFrame = 0;
+    function setDriving(on) {
+      state.driving = on && !!driver;
+      hud.innerHTML = state.driving ? driveHelp : viewerHelp;
+      document.querySelectorAll('.tag').forEach((t) => { t.style.display = 'none'; });
+      controls.enabled = !state.driving;
+      speedo.hidden = !state.driving;
+      meters.hidden = !state.driving;
+      minimapEl.hidden = !state.driving;
+      document.body.classList.toggle('driving', state.driving);
+      // The garage panel sits under the help, whichever help is showing (measured once
+      // the help is on screen again).
+      document.getElementById('garage').style.top = `${hud.getBoundingClientRect().bottom + 12}px`;
+      weightGauge.hidden = !state.driving;
+      if (!state.driving) { forceView.group.visible = false; forcePanel.hidden = true; hideLabels(); }
+      if (state.driving) buildWeightGauge();
+      if (state.driving) {
+        if (!course) {
+          buildRoad(state.trackSeed ?? 1 + Math.floor(Math.random() * 99999), !state.onTrack);
+        }
+        enterWorld();
+        // Drive from wherever the car is pointing, with every part back in place.
+        Object.assign(state, { turntable: false, exploded: false });
+        explodeT = 0;
+        for (const p of Object.values(driveCar.userData.parts)) p.position.copy(p.userData.home);
+        driver.state.heading = driveCar.rotation.y;
+        chase.reset();
+        for (const panel of [document.getElementById('garage'), document.getElementById('parts')]) panel.classList.add('collapsed');
+      } else {
+        // Course, tyre marks and the long view stay, so you can look back over the drive.
+        driver?.release();
+        if (driveCar) {
+          // Back in the viewer: look at wherever the car stopped.
+          controls.target.set(driveCar.position.x, 0.6, driveCar.position.z);
+          controls.update();
+        }
+      }
+    }
+    // Put another car under the page's driving (camera, sound, wake, HUD) in place of the
+    // current one, e.g. an engineer's race car (race/race.js). Returns the car it replaced,
+    // so the race can swap it back. `setup` is called with the new driver (its tune).
+    function swapDriveCar(car, setup) {
+      if (!driveCar) throw new Error('only in a single-car view');
+      const old = driveCar, spot = old.parent;
+      const pose = { x: old.position.x, z: old.position.z, heading: driver.state.heading };
+      spot.remove(old);
+      spot.add(car);
+      if (car.userData.tuning) setGlassEnvironment(car, envMap);
+      for (const p of Object.values(car.userData.parts)) p.userData.home ??= p.position.clone();
+      car.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      driveCar = car;
+      driver = createDriver(car);
+      setup?.(driver);
+      if (course) { driver.setWorld(course); driver.setStart(pose); driver.reset(); }
+      chase = createChaseCamera(camera, car);
+      chase.reset();
+      buildWeightGauge();
+      return old;
+    }
+    window.viewer = { cars, camera, controls, frameRow: () => frameRow(), get driver() { return driver; }, get driveCar() { return driveCar; }, setDriving, swapDriveCar, get track() { return course; } };
+    // Body sections can come from any model: load the others in the background, then
+    // re-apply each car's setup so borrowed sections appear.
+    ensureDonors().then(() => {
+      for (const car of cars) if (car.userData.tuning) applyConfig(car, configs[car.name]);
+    });
+
+    // Fit the whole row in view from the front (used when there's no saved camera).
+    function frameRow() {
+      scene.updateMatrixWorld(true); // spots were just placed; make world positions current
+      const box = new THREE.Box3();
+      for (const car of cars) box.expandByObject(car);
+      const centre = box.getCenter(new THREE.Vector3());
+      const halfW = (box.max.x - box.min.x) / 2 + 0.4;
+      const halfH = (box.max.y - box.min.y) / 2 + 0.6;
+      const vHalf = THREE.MathUtils.degToRad(camera.fov / 2);
+      // A page opened in a hidden pane has no size yet: frame for a typical window.
+      const aspect = Number.isFinite(camera.aspect) && camera.aspect > 0 ? camera.aspect : 1.5;
+      const hHalf = Math.atan(Math.tan(vHalf) * aspect);
+      const dist = Math.max(halfW / Math.tan(hHalf), halfH / Math.tan(vHalf)) + (box.max.z - box.min.z) / 2;
+      const dir = new THREE.Vector3(0, 0.36, 1).normalize();
+      controls.target.set(centre.x, 0.5, centre.z);
+      camera.position.copy(controls.target).addScaledVector(dir, dist);
+      controls.update();
+    }
+    if (!state.cam && !carousel) frameRow();
+    // The car select's fixed view: the front turntable, a little low, the car right of
+    // centre (the list is on the left); the backdrop shows through behind it.
+    const MENU_CAM = new THREE.Vector3(0.2, 1.7, 8.2), MENU_LOOK = new THREE.Vector3(-0.7, -0.05, 0);
+    if (carousel) {
+      scene.background = null;
+      renderer.setClearColor(0x000000, 0);
+      scene.fog = new THREE.Fog(0x0d0b0b, 9, 15.5); // the cars round the back fade to ink
+      ground.visible = grid.visible = false;
+      controls.enabled = false;
+      camera.position.copy(MENU_CAM);
+      camera.lookAt(MENU_LOOK);
+    }
+
+    let selected = cars.find((c) => c.name === state.selected) || cars[0];
+
+    // ---- name tags (click to select) ----
+    const tags = cars.map((car) => {
+      const tag = document.createElement('div');
+      tag.className = 'tag';
+      tag.textContent = car.userData.model?.name ?? 'Procedural car';
+      tag.onclick = () => select(car, true);
+      document.body.appendChild(tag);
+      return tag;
+    });
+    const tagHeight = cars.map((car) => new THREE.Box3().setFromObject(car).max.y + 0.35);
+
+    // ---- selection: garage + components follow the selected car ----
+    const garagePanel = document.getElementById('garage');
+    const partsPanel = document.getElementById('parts');
+    // Panels collapse when you click their title; in the showroom they start collapsed so
+    // the cars are in full view.
+    for (const panel of [garagePanel, partsPanel]) {
+      panel.addEventListener('click', (e) => {
+        if (e.target === panel.querySelector('b')) panel.classList.toggle('collapsed');
+      });
+      if (cars.length > 1 && !state.panelsOpen) panel.classList.add('collapsed');
+    }
+    function select(car, open = false) {
+      if (open) {
+        garagePanel.classList.remove('collapsed');
+        state.panelsOpen = true;
+      }
+      selected = car;
+      state.selected = car.name;
+      state.hidden = [];
+      tags.forEach((t, i) => t.classList.toggle('selected', cars[i] === car && cars.length > 1));
+      if (carousel) spinTo(cars.indexOf(car));
+
+      const id = car.name;
+      if (car.userData.tuning) {
+        garagePanel.hidden = false;
+        createGarage(garagePanel, configs[id], defaultConfigFor(id), (cfg) => {
+          applyConfig(car, cfg);
+          localStorage.setItem(configKey(id), JSON.stringify(cfg));
+        });
+        garagePanel.querySelector('b').textContent = `Garage – ${car.userData.model.name}`;
+        // sliders show how far along they are (menu.css fills the track up to --fill)
+        const fill = (r) => r.style.setProperty('--fill', `${((r.value - r.min) / (r.max - r.min || 1)) * 100}%`);
+        garagePanel.querySelectorAll('input[type=range]').forEach((r) => { fill(r); r.addEventListener('input', () => fill(r)); });
+        if (!garagePanel.dataset.fill) { garagePanel.dataset.fill = 1; garagePanel.addEventListener('click', () => garagePanel.querySelectorAll('input[type=range]').forEach(fill)); } // (Reset / Random)
+      } else {
+        garagePanel.hidden = true;
+      }
+      buildPartsList(car);
+    }
+
+    function buildPartsList(car) {
+      const parts = Object.values(car.userData.parts);
+      partsPanel.innerHTML = `<b>Components – ${car.userData.model?.name ?? 'procedural car'}</b>`;
+      for (const p of parts) {
+        const label = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = p.visible;
+        cb.onchange = () => { p.visible = cb.checked; };
+        label.append(cb, ' ', p.name);
+        partsPanel.appendChild(label);
+      }
+      partsPanel.insertAdjacentHTML('beforeend', `<div style="opacity:.6;margin-top:4px">${parts.length} components</div>`);
+    }
+    // ---- the car select menu (showroom) ----
+    const MAKERS = { Toyota: 'JP', Ferrari: 'IT', Alpine: 'FR', Mazda: 'JP', Lotus: 'GB', Porsche: 'DE', Nissan: 'JP', Honda: 'JP', Corvette: 'US' };
+    let menu = null, ringAngle = 0, ringIndex = -1, ringVel = 0;
+    function spinTo(i) {
+      if (!menu) return;
+      // the shortest way round to car i
+      const step = (Math.PI * 2) / cars.length;
+      if (ringIndex < 0) ring.rotation.y = ringAngle = -i * step;
+      else { let d = (i - ringIndex) % cars.length; if (d > cars.length / 2) d -= cars.length; if (d < -cars.length / 2) d += cars.length; ringAngle -= d * step; }
+      ringIndex = i;
+      menu.set(i);
+    }
+    if (carousel) {
+      menu = createCarMenu({
+        cars: cars.map((car, i) => {
+          const name = car.userData.model?.name ?? 'Car', first = name.split(' ')[0];
+          const maker = first === 'Corvette' ? 'Chevrolet' : first;
+          return { id: car.name, name, maker, model: first === 'Corvette' ? name : name.slice(first.length + 1), country: MAKERS[first],
+            paint: configs[car.name]?.paint ?? '#ffffff', dims: carDims[i] };
+        }),
+        onPick: (i) => select(cars[((i % cars.length) + cars.length) % cars.length]),
+        onDrive: () => driveSelected(),
+        onGarage: () => toggleTuning(),
+      });
+      menu.show(true);
+      garagePanel.classList.add('collapsed');
+    }
+    function toggleTuning(on = garagePanel.classList.contains('collapsed')) {
+      garagePanel.classList.toggle('collapsed', !on);
+      menu?.tuning(on);
+    }
+    let going = false;
+    async function driveSelected() {
+      if (going || !selected?.userData.tuning) return;
+      going = true;
+      await menu?.confirm();
+      Object.assign(state, { view: selected.name, driving: true, drive: null, cam: [5.2, 2.2, 5.8], target: [0, 0.6, 0] });
+      saveView(false);
+      location.reload();
+    }
+    select(selected);
+
+    // Click a car in the scene to select it (ignore drags used to orbit).
+    const raycaster = new THREE.Raycaster();
+    let down = null;
+    renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (state.driving) return; // clicks don't open the garage mid-drive
+      if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+      const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      const hit = raycaster.intersectObjects(cars, true).find((h) => h.object.isMesh && h.object.visible);
+      if (!hit) return;
+      const car = cars.find((c) => c === hit.object || c.getObjectById(hit.object.id));
+      if (car) select(car, true);
+    });
+
+    // Soft dark patch right under each car so it sits on the ground.
+    function addContactShadow(target) {
+      const size = new THREE.Box3().setFromObject(target).getSize(new THREE.Vector3());
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 64);
+      grad.addColorStop(0, 'rgba(0,0,0,0.75)');
+      grad.addColorStop(0.55, 'rgba(0,0,0,0.45)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+      const mat = new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+      });
+      mat.userData.outlineParameters = { visible: false };
+      const blob = new THREE.Mesh(new THREE.PlaneGeometry(size.x * 1.25, size.z * 1.15), mat);
+      blob.rotation.x = -Math.PI / 2;
+      blob.position.y = 0.002;
+      blob.renderOrder = -1;
+      blob.raycast = () => {};
+      target.add(blob);
+    }
+
+    // ---- input ----
+    let steer = 0;
+    let explodeT = state.exploded ? 1 : 0;
+    const keys = {};
+    const DRIVE_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
+    addEventListener('keydown', (e) => {
+      if (e.target instanceof Element && e.target.closest('#garage')) {
+        if (e.code === 'Escape') toggleTuning(false);
+        return;
+      }
+      keys[e.code] = true;
+      // The car select: turn the ring, tune, go.
+      if (carousel) {
+        const i = cars.indexOf(selected);
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowUp' || e.code === 'KeyW') { select(cars[(i - 1 + cars.length) % cars.length]); kick('left'); }
+        else if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'ArrowDown' || e.code === 'KeyS') { select(cars[(i + 1) % cars.length]); kick('right'); }
+        else if (e.code === 'KeyG') toggleTuning();
+        else if (e.code === 'Escape') toggleTuning(false);
+        else if (e.code === 'Enter') driveSelected();
+        e.preventDefault();
+        return;
+      }
+      if (!state.driving && e.code === 'Escape' && state.view !== 'showroom') {
+        Object.assign(state, { view: 'showroom', cam: null, target: null });
+        saveView(false);
+        location.reload();
+        return;
+      }
+      if (state.driving && DRIVE_KEYS.includes(e.code)) e.preventDefault();
+      if (e.code === 'KeyU') audio.toggle(); // sound on / off
+      if (e.code === 'KeyP') soundUI.toggle(); // sound settings
+      if (e.code === 'Enter') {
+        if (driver) setDriving(!state.driving);
+        else if (state.view === 'showroom' && selected?.userData.tuning) {
+          // Drive the selected car: switch to its own view.
+          Object.assign(state, { view: selected.name, driving: true, drive: null, cam: [5.2, 2.2, 5.8], target: [0, 0.6, 0] });
+          saveView(false);
+          location.reload();
+        }
+      }
+      if (state.driving) {
+        if (e.code === 'Backspace') { e.preventDefault(); driver.reset(); chase.reset(); skids.breakAll(); smoke.clear(); wake.clear(); for (const wk of otherWakes.values()) wk.clear(); }
+        if (e.code === 'KeyR' && !e.repeat) driver.cycleRpmCap();
+        if (e.code === 'KeyN') { buildRoad(1 + Math.floor(Math.random() * 99999), true); saveView(); }
+        if (e.code === 'KeyC') skids.clear();
+        if (e.code === 'KeyE') driver.shift(+1);
+        if (e.code === 'KeyQ') driver.shift(-1);
+        if (e.code === 'KeyT') driver.toggleTC();
+        if (e.code === 'KeyB') driver.toggleABS();
+        if (e.code === 'KeyH') driver.toggleRevMatch();
+        if (e.code === 'KeyG') driver.toggleSteerMode();
+        if (e.code === 'KeyO') driver.toggleSetup();
+        if (e.code === 'KeyV') forceView.on = !forceView.on;
+        return;
+      }
+      if (e.code === 'Space') state.turntable = !state.turntable;
+      if (e.code === 'KeyE') state.exploded = !state.exploded;
+      if (e.code === 'KeyM') {
+        const next = VIEWS[(VIEWS.indexOf(state.view) + 1) % VIEWS.length];
+        if (next === 'showroom') Object.assign(state, { cam: null, target: null });
+        else if (state.view === 'showroom') Object.assign(state, { cam: [5.2, 2.2, 5.8], target: [0, 0.6, 0] });
+        if (next !== 'showroom' && MODELS.some((m) => m.id === next)) state.selected = next;
+        state.view = next;
+        saveView(false);
+        location.reload();
+      }
+    });
+    function kick(side) {
+      const el = menu?.el.querySelector(`.cm-arrow.${side}`);
+      if (!el) return;
+      el.classList.remove('kick'); void el.offsetWidth; el.classList.add('kick');
+    }
+    addEventListener('keyup', (e) => { keys[e.code] = false; });
+    // If the page loses focus while a key is held, its key-up never arrives; let go of
+    // everything so nothing (like the handbrake) stays stuck on.
+    const releaseKeys = () => { for (const c in keys) keys[c] = false; };
+    addEventListener('blur', releaseKeys);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) releaseKeys(); });
+
+    // ---- frame loop ----
+    const clock = new THREE.Clock();
+    const v = new THREE.Vector3();
+    const speedLines = createSpeedLines();
+    // Speed lens: from about 40 km/h the view widens and stretches out from the car
+    // (eased in and out, so a lift doesn't snap it back).
+    const lens = createSpeedLens(renderer);
+    const BASE_FOV = camera.fov;
+    let lensAmount = 0;
+    const sunV = new THREE.Vector3();
+    // Split screen (race/race.js sets window.__split = { cameras, cars }): one view per
+    // car side by side, each with the sun's shadow box moved over its own car. Drawn
+    // straight through the ink outline pass (no lens effects in the halves).
+    function renderSplit(sp) {
+      const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
+      const n = sp.cameras.length, part = Math.floor(w / n);
+      renderer.setScissorTest(true);
+      sp.cameras.forEach((cam, k) => {
+        if (Math.abs(cam.aspect - part / h) > 1e-3) { cam.aspect = part / h; cam.updateProjectionMatrix(); }
+        const p = sp.cars[k].position;
+        sun.position.set(p.x + SUN_DIR[0] * 160, p.y + SUN_DIR[1] * 160, p.z + SUN_DIR[2] * 160);
+        sun.target.position.set(p.x, p.y, p.z);
+        sun.target.updateMatrixWorld();
+        // The cut-away clears the view to the player's car only (the left half); the other
+        // car's half is drawn uncut.
+        FX.cutOn.value = k === 0 ? 1 : 0;
+        FX.cutA.value.copy(cam.position); FX.cutB.value.set(p.x, p.y + 0.9, p.z);
+        renderer.setViewport(k * part, 0, part, h);
+        renderer.setScissor(k * part, 0, part, h);
+        outline.render(scene, cam);
+      });
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, w, h);
+    }
+    function renderDriving(dt, kmh) {
+      if (window.__split) return renderSplit(window.__split);
+      const want = THREE.MathUtils.smoothstep(kmh, 40, 200);
+      lensAmount += (want - lensAmount) * Math.min(1, dt * 2.5);
+      const fov = BASE_FOV + 14 * lensAmount;
+      if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      v.copy(driveCar.position).setY(driveCar.position.y + 0.6).project(camera);
+      const cx = v.x * 0.5 + 0.5, cy = v.y * 0.5 + 0.5;
+      // The sun on screen, for the god rays: they show while it's ahead (they fade as it
+      // goes off past the edges) and fade out in a tunnel's dark.
+      let sunOn = 0, sunX = 0.5, sunY = 0.5;
+      if (course) {
+        camera.getWorldDirection(sunV);
+        const facing = sunV.x * SUN_DIR[0] + sunV.y * SUN_DIR[1] + sunV.z * SUN_DIR[2];
+        if (facing > 0.05) {
+          sunV.set(SUN_DIR[0], SUN_DIR[1], SUN_DIR[2]).multiplyScalar(1000).add(camera.position).project(camera);
+          sunX = sunV.x * 0.5 + 0.5; sunY = sunV.y * 0.5 + 0.5;
+          const out = Math.max(Math.abs(sunV.x), Math.abs(sunV.y)) - 1; // how far past the screen edge
+          sunOn = THREE.MathUtils.smoothstep(facing, 0.05, 0.35) * (1 - THREE.MathUtils.smoothstep(out, 0, 0.9));
+        }
+      }
+      lens.render(() => outline.render(scene, camera), { amount: lensAmount, cx, cy, sunX, sunY, sunOn });
+    }
+    // Speed lines close in on the car where it is on screen, leaving it clear: the radius
+    // kept clear is about the car's size on screen at that distance.
+    function drawSpeedLines(dt, kmh) {
+      if (!driveCar) return speedLines.update(dt, 0, 0, 0, 0);
+      v.copy(driveCar.position).setY(driveCar.position.y + 0.6).project(camera);
+      const dist = camera.position.distanceTo(driveCar.position);
+      const px = (1.5 / (2 * dist * Math.tan((camera.fov * Math.PI) / 360))) * innerHeight;
+      speedLines.update(dt, kmh, (v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight, Math.max(70, px));
+    }
+    renderer.setAnimationLoop(() => {
+      const dt = clock.getDelta();
+      hemi.intensity = course ? HEMI_DAY : 0.6; // daylight (dimmed below in a tunnel)
+      if (state.driving) {
+        const k = (...codes) => (codes.some((c) => keys[c]) ? 1 : 0);
+        // Throttle builds over about half a second and drops off fast, so tapping W
+        // feathers it: full power in a slide spins the car, part throttle holds a drift.
+        // Brake builds too (see S below): a quick tap of S is a light brake, holding it is
+        // hard braking that still steers.
+        const pedal = k('KeyW', 'ArrowUp');
+        // On the brakes, W is a heel-toe blip: a quick stab (full in 0.08 s), so a short tap
+        // revs the engine for the downshift. How long you tap is how much it revs.
+        throttle = pedal ? Math.min(1, throttle + dt / (k('KeyS', 'ArrowDown') ? 0.08 : 0.5)) : Math.max(0, throttle - dt / 0.12);
+        // A key can't press "a bit", so S goes quickly (0.25 s) to half pedal: hard braking
+        // (~0.8 g) that still steers, the fronts short of locking (ABS off). Held on past
+        // 0.8 s it pushes on toward full pedal, and with ABS off the fronts lock (shortest
+        // stop, no steering). Tapping modulates as before.
+        if (k('KeyS', 'ArrowDown')) {
+          brakeHeld += dt;
+          brakePedal = brakePedal < 0.5 ? Math.min(0.5, brakePedal + dt / 0.5) : brakeHeld > 0.8 ? Math.min(1, brakePedal + dt / 1.5) : brakePedal;
+        } else { brakeHeld = 0; brakePedal = Math.max(0, brakePedal - dt / 0.08); }
+        // Dev/demo hook: a test driver (window.__autopilot) can take the wheel. Any drive
+        // key hands control straight back.
+        if (window.__autopilot && ['KeyW', 'KeyS', 'KeyA', 'KeyD', ...DRIVE_KEYS].some((c) => keys[c])) window.__autopilot = null;
+        // A race (race/race.js) drives the car itself; keys don't take it over.
+        const auto = window.__raceInput?.(dt) ?? window.__autopilot?.(dt, driver.state, driveCar, course);
+        driver.update(dt, auto ?? {
+          throttle,
+          brake: brakePedal,
+          steer: k('KeyA', 'ArrowLeft') - k('KeyD', 'ArrowRight'),
+          handbrake: k('ShiftLeft', 'ShiftRight', 'Space'),
+        });
+        setBrakeLights(driveCar, driver.state.braking, dt);
+        // Sound: left speaker in a split screen (this car has the left half).
+        carVoice?.update(dt, driver.state, { pan: window.__split ? -0.55 : 0 });
+        if (driver.state.hit > 0.005 && !wasHit) audio.thud(Math.min(12, driver.state.vel.length() * 0.35), window.__split ? -0.55 : 0);
+        wasHit = driver.state.hit > 0.005;
+        soundHint.style.display = audio.needsGesture && audio.on ? '' : 'none';
+        const p = driveCar.position;
+        chase.update(dt, driver.state.vel.length());
+        // Ink effects (fx.js): the car's lines boil harder the faster it goes, and whatever
+        // comes between the camera and the car is cut away.
+        FX.time.value += dt;
+        // Any time the car is rolling (throttle or not): a clear boil even when slow, up to full by ~180 km/h.
+        // Every car on the road boils at its own speed: this one from its driver, any other
+        // (race/race.js: window.__otherCars) from how far it moved since the last frame.
+        const boil = (v) => (v > 0.3 ? 0.3 + 0.7 * Math.min(1, v / 50) : 0);
+        setTremble(driveCar, boil(driver.state.vel.length()));
+        for (const c of window.__otherCars ?? []) {
+          const last = c.userData.fxLast ?? c.position.clone();
+          setTremble(c, boil(dt > 0 ? c.position.distanceTo(last) / dt : 0));
+          c.userData.fxLast = last.copy(c.position);
+        }
+        FX.cutA.value.copy(camera.position);
+        FX.cutB.value.set(p.x, p.y + 0.9, p.z);
+        FX.cutOn.value = 1;
+        // Dev/demo hook: anything else that moves each frame (race/race.js: a second car).
+        window.__frameHook?.(dt);
+        // The world follows the car: sun (so shadows stay sharp), ground and grid.
+        sun.position.set(p.x + SUN_DIR[0] * 160, p.y + SUN_DIR[1] * 160, p.z + SUN_DIR[2] * 160);
+        // Deep in a tunnel the daylight fades: only its lamps light the car.
+        hemi.intensity = (course ? HEMI_DAY : 0.6) * (1 - 0.8 * (course?.shade ?? 0));
+        course?.update(dt, camera, window.__split?.cameras ?? []);
+        sun.target.position.set(p.x, p.y, p.z);
+        ground.position.set(p.x, 0, p.z);
+        grid.position.set(Math.round(p.x), 0.001, Math.round(p.z));
+        frameDt = dt;
+        layTyreMarks();
+        smoke.update(dt);
+        updateWakes(dt);
+        updateBlobs([driveCar, ...(window.__otherCars ?? [])], true);
+        showForces();
+        const kmh = Math.round(driver.state.vel.length() * 3.6); // true speed, whichever way the car points
+        const ds = driver.state;
+        {
+          const inp = ds.input ?? {};
+          const n = ds.temps.length || 1;
+          const grip = (ds.tempGrip.reduce((a, b) => a + b, 0) / n) * (1 - Math.min(1, Math.max(0, ...ds.marks)));
+          const slipDeg = Math.atan2(Math.abs(ds.slip), Math.max(0.1, ds.speed)) * 180 / Math.PI;
+          gauges.update(dt, {
+            kmh, rpm: ds.rpm, redline: ds.redline, rpmCap: ds.rpmCap, gear: ds.gear,
+            throttle: inp.throttle ?? 0, brake: inp.brake ?? 0, grip,
+            tyreC: ds.temps.reduce((a, b) => a + b, 0) / n, slip: kmh > 5 ? slipDeg : 0,
+          });
+        }
+        speedoAids.textContent = `${ds.auto ? 'AUTO' : 'MANUAL'} · TC ${ds.tc ? 'ON' : 'OFF'} · ABS ${ds.abs ? 'ON' : 'OFF'} · REV-MATCH ${ds.revMatch ? 'ON' : 'OFF'} · REV CAP ${ds.rpmCap > 0 ? ds.rpmCap : 'OFF'} · STEER ${ds.steerMode === 'feel' ? 'FEEL' : 'DIRECT'} · ${ds.setup === 'oversteer' ? 'OVERSTEER' : 'BALANCED'} SETUP · ${course?.metresAt ? (course.metresAt(p.x, p.z) / 1000).toFixed(2) + ' KM' : ''}`;
+        // Drift angle: between where the car points and where it's actually going.
+        // 0° = going where it points, 90° = fully sideways, 180° = going backwards.
+        const angle = Math.atan2(Math.abs(driver.state.slip), driver.state.speed) * 180 / Math.PI;
+        const off = ds.surfaces.filter((n) => n !== 'asphalt');
+        speedoDrift.textContent = auto?.label ? auto.label : ds.hit > 0 ? 'CONTACT' : off.length >= 2 ? off[0].toUpperCase() : kmh > 15 && angle > 7 ? `DRIFT ${Math.round(angle)}°` : '';
+        showWeight(driver.state);
+        roamT += dt;
+        if ((roamFrame = (roamFrame + 1) % 3) === 0) roamClock.textContent = `${Math.floor(roamT / 60)}:${(roamT % 60).toFixed(1).padStart(4, '0')}`;
+        renderDriving(dt, driver.state.vel.length() * 3.6);
+        minimap.update(course, driveCar.position, camera);
+        drawSpeedLines(dt, driver.state.vel.length() * 3.6);
+        return;
+      }
+      carVoice?.update(dt, { rpm: 0, input: {} }, { gain: 0 }); // out of the car: quiet
+      if (driveCar) setTremble(driveCar, 0);
+      FX.cutOn.value = 0;
+      updateBlobs(cars, false); // the showroom's cars too
+      soundHint.style.display = 'none';
+      explodeT += ((state.exploded ? 1 : 0) - explodeT) * Math.min(1, dt * 5);
+      const target = carousel ? 0 : (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0);
+      steer += (target * 0.5 - steer) * Math.min(1, dt * 8);
+
+      if (carousel) {
+        // the ring swings round (a little overshoot), the front car turns on its table
+        const k = Math.min(1, dt * 7);
+        ringVel += ((ringAngle - ring.rotation.y) * 60 - ringVel * 11) * dt;
+        ring.rotation.y += ringVel * dt;
+        if (Math.abs(ringAngle - ring.rotation.y) < 1e-4 && Math.abs(ringVel) < 1e-3) ring.rotation.y = ringAngle;
+        cars.forEach((car, i) => {
+          const front = car === selected;
+          car.rotation.y += front ? dt * 0.55 : ((0.7 - car.rotation.y % (Math.PI * 2)) * k * 0.3);
+          turntables[i].rotation.y = car.rotation.y;
+        });
+        camera.position.copy(MENU_CAM);
+        camera.lookAt(MENU_LOOK);
+      }
+      for (const car of cars) {
+        if (state.turntable && !carousel) car.rotation.y += dt * 0.4;
+        for (const p of Object.values(car.userData.parts)) {
+          p.position.copy(p.userData.home).addScaledVector(p.userData.explode, explodeT);
+        }
+        for (const p of car.userData.frontPivots) p.rotation.y = steer;
+        for (const w of car.userData.wheels) w.rotation.x += dt * 4;
+      }
+
+      if (!carousel) controls.update();
+      if (camera.fov !== BASE_FOV) { camera.fov = BASE_FOV; camera.updateProjectionMatrix(); lensAmount = 0; }
+      outline.render(scene, camera);
+      drawSpeedLines(dt, 0); // out of the car: what's left fades away
+
+      cars.forEach((car, i) => {
+        v.set(0, tagHeight[i], 0);
+        car.parent.localToWorld(v);
+        v.project(camera);
+        const tag = tags[i];
+        tag.style.display = cars.length > 1 && v.z < 1 ? '' : 'none';
+        tag.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`;
+        tag.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
+      });
+    });
+
+    addEventListener('resize', () => {
+      if (!innerWidth || !innerHeight) return; // hidden pane: keep the last good size
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      lens.setSize();
+    });
+
+    function saveView(keepCamera = true) {
+      if (keepCamera) Object.assign(state, { cam: camera.position.toArray(), target: controls.target.toArray() });
+      state.rotY = Object.fromEntries(cars.map((c) => [c.name, c.rotation.y]));
+      if (driver) state.drive = driver.pose();
+      sessionStorage.setItem('viewer', JSON.stringify(state));
+    }
+
+    if (state.driving) setDriving(true);
+
+    // ---- live reload: poll the dev server, reload when any file changes ----
+    const live = document.getElementById('live');
+    let stamp = null;
+    setInterval(async () => {
+      try {
+        const t = await (await fetch('/__mtime', { cache: 'no-store' })).text();
+        if (stamp === null) { stamp = t; live.textContent = '● live reload on'; }
+        else if (t !== stamp) {
+          saveView();
+          location.reload();
+        }
+      } catch { live.textContent = ''; }
+    }, 500);
+  </script>
+</body>
+</html>
