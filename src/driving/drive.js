@@ -39,14 +39,16 @@ import * as THREE from 'three';
 //     countersteers by itself, so catching a slide is always your own key.
 //     Partial Ackermann geometry: the inside wheel turns a little more.
 //
-// Figures are for a Ferrari F599-like car, lightened: 1550 kg, 47/53, ~650 hp, 800 N·m.
+// BASE_SPEC is what the handling was tuned on (an F599-like car, 1550 kg, ~650 hp). Each
+// car drives on its own spec from specs.js (real mass, engine, gearing, RWD / FWD / AWD),
+// built from this one with the mass-dependent parts scaled to it.
 
 const G = 9.81;
 const AIR = 1.2; // kg/m³
 const DEG = Math.PI / 180;
 const HZ = 360;  // physics steps per second
 
-export const SPEC = {
+export const BASE_SPEC = {
   mass: 1550,
   frontWeight: 0.47,     // share of weight on the front axle
   cgHeight: 0.51,        // m (rally ride height: 5 cm higher than road)
@@ -166,9 +168,14 @@ export const SPEC = {
   draftDrag: 0.4,        // share of the drag gone when right in another car's wake (s.draft = 1)
   draftDown: 0.25,       // share of the downforce gone there
   aeroFront: 0.45,       // share of downforce on the front axle
+  drive: 'RWD',          // RWD | FWD | AWD (specs.js sets each car's own)
+  awdSplit: 0.5,         // AWD: share of drive to the front axle
+  awdCouple: 0.5,        // AWD: how hard the centre coupling holds the axles together
 };
+// Each car's own spec (specs.js buildSpec) is car.userData.spec; this is the fallback.
+export const SPEC = BASE_SPEC;
 
-const T = SPEC.tyre;
+const T = BASE_SPEC.tyre;
 // Tyre curve over combined slip (1 = peak): rises to 1, settles to slideGrip.
 const C = 2 - (2 / Math.PI) * Math.asin(T.slideGrip);
 const B = Math.tan(Math.PI / (2 * C));
@@ -177,7 +184,7 @@ const SLOPE = B * C;
 const tyreSlope = (x) => (Math.cos(C * Math.atan(B * x)) * C * B) / (1 + B * B * x * x);
 const clamp = THREE.MathUtils.clamp;
 const RPM = 60 / (2 * Math.PI); // rad/s → rpm
-const H = SPEC.heat;
+const H = BASE_SPEC.heat;
 const FIRM = { name: 'asphalt', grip: 1, rolling: 0, drag: 0 };
 // Grip vs tread temperature: 1 across the window, easing off either side.
 function heatGrip(temp) {
@@ -188,8 +195,7 @@ function heatGrip(temp) {
 }
 
 // cap: the driver's own rev limit (0 = none), a soft fuel cut over its last 150 rpm.
-function engineTorque(rpm, throttle, cap = 0) {
-  const E = SPEC.engine;
+function engineTorque(E, rpm, throttle, cap = 0) {
   const fr = E.friction[0] + E.friction[1] * rpm;
   if (rpm >= E.redline) return -fr; // fuel cut at the limiter
   if (cap > 0) throttle *= clamp((cap - rpm) / 150, 0, 1);
@@ -208,6 +214,9 @@ function engineTorque(rpm, throttle, cap = 0) {
 
 export function createDriver(car, pose = {}) {
   const parts = car.userData;
+  // This car's own figures (mass, engine, gearing, drive layout...): specs.js.
+  const SPEC = parts.spec ?? BASE_SPEC;
+  const T = SPEC.tyre;
   const body = parts.parts.body ?? null;
   const baseRot = body ? body.rotation.clone() : null;
   let shownHeave = 0; // how far the body has been moved up/down from where it was
@@ -238,6 +247,7 @@ export function createDriver(car, pose = {}) {
   // acts over the track, against a speed difference that also grows with the track, so
   // like roll stiffness it goes as track². A narrower car's clutches hold that much harder.
   const diff = Object.fromEntries(Object.entries(SPEC.diff).map(([k, v]) => [k, v * rollScale]));
+  const diffFront = Object.fromEntries(Object.entries(SPEC.diffFront ?? SPEC.diff).map(([k, v]) => [k, v * rollScale]));
   const radius = parts.tuning?.wheelBase?.[0]?.radius ?? 0.34;
   const m = SPEC.mass;
   const Iyaw = SPEC.yawInertia * m * wheelbase * wheelbase;
@@ -286,6 +296,16 @@ export function createDriver(car, pose = {}) {
   for (const t of tyres) t.other = tyres.find((o) => o !== t && o.front === t.front) ?? t;
   const rears = tyres.filter((t) => !t.front);
   const fronts = tyres.filter((t) => t.front);
+  // Drive layout: which wheels the engine turns, and each one's share of its torque.
+  // AWD splits it between the axles (a centre coupling, below, holds them together).
+  const layout = SPEC.drive ?? 'RWD';
+  const frontShare = layout === 'FWD' ? 1 : layout === 'AWD' ? SPEC.awdSplit : 0;
+  for (const t of tyres) {
+    const axle = t.front ? frontShare : 1 - frontShare;
+    t.share = axle / (t.front ? fronts.length : rears.length);
+    t.driven = t.share > 0;
+  }
+  const driven = tyres.filter((t) => t.driven);
   const frontArm = Math.max(...tyres.map((t) => t.f));
   // Front pivots → their tyre (by side).
   const pivotTyre = pivots.map((p) => tyres.find((t) => t.front && Math.sign(t.s) === Math.sign(p.position.x - xCg || 1)) ?? tyres[0]);
@@ -343,7 +363,8 @@ export function createDriver(car, pose = {}) {
   car.rotation.y = s.heading;
 
   const ratio = (g) => (g > 0 ? SPEC.gears[g - 1] : g < 0 ? -SPEC.reverse : 0) * SPEC.finalDrive;
-  const wheelRpm = (g) => ((rears.reduce((a, t) => a + t.u, 0) / rears.length / radius) * ratio(g)) * RPM;
+  // The gearbox turns at the driven wheels' (torque-weighted) speed.
+  const wheelRpm = (g) => ((tyres.reduce((a, t) => a + t.u * t.share, 0) / radius) * ratio(g)) * RPM;
 
   function shiftTo(g) {
     g = clamp(g, -1, SPEC.gears.length);
@@ -400,7 +421,7 @@ export function createDriver(car, pose = {}) {
       if (s.revMatch && gr !== 0 && !input.handbrake) s.rpm += (clamp(wheelRpm(s.gear), E.idle, E.redline) - s.rpm) * (1 - Math.exp(-dt * 30));
       // The rev cap holds here too (no flare between gears), but not on the brakes,
       // so a heel-toe blip is still yours to place.
-      else s.rpm += (engineTorque(s.rpm, go, stop > 0.05 ? 0 : s.rpmCap) / E.inertia) * dt * RPM;
+      else s.rpm += (engineTorque(E, s.rpm, go, stop > 0.05 ? 0 : s.rpmCap) / E.inertia) * dt * RPM;
       s.rpm = clamp(s.rpm, E.idle, E.redline + 300);
       s.sync = gr !== 0 && !input.handbrake;
     } else if (s.sync) {
@@ -409,9 +430,9 @@ export function createDriver(car, pose = {}) {
       s.clutchT += dt;
       const cap = SPEC.clutchTorque * clamp(s.clutchT / SPEC.clutchIn, 0, 1);
       const rpmW = wheelRpm(s.gear);
-      const te = engineTorque(s.rpm, go, s.rpmCap);
+      const te = engineTorque(E, s.rpm, go, s.rpmCap);
       const wE = s.rpm / RPM, wD = rpmW / RPM;
-      const Id = (rears.length * SPEC.wheelInertia) / (gr * gr); // rear wheels, seen at the crank
+      const Id = (driven.length * SPEC.wheelInertia) / (gr * gr); // driven wheels, seen at the crank
       const need = (wE + (te / E.inertia) * dt - wD) / (dt * (1 / E.inertia + 1 / Id));
       const tc = clamp(need, -cap, cap);
       s.rpm = clamp((wE + ((te - tc) / E.inertia) * dt) * RPM, E.idle * 0.8, E.redline + 1500);
@@ -434,7 +455,7 @@ export function createDriver(car, pose = {}) {
       // Slipping, the clutch passes the engine's torque on while the throttle is open;
       // with it shut the clutch opens, so a parked car doesn't creep or stall.
       const passed = go > 0 ? 1 : engaged;
-      driveTorque = engineTorque(s.rpm, go, s.rpmCap) * gr * SPEC.efficiency * passed;
+      driveTorque = engineTorque(E, s.rpm, go, s.rpmCap) * gr * SPEC.efficiency * passed;
       engineInertia = E.inertia * gr * gr * engaged;
     }
 
@@ -605,9 +626,9 @@ export function createDriver(car, pose = {}) {
       const coolP = (H.cool[0] + H.cool[1] * Math.abs(wx)) * (t.temp - H.ambient);
       t.temp += ((H.slideShare * slideP + flexP - coolP) / H.capacity) * dt;
       if (t.front) under = Math.max(under, Math.abs(an));
-      // TC counts a rear as spinning only past peak slip AND a real slip speed: near a
+      if (t.driven && t.u - wx > 1) rearKn = Math.max(rearKn, kn);
+      // TC counts a driven wheel as spinning only past peak slip AND a real slip speed: near a
       // standstill the ratio alone flags a few cm/s of creep and would choke the launch.
-      else if (t.u - wx > 1) rearKn = Math.max(rearKn, kn);
     }
     axleFy[0] = fronts.reduce((a, t) => a + t.fy, 0);
     axleFy[1] = rears.reduce((a, t) => a + t.fy, 0);
@@ -617,10 +638,10 @@ export function createDriver(car, pose = {}) {
 
     // ---- Wheels ----
     for (const t of tyres) {
-      const I = SPEC.wheelInertia + (t.front ? 0 : engineInertia / rears.length);
+      const I = SPEC.wheelInertia + engineInertia * t.share;
       const mw = I / (radius * radius) + dt * t.D; // semi-implicit while the tyre grips
       t.mw = mw;
-      const drive = t.front ? 0 : driveTorque / rears.length / radius;
+      const drive = (driveTorque * t.share) / radius;
       let u = t.u + (dt * (drive - t.F)) / mw;
       // Brakes, handbrake and rolling resistance resist the wheel turning.
       let resist = SPEC.brakeTorque * stop * (t.front ? SPEC.brakeFront : 1 - SPEC.brakeFront) / 2 / radius;
@@ -638,13 +659,28 @@ export function createDriver(car, pose = {}) {
     // Limited-slip diff: its clutches pass torque from the faster rear wheel to the
     // slower, up to what they can carry (Coulomb friction: it locks fully if that is
     // enough to hold the wheels together, otherwise slips at its limit).
-    if (rears.length === 2) {
-      const [a, b] = rears;
-      const lsd = diff;
-      const cap = ((lsd.preload + (driveTorque >= 0 ? lsd.accel : lsd.decel) * Math.abs(driveTorque)) / radius) * dt;
+    // Each driven axle has its own diff (AWD: an open-ish front, the car's own rear).
+    const axleDiff = (pair, lsd, share) => {
+      if (pair.length !== 2) return;
+      const [a, b] = pair;
+      const tq = driveTorque * share;
+      const cap = ((lsd.preload + (tq >= 0 ? lsd.accel : lsd.decel) * Math.abs(tq)) / radius) * dt;
       const J = clamp((a.u - b.u) / (1 / a.mw + 1 / b.mw), -cap, cap);
       a.u -= J / a.mw;
       b.u += J / b.mw;
+    };
+    if (frontShare < 1) axleDiff(rears, diff, 1 - frontShare);
+    if (frontShare > 0) axleDiff(fronts, layout === 'AWD' ? diffFront : diff, frontShare);
+    // AWD centre coupling: a clutch between the axles, holding harder with more torque
+    // going through it. It opens on the handbrake (as the real ones do), so the rears
+    // can still be locked to rotate the car.
+    if (layout === 'AWD' && !input.handbrake) {
+      const mF = fronts.reduce((a, t) => a + t.mw, 0), mR = rears.reduce((a, t) => a + t.mw, 0);
+      const uF = fronts.reduce((a, t) => a + t.u * t.mw, 0) / mF, uR = rears.reduce((a, t) => a + t.u * t.mw, 0) / mR;
+      const cap = ((SPEC.awdCouple * (Math.abs(driveTorque) + 300 * m / 1550)) / radius) * dt;
+      const J = clamp((uF - uR) / (1 / mF + 1 / mR), -cap, cap);
+      for (const t of fronts) t.u -= J / mF;
+      for (const t of rears) t.u += J / mR;
     }
 
     // Traction control: trims the throttle when the rears spin past their peak.
@@ -937,7 +973,7 @@ export function createDriver(car, pose = {}) {
   }
   setSetup(s.setup);
 
-  return { update, reset, roll, release, shift, setWorld, setStart, toggleTC: () => { s.tc = !s.tc; }, toggleABS: () => { s.abs = !s.abs; }, toggleRevMatch: () => { s.revMatch = !s.revMatch; }, cycleRpmCap: () => { const i = SPEC.rpmCaps.indexOf(s.rpmCap); s.rpmCap = SPEC.rpmCaps[(i + 1) % SPEC.rpmCaps.length]; return s.rpmCap; }, toggleSteerMode: () => { s.steerMode = s.steerMode === 'feel' ? 'direct' : 'feel'; }, setSetup, setAuto: (v) => { autoPref = s.auto = !!v; }, toggleSetup: () => setSetup(s.setup === 'oversteer' ? 'balanced' : 'oversteer'), state: s, pose: pose_ };
+  return { spec: SPEC, update, reset, roll, release, shift, setWorld, setStart, toggleTC: () => { s.tc = !s.tc; }, toggleABS: () => { s.abs = !s.abs; }, toggleRevMatch: () => { s.revMatch = !s.revMatch; }, cycleRpmCap: () => { const i = SPEC.rpmCaps.indexOf(s.rpmCap); s.rpmCap = SPEC.rpmCaps[(i + 1) % SPEC.rpmCaps.length]; return s.rpmCap; }, toggleSteerMode: () => { s.steerMode = s.steerMode === 'feel' ? 'direct' : 'feel'; }, setSetup, setAuto: (v) => { autoPref = s.auto = !!v; }, toggleSetup: () => setSetup(s.setup === 'oversteer' ? 'balanced' : 'oversteer'), state: s, pose: pose_ };
 }
 
 // Third-person camera that stays behind the car. It follows the car's heading as an

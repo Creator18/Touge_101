@@ -7,6 +7,7 @@ import { AERO_OPTIONS, createSurface, buildAero } from './kit/aero.js';
 import { BODYWORK_DEFAULTS, prepareBodywork, applyBodywork, bodyworkOffsets } from './kit/bodywork.js';
 import { SECTIONS, assembleBody, ATLAS_COLS, ATLAS_ROWS } from './kit/sections.js';
 import { buildLowPoly } from './lowpoly.js';
+import { buildSpec } from '../driving/specs.js';
 
 export { RIM_STYLES, AERO_OPTIONS, SECTIONS };
 
@@ -93,6 +94,57 @@ export const MODELS = [
     physics: { likeTrack: 1.81 }, // drive like the F599 the handling was tuned on (drive.js)
   },
   {
+    // Nissan GT-R (R35), cut from a 330 k-triangle Sketchfab model (full chassis and cabin).
+    // Its own wheels are kept (detailed ten-spokes, ~900 triangles each), not the built
+    // ones. 2.79 m wheelbase, 1.68 m track.
+    id: 'nissan-gtr', name: 'Nissan GT-R',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/nissan-gtr/gtr_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#d0651a', rims: '#2a2c30' }, // orange, dark wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Dodge Viper SRT (Sketchfab, 290 k triangles), its own five-spoke wheels kept and its
+    // stripes in the metal block. 2.59 m wheelbase, 1.66 m track.
+    id: 'dodge-viper', name: 'Dodge Viper SRT',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/dodge-viper/viper_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#b3121d', rims: '#4a4d52' }, // red, gunmetal wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Mitsubishi Lancer Evolution (a 10 k-triangle low-poly model): body cut to budget, its
+    // wheels left whole. 2.57 m wheelbase, 1.50 m track.
+    id: 'mitsubishi-evo', name: 'Mitsubishi Lancer Evolution',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/mitsubishi-evo/evo_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#c8102e', rims: '#8a8d91' }, // red, grey wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Toyota AE86 Sprinter Trueno (Sketchfab, 670 k triangles, most of it tyre tread), its
+    // own wheels kept. 2.29 m wheelbase, 1.34 m track.
+    id: 'toyota-ae86', name: 'Toyota AE86 Trueno',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/toyota-ae86/ae86_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#f4f1e8', rims: '#a7aaaf' }, // white, silver wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Toyota GR Supra (A90; Sketchfab, 1.6 M triangles with its cabin), its own wheels kept.
+    // 2.58 m wheelbase, 1.64 m track.
+    id: 'toyota-supra', name: 'Toyota GR Supra',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/toyota-supra/supra_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#c4111d', rims: '#b4b7bc' }, // red, silver wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
     id: 'ferrari-f599', name: 'Ferrari F599',
     url: './assets/models/ferrari-f599/source/ferrari-f599.glb',
     paint: [110, 15, 31], rims: [138, 141, 145],
@@ -165,6 +217,13 @@ export const DEFAULT_CONFIG = {
   aeroFinish: 'carbon',  // 'carbon' | 'paint'
   // Bodywork
   ...BODYWORK_DEFAULTS,
+  // Performance parts (driving/specs.js partsFor: what each car can take); 'stock' = as built
+  engine: 'stock',
+  diff: 'stock',
+  brakes: 'stock',
+  tyreGrade: 'stock',
+  weight: 'stock',
+  final: 'stock',
   // Look
   shading: 'cel',        // 'cel' | 'realistic'
   outline: true,         // silhouette outlines (drawn by the viewer)
@@ -368,6 +427,9 @@ export async function loadCar(id, config = defaultConfigFor(id)) {
 export function applyConfig(car, config) {
   const t = car.userData.tuning;
   const c = { ...defaultConfigFor(car.userData.model.id), ...config };
+  // Its figures with these parts, for the next driver made for it (drive.js).
+  car.userData.config = c;
+  car.userData.spec = buildSpec(car.userData.model.id, c);
   const SRC = t.src;
   const cel = c.shading === 'cel';
 

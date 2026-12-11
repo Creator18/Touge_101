@@ -10,7 +10,7 @@
 // and answers whatever slip the car produces (countersteer, less throttle). How much
 // the car slides is up to the physics and how hard it's pushed (aLat, aBrk).
 
-import { SPEC } from '../driving/drive.js';
+import { SPEC as BASE } from '../driving/drive.js';
 
 export function install(V) {
   const T = V.track, d = V.driver, s = d.state;
@@ -55,6 +55,7 @@ export function install(V) {
     let phase = 'grip';
     // Manual gearbox (gearbox: 'heeltoe' or 'noblip'): the driver picks gears itself.
     // rpm per m/s of rear-wheel speed per unit gear ratio, learned while the clutch is in.
+    const SPEC = d.spec ?? BASE;
     let kCal = (SPEC.finalDrive * 60) / (2 * Math.PI * 0.34), manual = false, sinceShift = 9, shiftDir = 0, shiftInfo = null;
     res.shifts = [];
 
@@ -131,13 +132,13 @@ export function install(V) {
         if (manual && !busy && s.gear >= 1 && Math.abs(spin) < 0.03 && s.rpm > 1500) kCal = s.rpm / (Math.max(rear, 1) * SPEC.gears[s.gear - 1]);
         if (o.gearbox === 'autoheel') {
           // Automatic: on the brakes, a blip asks the box for the downshift (and revs to meet it).
-          if (!busy && sinceShift > 0.5 && brake > 0.15 && s.gear > 1 && rpmFor(s.gear - 1) < 7300) {
+          if (!busy && sinceShift > 0.5 && brake > 0.15 && s.gear > 1 && rpmFor(s.gear - 1) < SPEC.upshiftRpm - 700) {
             shiftInfo = { at: Math.round(travelled), from: s.gear, to: s.gear - 1, kmh: Math.round(speed * 3.6), rpm: Math.round(s.rpm), target: Math.round(rpmFor(s.gear - 1)), rearMin: 9, brake: +brake.toFixed(2) };
             res.shifts.push(shiftInfo); sinceShift = 0; shiftDir = -1; throttleOut = 0.3;
           } else if (!busy && sinceShift > 0.5) shiftDir = 0;
         } else if (manual && !busy && sinceShift > 0.5) {
-          if (s.rpm > 8000 && gas > 0.4 && s.gear < SPEC.gears.length) { d.shift(+1); sinceShift = 0; shiftDir = 1; }
-          else if ((brake > 0 || want === 0) && s.gear > 1 && rpmFor(s.gear - 1) < 7300) {
+          if (s.rpm > SPEC.upshiftRpm && gas > 0.4 && s.gear < SPEC.gears.length) { d.shift(+1); sinceShift = 0; shiftDir = 1; }
+          else if ((brake > 0 || want === 0) && s.gear > 1 && rpmFor(s.gear - 1) < SPEC.upshiftRpm - 700) {
             const from = s.gear, rpm0 = s.rpm;
             d.shift(-1); sinceShift = 0; shiftDir = -1;
             shiftInfo = { at: Math.round(travelled), from, to: s.gear, kmh: Math.round(speed * 3.6), rpm: Math.round(rpm0), target: Math.round(rpmFor(s.gear)), rearMin: 9, brake: +brake.toFixed(2) };

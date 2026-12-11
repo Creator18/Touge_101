@@ -187,6 +187,43 @@ body.menu #hud, body.menu #parts, body.menu .tag, body.menu #live { display: non
   clip-path: polygon(5% 0, 100% 0, 95% 100%, 0 100%); transition: transform .1s; }
 #garage button:hover { background: var(--red); color: var(--paper); transform: translateY(-2px); }
 #garage button:active { transform: scale(.95); }
+/* keyboard-driven rows (garage.js): W/S picks a row (red slash behind it), A/D changes it */
+#garage .g-hint { margin: -2px 0 2px; font: 700 11px var(--body); letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
+#garage kbd { display: inline-block; min-width: 15px; margin-right: 2px; padding: 0 3px; background: var(--paper); color: var(--ink);
+  font: 400 11px/15px var(--display); text-align: center; transform: skewX(-10deg); }
+#garage .row { position: relative; padding: 2px 4px; margin: 0 -4px; }
+#garage .row.focus::before { content: ''; position: absolute; inset: 0 -6px; z-index: -1; background: var(--red); transform: skewX(-12deg); }
+#garage .row.focus .g-label { color: var(--paper); }
+#garage .row.focus .g-label::before { content: '▶ '; font-size: .75em; vertical-align: 1px; }
+#garage .row.g-choice, #garage .row.g-swatch { grid-template-columns: 82px 1fr; }
+#garage .g-cycle { display: grid; grid-template-columns: 18px 1fr 18px; align-items: center; min-height: 22px;
+  background: var(--paper); color: var(--ink); clip-path: polygon(0 0, 100% 0, 97% 100%, 0 100%); }
+#garage .g-cycle button { flex: none; height: 100%; padding: 0; background: none; color: var(--ink); font-size: 10px; clip-path: none; }
+#garage .g-cycle button:hover { background: var(--red); color: var(--paper); transform: none; }
+#garage .g-val { padding: 3px 2px 2px; font: 700 12px/1.15 var(--body); text-transform: uppercase; letter-spacing: .03em; text-align: center; }
+#garage .row.focus .g-cycle { box-shadow: inset 0 0 0 2px var(--ink); }
+/* performance parts: the label above, the (long) part name across the panel */
+#garage .row.g-perf { grid-template-columns: 1fr; gap: 1px; padding-bottom: 4px; }
+#garage .row.g-perf .g-val { text-align: left; padding-left: 4px; }
+#garage .g-swatches { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 0; }
+#garage .g-swatches button { flex: none; width: 18px; height: 18px; padding: 0; border: 2px solid var(--paper); background-clip: padding-box;
+  clip-path: none; transform: rotate(-6deg); }
+#garage .g-swatches button:hover { transform: rotate(-6deg) scale(1.15); }
+#garage .g-swatches button.on { outline: 3px solid var(--red); outline-offset: 1px; transform: rotate(-6deg) scale(1.15); }
+#garage .row.focus .g-swatches button.on { outline-color: var(--ink); }
+#garage .g-specs { margin: 8px 0 2px; padding: 8px 10px 6px; background: var(--paper); color: var(--ink); font: 600 12.5px/1.45 var(--body);
+  clip-path: polygon(0 0, 100% 0, 98% 100%, 0 100%); box-shadow: inset 4px 0 0 var(--red); }
+#garage .g-specs .g-eng { font: 400 15px/1.15 var(--display); letter-spacing: .03em; text-transform: uppercase; margin-bottom: 3px; }
+#garage .g-specs div:not(.g-eng) { display: flex; gap: 6px; align-items: baseline; }
+#garage .g-specs span { width: 56px; flex: none; text-transform: uppercase; font-size: 11px; letter-spacing: .05em; opacity: .7; }
+#garage .g-specs b { font-weight: 800; color: var(--ink); }
+#garage .g-specs i { margin-left: auto; font-style: normal; font-size: 11px; opacity: .7; }
+#garage .g-specs em { font-style: normal; font-weight: 800; font-size: 11px; padding: 0 3px; }
+#garage .g-specs em.up { background: var(--red); color: var(--paper); }
+#garage .g-specs em.down { background: var(--ink); color: var(--paper); }
+#garage .buttons { position: relative; }
+#garage .buttons.focus button.on { background: var(--red); color: var(--paper); }
+#garage .buttons.focus::before { content: '▶'; position: absolute; left: -12px; top: 9px; color: var(--red); font-size: 11px; }
 #parts label { font-size: 13px; font-weight: 600; letter-spacing: .02em; padding: 1px 0; }
 #parts label:hover { color: var(--red); }
 

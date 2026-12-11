@@ -1,6 +1,6 @@
 // Boils a detailed car model down to the game's low-poly style, offline:
 //
-//   node tools/lowpoly-convert.mjs <car>        (car: gt86 | sp3 | alpine | rx7 | lotus | cayman | idx, see CARS below)
+//   node tools/lowpoly-convert.mjs <car>        (car: gt86 | sp3 | alpine | rx7 | lotus | cayman | idx | gtr | viper | evo | ae86 | supra, see CARS below)
 //
 // Needs @gltf-transform/core, @gltf-transform/extensions and meshoptimizer: npm i them in a
 // scratch folder and run a copy of this script from there (the game itself has no npm).
@@ -169,7 +169,121 @@ const CARS = {
     // the light clusters are front and back alike: the back ones are tail lights
     retag: (b, [, , z]) => (b === 'head' && z < 0 ? 'tail' : b),
   },
+  // Nissan GT-R (R35), Sketchfab (FBX inside, metres, nose +z): full chassis, engine and
+  // cabin; each wheel is a tyre node (3_Wheel), a rim node (r35_wheel_05a_20x11) and a
+  // brake node. The fronts are modelled steered. Its rims are detailed ten-spokes: they
+  // get a bigger budget than the usual wheel so the spokes survive.
+  gtr: {
+    // Many separate panels: pinned edges on the skin (or quadric collapse bridges the
+    // arches and folds the nose), outward faces only, welded a bit coarser.
+    lockBorder: ['paint', 'glass', 'head', 'tail'], outerOnly: ['paint', 'trim', 'metal'], weld: 0.002,
+    src: 'assets/source/nissan_skyline_gtr_r35.glb', out: 'assets/models/nissan-gtr/gtr_lp.glb',
+    straighten: true, wheelBudget: { tyre: 160, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2400, caliper: 240, tail: 400 },
+    block(m, node, parent) {
+      const n = m.getName(), p = parent;
+      if (/^3_Wheel/.test(p)) return n === 'Scene_-_Root.002' ? 'tyre' : n === 'amdb11_caliper.002' ? 'caliper' : /amdb11_(brake|misc)/.test(n) ? 'trim' : null; // (the discs: dark behind the spokes)
+      if (/^r35_wheel_05a/.test(p)) return 'rim';
+      // under the hood, in the cabin, under the car, the lamp covers (they'd hide the lamps)
+      if (/engbaycrap|engine|turbos|intercooler|radiator|rollcage|dash|seat|doorpanel|parkingbrake|signalstalk|steer|pedal|intmirror|lightglass/.test(p)) return null;
+      if (n === 'Meo_turbo_chrome') return /exhaust/.test(p) ? 'metal' : 'trim';
+      if (n === 'mirror') return /mirror_/.test(p) ? 'metal' : null;
+      return {
+        r35_paint: 'paint', r35_misc: 'trim', r35_chassis: 'trim', r35_cf: 'trim', grille: 'trim', r35_mesh: 'trim',
+        Meo_turbo_Gray: 'trim', Meo_turbo_black: 'trim', Meo_turbo_matblack: 'trim', 'r35_signal_R_2017.001': 'trim',
+        r35_glass: 'glass', r35_lights: 'head', r35_highbeam: 'head', r35_headlight: 'head', r35_signal_R: 'amber',
+        r35_taillight_2017: 'tail', r35_signal_R_2017: 'tail', r35_badges: 'metal', // (badges fill cut-outs: kept)
+      }[n] ?? null; // the cabin plastics, suspension ('material')
+    },
+  },
+  // Dodge Viper SRT (Sketchfab "free", same kit as the GT-R: metres, nose +z, chassis,
+  // engine and cabin modelled). Wheels are the Object_4.* nodes: tyre, five-spoke rim,
+  // disc, caliper. Its stripes (painted2) are their own material: kept, in the metal block.
+  viper: {
+    lockBorder: ['paint', 'glass', 'head', 'tail'], outerOnly: ['paint', 'trim', 'metal'], weld: 0.002, // (as the GT-R)
+    src: 'assets/source/dodge_viper_srt_free.glb', out: 'assets/models/dodge-viper/viper_lp.glb',
+    wheelBudget: { tyre: 160, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2400, caliper: 240, tail: 400 },
+    block(m, node, parent) {
+      const n = m.getName(), p = parent.replace('srtviper_', '');
+      if (/^Object_4/.test(parent)) return n === 'Scene_-_Root.002' ? 'tyre' : n === 'CSR2_Wheel1A_Rim' ? 'rim' : n === 'amdb11_caliper.002' ? 'caliper' : /amdb11_(brake|misc)/.test(n) ? 'trim' : null;
+      const hidden = /interior|seat|doorpanel|steering|brakepedal|gauges|_int$|engine|intake|strutbar|fueltank|heatshield|radiator|driveshaft|transfercase|transmission|shock|^hub_|arm_|tierod|swaybar|halfshaft|^strut_|subframe|spring|^diff(_F)?$|_gts|trunkbadge|headlightglass/;
+      if (hidden.test(p)) return null; // (the GTS wing and splitter sit on top of the plain ones)
+      if (n === 'RRViper_turbo_chrome') return /exhaust|headlight/.test(p) ? 'metal' : 'trim';
+      if (n === 'gavril_signal_L') return /headlight/.test(p) ? 'amber' : 'tail';
+      return {
+        pickup: 'paint', RRViper_turbo_painted2: 'metal', RRViper_turbo_black: 'trim', RRViper_turbo_matblack: 'trim',
+        pickup_glass: 'glass', gavril_drl: 'head', gavril_lowbeam: 'head', gavril_highbeam: 'head',
+        gavril_taillight_lowhighbeam_L: 'tail', gavril_chmsl: 'tail', pickup_taillightglass_L: 'tail', pickup_signalglass_R: 'amber',
+        Viper_Badge: 'metal', // (badges fill cut-outs: kept)
+      }[n] ?? null;
+    },
+  },
+  // Mitsubishi Lancer Evolution (Sketchfab, already low-poly: 10 k triangles, one mesh,
+  // FBX units, nose +z). Six materials only: 'Tires' is also the black trim, 'Silver'
+  // the rims and the silver trim, told apart by whether they sit in a wheel (retag).
+  // Its rims are the best part (~1.3 k triangles each): kept nearly whole.
+  evo: {
+    src: 'assets/source/mitsubishi_evo.glb', out: 'assets/models/mitsubishi-evo/evo_lp.glb',
+    scale: 0.00718, // tyres 0.645 m across (235/45 R17)
+    wheelBudget: { tyre: 240, rim: 1400, trim: 80 }, wheelBacking: true, clearWheels: true, // (whole: it's low-poly already)
+    block(m) {
+      return { material: 'paint', Glass: 'glass', 'Front.Lights': 'head', 'Back.Lights': 'tail', Tires: 'tyre', Silver: 'rim' }[m.getName()] ?? null;
+    },
+    retag(b, [x, y, z]) {
+      if (b !== 'tyre' && b !== 'rim') return b;
+      const hubZ = z > 0 ? EVO_HUB.f : EVO_HUB.r;
+      const inWheel = Math.abs(x) > EVO_HUB.x && Math.hypot(y - EVO_HUB.y, z - hubZ) < EVO_HUB.r0;
+      return inWheel ? b : b === 'tyre' ? 'trim' : 'metal';
+    },
+  },
+  // Toyota AE86 Sprinter Trueno (Sketchfab, French material names, metres but small,
+  // nose +z). Tyres are 355 k triangles of tread; rims (jante) 7 k each, kept detailed.
+  ae86: {
+    lockBorder: ['paint', 'glass', 'head', 'tail'], outerOnly: ['paint', 'trim', 'metal'], weld: 0.002, // (as the GT-R)
+    src: 'assets/source/toyota_ae86_trueno.glb', out: 'assets/models/toyota-ae86/ae86_lp.glb',
+    tyreDiameter: 0.587, // 185/60 R14
+    wheelBudget: { tyre: 320, rim: 900, trim: 80 }, wheelBacking: true, budget: { trim: 2400, tail: 400 }, clearWheels: true,
+    block(m) {
+      return {
+        // (apex and trueno: the decals, filling cut-outs in the hatch)
+        carrosserie: 'paint', apex: 'paint', trueno: 'paint', noir_gloss: 'trim', noir_mat: 'trim', CHROME2: 'trim', chrome: 'metal', miroir: 'metal', plate: 'metal',
+        vitres: 'glass', phares: 'head', blanc: 'head', warnings: 'amber', lumier_jaune: 'amber', vitre_AV3: 'amber',
+        taillights: 'tail', pneu: 'tyre', jante: 'rim',
+      }[m.getName()] ?? null; // the lamp covers and decals
+    },
+  },
+  // Toyota GR Supra (A90; Sketchfab "with interior", 1.6 M triangles, metres but ~18 %
+  // oversize, nose +z). Material names carry a long prefix; parts are Plane.NNN nodes.
+  // Each wheel node holds the tyre, the rim (rimDark, its lip rimB) and the brake disc;
+  // the calipers are nodes of their own. chrome.001 is a see-through layer over the
+  // whole car (dropped), glass_clear the lamp covers (dropped: they'd hide the lamps).
+  supra: {
+    // (as the GT-R; its glass is two-layered, and unpinned its tyres collapse over the rims)
+    lockBorder: ['paint', 'glass', 'head', 'tail', 'tyre'], outerOnly: ['paint', 'trim', 'metal', 'glass'], weld: 0.002,
+    errorCap: { default: 0.004, tyre: 0.03 }, brakes: /^Plane\.0(74|16|18|20)/, // (its discs sit in the wheel nodes)
+    src: 'assets/source/toyota_gr_supra.glb', out: 'assets/models/toyota-supra/supra_lp.glb',
+    tyreDiameter: 0.68, // 275/35 R19
+    wheelBudget: { tyre: 200, rim: 1100, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2400, caliper: 240, tail: 500 },
+    block(m, node, parent) {
+      const n = m.getName().replace('Toyota_Supra_2020_with_Interior_noTTo3Ds_', '').replace(/\.00\d$/, '');
+      if (/^Plane\.0(74|16|18|20)$/.test(parent)) // the wheels
+        return n === 'tire' ? 'tyre' : n === 'rimDark' || n === 'rimB' ? 'rim' : n === 'chrome' ? null : 'trim'; // (disc and hub: dark, behind the spokes; chrome: the see-through layer)
+      if (/^Plane\.0(69|15|17|19)$/.test(parent)) return n === 'Color_A11' ? 'caliper' : n === 'gold' ? null : 'trim';
+      if (parent === 'Plane.031' || parent === 'Plane.048') return null; // the cabin tub and dash, in black
+      if (n === 'chrome') return parent === 'Plane.046' ? 'metal' : null; // (only the mirror glass is solid)
+      if (n === 'Material' && parent === 'Plane.004') return 'trim'; // the roof's carbon strip ('Material.001')
+      return {
+        carpaint: 'paint', plasticblack: 'trim', plasticGlossy: 'trim', plasticblack_matt: 'trim', plasticblackD: 'trim', reflect: 'trim',
+        glass_dark: 'glass', reflectLed: 'head', glass_orange_bump: 'head', glass_clear_002: 'amber',
+        glass_red: 'tail', glassRedIllumTexT: 'tail', reflect_bumpL: 'tail', glass_bumpL: 'tail', reflect_bumpG: 'tail',
+        metal_def: 'metal', Untitled2: 'metal', plasticBB: 'metal', Color_A022: 'metal', // (badges fill cut-outs: kept)
+      }[n === 'glass_clear' && /\.002$/.test(m.getName()) ? 'glass_clear_002' : n] ?? null; // the cabin, the lamp covers, badges
+    },
+    // the lamp internals run front to back: the back ones are tail lamps
+    retag: (b, [, , z]) => (b === 'head' && z < 0 ? 'tail' : b),
+  },
 };
+// The Evo's wheels, in car space (m): hubs at y, front and rear z, outboard of |x|, radius.
+const EVO_HUB = { y: 0.322, f: 1.30, r: -1.27, x: 0.6, r0: 0.34 };
 
 const car = CARS[process.argv[2]];
 if (!car) throw new Error(`usage: node tools/lowpoly-convert.mjs <${Object.keys(CARS).join('|')}>`);
@@ -339,7 +453,9 @@ if (car.straighten) for (const [k, list] of Object.entries(hubs)) {
     [ny * nx * vc + nz * sn, cs + ny * ny * vc, ny * nz * vc - nx * sn],
     [nz * nx * vc - ny * sn, nz * ny * vc + nx * sn, cs + nz * nz * vc],
   ];
-  for (const t of list) for (let q = 0; q < 9; q += 3) {
+  // (the brake caliper and disc on that corner were steered with it: turned back too)
+  const calipers = tris.filter((t) => (t.block === 'caliper' || /amdb11_(brake|misc)/.test(t.node)) && !t.wheel && Math.hypot(...centre(t).map((v, i) => v - c[i])) < 0.45);
+  for (const t of [...list, ...calipers]) for (let q = 0; q < 9; q += 3) {
     const d = [t.p[q] - c[0], t.p[q + 1] - c[1], t.p[q + 2] - c[2]];
     for (let i = 0; i < 3; i++) t.p[q + i] = c[i] + R[i][0] * d[0] + R[i][1] * d[1] + R[i][2] * d[2];
   }
@@ -353,12 +469,28 @@ if (SYM) for (const end of ['F', 'R']) {
   const x = (l[0] - r[0]) / 2, y = (l[1] + r[1]) / 2, z = (l[2] + r[2]) / 2;
   hubAt[end + 'L'] = [x, y, z]; hubAt[end + 'R'] = [-x, y, z];
 }
+// Body panels reaching into a wheel (fender lips, arch liners) would show through open
+// spokes: whatever of the body sits inside a tyre's cylinder goes (not the brakes).
+if (car.clearWheels) {
+  let n = 0;
+  for (const [k, list] of Object.entries(hubs)) {
+    const h = hubAt[k], ty = list.filter((t) => t.block === 'tyre');
+    let R = 0, lo = Infinity, hi = -Infinity;
+    for (const t of ty) for (let q = 0; q < 9; q += 3) { R = Math.max(R, Math.hypot(t.p[q + 1] - h[1], t.p[q + 2] - h[2])); lo = Math.min(lo, t.p[q]); hi = Math.max(hi, t.p[q]); }
+    for (const t of tris) {
+      if (t.wheel || !t.block || t.block === 'caliper' || (car.brakes ?? /amdb11/).test(t.node)) continue;
+      const [x, y, z] = centre(t);
+      if (x > lo && x < hi && Math.hypot(y - h[1], z - h[2]) < R * 0.92) { t.block = null; n++; }
+    }
+  }
+  console.log('cleared', n, 'body triangles inside the wheels');
+}
 console.log('hubs:', Object.entries(hubAt).map(([k, c]) => `${k} ${c.map((v) => v.toFixed(2)).join(',')}`).join(' | '));
 if (Object.keys(hubs).length !== 4) throw new Error('expected 4 wheels');
 
 // ---- simplify ----
 const WELD = 1 / (car.weld ?? 0.0005); // vertices this close (m) become one
-function simplify(list, target, orient = false, seam = false, slack = 2.5) {
+function simplify(list, target, orient = false, seam = false, slack = 2.5, block = '') {
   const map = new Map(), verts = [], idx = new Uint32Array(list.length * 3);
   list.forEach((t, n) => {
     for (let k = 0; k < 3; k++) {
@@ -394,10 +526,23 @@ function simplify(list, target, orient = false, seam = false, slack = 2.5) {
   if (I.length / 3 > target) {
     // Quadric collapse. Only if that can't get near the budget (lots of separate little
     // parts), cluster vertices instead: rougher, and it can crumple thin parts.
+    // (car.lockBorder: panel edges stay put, so arches and shut lines can't be bridged
+    // or folded; such a car gets a bigger budget instead)
+    const opt = car.lockBorder?.includes(block) ? ['LockBorder'] : [];
     const quadric = (src) => (lock
-      ? MeshoptSimplifier.simplifyWithAttributes(src, P, 3, new Float32Array(0), 0, [], lock, target * 3, 1, [])
-      : MeshoptSimplifier.simplify(src, P, 3, target * 3, 1, []));
+      ? MeshoptSimplifier.simplifyWithAttributes(src, P, 3, new Float32Array(0), 0, [], lock, target * 3, 1, opt)
+      : MeshoptSimplifier.simplify(src, P, 3, target * 3, 1, opt));
     let [J] = quadric(I);
+    // Pinned edges stalled (lots of little cut-outs): let them move, but only as far as
+    // car.errorCap (a fraction of the part's size), too little to bridge an arch.
+    // ({ block: cap, default: cap } for a looser cap on some parts)
+    const cap = typeof car.errorCap === 'object' ? car.errorCap[block] ?? car.errorCap.default : car.errorCap;
+    if (J.length / 3 > target * slack && opt.length && cap) {
+      [J] = lock
+        ? MeshoptSimplifier.simplifyWithAttributes(I, P, 3, new Float32Array(0), 0, [], lock, target * 3, cap, [])
+        : MeshoptSimplifier.simplify(I, P, 3, target * 3, cap, []);
+      if (process.env.PROBE) console.log('  capped', J.length / 3);
+    }
     // Parts with open borders (panels modelled as separate shells) stall; let the borders
     // move too before giving up on quadric collapse.
     if (J.length / 3 > target * slack && car.looseBorders) [J] = quadric(J);
@@ -468,8 +613,8 @@ function add(name, block, list, target, at = [0, 0, 0], mirrorAs = null) {
   // budget rather than fall back to the crumpling one; dark trim and metal don't.
   const slack = block === 'trim' || block === 'metal' ? 2.5 : 3.2;
   let mesh = SYM && body
-    ? withMirror(simplify(clipHalf(list), Math.ceil(target / 2), orient, true, slack))
-    : simplify(list, target, orient, false, slack);
+    ? withMirror(simplify(clipHalf(list), Math.ceil(target / 2), orient, true, slack, block))
+    : simplify(list, target, orient, false, slack, block);
   for (let i = 0; i < mesh.P.length; i += 3) { mesh.P[i] -= at[0]; mesh.P[i + 1] -= at[1]; mesh.P[i + 2] -= at[2]; }
   write(name, block, mesh, at, list.length);
   if (mirrorAs) write(mirrorAs.name, block, mirrored(mesh), mirrorAs.at, list.length);
@@ -484,7 +629,25 @@ for (const [k, list] of Object.entries(hubs)) {
   const parts = {};
   for (const t of list) (parts[t.block] ??= []).push(t);
   // Alpine: whatever hangs on a wheel bone spins with it; treat its blocks as tyre/rim.
-  for (const [b, pl] of Object.entries(parts)) add(`Wheel_${k}_${b}`, b, pl, WHEEL_BUDGET[b] ?? 120, hubAt[k], twin && { name: `Wheel_${twin}_${b}`, at: hubAt[twin] });
+  // Open spokes: a dark disc across the inboard end of the rim barrel, so the
+  // inside of the body doesn't show through them (behind the caliper and disc).
+  if (car.wheelBacking && parts.rim) {
+    const h = hubAt[k], s = Math.sign(h[0]);
+    let r = 0, inner = Infinity;
+    for (const t of parts.rim) for (let q = 0; q < 9; q += 3) {
+      r = Math.max(r, Math.hypot(t.p[q + 1] - h[1], t.p[q + 2] - h[2]));
+      inner = Math.min(inner, s * t.p[q]);
+    }
+    const x = s * (inner + 0.01), R = r * 0.97, N = 20, back = [];
+    for (let i = 0; i < N; i++) {
+      const a0 = (i / N) * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2;
+      const P = (a) => [x, h[1] + R * Math.sin(a), h[2] + R * Math.cos(a)];
+      const [c, p0, p1] = [[x, h[1], h[2]], P(a0), P(a1)];
+      back.push({ p: s > 0 ? [...c, ...p1, ...p0] : [...c, ...p0, ...p1], block: 'trim' }); // facing out
+    }
+    parts.trim = [...(parts.trim ?? []), ...back];
+  }
+  for (const [b, pl] of Object.entries(parts)) add(`Wheel_${k}_${b}`, b, pl, car.wheelBudget?.[b] ?? WHEEL_BUDGET[b] ?? 120, hubAt[k], twin && { name: `Wheel_${twin}_${b}`, at: hubAt[twin] });
 }
 console.log('total triangles:', total);
 await new NodeIO().write(path(car.out), outDoc);

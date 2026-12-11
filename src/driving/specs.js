@@ -1,0 +1,297 @@
+// Each car's own figures and the parts that can go on it.
+//
+//   buildSpec(id, config) → the full drive.js spec for that car with the parts in config
+//   partsFor(id)          → [{ key, label, options: [[value, name], ...] }] for the garage
+//   statsFor(id, config)  → { mass, hp, nm, front, layout, kgPerHp, ... } to show
+//
+// Stock figures are the real car's (kerb weight, weight split, power and torque and
+// where they peak, redline, gear and final-drive ratios, drive layout); the upgrades
+// are the swaps and kits really done to that car, each a fixed step: an engine tier
+// is a whole engine spec, not a power slider. Everything the handling was tuned on
+// (drive.js BASE: a 1550 kg car) is scaled to each car's own mass, so roll per g,
+// brake and diff behaviour carry over and the differences that remain are the car's.
+import { BASE_SPEC } from './drive.js';
+
+const HP = 745.7; // W
+
+// Engine tiers: { name, hp, at (rpm of peak power), nm, from, to (rpm span of peak
+// torque), redline, kg (added mass), turbo (softer bottom end) }.
+// Common tier options for every car (their numbers below are per car).
+const BRAKES = [['stock', 'Stock'], ['pads', 'Sport pads + lines'], ['bbk', 'Big brake kit'], ['race', 'Race (6-pot, 2-piece discs)']];
+const BRAKE_GAIN = { stock: 1, pads: 1.1, bbk: 1.25, race: 1.4 };
+const TYRES = [['stock', 'Stock'], ['sport', 'Sport (200 tw)'], ['semi', 'Semi-slick'], ['slick', 'Slick']];
+const TYRE_GRIP = { sport: 1.04, semi: 1.12, slick: 1.2 }; // (stock: the car's own)
+const WEIGHT = [['stock', 'Stock'], ['light', 'Light (carbon bonnet, buckets)'], ['stripped', 'Stripped (no interior, cage)']];
+const FINAL = [['short', 'Short'], ['stock', 'Stock'], ['long', 'Long']];
+const FINAL_GAIN = { short: 1.12, stock: 1, long: 0.9 };
+// Limited-slip diffs: preload (N·m) and lock-up per N·m of drive / of engine braking,
+// at the 1550 kg the base was tuned on (scaled to each car's mass).
+const DIFFS = {
+  open: { name: 'Open', preload: 0, accel: 0.02, decel: 0 },
+  helical: { name: 'Helical (Torsen)', preload: 15, accel: 0.25, decel: 0.06 },
+  oneway: { name: '1-way LSD', preload: 60, accel: 0.35, decel: 0.01 },
+  onehalf: { name: '1.5-way LSD', preload: 80, accel: 0.3, decel: 0.12 },
+  twoway: { name: '2-way LSD', preload: 120, accel: 0.4, decel: 0.35 },
+  active: { name: 'Active e-diff', preload: 70, accel: 0.32, decel: 0.1 },
+};
+
+// d: drive layout; m: kerb kg; fw: front share; r: gear ratios; fd: final drive;
+// grip: stock tyre (1 = the base's sports tyre); stagger: rear grip vs front (wider
+// rears); brake: stock brakes vs the base's; cdA, clA: drag and downforce areas (m²);
+// diff: stock diff, diffs: the ones that fit; split: AWD share to the front, couple:
+// how hard the centre coupling holds the axles together (0..1).
+export const CARS = {
+  'toyota-gt86': {
+    d: 'RWD', m: 1250, fw: 0.53, r: [3.626, 2.188, 1.541, 1.213, 1.0, 0.767], fd: 4.1, grip: 0.92, stagger: 1, brake: 0.95, cdA: 0.61, clA: 0.1,
+    diff: 'helical', diffs: ['open', 'helical', 'oneway', 'onehalf', 'twoway'], tyre: 'Michelin Primacy HP 215/45 R17',
+    engines: [
+      { name: 'FA20 2.0 flat-4', hp: 200, at: 7000, nm: 205, from: 6400, to: 6600, redline: 7450 },
+      { name: 'FA20 + headers & tune', hp: 225, at: 7100, nm: 225, from: 4400, to: 6800, redline: 7450 },
+      { name: 'FA20 supercharger kit', hp: 300, at: 7000, nm: 300, from: 4000, to: 6600, redline: 7450, kg: 12, turbo: true },
+      { name: 'FA20 turbo kit', hp: 360, at: 6500, nm: 420, from: 3800, to: 6000, redline: 7200, kg: 20, turbo: true },
+    ],
+  },
+  'ferrari-daytona-sp3': {
+    d: 'RWD', m: 1570, fw: 0.42, r: [3.08, 2.19, 1.63, 1.29, 1.03, 0.84, 0.69], fd: 4.44, grip: 1.08, stagger: 1.15, brake: 1.2, cdA: 0.7, clA: 0.9,
+    diff: 'active', diffs: ['active', 'onehalf', 'twoway'], tyre: 'Pirelli P Zero Corsa 265/30 R20 · 345/30 R21',
+    engines: [
+      { name: 'F140HC 6.5 V12', hp: 829, at: 9250, nm: 697, from: 6000, to: 7250, redline: 9500 },
+      { name: 'F140HC + track calibration', hp: 860, at: 9300, nm: 715, from: 6000, to: 7300, redline: 9500 },
+    ],
+  },
+  'alpine-a110': {
+    d: 'RWD', m: 680, fw: 0.38, r: [3.61, 2.33, 1.61, 1.21, 0.97], fd: 4.375, grip: 0.82, stagger: 1, brake: 0.85, cdA: 0.55, clA: 0,
+    diff: 'open', diffs: ['open', 'oneway', 'onehalf', 'twoway'], tyre: 'Michelin XAS 145 R15 (period)',
+    engines: [
+      { name: '1296 cc 1300G (Gordini)', hp: 105, at: 6750, nm: 108, from: 5000, to: 5500, redline: 7200 },
+      { name: '1565 cc 1600S', hp: 138, at: 6000, nm: 144, from: 5000, to: 5000, redline: 7000 },
+      { name: '1796 cc Group 4 (Mignotet)', hp: 172, at: 7200, nm: 175, from: 5500, to: 5500, redline: 7600 },
+    ],
+  },
+  'mazda-rx7': {
+    d: 'RWD', m: 1280, fw: 0.5, r: [3.483, 2.015, 1.391, 1.0, 0.719], fd: 4.1, grip: 0.98, stagger: 1, brake: 1, cdA: 0.6, clA: 0.15,
+    diff: 'helical', diffs: ['open', 'helical', 'oneway', 'onehalf', 'twoway'], tyre: 'Bridgestone Potenza 225/50 R16',
+    engines: [
+      { name: '13B-REW twin-turbo rotary', hp: 280, at: 6500, nm: 314, from: 5000, to: 5000, redline: 8000, turbo: true },
+      { name: '13B-REW ported, intake & exhaust', hp: 330, at: 7000, nm: 340, from: 5000, to: 6500, redline: 8000, turbo: true },
+      { name: '13B single turbo (T78)', hp: 450, at: 7000, nm: 480, from: 5000, to: 6800, redline: 8500, kg: 10, turbo: true },
+      { name: '20B three-rotor swap', hp: 520, at: 7500, nm: 560, from: 5500, to: 7000, redline: 9000, kg: 30, turbo: true },
+    ],
+  },
+  'lotus-elise': {
+    d: 'RWD', m: 725, fw: 0.38, r: [3.17, 1.84, 1.31, 1.03, 0.76], fd: 3.94, grip: 1, stagger: 1.12, brake: 0.9, cdA: 0.6, clA: 0,
+    diff: 'open', diffs: ['open', 'helical', 'oneway', 'onehalf', 'twoway'], tyre: 'Yokohama A539 185/55 R15 · 205/50 R16',
+    engines: [
+      { name: 'Rover K-series 1.8', hp: 120, at: 5500, nm: 165, from: 3000, to: 3000, redline: 7000 },
+      { name: 'K-series 1.8 VVC', hp: 145, at: 7000, nm: 174, from: 4500, to: 4500, redline: 7200 },
+      { name: 'Honda K20 swap', hp: 220, at: 7800, nm: 206, from: 6500, to: 6500, redline: 8200, kg: 5 },
+      { name: 'K20 supercharged', hp: 300, at: 7800, nm: 280, from: 4500, to: 7000, redline: 8200, kg: 18, turbo: true },
+    ],
+  },
+  'porsche-cayman': {
+    d: 'RWD', m: 1320, fw: 0.45, r: [3.31, 1.95, 1.41, 1.13, 0.95, 0.81], fd: 3.89, grip: 1.04, stagger: 1.12, brake: 1.1, cdA: 0.62, clA: 0.2,
+    diff: 'oneway', diffs: ['open', 'oneway', 'onehalf', 'twoway', 'active'], tyre: 'Michelin Pilot Sport 235/40 R19 · 265/40 R19',
+    engines: [
+      { name: '3.4 flat-6 (981 S)', hp: 325, at: 7400, nm: 370, from: 4500, to: 5800, redline: 7800 },
+      { name: 'GTS power kit', hp: 340, at: 7400, nm: 380, from: 4750, to: 5800, redline: 7800 },
+      { name: '3.8 flat-6 (GT4) swap', hp: 385, at: 7400, nm: 420, from: 4750, to: 6000, redline: 7800, kg: 15 },
+      { name: '3.8 Clubsport, headers', hp: 425, at: 7600, nm: 440, from: 5000, to: 6250, redline: 8000, kg: 15 },
+    ],
+  },
+  'nissan-idx': {
+    d: 'RWD', m: 1200, fw: 0.53, r: [3.626, 2.188, 1.541, 1.213, 1.0, 0.767], fd: 4.1, grip: 1, stagger: 1.08, brake: 1, cdA: 0.62, clA: 0.15,
+    diff: 'helical', diffs: ['open', 'helical', 'oneway', 'onehalf', 'twoway'], tyre: '225/40 R19 · 245/40 R19 (concept)',
+    engines: [
+      { name: '1.6 DIG-T (concept)', hp: 200, at: 5600, nm: 250, from: 2000, to: 5200, redline: 6600, turbo: true },
+      { name: 'SR20DET (S15) swap', hp: 250, at: 6400, nm: 275, from: 4800, to: 4800, redline: 7500, kg: 15, turbo: true },
+      { name: 'SR20DET big turbo', hp: 380, at: 7000, nm: 420, from: 4500, to: 6500, redline: 7800, kg: 20, turbo: true },
+    ],
+  },
+  'ferrari-f599': {
+    d: 'RWD', m: 1690, fw: 0.47, r: [3.15, 2.18, 1.57, 1.19, 0.94, 0.76], fd: 4.18, grip: 1.05, stagger: 1.12, brake: 1.15, cdA: 0.67, clA: 0.3,
+    diff: 'active', diffs: ['active', 'onehalf', 'twoway'], tyre: 'Pirelli P Zero 245/40 R19 · 305/35 R20',
+    engines: [
+      { name: 'F140C 6.0 V12', hp: 612, at: 7600, nm: 608, from: 5600, to: 5600, redline: 8400 },
+      { name: 'F140FE (599 GTO spec)', hp: 661, at: 8250, nm: 620, from: 6500, to: 6500, redline: 8650 },
+      { name: 'Novitec twin supercharger', hp: 888, at: 7300, nm: 820, from: 5800, to: 6500, redline: 8400, kg: 25, turbo: true },
+    ],
+  },
+  'corvette-stingray': {
+    d: 'RWD', m: 1496, fw: 0.5, r: [2.97, 2.07, 1.43, 1.0, 0.71, 0.57, 0.48], fd: 3.42, grip: 1.04, stagger: 1.12, brake: 1.05, cdA: 0.65, clA: 0.25,
+    diff: 'active', diffs: ['open', 'oneway', 'onehalf', 'twoway', 'active'], tyre: 'Michelin Pilot Super Sport 245/35 R19 · 285/30 R20',
+    engines: [
+      { name: 'LT1 6.2 V8', hp: 455, at: 6000, nm: 624, from: 4600, to: 4600, redline: 6600 },
+      { name: 'LT1 cam & headers', hp: 520, at: 6400, nm: 650, from: 4800, to: 5200, redline: 6800 },
+      { name: 'LT4 supercharged (Z06) swap', hp: 650, at: 6400, nm: 881, from: 3600, to: 4400, redline: 6600, kg: 30, turbo: true },
+      { name: 'LT4 pulley & tune', hp: 750, at: 6500, nm: 950, from: 3800, to: 4800, redline: 6600, kg: 30, turbo: true },
+    ],
+  },
+  'porsche-panamera': {
+    d: 'AWD', split: 0.35, couple: 0.5, m: 1995, fw: 0.54, r: [5.97, 3.24, 2.08, 1.42, 1.05, 0.84, 0.68, 0.53], fd: 2.86, grip: 1.02, stagger: 1.1, brake: 1.05, cdA: 0.7, clA: 0.1,
+    diff: 'active', diffs: ['open', 'onehalf', 'active'], tyre: 'Pirelli P Zero 275/40 R20 · 315/35 R20',
+    engines: [
+      { name: '2.9 V6 twin-turbo (4S)', hp: 440, at: 6000, nm: 550, from: 1750, to: 5500, redline: 6800, turbo: true },
+      { name: '4S power kit', hp: 480, at: 6000, nm: 600, from: 1900, to: 5500, redline: 6800, turbo: true },
+      { name: '4.0 V8 twin-turbo (Turbo) swap', hp: 550, at: 5750, nm: 770, from: 1960, to: 4500, redline: 6800, kg: 30, turbo: true },
+      { name: '4.0 V8, Turbo S tune', hp: 630, at: 6000, nm: 820, from: 2300, to: 4500, redline: 6800, kg: 30, turbo: true },
+    ],
+  },
+  'honda-civic-type-r': {
+    d: 'FWD', m: 1380, fw: 0.62, r: [3.625, 2.115, 1.529, 1.125, 0.911, 0.734], fd: 4.111, grip: 1.02, stagger: 1, brake: 1.05, cdA: 0.68, clA: 0.2,
+    diff: 'helical', diffs: ['open', 'helical', 'oneway', 'twoway'], tyre: 'Continental SportContact 6 245/30 R20',
+    engines: [
+      { name: 'K20C1 2.0 turbo', hp: 320, at: 6500, nm: 400, from: 2500, to: 4500, redline: 7000, turbo: true },
+      { name: 'K20C1 + Hondata, intake', hp: 360, at: 6500, nm: 460, from: 2800, to: 4800, redline: 7000, turbo: true },
+      { name: 'K20C1 big turbo kit', hp: 450, at: 6800, nm: 520, from: 3800, to: 6000, redline: 7400, kg: 10, turbo: true },
+    ],
+  },
+  'nissan-gtr': {
+    d: 'AWD', split: 0.25, couple: 0.55, m: 1752, fw: 0.54, r: [4.056, 2.301, 1.595, 1.248, 1.001, 0.796], fd: 3.7, grip: 1.04, stagger: 1.08, brake: 1.15, cdA: 0.6, clA: 0.3,
+    diff: 'onehalf', diffs: ['open', 'oneway', 'onehalf', 'twoway'], tyre: 'Dunlop SP Sport Maxx GT 255/40 R20 · 285/35 R20',
+    engines: [
+      { name: 'VR38DETT 3.8 V6 twin-turbo', hp: 570, at: 6800, nm: 637, from: 3300, to: 5800, redline: 7100, turbo: true },
+      { name: 'Stage 1: ECU, downpipes', hp: 640, at: 6800, nm: 760, from: 3500, to: 5800, redline: 7100, turbo: true },
+      { name: 'Stage 2: NISMO GT3 turbos', hp: 750, at: 6800, nm: 820, from: 3800, to: 6000, redline: 7100, kg: 5, turbo: true },
+      { name: 'Stage 4: big turbos, built block', hp: 1000, at: 7000, nm: 1050, from: 4300, to: 6500, redline: 7600, kg: 15, turbo: true },
+    ],
+  },
+  'dodge-viper': {
+    d: 'RWD', m: 1520, fw: 0.49, r: [2.26, 1.58, 1.19, 1.0, 0.77, 0.63], fd: 3.55, grip: 1.1, stagger: 1.12, brake: 1.2, cdA: 0.75, clA: 0.9,
+    diff: 'onehalf', diffs: ['open', 'oneway', 'onehalf', 'twoway'], tyre: 'Kumho Ecsta V720 295/25 R19 · 355/30 R19 (ACR)',
+    engines: [
+      { name: '8.4 V10', hp: 645, at: 6200, nm: 813, from: 5000, to: 5000, redline: 6400 },
+      { name: '8.4 V10 cold air & tune', hp: 680, at: 6300, nm: 840, from: 4800, to: 5200, redline: 6500 },
+      { name: 'Twin-turbo kit (Hennessey)', hp: 1000, at: 6200, nm: 1150, from: 4000, to: 5200, redline: 6500, kg: 25, turbo: true },
+    ],
+  },
+  'mitsubishi-evo': {
+    d: 'AWD', split: 0.5, couple: 0.75, m: 1560, fw: 0.6, r: [2.857, 1.95, 1.444, 1.096, 0.761], fd: 4.687, grip: 1, stagger: 1, brake: 1.05, cdA: 0.7, clA: 0.15,
+    diff: 'active', diffs: ['open', 'oneway', 'onehalf', 'active'], tyre: 'Yokohama Advan A13 245/40 R18',
+    engines: [
+      { name: '4B11T 2.0 turbo', hp: 295, at: 6500, nm: 407, from: 3000, to: 4500, redline: 7000, turbo: true },
+      { name: 'FQ-330 tune', hp: 330, at: 6500, nm: 437, from: 3200, to: 4500, redline: 7000, turbo: true },
+      { name: 'FQ-400 (stage 2)', hp: 403, at: 6500, nm: 525, from: 3500, to: 5000, redline: 7000, turbo: true },
+      { name: '4B11 built, big turbo', hp: 500, at: 7000, nm: 600, from: 4300, to: 6000, redline: 7500, kg: 10, turbo: true },
+    ],
+  },
+  'toyota-ae86': {
+    d: 'RWD', m: 940, fw: 0.53, r: [3.587, 2.022, 1.384, 1.0, 0.861], fd: 4.3, grip: 0.86, stagger: 1, brake: 0.85, cdA: 0.6, clA: 0,
+    diff: 'open', diffs: ['open', 'oneway', 'onehalf', 'twoway'], tyre: 'Bridgestone 185/60 R14 (period)',
+    engines: [
+      { name: '4A-GE 1.6 16V', hp: 128, at: 6600, nm: 149, from: 5200, to: 5200, redline: 7600 },
+      { name: '4A-GE 20V Silvertop', hp: 158, at: 7400, nm: 162, from: 5200, to: 5600, redline: 8000 },
+      { name: '4A-GE 20V Blacktop, ITBs', hp: 185, at: 7800, nm: 180, from: 6000, to: 6400, redline: 8400 },
+      { name: '4A-GE turbo kit', hp: 240, at: 7000, nm: 260, from: 4800, to: 6000, redline: 7600, kg: 12, turbo: true },
+    ],
+  },
+  'toyota-supra': {
+    d: 'RWD', m: 1520, fw: 0.5, r: [5.25, 3.36, 2.17, 1.72, 1.32, 1.0, 0.82, 0.64], fd: 3.15, grip: 1.04, stagger: 1.1, brake: 1.05, cdA: 0.65, clA: 0.15,
+    diff: 'active', diffs: ['open', 'oneway', 'onehalf', 'twoway', 'active'], tyre: 'Michelin Pilot Super Sport 255/35 R19 · 275/35 R19',
+    engines: [
+      { name: 'B58 3.0 straight-6 turbo', hp: 340, at: 6000, nm: 500, from: 1600, to: 4500, redline: 7000, turbo: true },
+      { name: 'B58 (2021 update)', hp: 382, at: 6000, nm: 500, from: 1800, to: 5000, redline: 7000, turbo: true },
+      { name: 'Stage 2: tune, downpipe', hp: 450, at: 6000, nm: 650, from: 2500, to: 5000, redline: 7000, turbo: true },
+      { name: 'Big turbo (Pure 800)', hp: 650, at: 6800, nm: 750, from: 4000, to: 6200, redline: 7400, kg: 8, turbo: true },
+    ],
+  },
+};
+
+const carOf = (id) => CARS[id] ?? CARS['ferrari-f599'];
+const pick = (config, key, list) => (list.some(([v]) => v === config?.[key]) ? config[key] : 'stock');
+
+// What each car can be fitted with, for the garage.
+export function partsFor(id) {
+  const c = carOf(id);
+  return [
+    { key: 'engine', label: 'Engine', options: c.engines.map((e, i) => [i === 0 ? 'stock' : `e${i}`, `${e.name} · ${e.hp} hp`]) },
+    { key: 'diff', label: c.d === 'FWD' ? 'Front diff' : 'Rear diff', options: c.diffs.map((d) => [d === c.diff ? 'stock' : d, `${DIFFS[d].name}${d === c.diff ? ' (stock)' : ''}`]) },
+    { key: 'brakes', label: 'Brakes', options: BRAKES },
+    { key: 'tyreGrade', label: 'Tyres', options: TYRES.map(([v, n]) => [v, v === 'stock' ? `Stock: ${c.tyre}` : n]) },
+    { key: 'weight', label: 'Weight', options: WEIGHT.map(([v, n]) => [v, v === 'stock' ? 'Stock' : `${n} −${weightCut(c, v)} kg`]) },
+    { key: 'final', label: 'Final drive', options: FINAL.map(([v, n]) => [v, `${n} ${(c.fd * FINAL_GAIN[v]).toFixed(2)}`]) },
+  ];
+}
+const weightCut = (c, v) => (v === 'light' ? Math.round(c.m * 0.035 / 5) * 5 : v === 'stripped' ? Math.round(c.m * 0.08 / 5) * 5 : 0);
+const engineOf = (c, config) => {
+  const k = config?.engine;
+  const i = k && k !== 'stock' ? Number(String(k).slice(1)) : 0;
+  return c.engines[i] ?? c.engines[0];
+};
+const diffOf = (c, config) => {
+  const k = config?.diff;
+  return DIFFS[k && k !== 'stock' && c.diffs.includes(k) ? k : c.diff];
+};
+
+// rpm → N·m at full throttle, through peak torque (from..to) and peak power (at).
+function torqueCurve(e) {
+  const atNm = Math.min(e.nm, (e.hp * HP) / (e.at * (2 * Math.PI / 60)));
+  const to = Math.min(e.to, e.at - 150), from = Math.min(e.from, to);
+  const pts = [[0, e.nm * (e.turbo ? 0.35 : 0.55)], [1000, e.nm * (e.turbo ? 0.42 : 0.62)]];
+  if (e.turbo) pts.push([Math.max(1500, from * 0.7), e.nm * 0.72]);
+  else pts.push([Math.max(1500, from * 0.55), e.nm * 0.82]);
+  pts.push([from, e.nm], [to, e.nm], [e.at, atNm]);
+  const red = Math.max(e.redline, e.at + 100);
+  pts.push([red, atNm * Math.min(0.9, (0.92 * e.at) / red)], [red + 600, 0]); // power falls off past its peak
+  // in rpm order, each point past the last
+  const out = [];
+  for (const p of pts) if (!out.length || p[0] > out[out.length - 1][0]) out.push(p);
+  return out;
+}
+
+export function statsFor(id, config = {}) {
+  const c = carOf(id), e = engineOf(c, config);
+  const mass = c.m - weightCut(c, pick(config, 'weight', WEIGHT)) + (e.kg ?? 0);
+  return {
+    mass, hp: e.hp, nm: e.nm, at: e.at, redline: e.redline, engine: e.name,
+    front: c.fw, layout: c.d, kgPerHp: mass / e.hp, gears: c.r.length,
+    diff: diffOf(c, config).name, tyre: c.tyre,
+  };
+}
+
+// The drive.js spec for this car with these parts.
+export function buildSpec(id, config = {}) {
+  const c = carOf(id), e = engineOf(c, config), st = statsFor(id, config);
+  const B = BASE_SPEC, k = st.mass / B.mass; // things that scale with mass
+  const df = diffOf(c, config);
+  const grip = pick(config, 'tyreGrade', TYRES) === 'stock' ? c.grip : Math.max(c.grip, TYRE_GRIP[config.tyreGrade]);
+  const fd = c.fd * FINAL_GAIN[pick(config, 'final', FINAL)];
+  // Lighter weight comes out of the cabin and panels: the split barely moves.
+  const fw = c.fw + (e.kg ?? 0) * (c.fw > 0.5 ? 1 : 0.5) / st.mass * 0.5;
+  const scaleDiff = (d) => ({ preload: d.preload * k, accel: d.accel, decel: d.decel });
+  const peak = Math.max(...torqueCurve(e).map((p) => p[1]));
+  const redline = e.redline;
+  const caps = [0];
+  for (let r = 3000; r < redline - 300; r += 1000) caps.push(r);
+  return {
+    ...B,
+    id,
+    mass: st.mass,
+    frontWeight: fw,
+    drive: c.d,
+    awdSplit: c.split ?? 0.5,
+    awdCouple: c.couple ?? 0.5,
+    tyre: { ...B.tyre, mu: B.tyre.mu * grip, muLong: B.tyre.muLong * grip, rearGrip: c.stagger },
+    antiRoll: B.antiRoll.map((v) => v * k),
+    setups: Object.fromEntries(Object.entries(B.setups).map(([n, s]) => [n, { ...s, antiRoll: s.antiRoll.map((v) => v * k) }])),
+    bumpStop: B.bumpStop * k,
+    engine: {
+      ...B.engine,
+      redline,
+      torque: torqueCurve(e),
+      inertia: B.engine.inertia * Math.min(1.4, Math.max(0.45, peak / 600)),
+      friction: [B.engine.friction[0] * peak / 800, B.engine.friction[1] * peak / 800],
+    },
+    gears: c.r,
+    finalDrive: fd,
+    clutchTorque: peak * 1.25,
+    upshiftRpm: redline - 350,
+    downshiftRpm: Math.max(1700, Math.round(redline * 0.27)),
+    rpmCaps: caps,
+    diff: scaleDiff(df),
+    diffFront: c.d === 'AWD' ? scaleDiff(DIFFS.open) : scaleDiff(df),
+    brakeTorque: B.brakeTorque * k * c.brake * BRAKE_GAIN[pick(config, 'brakes', BRAKES)],
+    handbrakeTorque: B.handbrakeTorque * k,
+    cdA: c.cdA,
+    clA: c.clA,
+  };
+}

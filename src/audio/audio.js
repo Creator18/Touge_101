@@ -47,7 +47,9 @@ export const PRESETS = {
 const SETTINGS_KEY = 'soundSettings';
 // The stock mix under the settings: engine (and its gearbox whine) and tyres sit lower,
 // whatever the saved settings are.
-const ENGINE_MIX = 0.72, TYRE_MIX = 0.68;
+const ENGINE_MIX = 0.58, TYRE_MIX = 0.55;
+// ...and the music a little higher.
+const MUSIC_MIX = 1.35;
 
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -307,7 +309,7 @@ export function createAudio() {
         musicSrc.connect(musicGain);
         musicSrc.start();
       }
-      set(musicGain.gain, musicVol * settings.music, 0.4);
+      set(musicGain.gain, musicVol * MUSIC_MIX * settings.music, 0.4);
     };
     if (musicBuf && musicUrl === url) return start();
     if (musicSrc) { musicSrc.stop(); musicSrc.disconnect(); musicSrc = null; } // (another track)
@@ -364,7 +366,7 @@ export function createAudio() {
       settings[k] = v;
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
       if (k === 'master' && on) set(master.gain, v, 0.05);
-      if (k === 'music' && musicWant) set(musicGain.gain, musicVol * v, 0.1);
+      if (k === 'music' && musicWant) set(musicGain.gain, musicVol * MUSIC_MIX * v, 0.1);
     },
     applyPreset(name) { for (const [k, v] of Object.entries({ ...DEFAULTS, ...PRESETS[name] })) this.setSetting(k, v); },
     get on() { return on; },

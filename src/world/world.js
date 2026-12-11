@@ -1012,6 +1012,35 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       else if (((i % 5) + 5) % 5 < 2) road.quad(pt(i, -0.07, 0.028), pt(i, 0.07, 0.028), pt(j, 0.07, 0.028), pt(j, -0.07, 0.028), white);
     }
 
+    // Wear: short ink strokes scattered down the road (tyre streaks, tar seams, cracks),
+    // mostly along it and in the wheel tracks: worn asphalt in the comic's line, and
+    // something to rush past at speed. Each a thin diamond, tapering at both ends.
+    // (hashed per sample, not rand(), so the rest of the chunk's layout doesn't move)
+    const ink = ch('wear');
+    const ptf = (s, off, y) => { // pt() between samples
+      const i = Math.floor(s), f = s - i, a = pt(i, off, y), b = pt(i + 1, off, y);
+      return [a[0] + (b[0] - a[0]) * f, y, a[2] + (b[2] - a[2]) * f];
+    };
+    for (let i = i0; i < i1; i++) {
+      const road = S(i).tun >= 0 && S(i + 1).tun >= 0 ? roadIn : roadOut;
+      for (let k = 0; k < 3; k++) {
+        if (hash(ink, i, k * 7) > 0.36) continue; // ~1 stroke a sample (2 m)
+        const r = (q) => hash(ink, i, k * 7 + q);
+        // in a wheel track (each lane's two, ±0.8 m about its middle) or anywhere across
+        const track = (r(1) < 0.5 ? -1 : 1) * HALF / 2 + (r(2) < 0.5 ? -0.8 : 0.8);
+        const off = r(3) < 0.65 ? track + (r(4) - 0.5) * 0.5 : (r(4) * 2 - 1) * (HALF - 0.45);
+        const cross = r(5) < 0.12; // now and then a crack across the grain
+        const len = cross ? 0.25 + r(6) * 0.45 : 0.5 + r(6) * 1.7; // m
+        const drift = cross ? (r(7) < 0.5 ? -1 : 1) * (0.3 + r(8) * 0.5) : (r(7) - 0.5) * 0.18; // m sideways over its length
+        const w = 0.05 + r(9) * 0.06;
+        const s0 = i + r(10), s1 = s0 + len / DS, sm = (s0 + s1) / 2;
+        const lo = Math.min(off, off + drift), hi = Math.max(off, off + drift);
+        if (lo < -(HALF - 0.36) || hi > HALF - 0.36) continue; // (clear of the edge lines)
+        const c = new THREE.Color(0x16130f).multiplyScalar(0.95 + r(11) * 0.1);
+        road.quad(ptf(s0, off, 0.024), ptf(sm, off + drift / 2 + w / 2, 0.024), ptf(s1, off + drift, 0.024), ptf(sm, off + drift / 2 - w / 2, 0.024), c);
+      }
+    }
+
     // Tunnels that begin in this chunk, whole.
     for (const tun of path.tunnels) {
       if (tun.a < i0 || tun.a >= i1) continue;

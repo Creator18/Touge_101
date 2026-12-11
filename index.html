@@ -623,7 +623,10 @@
         tyres ${tyreTemps(d)}`;
       drawGG(ax, ay);
     }
-    let brakePedal = 0, brakeHeld = 0;
+    let brakePedal = 0, brakeHeld = 0, brakeStamp = false, brakeUp = 9;
+    // With ABS off, held S stops at a firm pedal that stays just short of locking on a dry
+    // road (~1.1 g); with ABS on it goes on to full pedal (the ABS keeps the wheels turning).
+    const BRAKE_HOLD_NO_ABS = 0.62;
 
     // Marks: each tyre leaves one as soon as it's past its grip (spinning, locked, or
     // sliding sideways beyond its peak), darker the further past and the more load on it.
@@ -872,6 +875,19 @@
       buildWeightGauge();
       return old;
     }
+    // Same car, new parts (the garage): a new driver for its new figures, carrying on
+    // from where and how fast the old one was going.
+    function refitDriver() {
+      if (!driveCar || !driver) return;
+      const o = driver.state;
+      const pose = { x: driveCar.position.x, z: driveCar.position.z, heading: o.heading };
+      const vx = o.vel.x, vz = o.vel.y;
+      driver = createDriver(driveCar, pose);
+      applyAssists(driver);
+      if (course) { driver.setWorld(course); driver.setStart(course.start); }
+      if (Math.hypot(vx, vz) > 1) driver.roll(vx, vz);
+      buildWeightGauge();
+    }
     window.viewer = { cars, camera, controls, frameRow: () => frameRow(), get driver() { return driver; }, get driveCar() { return driveCar; }, setDriving, swapDriveCar, get track() { return course; } };
 
     // ---- pause menu and two-player rooms (single-car views) ----
@@ -1067,6 +1083,9 @@
 
     // ---- selection: garage + components follow the selected car ----
     const garagePanel = document.getElementById('garage');
+    let garageUi = null; // its keys (garage.js): W/S pick a row, A/D change it
+    const PERF_KEYS = ['engine', 'diff', 'brakes', 'tyreGrade', 'weight', 'final'];
+    const perfKey = (c) => PERF_KEYS.map((k) => c?.[k] ?? 'stock').join('|');
     const partsPanel = document.getElementById('parts');
     // Panels collapse when you click their title; in the showroom they start collapsed so
     // the cars are in full view.
@@ -1090,10 +1109,13 @@
       const id = car.name;
       if (car.userData.tuning) {
         garagePanel.hidden = false;
-        createGarage(garagePanel, configs[id], defaultConfigFor(id), (cfg) => {
+        let fitted = perfKey(configs[id]);
+        garageUi = createGarage(garagePanel, configs[id], defaultConfigFor(id), (cfg) => {
           applyConfig(car, cfg);
           localStorage.setItem(configKey(id), JSON.stringify(cfg));
-        });
+          // New parts on the car being driven: a fresh driver with its new figures.
+          if (perfKey(cfg) !== fitted) { fitted = perfKey(cfg); if (car === driveCar) refitDriver(); }
+        }, id);
         garagePanel.querySelector('b').textContent = `Garage – ${car.userData.model.name}`;
         // sliders show how far along they are (menu.css fills the track up to --fill)
         const fill = (r) => r.style.setProperty('--fill', `${((r.value - r.min) / (r.max - r.min || 1)) * 100}%`);
@@ -1219,6 +1241,9 @@
     const keys = {};
     const DRIVE_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
     addEventListener('keydown', (e) => {
+      // The garage open (and not driving): it takes WASD / arrows / Enter.
+      const tuningOpen = garageUi && !garagePanel.hidden && !garagePanel.classList.contains('collapsed') && !state.driving;
+      if (tuningOpen && !(e.target instanceof HTMLInputElement && e.target.type === 'text') && garageUi.key(e)) { e.preventDefault(); return; }
       if (e.target instanceof Element && e.target.closest('#garage')) {
         if (e.code === 'Escape') toggleTuning(false);
         return;
@@ -1265,6 +1290,7 @@
         if (!driver.state.auto && e.code === 'KeyE') driver.shift(+1);
         if (!driver.state.auto && e.code === 'KeyQ') driver.shift(-1);
         // The rev cap is the one assist on a key, any time: R steps off → 3000 → … → 7000.
+        if (e.code === 'KeyB' && !e.repeat) { driver.toggleABS(); saveAssists(); mpHud.toast(`ABS · ${driver.state.abs ? 'ON' : 'OFF'}`); }
         if (e.code === 'KeyR' && !e.repeat) { const cap = driver.cycleRpmCap(); saveAssists(); mpHud.toast(cap > 0 ? `REV CAP · ${cap} RPM` : 'REV CAP · OFF'); }
         if (e.code === 'KeyV') forceView.on = !forceView.on;
         return;
@@ -1410,13 +1436,19 @@
         // revs the engine for the downshift. How long you tap is how much it revs.
         throttle = pedal ? Math.min(1, throttle + dt / (k('KeyS', 'ArrowDown') ? 0.08 : 0.5)) : Math.max(0, throttle - dt / 0.12);
         // A key can't press "a bit", so S goes quickly (0.25 s) to half pedal: hard braking
-        // (~0.8 g) that still steers, the fronts short of locking (ABS off). Held on past
-        // 0.8 s it pushes on toward full pedal, and with ABS off the fronts lock (shortest
-        // stop, no steering). Tapping modulates as before.
+        // (~0.9 g) that still steers. Held on past 0.8 s it pushes on: with ABS on to full
+        // pedal (the ABS keeps the wheels turning, the shortest stop), with ABS off only to
+        // a firm pedal just short of locking on a dry road (wet or snowy, or light over a
+        // crest, it can still lock: that's having no ABS). Double-tap S and hold it to stamp
+        // on the brakes: full pedal, and with ABS off the wheels lock. Tapping modulates.
         if (k('KeyS', 'ArrowDown')) {
-          brakeHeld += dt;
-          brakePedal = brakePedal < 0.5 ? Math.min(0.5, brakePedal + dt / 0.5) : brakeHeld > 0.8 ? Math.min(1, brakePedal + dt / 1.5) : brakePedal;
-        } else { brakeHeld = 0; brakePedal = Math.max(0, brakePedal - dt / 0.08); }
+          if (brakeHeld === 0 && brakeUp < 0.3) brakeStamp = true; // (pressed again right after letting go)
+          brakeHeld += dt; brakeUp = 0;
+          const cap = brakeStamp || driver.state.abs ? 1 : BRAKE_HOLD_NO_ABS;
+          if (brakePedal < 0.5) brakePedal = Math.min(0.5, brakePedal + dt / (brakeStamp ? 0.15 : 0.5));
+          else if (brakeHeld > 0.8 || brakeStamp) brakePedal = Math.min(cap, brakePedal + dt / (brakeStamp ? 0.3 : 1.5));
+          brakePedal = Math.min(brakePedal, cap);
+        } else { brakeHeld = 0; brakeStamp = false; brakeUp += dt; brakePedal = Math.max(0, brakePedal - dt / 0.08); }
         // Dev/demo hook: a test driver (window.__autopilot) can take the wheel. Any drive
         // key hands control straight back.
         if (window.__autopilot && ['KeyW', 'KeyS', 'KeyA', 'KeyD', ...DRIVE_KEYS].some((c) => keys[c])) window.__autopilot = null;

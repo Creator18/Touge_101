@@ -17,6 +17,8 @@ Then open http://localhost:5173. Pick a car on the select screen (← → to tur
 ## Driving
 
 - W / ↑ throttle, S / ↓ brake and reverse, A D / ← → steer, Shift / Space handbrake
+- Braking: tap S for a light brake; hold it for hard braking that still steers. With ABS on, holding S goes to full pedal and the ABS keeps the wheels from locking (the shortest stop). With ABS off, holding S stops at a firm pedal just short of locking on a dry road; in the wet or snow, or light over a crest, it can still lock. Double-tap S and hold to stamp on the brakes (full pedal: with ABS off the wheels lock)
+- B turns ABS on or off (also under ASSISTS in the pause menu; saved)
 - Q / E shift (with the manual gearbox)
 - R steps the rev cap (off → 3000 → … → 7000 rpm), any time while driving
 - Backspace back to start, N new road, Enter leave the car
