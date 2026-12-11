@@ -6,7 +6,7 @@
 //   pause.open() / pause.close() / pause.toggle() / pause.isOpen / pause.key(e) → handled?
 
 import { ransom } from './menu.js';
-import { cleanCode } from './net.js';
+import { cleanCode } from '../net/net.js';
 
 export function createPauseMenu({ actions, mp, onOpen, onClose }) {
   const root = document.createElement('div');

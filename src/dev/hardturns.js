@@ -5,8 +5,8 @@
 // `brake` > 0 trail-brakes: that much pedal for the first `brakeFor` s of each turn,
 // then holds whatever speed is left.
 //
-//   const tt = await import('./dev/turntest.js'); await tt.setup(viewer);
-//   const ht = await import('./dev/hardturns.js'); ht.run(viewer, { kmh: 60, hold: 2, keys: [1, -1, 1, -1] })
+//   const tt = await import('./src/dev/turntest.js'); await tt.setup(viewer);
+//   const ht = await import('./src/dev/hardturns.js'); ht.run(viewer, { kmh: 60, hold: 2, keys: [1, -1, 1, -1] })
 //   window.__hard.done / .result
 import * as THREE from 'three';
 

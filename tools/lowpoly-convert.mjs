@@ -1,11 +1,11 @@
 // Boils a detailed car model down to the game's low-poly style, offline:
 //
-//   node lowpoly-convert.mjs <car>        (car: gt86 | sp3 | alpine | rx7 | lotus | cayman | idx, see CARS below)
+//   node tools/lowpoly-convert.mjs <car>        (car: gt86 | sp3 | alpine | rx7 | lotus | cayman | idx, see CARS below)
 //
 // Needs @gltf-transform/core, @gltf-transform/extensions and meshoptimizer: npm i them in a
 // scratch folder and run a copy of this script from there (the game itself has no npm).
 //
-// Output (models/<car>/<car>_lp.glb), read by lowpoly.js:
+// Output (assets/models/<car>/<car>_lp.glb), read by lowpoly.js:
 //   - exterior only, facing +z, left = +x, wheels on y = 0, in metres;
 //   - one mesh per palette block (body_paint, body_trim, ...), its material named after
 //     the block, the triangles cut down to a budget (meshoptimizer: quadric collapse,
@@ -31,7 +31,7 @@ const CARS = {
   // Toyota GT86 (SketchUp export: units ~1/113 m, nose toward −z, lots of invisible
   // edge-line materials). Blocks by material name, else by colour and transparency.
   gt86: {
-    src: 'toyota_gt-86.glb', out: 'models/toyota-gt86/gt86_lp.glb',
+    src: 'assets/source/toyota_gt-86.glb', out: 'assets/models/toyota-gt86/gt86_lp.glb',
     tyreDiameter: 0.634, flip: true,
     block(m) {
       const n = m.getName(), [r, g, b, a] = m.getBaseColorFactor();
@@ -53,7 +53,7 @@ const CARS = {
   },
   // Ferrari Daytona SP3 (2.2 M triangles, full interior, metres, nose +z).
   sp3: {
-    src: 'C:/Users/HP/AppData/Local/Temp/claude/s/162927695482/scratchpad/sp3/source/fixV.glb', out: 'models/ferrari-daytona-sp3/sp3_lp.glb',
+    src: 'C:/Users/HP/AppData/Local/Temp/claude/s/162927695482/scratchpad/sp3/source/fixV.glb', out: 'assets/models/ferrari-daytona-sp3/sp3_lp.glb',
     block(m) {
       return {
         Carpaint: 'paint',
@@ -71,7 +71,7 @@ const CARS = {
   // 1963 Alpine A110 (low-poly Sketchfab model, but 16 k triangles and rigged: skinning is
   // baked in the bind pose, wheels found by the bone each vertex hangs on).
   alpine: {
-    src: '1963_alpine_renault_a110_lp.glb', out: 'models/alpine-a110/alpine_lp.glb',
+    src: 'assets/source/1963_alpine_renault_a110_lp.glb', out: 'assets/models/alpine-a110/alpine_lp.glb',
     block(m) {
       return {
         Paint_metallic: 'paint', Chrom: 'metal', Underbody: 'trim', Headlight: 'head', Glass: 'glass', Rubber: 'tyre',
@@ -85,7 +85,7 @@ const CARS = {
   // apart by looking at each one). Material.005 is a black shell just under the paint;
   // .015 the brake discs (the clean wheels replace them).
   rx7: {
-    src: 'mazda_rx-7_car.glb', out: 'models/mazda-rx7/rx7_lp.glb',
+    src: 'assets/source/mazda_rx-7_car.glb', out: 'assets/models/mazda-rx7/rx7_lp.glb',
     tyreDiameter: 0.636,
     block(m) {
       return {
@@ -99,12 +99,12 @@ const CARS = {
     retag: (b, [, y, z]) => (b === 'tail' && z > -1.6 ? 'trim' : b === 'metal' && z < -1.85 && y > 0.45 ? 'tail' : b),
   },
   // Lotus Elise S1 (Sketchfab "3k followers", FBX in cm, 750 k triangles, nose toward -z).
-  // The source has its doors open and front wheels steered: dev/fixlotus.mjs closes the
-  // doors about their hinges (dev/doorhinge.mjs finds them) and straightens the wheels first:
-  //   node doorhinge.mjs 3k_followers.glb  → JSON;  node fixlotus.mjs 3k_followers.glb dev/lotus_fixed.glb '<JSON>'
+  // The source has its doors open and front wheels steered: tools/fixlotus.mjs closes the
+  // doors about their hinges (tools/doorhinge.mjs finds them) and straightens the wheels first:
+  //   node tools/doorhinge.mjs assets/source/3k_followers.glb  → JSON;  node tools/fixlotus.mjs assets/source/3k_followers.glb assets/source/lotus_fixed.glb '<JSON>'
   // Wheels are the Layer2_ nodes (their black is tyre, chrome and logo the rim).
   lotus: {
-    src: 'dev/lotus_fixed.glb', out: 'models/lotus-elise/elise_lp.glb', flip: true,
+    src: 'assets/source/lotus_fixed.glb', out: 'assets/models/lotus-elise/elise_lp.glb', flip: true,
     scale: 0.947, // the model is a touch big: to the Elise's 3.78 m
     // Its paint is many separate shells that quadric collapse can't take below ~12 k, and
     // the rough fallback crumples them: a bigger budget keeps the smooth result.
@@ -125,7 +125,7 @@ const CARS = {
   // Nissan IDx NISMO (2013 concept; Sketchfab, Blender export): every mesh node is a bare
   // Object_N under a parent that says what it is; the paint and trim are textured.
   idx: {
-    src: 'nissan_idx_nismo.glb', out: 'models/nissan-idx/idx_lp.glb',
+    src: 'assets/source/nissan_idx_nismo.glb', out: 'assets/models/nissan-idx/idx_lp.glb',
     scale: 1.63, // to the concept's 4.1 m
     straighten: true, // its wheels are modelled with camber and toe (the rears unevenly, 4.5° and 8.6°)
     // Its lamps are painted into the body texture, not modelled apart: the silver strip
@@ -153,7 +153,7 @@ const CARS = {
   // Porsche Cayman S (981), a Sketchfab export (FBX inside, tiny units): generic material
   // names, but its nodes say what each part is.
   cayman: {
-    src: '2014_porsche_cayman_s_981.glb', out: 'models/porsche-cayman/cayman_lp.glb',
+    src: 'assets/source/2014_porsche_cayman_s_981.glb', out: 'assets/models/porsche-cayman/cayman_lp.glb',
     tyreDiameter: 0.68,
     block(m, node) {
       const part = node.replace(/^.*Mesh_lod0M_/, '').replace(/_High.*$/, '').replace(/^C:M_BrakeDisc.*/, 'BrakeDisc');
@@ -172,7 +172,7 @@ const CARS = {
 };
 
 const car = CARS[process.argv[2]];
-if (!car) throw new Error(`usage: node lowpoly-convert.mjs <${Object.keys(CARS).join('|')}>`);
+if (!car) throw new Error(`usage: node tools/lowpoly-convert.mjs <${Object.keys(CARS).join('|')}>`);
 await MeshoptSimplifier.ready;
 const path = (p) => (p.includes(':') ? p : ROOT + p);
 const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read(path(car.src));

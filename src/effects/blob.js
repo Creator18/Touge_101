@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { UNDER_LINEAR } from './kit/materials.js';
+import { UNDER_LINEAR } from '../cars/kit/materials.js';
 
 // A contact shadow under a car, always on, no matter what: the road under the car reads
 // dark in the sun (on top of the sun's own shadow), in the shade of a cliff, in a tunnel.

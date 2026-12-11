@@ -4,7 +4,7 @@ import {
   HALF, STEP, TUNNEL_W, SURFACES, COL, FUJI, TUNNEL_NAMES, random, smooth, toon, Tris, Props, makeFuji, mirrorInSea,
   canvasSign, warningArrow, chevron, speedLimit, plaque, banner,
 } from './track.js';
-import { addCut } from './fx.js';
+import { addCut } from '../render/fx.js';
 
 // An endless coast road, generated as you drive: the same world as track.js (cliff and
 // forest rising on one side, guardrail, sakura and the slope down to the sea on the

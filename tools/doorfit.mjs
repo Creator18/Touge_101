@@ -1,7 +1,7 @@
 // Fine-fit the Lotus doors into their openings (after fixlotus.mjs has swung them shut):
 // small turns about the hinge and shifts that bring the door skin's vertices closest to
 // the body skin around the opening. Prints the door nodes' new T/R (fixlotus.mjs input).
-//   node doorfit.mjs dev/lotus_fixed.glb '<doors JSON used for it>'
+//   node tools/doorfit.mjs assets/source/lotus_fixed.glb '<doors JSON used for it>'
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read(process.argv[2]);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { MODELS, loadCar, defaultConfigFor, setBrakeLights } from './cars.js';
-import { carContact } from './race/race.js';
+import { MODELS, loadCar, defaultConfigFor, setBrakeLights } from '../cars/cars.js';
+import { carContact } from '../race/race.js';
 
 // Traffic on the coast road. Japan keeps left: the left lane (lane +, world.js) runs
 // toward increasing metres, the right lane (lane −) the other way. So driving forward

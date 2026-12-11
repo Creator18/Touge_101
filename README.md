@@ -7,8 +7,10 @@ A low-poly, cel-shaded mountain-pass racing game in the browser (three.js, plain
 Needs Python 3 (any recent version) and a modern browser.
 
 ```
-python serve.py 5173
+python tools/serve.py 5173
 ```
+
+Add `--lan` to play from another device on the same network (it prints the address).
 
 Then open http://localhost:5173. Pick a car on the select screen (← → to turn the ring, G to tune, Enter to drive).
 
@@ -48,3 +50,30 @@ Drift races run on a twistier road: tight bends one after another, short straigh
 - **Solo**: Esc → DRIFT RUN is the same thing alone, against the clock and your best score.
 
 The connection is peer-to-peer (WebRTC through PeerJS). Some strict networks block it without a TURN server.
+
+## Project layout
+
+```
+index.html            the page: loads everything below and runs the frame loop
+src/
+  world/              the endless road and its land (world.js), road pieces and shared
+                      materials (track.js), day/night and weather (climate.js), traffic
+  driving/            the car physics (drive.js), drift scoring
+  cars/               the car list and loading (cars.js), low-poly builds, tuning panel;
+    kit/              shared parts (rims, bodywork, materials)
+    procedural/       the fully procedural car
+  effects/            skid marks, tyre smoke, spray, contact shadow
+  render/             ink outlines, shared shader effects, speed lens, manga speed lines,
+                      the wet road's mirror
+  ui/                 HUD, minimap, car select, pause menu, their styles (menu.css)
+  audio/              engine, tyres, wind, weather, music
+  net/                peer-to-peer link and two-player rooms
+  race/               races, car-to-car contact, the AI drivers and engineers
+  dev/                dev helpers loaded from the console (autopilot, turn tests)
+assets/
+  models/             the car models the game loads
+  sounds/             engine and tyre recordings, music
+  source/             original downloads the low-poly models were made from (not deployed)
+tools/                dev server (serve.py) and the model conversion scripts (Node)
+netlify.toml          deploy: copies index.html, src/ and assets/models + sounds
+```

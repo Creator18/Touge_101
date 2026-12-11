@@ -17,11 +17,11 @@ const OUTLINE_BOLD = 1.5;
 
 export const MODELS = [
   {
-    // Toyota GT86, boiled down to ~6 k triangles by dev/lowpoly-convert.mjs and laid into
+    // Toyota GT86, boiled down to ~6 k triangles by tools/lowpoly-convert.mjs and laid into
     // the F599 file's palette and layout by lowpoly.js. Its own size: 2.61 m wheelbase,
     // 1.57 m track.
     id: 'toyota-gt86', name: 'Toyota GT86',
-    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/toyota-gt86/gt86_lp.glb',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/toyota-gt86/gt86_lp.glb',
       { wheel: { radius: 0.317, rimRadius: 0.222, width: 0.225 } }), // its converted wheels came out lumpy: clean built ones (215/45 R17)
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: null,
@@ -31,7 +31,7 @@ export const MODELS = [
   {
     // Ferrari Daytona SP3, the same way (~5 k triangles). 2.64 m wheelbase, 1.69 m track.
     id: 'ferrari-daytona-sp3', name: 'Ferrari Daytona SP3',
-    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/ferrari-daytona-sp3/sp3_lp.glb', { wheel: { // clean built wheels (its own came out as a tangle): 265/30 R20 front, 345/30 R21 rear
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/ferrari-daytona-sp3/sp3_lp.glb', { wheel: { // clean built wheels (its own came out as a tangle): 265/30 R20 front, 345/30 R21 rear
       front: { radius: 0.338, rimRadius: 0.255, width: 0.255 }, rear: { radius: 0.358, rimRadius: 0.27, width: 0.33 } } }),
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: null,
@@ -42,7 +42,7 @@ export const MODELS = [
     // 1963 Alpine A110 (low-poly model by KrStolorz, Sketchfab), cut to ~7 k triangles the
     // same way. Its own size: 2.11 m wheelbase, 1.30 m track.
     id: 'alpine-a110', name: 'Alpine A110',
-    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/alpine-a110/alpine_lp.glb'),
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/alpine-a110/alpine_lp.glb'),
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: null,
     config: { paint: '#457dba' }, // Alpine blue
@@ -52,7 +52,7 @@ export const MODELS = [
     // Mazda RX-7 (FD), cut from a 34 k-triangle Sketchfab model to ~6.5 k the same way.
     // Its own size: 2.38 m wheelbase, 1.42 m track.
     id: 'mazda-rx7', name: 'Mazda RX-7',
-    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/mazda-rx7/rx7_lp.glb', { wheel: { // clean built wheels (its converted rims came out faceted), sized to its own
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/mazda-rx7/rx7_lp.glb', { wheel: { // clean built wheels (its converted rims came out faceted), sized to its own
       front: { radius: 0.401, rimRadius: 0.29, width: 0.27 }, rear: { radius: 0.404, rimRadius: 0.29, width: 0.27 } } }),
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: null,
@@ -60,10 +60,10 @@ export const MODELS = [
     physics: { likeTrack: 1.81 }, // drive like the F599 the handling was tuned on (drive.js)
   },
   {
-    // Lotus Elise S1 (Sketchfab, 750 k triangles, doors posed open: dev/fixlotus.mjs swings
+    // Lotus Elise S1 (Sketchfab, 750 k triangles, doors posed open: tools/fixlotus.mjs swings
     // them shut about their hinges first), cut to ~8 k. 2.33 m wheelbase, 1.42 m track.
     id: 'lotus-elise', name: 'Lotus Elise',
-    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/lotus-elise/elise_lp.glb',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/lotus-elise/elise_lp.glb',
       { wheel: { radius: 0.335, rimRadius: 0.235, width: 0.205 } }), // clean built wheels (its own weld into lumps)
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: null,
@@ -74,7 +74,7 @@ export const MODELS = [
     // Porsche Cayman S (981), cut from a 90 k-triangle Sketchfab model to ~6.6 k the same
     // way. Its own size: 2.42 m wheelbase, 1.48 m track.
     id: 'porsche-cayman', name: 'Porsche Cayman S',
-    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/porsche-cayman/cayman_lp.glb', { wheel: { // clean built wheels (its converted rims came out jagged): 235/40 R19 front, 265/40 R19 rear
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/porsche-cayman/cayman_lp.glb', { wheel: { // clean built wheels (its converted rims came out jagged): 235/40 R19 front, 265/40 R19 rear
       front: { radius: 0.34, rimRadius: 0.242, width: 0.228 }, rear: { radius: 0.351, rimRadius: 0.247, width: 0.259 } } }),
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: null,
@@ -85,7 +85,7 @@ export const MODELS = [
     // Nissan IDx NISMO (the 2013 concept), cut from a 90 k-triangle Sketchfab model to
     // ~7.3 k the same way. Its own size: 2.47 m wheelbase, 1.48 m track.
     id: 'nissan-idx', name: 'Nissan IDx NISMO',
-    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/nissan-idx/idx_lp.glb', { wheel: { // clean built wheels (its own rims came out a flat disc), wider at the back
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/nissan-idx/idx_lp.glb', { wheel: { // clean built wheels (its own rims came out a flat disc), wider at the back
       front: { radius: 0.279, rimRadius: 0.205, width: 0.255 }, rear: { radius: 0.278, rimRadius: 0.205, width: 0.29 } } }),
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: null,
@@ -94,25 +94,25 @@ export const MODELS = [
   },
   {
     id: 'ferrari-f599', name: 'Ferrari F599',
-    url: './models/ferrari-f599/source/ferrari-f599.glb',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb',
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: { minX: 0.86, minY: 0.9, maxY: 1.1, minZ: -0.02, maxZ: 0.3 },
   },
   {
     id: 'corvette-stingray', name: 'Corvette Stingray',
-    url: './models/corvette-stingray/source/corvette-stingray.glb',
+    url: './assets/models/corvette-stingray/source/corvette-stingray.glb',
     paint: [201, 179, 138], rims: [138, 141, 145],
     mirrors: null,
   },
   {
     id: 'porsche-panamera', name: 'Porsche Panamera',
-    url: './models/porsche-panamera/source/porsche-panamera.glb',
+    url: './assets/models/porsche-panamera/source/porsche-panamera.glb',
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: { minX: 0.86, minY: 0.88, maxY: 1.14, minZ: 0.2, maxZ: 0.64 },
   },
   {
     id: 'honda-civic-type-r', name: 'Honda Civic Type R',
-    url: './models/honda-civic-type-r/source/honda-civic-type-r.glb',
+    url: './assets/models/honda-civic-type-r/source/honda-civic-type-r.glb',
     paint: [20, 40, 79], rims: [110, 115, 120],
     mirrors: { minX: 0.88, minY: 0.9, maxY: 1.1, minZ: 0.52, maxZ: 0.88 },
   },

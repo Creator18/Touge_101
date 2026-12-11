@@ -5,7 +5,7 @@
       "name": "racing",
       "runtimeExecutable": "python",
       "runtimeArgs": [
-        "serve.py",
+        "tools/serve.py",
         "5173"
       ],
       "port": 5173

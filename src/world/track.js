@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GRADIENT } from './kit/materials.js';
+import { GRADIENT } from '../cars/kit/materials.js';
 
 // A Japanese mountain road, generated from a seed, in the cel / low-poly look.
 //

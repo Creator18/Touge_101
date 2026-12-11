@@ -2,7 +2,7 @@
 // slide or spin is the physics answering those inputs.
 //
 // From the browser console:
-//   const ap = await import('./dev/autopilot.js'); ap.install(viewer);
+//   const ap = await import('./src/dev/autopilot.js'); ap.install(viewer);
 //   __sim({ aLat: 0.95 })   -> runs a lap instantly on the real car, returns stats
 //   __drive({ aLat: 0.95 }) -> drives a lap on screen
 //
@@ -10,7 +10,7 @@
 // and answers whatever slip the car produces (countersteer, less throttle). How much
 // the car slides is up to the physics and how hard it's pushed (aLat, aBrk).
 
-import { SPEC } from '../drive.js';
+import { SPEC } from '../driving/drive.js';
 
 export function install(V) {
   const T = V.track, d = V.driver, s = d.state;

@@ -1,7 +1,7 @@
 // Dev: turning test on open, flat ground. Speeds up straight to a target speed, then
 // turns at a fixed steering input while holding that speed, drawing its path.
 //
-//   const tt = await import('./dev/turntest.js'); await tt.setup(viewer);
+//   const tt = await import('./src/dev/turntest.js'); await tt.setup(viewer);
 //   tt.run({ kmh: 90, steer: 1, color: 0xff8a2a, x: 0 })
 //   tt.topView(true) / tt.topView(false)
 import * as THREE from 'three';

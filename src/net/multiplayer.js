@@ -25,8 +25,8 @@
 
 import * as THREE from 'three';
 import { createNet } from './net.js';
-import { racer, trackRacer, judge } from './race/race.js';
-import { createDriftScore } from './drift.js';
+import { racer, trackRacer, judge } from '../race/race.js';
+import { createDriftScore } from '../driving/drift.js';
 
 const SEND_HZ = 20, DELAY = 0.11; // s the other car is shown behind: two updates' worth, smooth through a late one
 const GRID_M = 24, LANE = 2.2;

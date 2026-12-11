@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// Cars boiled down to low poly by dev/lowpoly-convert.mjs (Toyota GT86, Ferrari Daytona
+// Cars boiled down to low poly by tools/lowpoly-convert.mjs (Toyota GT86, Ferrari Daytona
 // SP3, Alpine A110), brought into the garage's format. Each file holds, facing +z with
 // its wheels on y = 0, one mesh per palette colour (its material named after the block)
 // and each wheel's parts centred on its hub (Wheel_FL_tyre, Wheel_FL_rim, ..., the node at
@@ -14,7 +14,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // car's hubs. Each car keeps its own size, so the physics drives it on its own wheelbase
 // and track.
 //
-//   build: buildLowPoly('./models/toyota-gt86/gt86_lp.glb')   (cars.js MODELS[].build)
+//   build: buildLowPoly('./assets/models/toyota-gt86/gt86_lp.glb')   (cars.js MODELS[].build)
 //   build: buildLowPoly(url, { wheel: { radius, rimRadius, width } })   clean built wheels
 
 // 8 px blocks of the 64 px palette (see kaze.js).

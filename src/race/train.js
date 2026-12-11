@@ -1,6 +1,6 @@
 // Trains the race driver's racecraft (brain-a.js CRAFT: how it plans its line around the other car) in headless duels:
-//   const T = await import('./race/train.js');
-//   await T.trainCraft(viewer, './race/brain-a.js', { iters: 30 })   -> best CRAFT, its score
+//   const T = await import('./src/race/train.js');
+//   await T.trainCraft(viewer, './src/race/brain-a.js', { iters: 30 })   -> best CRAFT, its score
 //
 // Practice against slower traffic: the same driver in the car ahead, driving well inside
 // its grip (so chances to pass come up), starting a little up the road. A pass

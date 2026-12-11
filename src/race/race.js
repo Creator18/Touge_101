@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { loadCar, setBrakeLights, applyConfig, defaultConfigFor, MODELS } from '../cars.js';
-import { createDriver, createChaseCamera } from '../drive.js';
-import { HALF, STEP } from '../track.js';
+import { loadCar, setBrakeLights, applyConfig, defaultConfigFor, MODELS } from '../cars/cars.js';
+import { createDriver, createChaseCamera } from '../driving/drive.js';
+import { HALF, STEP } from '../world/track.js';
 
 // A race between two AI drivers ("brains", race/brain-*.js), each in its own GT86, on
 // the endless coast road. A brain only ever gives pedal and steering inputs, exactly as
@@ -15,9 +15,9 @@ import { HALF, STEP } from '../track.js';
 //   obs: see observe() below.
 //
 // From the console (driving a GT86 on the coast road):
-//   const R = await import('./race/race.js');
-//   await R.trial(viewer, './race/brain-a.js', 60)      -> headless run, stats
-//   R.startRace(viewer, './race/brain-a.js', './race/brain-b.js', { minutes: 10 })
+//   const R = await import('./src/race/race.js');
+//   await R.trial(viewer, './src/race/brain-a.js', 60)      -> headless run, stats
+//   R.startRace(viewer, './src/race/brain-a.js', './src/race/brain-b.js', { minutes: 10 })
 
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -721,9 +721,9 @@ export const _test = { carContact, slipstream };
 // ---- the engineered race ----
 // Two engineers (race/engineer-*.js) each pick and tune a car on their own, with test
 // drives by the race driver; then the same driver races both cars, split screen.
-//   const R = await import('./race/race.js');
-//   R.engineeredRace(viewer, { driver: './race/brain-a.js', engineers: ['./race/engineer-a.js', './race/engineer-b.js'] })
-export async function engineeredRace(V, { minutes = 10, split = true, driver = './race/brain-a.js', engineers = ['./race/engineer-a.js', './race/engineer-b.js'] } = {}) {
+//   const R = await import('./src/race/race.js');
+//   R.engineeredRace(viewer, { driver: './src/race/brain-a.js', engineers: ['./src/race/engineer-a.js', './src/race/engineer-b.js'] })
+export async function engineeredRace(V, { minutes = 10, split = true, driver = './src/race/brain-a.js', engineers = ['./src/race/engineer-a.js', './src/race/engineer-b.js'] } = {}) {
   if (!V.track) throw new Error('start driving first');
   stopRace();
   const wall = document.createElement('div');

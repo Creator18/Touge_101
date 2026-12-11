@@ -1,5 +1,5 @@
 // Car sounds with Web Audio. Each car has an engine voice (recorded loops blended by revs
-// and throttle, see BANK below), a recorded tyre squeal (sounds/tyres), gearbox whine,
+// and throttle, see BANK below), a recorded tyre squeal (assets/sounds/tyres), gearbox whine,
 // exhaust pops on a lift, and wind; contacts thud. Everything follows the physics state, so
 // what you hear is what the car is doing: revs, throttle, tyres past their grip, speed.
 // The mix is adjustable (audio.settings, saved between visits; soundPanel() edits it).
@@ -69,7 +69,7 @@ export function createAudio() {
 
   const set = (param, value, tc = 0.03) => param.setTargetAtTime(value, ctx.currentTime, tc);
 
-  // ---- engine: recorded loops (sounds/bac-mono, from markeasting/engine-audio) ----
+  // ---- engine: recorded loops (assets/sounds/bac-mono, from markeasting/engine-audio) ----
   // Four loops: on and off the throttle, each at low and high revs. Every frame each is
   // pitched from the rpm it was recorded at to the engine's revs, and they're mixed with
   // equal-power crossfades: low → high across 3000–6500 rpm, off → on with the throttle.
@@ -83,11 +83,11 @@ export function createAudio() {
   const load = (k, url) => fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))
     .then((buf) => { buffers[k] = buf; }).catch((err) => console.warn(`sound: ${url} not loaded`, err));
   // Tyres: a steady squeal loop and the bite at its start, cut from the handbrake-turn
-  // recording in sounds/tyres (squeal around 1.4 kHz, rumble filtered out).
+  // recording in assets/sounds/tyres (squeal around 1.4 kHz, rumble filtered out).
   const loaded = Promise.all([
-    ...Object.keys(BANK).map((k) => load(k, `./sounds/bac-mono/${k}.wav`)),
-    load('squeal', './sounds/tyres/squeal_loop.wav'),
-    load('chirp', './sounds/tyres/squeal_chirp.wav'),
+    ...Object.keys(BANK).map((k) => load(k, `./assets/sounds/bac-mono/${k}.wav`)),
+    load('squeal', './assets/sounds/tyres/squeal_loop.wav'),
+    load('chirp', './assets/sounds/tyres/squeal_chirp.wav'),
   ]);
   const fade = (x, a, b) => {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));

@@ -16,7 +16,7 @@
 //   score.total / score.live / score.mult / score.view()   score.bank() (at the flag) / score.lose()
 //   const hud = createDriftHud();  hud.show(on); hud.update(score.view()); hud.event(e)
 
-import { ransom } from './menu.js';
+import { ransom } from '../ui/menu.js';
 
 const MIN_KMH = 25, START_DEG = 12, END_DEG = 7, END_GRACE = 0.45, SPIN_DEG = 110;
 const CHAIN = 2.5, BUILD = 2, MAX_MULT = 9;

@@ -140,7 +140,7 @@
     .tag:hover { color: #fff; }
     .tag.selected { color: #fff; border-color: #ffb400; background: rgba(40,30,0,0.75); }
   </style>
-  <link rel="stylesheet" href="./menu.css" />
+  <link rel="stylesheet" href="./src/ui/menu.css" />
   <script type="importmap">
     { "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -169,31 +169,31 @@
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-    import { OutlineEffect } from './outline-effect.js';
-    import { FX, setTremble } from './fx.js';
+    import { OutlineEffect } from './src/render/outline-effect.js';
+    import { FX, setTremble } from './src/render/fx.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-    import { createCar } from './car.js';
-    import { MODELS, loadCar, applyConfig, setGlassEnvironment, defaultConfigFor, ensureDonors, setBrakeLights } from './cars.js';
-    import { createGarage } from './garage.js';
-    import { createDriver, createChaseCamera } from './drive.js';
-    import { createSkidMarks } from './skids.js';
-    import { createTyreSmoke } from './smoke.js';
-    import { createWake } from './wake.js';
-    import { createBlob } from './blob.js';
-    import { createWorld, SUN_DIR, REFL } from './world.js';
-    import { createRoadMirror } from './reflect.js';
-    import { createSpeedLines } from './manga.js';
-    import { createAudio, soundPanel, DEFAULTS as AUDIO_DEFAULTS } from './audio.js';
-    import { createSpeedLens } from './lens.js';
-    import { createHud } from './hud.js';
-    import { createMinimap } from './minimap.js';
-    import { createCarMenu } from './menu.js';
-    import { createMultiplayer } from './multiplayer.js';
-    import { createDriftHud } from './drift.js';
-    import { createPauseMenu, createMpHud } from './pause.js';
-    import { carContact } from './race/race.js';
-    import { createTraffic, createTrafficHud, DENSITIES } from './traffic.js';
-    import { createClimate, SEGMENTS, SEASONS, WEATHERS } from './climate.js';
+    import { createCar } from './src/cars/car.js';
+    import { MODELS, loadCar, applyConfig, setGlassEnvironment, defaultConfigFor, ensureDonors, setBrakeLights } from './src/cars/cars.js';
+    import { createGarage } from './src/cars/garage.js';
+    import { createDriver, createChaseCamera } from './src/driving/drive.js';
+    import { createSkidMarks } from './src/effects/skids.js';
+    import { createTyreSmoke } from './src/effects/smoke.js';
+    import { createWake } from './src/effects/wake.js';
+    import { createBlob } from './src/effects/blob.js';
+    import { createWorld, SUN_DIR, REFL } from './src/world/world.js';
+    import { createRoadMirror } from './src/render/reflect.js';
+    import { createSpeedLines } from './src/render/manga.js';
+    import { createAudio, soundPanel, DEFAULTS as AUDIO_DEFAULTS } from './src/audio/audio.js';
+    import { createSpeedLens } from './src/render/lens.js';
+    import { createHud } from './src/ui/hud.js';
+    import { createMinimap } from './src/ui/minimap.js';
+    import { createCarMenu } from './src/ui/menu.js';
+    import { createMultiplayer } from './src/net/multiplayer.js';
+    import { createDriftHud } from './src/driving/drift.js';
+    import { createPauseMenu, createMpHud } from './src/ui/pause.js';
+    import { carContact } from './src/race/race.js';
+    import { createTraffic, createTrafficHud, DENSITIES } from './src/world/traffic.js';
+    import { createClimate, SEGMENTS, SEASONS, WEATHERS } from './src/world/climate.js';
 
     // Views: the showroom (all models side by side), each model alone, then the
     // procedural car built in code.
@@ -809,7 +809,7 @@
     let roamT = 0, roamFrame = 0;
     // While driving: another of yours, low under the car (about 10 dB below the engine,
     // so the engine and tyres stay on top). The Music slider (P) sets it and the menu's.
-    const DRIVE_MUSIC = './sounds/music/drive-loop.m4a', DRIVE_MUSIC_VOL = 0.2;
+    const DRIVE_MUSIC = './assets/sounds/music/drive-loop.m4a', DRIVE_MUSIC_VOL = 0.2;
     function setDriving(on) {
       if (driveCar) audio.music(DRIVE_MUSIC, on, DRIVE_MUSIC_VOL);
       if (!on) pause?.close();
@@ -1131,9 +1131,9 @@
       ringIndex = i;
       menu.set(i);
     }
-    // The car select's music: your own loop (sounds/music), from the first key or click
+    // The car select's music: your own loop (assets/sounds/music), from the first key or click
     // (browsers start sound only after one); it fades out as you pick a car.
-    const MENU_MUSIC = './sounds/music/menu-loop.m4a';
+    const MENU_MUSIC = './assets/sounds/music/menu-loop.m4a';
     if (carousel) audio.music(MENU_MUSIC, true);
 
     if (carousel) {

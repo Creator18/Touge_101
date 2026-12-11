@@ -1,14 +1,14 @@
 """Dev server for the racing project: serves files with caching off and exposes
 /__mtime (latest modification time of any project file) so the page can live-reload.
 
-    python serve.py [port]          this PC only (http://localhost:5173)
-    python serve.py [port] --lan    also other devices on the same network (prints the URL)"""
+    python tools/serve.py [port]          this PC only (http://localhost:5173)
+    python tools/serve.py [port] --lan    also other devices on the same network (prints the URL)"""
 import http.server
 import os
 import socket
 import sys
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # (the repo: this lives in tools/)
 WATCH = ('.html', '.js', '.css')
 
 
