@@ -1,0 +1,21 @@
+# Netlify: the game is plain static files (no bundler). The build only copies what the
+# game loads into dist/, leaving the source models (the .zip and loose .glb files in the
+# root, dev/*.glb) out of the deploy.
+[build]
+  command = """
+    rm -rf dist && mkdir -p dist/dev &&
+    cp index.html *.js *.css dist/ &&
+    cp -r models sounds race kit car dist/ &&
+    cp dev/*.js dist/dev/
+  """
+  publish = "dist"
+
+# The car models and sounds don't change often: let browsers keep them a day.
+[[headers]]
+  for = "/models/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+[[headers]]
+  for = "/sounds/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"

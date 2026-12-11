@@ -201,12 +201,15 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
   };
 }
 
-// ---- on the road: toasts, countdown, result ----
+// ---- on the road: toasts, countdown, result, penalties ----
+const escH = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export function createMpHud() {
   const root = document.createElement('div');
   root.id = 'mphud';
-  root.innerHTML = `<div class="mh-toast"></div><div class="mh-count"></div><div class="mh-result"></div>`;
+  root.innerHTML = `<div class="mh-toast"></div><div class="mh-count"></div><div class="mh-result"></div><div class="mh-pen"></div>`;
   document.body.appendChild(root);
+  const penEl = root.querySelector('.mh-pen');
+  let penT = 0;
   const toastEl = root.querySelector('.mh-toast'), countEl = root.querySelector('.mh-count'), resEl = root.querySelector('.mh-result');
   let toastT = 0;
   const pop = (el) => { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); };
@@ -219,11 +222,25 @@ export function createMpHud() {
       if (n == null) { countEl.classList.remove('on'); return; }
       countEl.innerHTML = `<b>${n}</b>`; countEl.classList.add('on'); countEl.classList.toggle('go', n === 'GO'); pop(countEl);
     },
+    // A penalty: a slanted card slammed in from the right. `mine`: red (it's you), else
+    // ink (the other car). { who, metres, seconds?, how, n, mine }
+    penalty(p) {
+      const cost = `−${Math.round(p.metres)} M${p.seconds ? ` · −${p.seconds} S` : ''}`;
+      penEl.innerHTML = `<div class="mp-burst"></div>
+        <div class="mp-head">${ransom('PENALTY', 7 + (p.n || 0))}</div>
+        <div class="mp-who"><small>${p.mine && p.who === 'YOU' ? 'ON' : 'TO'}</small>${escH(String(p.who).toUpperCase())}${p.n > 1 ? `<em>×${p.n}</em>` : ''}</div>
+        <div class="mp-cost">${cost}</div>
+        <div class="mp-why">${escH(String(p.how || 'contact').toUpperCase())} · OVERTAKING CONTACT</div>`;
+      penEl.classList.toggle('theirs', !p.mine);
+      penEl.classList.remove('on', 'out'); void penEl.offsetWidth; penEl.classList.add('on');
+      clearTimeout(penT);
+      penT = setTimeout(() => { penEl.classList.add('out'); penT = setTimeout(() => penEl.classList.remove('on', 'out'), 350); }, 3600);
+    },
     result(r) {
       if (!r) { resEl.classList.remove('on'); return; }
       const m = (x) => `${(Math.max(0, x) / 1000).toFixed(2)} KM`;
       resEl.innerHTML = `<div class="mh-big">${r.tie ? 'DEAD HEAT!' : r.win ? 'YOU WIN!' : 'YOU LOSE…'}</div>
-        <div class="mh-rows"><div><small>YOU</small><b>${m(r.mine)}</b></div><div><small>${r.rival.toUpperCase()}</small><b>${m(r.theirs)}</b></div></div>`;
+        <div class="mh-rows"><div><small>YOU</small><b>${m(r.mine)}</b>${r.penMine ? `<i>−${Math.round(r.penMine)} M PEN</i>` : ''}</div><div><small>${r.rival.toUpperCase()}</small><b>${m(r.theirs)}</b>${r.penTheirs ? `<i>−${Math.round(r.penTheirs)} M PEN</i>` : ''}</div></div>`;
       resEl.classList.add('on'); resEl.classList.toggle('lose', !r.win && !r.tie); pop(resEl);
     },
   };

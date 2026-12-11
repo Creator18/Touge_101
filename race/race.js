@@ -63,16 +63,16 @@ export function applyTune(driver, tune = {}) {
 // behind; side by side, the car that moved across into the other. If that car was the
 // one attacking (behind a second before), it's penalised, by more for a harder hit.
 export const PENALTY = { metres: 25, metresPerKmh: 3, seconds: 2, secondsPerKmh: 0.4 };
-const racer = () => ({ pen: { metres: 0, seconds: 0, n: 0 }, past: [], latV: 0, prevLat: null });
+export const racer = () => ({ pen: { metres: 0, seconds: 0, n: 0 }, past: [], latV: 0, prevLat: null });
 // Each frame, after the cars have moved: sideways speed, and where it was a moment ago.
-function trackRacer(e, t, dt) {
+export function trackRacer(e, t, dt) {
   const lat = e.lateral ?? 0;
   if (e.prevLat != null && dt > 0) e.latV += ((lat - e.prevLat) / dt - e.latV) * Math.min(1, dt / 0.15);
   e.prevLat = lat;
   if (!e.past.length || t - e.past[e.past.length - 1][0] >= 0.25) { e.past.push([t, e.metres]); if (e.past.length > 8) e.past.shift(); }
 }
 const metresAgo = (e, t, ago) => { for (let i = e.past.length - 1; i >= 0; i--) if (t - e.past[i][0] >= ago) return e.past[i][1]; return e.past[0]?.[1] ?? e.metres; };
-function judge(R, A, B, hitV) {
+export function judge(R, A, B, hitV) {
   if (R.t - (R.lastContact ?? -9) < 0.6) { R.lastContact = R.t; return null; }
   R.lastContact = R.t;
   R.contacts++;
@@ -539,7 +539,11 @@ export async function startRace(V, urlA, urlB, { minutes = 10, split = true, car
         const inc = judge(R, A, B, hitV);
         if (inc) {
           R.log.push(`${inc.t}s contact at ${inc.kmh} km/h: ${inc.fault} ${inc.how}${inc.penalised ? ` (overtaking): −${inc.metres} m, −${inc.seconds} s` : ' (no penalty: not the attacker)'}`);
-          if (inc.penalised) { R.penText = `PENALTY ${inc.fault}: −${inc.metres} m · −${inc.seconds} s (${inc.how})`; R.penFlash = 4; }
+          if (inc.penalised) {
+            R.penText = `PENALTY ${inc.fault}: −${inc.metres} m · −${inc.seconds} s (${inc.how})`; R.penFlash = 4;
+            // The on-screen pop-up (index.html, pause.js createMpHud().penalty).
+            dispatchEvent(new CustomEvent('touge:penalty', { detail: { who: inc.fault, metres: inc.metres, seconds: inc.seconds, how: inc.how, n: (inc.fault === A.name ? A : B).pen.n } }));
+          }
         }
       }
       R.contactFlash = 1.2;

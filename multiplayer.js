@@ -8,7 +8,9 @@
 // The room's invite is free roam (drive the same road together; the host can still
 // call a race any time) or a race (it starts as soon as the guest is on the road).
 // The host can call a race: both cars to the grid, a countdown, a timed race, the host's
-// verdict at the flag (distance down the road).
+// verdict at the flag (distance down the road). Contact while racing is judged by the
+// host with the solo races' stewards (race/race.js judge): the attacker who causes it
+// loses distance, shown to both as a penalty pop-up.
 //
 //   const mp = createMultiplayer(ctx);   // ctx: see index.html
 //   mp.host({ mode: 'roam' | 'race', minutes }) / mp.join(code) / mp.leave() / mp.startRace(minutes)
@@ -17,6 +19,7 @@
 
 import * as THREE from 'three';
 import { createNet } from './net.js';
+import { racer, trackRacer, judge } from './race/race.js';
 
 const SEND_HZ = 20, DELAY = 0.11; // s the other car is shown behind: two updates' worth, smooth through a late one
 const GRID_M = 24, LANE = 2.2;
@@ -31,7 +34,8 @@ export function createMultiplayer(ctx) {
 
   const myInfo = () => {
     const car = ctx.driveCar, s = ctx.driver.state;
-    return { car: car.name, name: car.userData.model?.name ?? car.name, config: ctx.config(), mass: s.mass, yawInertia: s.yawInertia };
+    const carName = car.userData.model?.name ?? car.name;
+    return { car: car.name, name: ctx.driverName?.() || carName, carName, config: ctx.config(), mass: s.mass, yawInertia: s.yawInertia };
   };
 
   function link() {
@@ -68,6 +72,8 @@ export function createMultiplayer(ctx) {
       case 's': if (rival) { rival.buf.push({ ...m, at: now }); if (rival.buf.length > 30) rival.buf.shift(); } break;
       case 'race': beginRace(m.minutes, m.lane); break;
       case 'result': if (race) finishRace(m); break;
+      case 'hit': if (net.role === 'host' && rival) steward(m.v); break;
+      case 'pen': if (race) penalise(m.who, m.metres, m.how); break;
       case 'full': ui.status('that room already has two players'); break;
       case 'bye': break;
     }
@@ -147,14 +153,32 @@ export function createMultiplayer(ctx) {
 
   // ---- racing ----
   function beginRace(minutes, lane) {
-    race = { phase: 'count', t: -3.999, minutes, count: 4, lane };
+    race = { phase: 'count', t: -3.999, minutes, count: 4, lane,
+      // the stewards' view of both cars (judged on the host), and the penalties so far
+      R: { t: 0, contacts: 0, incidents: [] }, me: { ...racer(), name: 'me' }, them: { ...racer(), name: 'them' },
+      pen: { me: 0, them: 0, nMe: 0, nThem: 0 } };
     ctx.place(GRID_M, lane);
     ui.toast('TO THE GRID');
+  }
+  // A penalty (`who`: 'host' | 'guest'): off that car's distance, and a pop-up for both.
+  function penalise(who, metres, how) {
+    const mine = who === net.role;
+    if (mine) { race.pen.me += metres; race.pen.nMe++; } else { race.pen.them += metres; race.pen.nThem++; }
+    ui.penalty({ mine, who: mine ? 'YOU' : rival?.name ?? 'RIVAL', metres, how, n: mine ? race.pen.nMe : race.pen.nThem });
+  }
+  // (host) Judge a touch, seen here or reported by the guest.
+  function steward(v) {
+    if (race?.phase !== 'run') return;
+    const inc = judge(race.R, race.me, race.them, v);
+    if (!inc?.penalised) return;
+    const who = inc.fault === 'me' ? 'host' : 'guest';
+    net.send({ t: 'pen', who, metres: inc.metres, how: inc.how });
+    penalise(who, inc.metres, inc.how);
   }
   function finishRace(r) {
     race.phase = 'done';
     const mine = net.role === 'host' ? r.host : r.guest, theirs = net.role === 'host' ? r.guest : r.host;
-    ui.result({ win: mine > theirs, tie: Math.abs(mine - theirs) < 0.5, mine, theirs, rival: rival?.name ?? 'RIVAL' });
+    ui.result({ win: mine > theirs, tie: Math.abs(mine - theirs) < 0.5, mine, theirs, rival: rival?.name ?? 'RIVAL', penMine: race.pen.me, penTheirs: race.pen.them });
     setTimeout(() => { if (race?.phase === 'done') { race = null; ui.result(null); } }, 7000);
   }
 
@@ -207,8 +231,19 @@ export function createMultiplayer(ctx) {
       const me = { car: ctx.driveCar, driver: ctx.driver }, them = { car: rival.car, driver: { state: rival.state } };
       const hit = ctx.carContact(me, them);
       if (hit > 0.3) ctx.audio?.thud(hit, 0);
+      // The stewards (host only): who caused it, and was it the attacker.
+      if (race?.phase === 'run') {
+        const A = race.me, B = race.them, c = ctx.driveCar.position, o = rival.car.position;
+        race.R.t = race.t;
+        A.metres = ctx.metres(); A.lateral = ctx.lateral(c.x, c.z, A.metres);
+        B.metres = rival.metres; B.lateral = ctx.lateral(o.x, o.z, B.metres);
+        trackRacer(A, race.t, dt); trackRacer(B, race.t, dt);
+        // Each side sees the other car a moment late, so a touch may show on one screen
+        // only (in a rear-ending, the attacker's): the guest reports its touches too.
+        if (hit > 0.3) { if (net.role === 'host') steward(hit); else net.send({ t: 'hit', v: hit }); }
+      }
       // Race clock, positions, the flag.
-      const myM = ctx.metres(), gap = myM - rival.metres;
+      const myM = ctx.metres(), gap = (myM - (race?.pen.me ?? 0)) - (rival.metres - (race?.pen.them ?? 0)); // (less penalties: what counts)
       if (race) {
         if (race.phase === 'count') {
           ctx.hold(GRID_M, race.lane);
@@ -219,7 +254,7 @@ export function createMultiplayer(ctx) {
         } else if (race.phase === 'run') {
           race.t += dt;
           if (net.role === 'host' && race.t >= race.minutes * 60) {
-            const r = { t: 'result', host: myM - GRID_M, guest: rival.metres - GRID_M };
+            const r = { t: 'result', host: myM - GRID_M - race.pen.me, guest: rival.metres - GRID_M - race.pen.them };
             net.send(r);
             finishRace(r);
           }

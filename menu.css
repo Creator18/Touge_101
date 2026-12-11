@@ -391,3 +391,53 @@ body.paused #speedo, body.paused #weight, body.paused #minimap { opacity: .25; }
 .mh-rows > div + div { background: #2b2626; }
 .mh-rows small { display: block; font-size: 14px; letter-spacing: .18em; color: var(--red); }
 .mh-rows b { font-weight: 400; font-size: 34px; }
+
+/* Penalty pop-up: a red slab slammed in from the right edge, ransom-note PENALTY over
+   it, who in a paper strip, the cost in big ink, the reason below. The other car's
+   penalty is ink with red instead. */
+.mh-pen { right: 0; top: 23vh; display: none; padding: 18px 46px 18px 64px; transform-origin: right center; }
+.mh-pen.on { display: block; animation: mh-pen-in .42s cubic-bezier(.2,1.5,.4,1) both; }
+.mh-pen.out { animation: mh-pen-out .35s cubic-bezier(.6,0,.8,.4) both; }
+@keyframes mh-pen-in { 0% { translate: 110% 0; rotate: -14deg; } 70% { translate: -3% 0; } 100% { translate: 0 0; rotate: -4deg; } }
+@keyframes mh-pen-out { from { translate: 0 0; rotate: -4deg; } to { translate: 115% 0; rotate: 6deg; } }
+.mh-pen .mp-burst { position: absolute; inset: 0; z-index: -1; background: var(--red); clip-path: polygon(9% 0, 100% 6%, 100% 94%, 0 100%, 5% 52%);
+  box-shadow: none; filter: drop-shadow(-8px 8px 0 var(--ink)); }
+.mh-pen .mp-burst::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgba(13,11,11,.32) 1.4px, transparent 1.8px) 0 0 / 9px 9px; }
+.mh-pen.theirs .mp-burst { background: var(--ink); }
+.mh-pen .mp-head { font-size: 62px; line-height: 1; transform: rotate(-3deg); margin: -44px 0 8px -30px; }
+.mh-pen .mp-who { display: inline-flex; align-items: baseline; gap: 10px; padding: 3px 14px 0; background: var(--paper); color: var(--ink); font-size: 30px; letter-spacing: .04em;
+  transform: skewX(-12deg); box-shadow: 5px 5px 0 var(--ink); }
+.mh-pen .mp-who small { font-size: 14px; letter-spacing: .2em; color: var(--red); }
+.mh-pen .mp-who em { font-style: normal; font-size: 20px; padding: 0 6px; background: var(--red); color: var(--paper); }
+.mh-pen .mp-cost { margin-top: 6px; font-size: 76px; line-height: .95; color: var(--paper); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--ink); }
+.mh-pen.theirs .mp-cost { color: var(--red); -webkit-text-stroke-color: var(--paper); text-shadow: 6px 6px 0 var(--paper); }
+.mh-pen .mp-why { margin-top: 4px; font: 700 13px var(--body); letter-spacing: .16em; color: var(--paper); }
+.mh-pen.on .mp-cost { animation: mh-pen-cost .5s .18s cubic-bezier(.2,2,.4,1) both; }
+@keyframes mh-pen-cost { from { scale: 1.8; opacity: 0; } }
+.mh-rows i { display: block; font-style: normal; font-size: 15px; letter-spacing: .1em; color: var(--paper); background: var(--red); margin-top: 2px; padding: 1px 6px 0; }
+
+/* Driver name prompt (car select, on Enter): the menu dims behind a red slash, a black
+   card tilted on it, ransom title, a paper input with a red underline. */
+.cm-ask { position: absolute; inset: 0; z-index: 9; pointer-events: auto; display: grid; place-items: center; background: rgba(13,11,11,.62); }
+.cm-ask[hidden] { display: none; }
+.cm-ask-slab { position: absolute; left: -10%; right: -10%; top: 50%; height: 300px; translate: 0 -50%; rotate: -8deg; background: var(--red);
+  box-shadow: 0 -14px 0 var(--ink), 0 14px 0 var(--paper); }
+.cm-ask-slab::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgba(13,11,11,.3) 1.6px, transparent 2px) 0 0 / 11px 11px; }
+.cm-ask.in .cm-ask-slab { animation: cm-ask-slab .32s cubic-bezier(.2,1.2,.4,1) both; }
+@keyframes cm-ask-slab { from { scale: 0 1; } }
+.cm-ask-box { position: relative; width: min(560px, 86vw); padding: 84px 40px 26px; background: var(--ink); rotate: -3deg;
+  box-shadow: 10px 10px 0 var(--paper), 18px 18px 0 var(--red); clip-path: polygon(0 4%, 100% 0, 98% 100%, 2% 96%); }
+.cm-ask.in .cm-ask-box { animation: cm-ask-box .42s .06s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes cm-ask-box { from { translate: 0 60px; scale: .7; opacity: 0; } }
+.cm-ask-title { position: absolute; left: 18px; top: 10px; font-size: 44px; line-height: 1; transform: rotate(-4deg); }
+.cm-ask-label { display: block; margin: 8px 0 6px; font-size: 15px; letter-spacing: .24em; color: var(--red); }
+.cm-ask-input { width: 100%; box-sizing: border-box; padding: 8px 14px 2px; border: 0; border-bottom: 6px solid var(--red); outline: 0; background: var(--paper); color: var(--ink);
+  font: 400 52px/1.1 var(--display); letter-spacing: .06em; text-transform: uppercase; transform: skewX(-8deg); }
+.cm-ask-input::placeholder { color: #cfc6c2; }
+.cm-ask-err { min-height: 22px; margin: 8px 0 0; font-size: 16px; letter-spacing: .12em; color: var(--red); }
+.cm-ask-keys { display: flex; gap: 14px; margin-top: 6px; }
+.cm-ask-keys button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px 6px 12px; border: 0; cursor: pointer; font: 400 24px var(--display); letter-spacing: .06em;
+  background: #2b2626; color: var(--paper); clip-path: polygon(4% 10%, 100% 0, 97% 100%, 0 92%); }
+.cm-ask-keys .cm-ask-go { background: var(--red); text-shadow: 2px 2px 0 var(--ink); }
+.cm-ask-keys button:hover { background: var(--paper); color: var(--red); text-shadow: none; }
+.cm-ask-keys kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; padding: 0 6px; background: var(--paper); color: var(--ink); font: 400 15px var(--display); text-shadow: none; box-shadow: 3px 3px 0 var(--ink); }

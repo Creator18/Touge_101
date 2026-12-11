@@ -7,6 +7,7 @@
 //     cars: [{ id, name, maker, country, paint, dims: { length, width, height, wheelbase, track } }]
 //   menu.set(i)        show car i as the chosen one (animates the panels)
 //   menu.show(on)      overlay on / off
+//   menu.askName(n)    ask the driver's name (resolves with it, or null)
 //   menu.confirm()     play the "go" wipe; resolves when the screen is covered
 
 const COUNTRY = { JP: 'JAPAN', IT: 'ITALY', DE: 'GERMANY', FR: 'FRANCE', GB: 'BRITAIN', US: 'U.S.A.' };
@@ -64,6 +65,16 @@ export function createCarMenu({ cars, onPick, onDrive, onGarage }) {
       <span class="cm-key"><kbd>G</kbd>TUNE</span>
       <span class="cm-key go"><kbd>ENTER</kbd>DRIVE!</span>
     </footer>
+    <div class="cm-ask" hidden>
+      <div class="cm-ask-slab"></div>
+      <div class="cm-ask-box">
+        <header class="cm-ask-title">${ransom("WHO'S DRIVING?", 5)}</header>
+        <label class="cm-ask-label">DRIVER NAME</label>
+        <input class="cm-ask-input" maxlength="14" autocomplete="off" spellcheck="false" placeholder="YOUR NAME" />
+        <p class="cm-ask-err"></p>
+        <div class="cm-ask-keys"><button class="cm-ask-go"><kbd>ENTER</kbd>LET'S GO!</button><button class="cm-ask-back"><kbd>ESC</kbd>BACK</button></div>
+      </div>
+    </div>
     <div class="cm-wipe"><div class="w1"></div><div class="w2"></div><div class="w3"><span>LET'S GO!</span></div></div>`;
   document.body.appendChild(root);
 
@@ -110,11 +121,35 @@ export function createCarMenu({ cars, onPick, onDrive, onGarage }) {
     onPick(cur + (e.deltaY > 0 ? 1 : -1));
   }, { passive: true });
 
+  // Ask who's driving (pre-filled with `name`): resolves with the name, or null on Esc.
+  function askName(name = '') {
+    const box = $('.cm-ask'), inp = $('.cm-ask-input'), err = $('.cm-ask-err');
+    box.hidden = false;
+    box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
+    inp.value = name; err.textContent = '';
+    setTimeout(() => { inp.focus(); inp.select(); }, 30);
+    return new Promise((resolve) => {
+      const done = (v) => { box.hidden = true; inp.onkeydown = inp.oninput = null; $('.cm-ask-go').onclick = $('.cm-ask-back').onclick = null; resolve(v); };
+      const go = () => {
+        const v = inp.value.replace(/\s+/g, ' ').trim();
+        if (!v) { err.textContent = 'TYPE A NAME FIRST'; inp.focus(); return; }
+        done(v);
+      };
+      inp.oninput = () => { inp.value = inp.value.replace(/[<>&"]/g, ''); err.textContent = ''; };
+      inp.onkeydown = (e) => {
+        e.stopPropagation(); // (the page's keys don't see what's typed here)
+        if (e.key === 'Enter') { e.preventDefault(); go(); }
+        else if (e.key === 'Escape') { e.preventDefault(); done(null); }
+      };
+      $('.cm-ask-go').onclick = go;
+      $('.cm-ask-back').onclick = () => done(null);
+    });
+  }
   function confirm() {
     root.classList.add('going');
     return new Promise((r) => setTimeout(r, 900));
   }
   function show(on) { root.hidden = bg.hidden = !on; document.body.classList.toggle('menu', on); }
   function tuning(on) { root.classList.toggle('tuning', on); }
-  return { set, show, confirm, tuning, get index() { return cur; }, el: root };
+  return { set, show, confirm, askName, tuning, get index() { return cur; }, el: root };
 }

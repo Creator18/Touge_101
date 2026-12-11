@@ -128,7 +128,9 @@
     #forces canvas { display: block; width: 100px; height: 100px; margin: 6px auto 0; }
     #forces .bar { height: 5px; border-radius: 3px; margin: 1px 0 4px; background: rgba(255,255,255,.12); position: relative; overflow: hidden; }
     #forces .bar i { position: absolute; top: 0; bottom: 0; left: 50%; }
-    #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #cfd6e0; font-size: 15px; pointer-events: none; }
+    /* plain black while the cars load, then it fades into the game */
+    #loading { position: fixed; inset: 0; z-index: 100; background: #000; pointer-events: none; transition: opacity .8s ease-out; }
+    #loading.out { opacity: 0; }
     .tag { position: fixed; transform: translate(-50%, -100%); padding: 3px 10px; border-radius: 12px;
            background: rgba(0,0,0,0.55); color: #cfd6e0; font-size: 12px; white-space: nowrap; cursor: pointer;
            border: 1px solid transparent; user-select: none; }
@@ -160,7 +162,7 @@
   <div id="parts" class="panel"><b>Components</b></div>
   <div id="garage" class="panel" hidden></div>
   <div id="live"></div>
-  <div id="loading">Loading cars…</div>
+  <div id="loading"></div>
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -265,7 +267,18 @@
     const ids = state.view === 'showroom' ? MODELS.map((m) => m.id) : state.view === 'procedural' ? [] : [state.view];
     const cars = await Promise.all(ids.map((id) => loadCar(id, configs[id])));
     if (state.view === 'procedural') cars.push(createCar());
-    document.getElementById('loading').remove();
+    let drawnFrames = 0; // (counted by the render loop below)
+    // Fade the black away once the scene has drawn a few frames (the road, shaders and
+    // shadows are built by then, so nothing pops in under the fade).
+    {
+      const black = document.getElementById('loading');
+      const tick = () => {
+        if (drawnFrames < 4) return requestAnimationFrame(tick);
+        black.classList.add('out');
+        setTimeout(() => black.remove(), 900);
+      };
+      requestAnimationFrame(tick);
+    }
 
     const SPACING = 3.9;
     const spots = []; // one per car: a group that holds the car at its place in the row
@@ -811,11 +824,14 @@
     const mp = driveCar ? createMultiplayer({
       get driveCar() { return driveCar; }, get driver() { return driver; },
       config: () => configs[driveCar.name] ?? defaultConfigFor(driveCar.name),
+      driverName: () => localStorage.getItem('touge101-driver') || '',
       metres: metresNow,
       seed: () => state.trackSeed,
       buildRoad: (seed) => { buildRoad(seed, true); saveView(); },
       place: placeAt,
       // A rolling start beside the other car: the lane on its far side, its heading, its speed.
+      // m off the centre line (+ = left), as race/race.js measures it.
+      lateral: (x, z, m) => { const c = course.at(m, 0); return (x - c.x) * Math.cos(c.heading) - (z - c.z) * Math.sin(c.heading); },
       rollBeside: (pos, heading, vel) => {
         const m = course.metresAt(pos.x, pos.z), p0 = course.at(m, 0), p1 = course.at(m, 1);
         const lat = (pos.x - p0.x) * (p1.x - p0.x) + (pos.z - p0.z) * (p1.z - p0.z);
@@ -833,10 +849,13 @@
         status: (t) => pause.mpStatus(t),
         connected: ({ rival, invite }) => { pause.mpConnected(rival); mpHud.toast(`LINKED · ${rival.toUpperCase()} · ${invite?.mode === 'race' ? `RACE · ${invite.minutes} MIN` : 'FREE ROAM'}`); },
         closed: (reason) => { pause.mpClosed(reason); if (reason) mpHud.toast(reason); mpBadge = null; showBadge(null); },
+        penalty: (p) => mpHud.penalty(p),
         toast: (t) => mpHud.toast(t), countdown: (n) => mpHud.countdown(n), result: (r) => mpHud.result(r), badge: (b) => { mpBadge = b; },
       },
     }) : null;
     let paused = false, lastRoam = true;
+    // Penalties in a solo race (race/race.js): the same pop-up.
+    addEventListener('touge:penalty', (e) => mpHud.penalty({ ...e.detail, mine: true }));
     const pause = driveCar ? createPauseMenu({
       mp,
       actions: {
@@ -1039,6 +1058,12 @@
     async function driveSelected() {
       if (going || !selected?.userData.tuning) return;
       going = true;
+      // Who's driving: asked each time, the last name filled in (multiplayer shows it).
+      if (menu) {
+        const name = await menu.askName(localStorage.getItem('touge101-driver') ?? '');
+        if (name == null) { going = false; return; }
+        localStorage.setItem('touge101-driver', name);
+      }
       await menu?.confirm();
       Object.assign(state, { view: selected.name, driving: true, drive: null, cam: [5.2, 2.2, 5.8], target: [0, 0.6, 0] });
       saveView(false);
@@ -1231,6 +1256,7 @@
       speedLines.update(dt, kmh, (v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight, Math.max(70, px));
     }
     renderer.setAnimationLoop(() => {
+      drawnFrames++;
       const dt = clock.getDelta();
       hemi.intensity = course ? HEMI_DAY : 0.6; // daylight (dimmed below in a tunnel)
       // A race starting closes the pause menu (to the grid, eyes on the lights); one
@@ -1406,9 +1432,10 @@
     if (state.driving) setDriving(true);
 
     // ---- live reload: poll the dev server, reload when any file changes ----
+    // (only on this computer's dev server, serve.py: a hosted copy has no /__mtime)
     const live = document.getElementById('live');
     let stamp = null;
-    setInterval(async () => {
+    if (['localhost', '127.0.0.1'].includes(location.hostname) && location.port === '5173') setInterval(async () => {
       try {
         const t = await (await fetch('/__mtime', { cache: 'no-store' })).text();
         if (stamp === null) { stamp = t; live.textContent = '● live reload on'; }
