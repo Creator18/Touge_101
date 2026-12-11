@@ -331,45 +331,75 @@ function panel() {
 }
 
 // ---- car against car ----
-// Each car is a box (the GT86's footprint) in the road plane. Overlapping boxes are
-// pushed apart along the axis of least overlap and get the impulse of the hit at the
-// contact point, from the cars' masses and yaw inertia (a little bounce, some scraping
-// friction): a tap on a rear corner turns a car, a hard one can spin it. Nothing else.
-const HALF_L = 2.13, HALF_W = 0.95, BOUNCE = 0.2, SCRAPE = 0.3;
+// Each car is a box in the road plane, its own footprint (measured once from the model).
+// Overlapping boxes are pushed apart along the axis of least overlap (the lighter car
+// moves more) and get the impulse of the hit at the contact point, from the cars' masses
+// and yaw inertia: a tap on a rear corner turns a car, a hard one can spin it. The bounce
+// is livelier in a nudge than in a big hit (the panels crumple and take the energy), and
+// the scrape between the bodies is metal on metal. What the tyres do after (slide, grip,
+// roll the body) is the driving model's own: nothing here is scripted.
+const HALF_L = 2.13, HALF_W = 0.95, SCRAPE = 0.45;
+const bounce = (vn) => 0.32 - 0.24 * Math.min(1, Math.max(0, (vn - 1.5) / 8)); // 0.32 at a nudge → 0.08 by ~35 km/h closing
+const _box = new THREE.Box3(), _part = new THREE.Box3(), _size = new THREE.Vector3();
+// The car's half length and half width (body, not mirrors), measured with it turned square.
+function footprint(car) {
+  if (car.userData.footprint) return car.userData.footprint;
+  const ry = car.rotation.y;
+  car.rotation.y = 0; car.updateMatrixWorld(true);
+  // (solid parts only: not the soft shadow blob under it, lights' glows and the like)
+  _box.makeEmpty();
+  car.traverse((o) => { if (o.isMesh && o.visible && !o.material?.transparent && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); _box.union(_part.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } });
+  _box.getSize(_size);
+  car.rotation.y = ry; car.updateMatrixWorld(true);
+  const ok = _size.x > 0.5 && _size.z > 1.5;
+  const fp = ok ? { l: THREE.MathUtils.clamp(_size.z / 2 - 0.02, 1.85, 2.6), w: THREE.MathUtils.clamp(_size.x / 2 - 0.08, 0.8, 1.05) } : { l: HALF_L, w: HALF_W };
+  car.userData.footprint = fp;
+  return fp;
+}
 function boxOf(e) {
-  const h = e.driver.state.heading, p = e.car.position;
-  return { c: [p.x, p.z], f: [Math.sin(h), Math.cos(h)], s: [Math.cos(h), -Math.sin(h)] };
+  const h = e.driver.state.heading, p = e.car.position, fp = footprint(e.car);
+  return { c: [p.x, p.z], f: [Math.sin(h), Math.cos(h)], s: [Math.cos(h), -Math.sin(h)], l: fp.l, w: fp.w };
 }
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 function cornersOf(b) {
   const out = [];
-  for (const i of [-1, 1]) for (const j of [-1, 1]) out.push([b.c[0] + b.f[0] * HALF_L * i + b.s[0] * HALF_W * j, b.c[1] + b.f[1] * HALF_L * i + b.s[1] * HALF_W * j]);
+  for (const i of [-1, 1]) for (const j of [-1, 1]) out.push([b.c[0] + b.f[0] * b.l * i + b.s[0] * b.w * j, b.c[1] + b.f[1] * b.l * i + b.s[1] * b.w * j]);
   return out;
 }
 function inside(b, p) {
   const d = [p[0] - b.c[0], p[1] - b.c[1]];
-  return Math.abs(dot(d, b.f)) <= HALF_L && Math.abs(dot(d, b.s)) <= HALF_W;
+  return Math.abs(dot(d, b.f)) <= b.l && Math.abs(dot(d, b.s)) <= b.w;
 }
+const reach = (b, ax) => b.l * Math.abs(dot(b.f, ax)) + b.w * Math.abs(dot(b.s, ax)); // half extent along ax
 // Returns the hit's strength (m/s closing speed) or 0.
 export function carContact(A, B) {
   const a = boxOf(A), b = boxOf(B);
   const d = [b.c[0] - a.c[0], b.c[1] - a.c[1]];
-  if (dot(d, d) > 25) return 0;
+  if (dot(d, d) > 36) return 0;
   let pen = Infinity, n = null;
   for (const ax of [a.f, a.s, b.f, b.s]) {
-    const ra = HALF_L * Math.abs(dot(a.f, ax)) + HALF_W * Math.abs(dot(a.s, ax));
-    const rb = HALF_L * Math.abs(dot(b.f, ax)) + HALF_W * Math.abs(dot(b.s, ax));
-    const o = ra + rb - Math.abs(dot(d, ax));
+    const o = reach(a, ax) + reach(b, ax) - Math.abs(dot(d, ax));
     if (o <= 0) return 0; // a gap along this axis: not touching
     if (o < pen) { pen = o; n = dot(d, ax) >= 0 ? ax : [-ax[0], -ax[1]]; }
   }
-  // Contact point: the corners of each box inside the other (else halfway between).
+  // Contact point: the corners of each box inside the other; with none (side to side,
+  // the faces overlapping) the middle of where the two faces overlap.
   const pts = [...cornersOf(a).filter((p) => inside(b, p)), ...cornersOf(b).filter((p) => inside(a, p))];
-  const cp = pts.length ? [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length] : [(a.c[0] + b.c[0]) / 2, (a.c[1] + b.c[1]) / 2];
-  // Apart, half each.
-  for (const [e, sg] of [[A, -1], [B, 1]]) { e.car.position.x += sg * n[0] * pen / 2; e.car.position.z += sg * n[1] * pen / 2; }
-  // Impulse. A point r from a car's centre moves at yaw × (r.z, −r.x) from the turning.
+  let cp;
+  if (pts.length) cp = [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length];
+  else {
+    const t = [-n[1], n[0]], at = dot(a.c, t), bt = dot(b.c, t), ea = reach(a, t), eb = reach(b, t);
+    const mid = (Math.max(at - ea, bt - eb) + Math.min(at + ea, bt + eb)) / 2 - at;
+    const out = reach(a, n) - pen / 2;
+    cp = [a.c[0] + n[0] * out + t[0] * mid, a.c[1] + n[1] * out + t[1] * mid];
+  }
   const sa = A.driver.state, sb = B.driver.state;
+  const ma = sa.mass, mb = sb.mass, Ia = sa.yawInertia, Ib = sb.yawInertia;
+  // Apart, each by its share (the heavier car gives less ground).
+  const ka = mb / (ma + mb), kb = ma / (ma + mb);
+  A.car.position.x -= n[0] * pen * ka; A.car.position.z -= n[1] * pen * ka;
+  B.car.position.x += n[0] * pen * kb; B.car.position.z += n[1] * pen * kb;
+  // Impulse. A point r from a car's centre moves at yaw × (r.z, −r.x) from the turning.
   const ra = [cp[0] - a.c[0], cp[1] - a.c[1]], rb = [cp[0] - b.c[0], cp[1] - b.c[1]];
   const va = [sa.vel.x + sa.yaw * ra[1], sa.vel.y - sa.yaw * ra[0]];
   const vb = [sb.vel.x + sb.yaw * rb[1], sb.vel.y - sb.yaw * rb[0]];
@@ -377,9 +407,8 @@ export function carContact(A, B) {
   const vn = dot(rel, n);
   if (vn >= 0) return 0.01; // touching, already parting
   const cr = (r, v) => r[1] * v[0] - r[0] * v[1]; // how much an impulse v at r turns the car
-  const ma = sa.mass, mb = sb.mass, Ia = sa.yawInertia, Ib = sb.yawInertia;
   const along = (dir) => 1 / ma + 1 / mb + cr(ra, dir) ** 2 / Ia + cr(rb, dir) ** 2 / Ib;
-  const J = (-(1 + BOUNCE) * vn) / along(n);
+  const J = (-(1 + bounce(-vn)) * vn) / along(n);
   const t = [-n[1], n[0]];
   const Jt = Math.max(-SCRAPE * J, Math.min(SCRAPE * J, -dot(rel, t) / along(t)));
   const imp = [n[0] * J + t[0] * Jt, n[1] * J + t[1] * Jt];

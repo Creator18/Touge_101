@@ -1454,7 +1454,7 @@
         sun.position.set(p.x + SUN_DIR[0] * 160, p.y + SUN_DIR[1] * 160, p.z + SUN_DIR[2] * 160);
         // Deep in a tunnel the daylight fades: only its lamps light the car.
         if (course && climate) {
-          climate.update(dt, { shade: course.shade ?? 0, sky: skyUniforms, camera });
+          climate.update(dt, { shade: course.shade ?? 0, sky: skyUniforms, camera, cover: course.coverNear?.(camera.position.x, camera.position.z) });
           const cv = climate.view();
           const ct = climate.takeToast();
           if (ct) mpHud.toast(ct);

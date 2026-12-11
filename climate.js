@@ -163,7 +163,7 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
     toast = why ?? null;
   }
 
-  function update(dt, { shade = 0, sky = null, camera = null } = {}) {
+  function update(dt, { shade = 0, sky = null, camera = null, cover = null } = {}) {
     // The clock; a new day brings the next season.
     const before = Math.floor(t / (SEGMENT * 4)), segBefore = Math.floor(t / SEGMENT) % 4;
     if (lock.time === 'cycle') t += dt;
@@ -241,7 +241,7 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
     }
     const lamps = Math.max(look.lamps, Math.min(1, cl * W.fog * 0.6 + W.storm * 0.5));
     setClimate({
-      season: [seasonW.x, seasonW.y, seasonW.z, seasonW.w], snow: landSnow, roadSnow, wet, grip,
+      season: [seasonW.x, seasonW.y, seasonW.z, seasonW.w], snow: landSnow, roadSnow, wet, grip, sky: look.horizon,
       lamps, petals: season === 'spring' || season === 'fall' ? season : 'none', sunShafts: weights[2] * (1 - cl),
     });
 
@@ -258,6 +258,7 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
           const x = ((s0 + fallT * wind - cp.x) % BOX + BOX) % BOX - BOX / 2;
           const z = ((s2 - cp.z) % BOX + BOX) % BOX - BOX / 2;
           const o = k * 6;
+          if (cover?.(cp.x + x, cp.z + z)) { rainPos[o + 1] = rainPos[o + 4] = -1e5; continue; } // (under a tunnel's roof: none)
           rainPos[o] = cp.x + x; rainPos[o + 1] = cp.y - 8 + y; rainPos[o + 2] = cp.z + z;
           rainPos[o + 3] = cp.x + x - wind / sp * len; rainPos[o + 4] = cp.y - 8 + y + len; rainPos[o + 5] = cp.z + z;
         }
@@ -274,14 +275,14 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
           const y = TALL - ((s1 + fallT * sp) % TALL);
           const x = ((s0 + fallT * wind + Math.sin(fallT * 0.9 + ph) * 0.8 - cp.x) % BOX + BOX) % BOX - BOX / 2;
           const z = ((s2 + Math.cos(fallT * 0.7 + ph) * 0.8 - cp.z) % BOX + BOX) % BOX - BOX / 2;
-          snowPos[k * 3] = cp.x + x; snowPos[k * 3 + 1] = cp.y - 8 + y; snowPos[k * 3 + 2] = cp.z + z;
+          snowPos[k * 3] = cp.x + x; snowPos[k * 3 + 1] = cover?.(cp.x + x, cp.z + z) ? -1e5 : cp.y - 8 + y; snowPos[k * 3 + 2] = cp.z + z;
         }
         snowGeo.setDrawRange(0, n);
         snowGeo.attributes.position.needsUpdate = true;
         snowMat.color.setRGB(1, 1, 1).multiplyScalar(0.4 + 0.6 * bright);
       }
     }
-    audio?.ambience?.({ rain: W.rain, wind: W.storm * 0.7 + W.snow * W.storm });
+    audio?.ambience?.({ rain: W.rain * (1 - 0.85 * shade), wind: (W.storm * 0.7 + W.snow * W.storm) * (1 - 0.85 * shade) }); // (muffled in a tunnel)
 
     if ((saveT += dt) > 3) { saveT = 0; save(); }
     view.cache = { season, weather, grip, night, wet, roadSnow, lamps, cloud: cl, sunVisible: (1 - cl) * (1 - night) };
