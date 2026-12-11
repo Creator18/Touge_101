@@ -12,7 +12,7 @@
 const COUNTRY = { JP: 'JAPAN', IT: 'ITALY', DE: 'GERMANY', FR: 'FRANCE', GB: 'BRITAIN', US: 'U.S.A.' };
 
 // The title, each letter its own cut-out (ransom-note style): a few looks, a slight tilt.
-function ransom(text, seed = 7) {
+export function ransom(text, seed = 7) {
   let s = seed;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const looks = ['ink', 'paper', 'red', 'paper', 'ink', 'outline'];

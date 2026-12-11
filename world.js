@@ -278,7 +278,11 @@ export function createWorld(seed = 1) {
     const side = Math.sign(h.d) || 1;
     const lim = limit(h.i, side) + (limit(h.i + 1, side) - limit(h.i, side)) * h.u;
     const pen = Math.abs(h.d) - lim;
-    return pen > 0 ? { nx: -side * h.lx, nz: -side * h.lz, pen } : null;
+    if (!(pen > 0)) return null;
+    // Bare rock at the foot of a cliff (not a tunnel wall, a bridge rail or the concrete
+    // lattice): its base slopes, so a hit there rides the car up it a little.
+    const p = S(h.i), rock = p.tun < 0 && p.br < 0 && isCliff(h.i, side) && noise(`lattice${side}`, h.i) < 0.35;
+    return { nx: -side * h.lx, nz: -side * h.lz, pen, rock };
   }
 
   // ---- the land, in cross-sections along the road ----

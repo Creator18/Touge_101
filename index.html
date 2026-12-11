@@ -154,7 +154,7 @@
   <div id="speedo" hidden><div class="drift"></div><div class="tachroot"></div><div class="aids"></div></div>
   <div id="meters" hidden></div>
   <div id="minimap" hidden></div>
-  <div id="freeroam"><div class="fr-tag"><b>FREE</b><span>ROAM</span></div><span class="fr-time"><small>TIME</small><span class="t">0:00.0</span></span></div>
+  <div id="freeroam"><div class="fr-tag"><b>FREE</b><span>ROAM</span></div><span class="fr-time"><small>TIME</small><span class="t">0:00.0</span></span><span class="fr-who"></span></div>
   <div id="forces" hidden></div>
   <div id="weight" hidden></div>
   <div id="parts" class="panel"><b>Components</b></div>
@@ -182,16 +182,21 @@
     import { createHud } from './hud.js';
     import { createMinimap } from './minimap.js';
     import { createCarMenu } from './menu.js';
+    import { createMultiplayer } from './multiplayer.js';
+    import { createPauseMenu, createMpHud } from './pause.js';
+    import { carContact } from './race/race.js';
 
     // Views: the showroom (all models side by side), each model alone, then the
     // procedural car built in code.
     const VIEWS = ['showroom', ...MODELS.map((m) => m.id), 'procedural'];
 
     // ---- view state survives live reloads ----
+    // (?slot=2: a second copy of the game in the same tab keeps its own, e.g. to try two players)
+    const VIEW_KEY = `viewer${new URLSearchParams(location.search).get('slot') ?? ''}`;
     const state = {
       cam: null, target: null, turntable: false, exploded: false,
       hidden: [], view: 'showroom', selected: MODELS[0].id, driving: false, drive: null,
-      ...JSON.parse(sessionStorage.getItem('viewer') || '{}'),
+      ...JSON.parse(sessionStorage.getItem(VIEW_KEY) || '{}'),
     };
     if (!VIEWS.includes(state.view)) state.view = 'showroom';
     if (state.view === 'showroom') state.driving = false; // you drive one car at a time
@@ -319,6 +324,21 @@
     // (let: a race can put another car under the page's driving, see swapDriveCar below)
     let driveCar = cars.length === 1 ? cars[0] : null;
     let driver = driveCar && createDriver(driveCar, state.drive ?? {});
+    // Driving assists: set from the pause menu in free roam, kept between visits.
+    const ASSIST_KEY = 'touge101-assists';
+    const assists = { auto: true, tc: true, abs: true, revMatch: false, steerMode: 'feel', setup: 'balanced', rpmCap: 0, ...JSON.parse(localStorage.getItem(ASSIST_KEY) || '{}') };
+    function applyAssists(d) {
+      if (!d) return;
+      const s = d.state;
+      d.setAuto(assists.auto);
+      if (s.tc !== assists.tc) d.toggleTC();
+      if (s.abs !== assists.abs) d.toggleABS();
+      if (s.revMatch !== assists.revMatch) d.toggleRevMatch();
+      if (s.steerMode !== assists.steerMode) d.toggleSteerMode();
+      d.setSetup(assists.setup);
+      for (let k = 0; k < 12 && s.rpmCap !== assists.rpmCap; k++) d.cycleRpmCap();
+    }
+    applyAssists(driver);
     let chase = createChaseCamera(camera, driveCar ?? cars[0]);
     const speedo = document.getElementById('speedo');
     const speedoDrift = speedo.querySelector('.drift');
@@ -705,14 +725,15 @@
     const driveHelp = `<b>Driving – ${driveCar?.userData.model?.name ?? 'car'}</b><br />
       <b>W / ↑</b> throttle · <b>S / ↓</b> brake, reverse<br />
       <b>A D / ← →</b> steer · <b>Shift / Space</b> handbrake<br />
-      <b>Q / E</b> shift · <b>T</b> traction ctrl · <b>B</b> ABS · <b>V</b> arrows<br />
-      <b>S</b> brakes to half pedal (steers), held over 0.8 s it presses on to a lock · heel-toe: braking with <b>S</b>, tap <b>W</b> to blip: the automatic shifts down on your blip (manual: tap <b>W</b> as you press <b>Q</b>). <b>H</b> rev-match aid · <b>G</b> steering: feel / direct · <b>O</b> suspension: oversteer / balanced<br />
+      <b>Q / E</b> shift (manual box) · <b>V</b> arrows · <b>Esc</b> pause: assists, multiplayer<br />
+      <b>S</b> brakes to half pedal (steers), held over 0.8 s it presses on to a lock · heel-toe: braking with <b>S</b>, tap <b>W</b> to blip: the automatic shifts down on your blip (manual: tap <b>W</b> as you press <b>Q</b>).<br />
       <span style="color:#ff9a1f">tyre forces</span> · <span style="color:#ff3b3b">net force, and the velocity change it makes in 0.5 s</span><br />
       <span style="color:#3fb6ff">velocity now</span> · <span style="color:#9fdcff">velocity in 0.5 s</span><br />
-      <b>R</b> rev cap: off → 3000 → … → 7000 rpm, caps the torque you put down (the automatic shifts up at it) · <b>Backspace</b> back to start · <b>N</b> new road · <b>C</b> clear tyre marks · <b>Enter</b> leave the car`;
+      <b>Backspace</b> back to start · <b>N</b> new road · <b>C</b> clear tyre marks · <b>Enter</b> leave the car`;
     const roamClock = document.querySelector('#freeroam .t');
     let roamT = 0, roamFrame = 0;
     function setDriving(on) {
+      if (!on) pause?.close();
       state.driving = on && !!driver;
       hud.innerHTML = state.driving ? driveHelp : viewerHelp;
       document.querySelectorAll('.tag').forEach((t) => { t.style.display = 'none'; });
@@ -763,6 +784,7 @@
       car.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       driveCar = car;
       driver = createDriver(car);
+      applyAssists(driver);
       setup?.(driver);
       if (course) { driver.setWorld(course); driver.setStart(pose); driver.reset(); }
       chase = createChaseCamera(camera, car);
@@ -771,6 +793,112 @@
       return old;
     }
     window.viewer = { cars, camera, controls, frameRow: () => frameRow(), get driver() { return driver; }, get driveCar() { return driveCar; }, setDriving, swapDriveCar, get track() { return course; } };
+
+    // ---- pause menu and two-player rooms (single-car views) ----
+    // Put the car on the road `m` metres along, `lane` m off the centre line, still; the
+    // start the car goes back to (Backspace) stays the road's own.
+    function placeAt(m, lane) {
+      if (!course) return;
+      const p = course.at(m, lane);
+      driver.setStart({ x: p.x, z: p.z, heading: p.heading });
+      driver.reset();
+      driver.setStart(course.start);
+      chase.reset(); skids.breakAll(); smoke.clear(); wake.clear();
+    }
+    const metresNow = () => (course && driveCar ? course.metresAt(driveCar.position.x, driveCar.position.z) : 0);
+    const mpHud = createMpHud();
+    let mpBadge = null;
+    const mp = driveCar ? createMultiplayer({
+      get driveCar() { return driveCar; }, get driver() { return driver; },
+      config: () => configs[driveCar.name] ?? defaultConfigFor(driveCar.name),
+      metres: metresNow,
+      seed: () => state.trackSeed,
+      buildRoad: (seed) => { buildRoad(seed, true); saveView(); },
+      place: placeAt,
+      // A rolling start beside the other car: the lane on its far side, its heading, its speed.
+      rollBeside: (pos, heading, vel) => {
+        const m = course.metresAt(pos.x, pos.z), p0 = course.at(m, 0), p1 = course.at(m, 1);
+        const lat = (pos.x - p0.x) * (p1.x - p0.x) + (pos.z - p0.z) * (p1.z - p0.z);
+        const lane = THREE.MathUtils.clamp(lat >= 0 ? lat - 3.1 : lat + 3.1, -3, 3);
+        const p = course.at(m, lane);
+        driver.setStart({ x: p.x, z: p.z, heading });
+        driver.reset();
+        driver.setStart(course.start);
+        driver.roll(vel.x, vel.y);
+        chase.reset(); skids.breakAll(); smoke.clear(); wake.clear();
+      },
+      hold: (m, lane) => { const p = course.at(m, lane); if (Math.hypot(driveCar.position.x - p.x, driveCar.position.z - p.z) > 0.6) placeAt(m, lane); },
+      loadCar, carsGroup: () => driveCar.parent.parent, audio, setBrakeLights, camera: () => camera, carContact,
+      ui: {
+        status: (t) => pause.mpStatus(t),
+        connected: ({ rival, invite }) => { pause.mpConnected(rival); mpHud.toast(`LINKED · ${rival.toUpperCase()} · ${invite?.mode === 'race' ? `RACE · ${invite.minutes} MIN` : 'FREE ROAM'}`); },
+        closed: (reason) => { pause.mpClosed(reason); if (reason) mpHud.toast(reason); mpBadge = null; showBadge(null); },
+        toast: (t) => mpHud.toast(t), countdown: (n) => mpHud.countdown(n), result: (r) => mpHud.result(r), badge: (b) => { mpBadge = b; },
+      },
+    }) : null;
+    let paused = false, lastRoam = true;
+    const pause = driveCar ? createPauseMenu({
+      mp,
+      actions: {
+        resetCar: () => placeAt(metresNow(), 1.8),
+        restart: () => { driver.reset(); chase.reset(); skids.breakAll(); smoke.clear(); wake.clear(); },
+        soundOn: () => audio.on,
+        toggleSound: () => audio.toggle(),
+        // Free roam: no race on, solo (race/race.js puts up #race) or online.
+        freeRoam: () => !document.getElementById('race') && !mp?.racing,
+        assists: () => {
+          const s = driver.state;
+          return [
+            { id: 'auto', label: 'GEARBOX', value: s.auto ? 'AUTO' : 'MANUAL' },
+            { id: 'tc', label: 'TRACTION CONTROL', value: s.tc ? 'ON' : 'OFF', off: !s.tc },
+            { id: 'abs', label: 'ABS', value: s.abs ? 'ON' : 'OFF', off: !s.abs },
+            { id: 'revMatch', label: 'REV-MATCH', value: s.revMatch ? 'ON' : 'OFF', off: !s.revMatch },
+            { id: 'rpmCap', label: 'REV CAP', value: s.rpmCap > 0 ? `${s.rpmCap} RPM` : 'OFF', off: !(s.rpmCap > 0) },
+            { id: 'steerMode', label: 'STEERING', value: s.steerMode === 'feel' ? 'FEEL' : 'DIRECT' },
+            { id: 'setup', label: 'SUSPENSION', value: s.setup === 'oversteer' ? 'OVERSTEER' : 'BALANCED' },
+          ];
+        },
+        setAssist: (id) => {
+          const d = driver, s = d.state;
+          if (id === 'auto') d.setAuto(!s.auto);
+          else if (id === 'tc') d.toggleTC();
+          else if (id === 'abs') d.toggleABS();
+          else if (id === 'revMatch') d.toggleRevMatch();
+          else if (id === 'rpmCap') d.cycleRpmCap();
+          else if (id === 'steerMode') d.toggleSteerMode();
+          else if (id === 'setup') d.toggleSetup();
+          Object.assign(assists, { auto: s.auto, tc: s.tc, abs: s.abs, revMatch: s.revMatch, steerMode: s.steerMode, setup: s.setup, rpmCap: s.rpmCap });
+          localStorage.setItem(ASSIST_KEY, JSON.stringify(assists));
+        },
+        carSelect: () => { Object.assign(state, { view: 'showroom', driving: false, cam: null, target: null }); saveView(false); location.reload(); },
+      },
+      onOpen: () => { paused = true; releaseKeys(); document.body.classList.add('paused'); },
+      onClose: () => { paused = false; document.body.classList.remove('paused'); },
+    }) : null;
+    // While paused alone the world stops; online it can't (the other car keeps going), so
+    // the car is held on the brakes instead.
+    const holdStill = () => (Math.abs(driver.state.speed) > 0.5 && driver.state.gear >= 0
+      ? { throttle: 0, brake: 1, steer: 0, handbrake: 0, direct: true } : { throttle: 0, brake: 0, steer: 0, handbrake: 1, direct: true });
+    // The top-right badge: FREE ROAM (with the other car's gap when online), or the
+    // position and race clock in a two-player race.
+    const badgeEl = document.getElementById('freeroam');
+    const badgeParts = { b: badgeEl.querySelector('.fr-tag b'), span: badgeEl.querySelector('.fr-tag span'), small: badgeEl.querySelector('.fr-time small'), who: badgeEl.querySelector('.fr-who') };
+    const clockText = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+    const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+    function showBadge(b) {
+      const gapTxt = (g) => (Math.abs(g) < 1 ? 'SIDE BY SIDE' : `${Math.round(Math.abs(g))} M ${g > 0 ? 'AHEAD' : 'BEHIND'}`);
+      badgeEl.classList.toggle('race', b?.mode === 'race');
+      if (b?.mode === 'race') {
+        setText(badgeParts.b, b.rank ? String(b.rank) : '–');
+        setText(badgeParts.span, b.rank === 1 ? 'ST / 2' : b.rank === 2 ? 'ND / 2' : '/ 2');
+        setText(badgeParts.small, b.done ? 'FINAL' : 'TIME');
+        setText(roamClock, clockText(b.time));
+        setText(badgeParts.who, `VS ${b.rival.toUpperCase()} · ${b.rank ? gapTxt(b.gap) : 'ON THE GRID'} · ${clockText(b.left).slice(0, -2)} LEFT`);
+      } else {
+        setText(badgeParts.b, 'FREE'); setText(badgeParts.span, 'ROAM'); setText(badgeParts.small, 'TIME');
+        setText(badgeParts.who, b ? `VS ${b.rival.toUpperCase()} · ${gapTxt(b.gap)}` : '');
+      }
+    }
     // Body sections can come from any model: load the others in the background, then
     // re-apply each car's setup so borrowed sections appear.
     ensureDonors().then(() => {
@@ -968,6 +1096,9 @@
         if (e.code === 'Escape') toggleTuning(false);
         return;
       }
+      // Pause menu: it takes the keys while it's open; Esc opens it while driving.
+      if (pause?.key(e)) { e.preventDefault(); return; }
+      if (state.driving && pause && e.code === 'Escape') { pause.open(); e.preventDefault(); return; }
       keys[e.code] = true;
       // The car select: turn the ring, tune, go.
       if (carousel) {
@@ -990,7 +1121,8 @@
       if (e.code === 'KeyU') audio.toggle(); // sound on / off
       if (e.code === 'KeyP') soundUI.toggle(); // sound settings
       if (e.code === 'Enter') {
-        if (driver) setDriving(!state.driving);
+        if (driver && state.driving && mp?.linking) mpHud.toast('IN A ROOM · ESC → MULTIPLAYER TO LEAVE'); // (out of the car, it would stop on their screen)
+        else if (driver) setDriving(!state.driving);
         else if (state.view === 'showroom' && selected?.userData.tuning) {
           // Drive the selected car: switch to its own view.
           Object.assign(state, { view: selected.name, driving: true, drive: null, cam: [5.2, 2.2, 5.8], target: [0, 0.6, 0] });
@@ -1000,16 +1132,11 @@
       }
       if (state.driving) {
         if (e.code === 'Backspace') { e.preventDefault(); driver.reset(); chase.reset(); skids.breakAll(); smoke.clear(); wake.clear(); for (const wk of otherWakes.values()) wk.clear(); }
-        if (e.code === 'KeyR' && !e.repeat) driver.cycleRpmCap();
-        if (e.code === 'KeyN') { buildRoad(1 + Math.floor(Math.random() * 99999), true); saveView(); }
+        if (e.code === 'KeyN' && !mp?.linking) { buildRoad(1 + Math.floor(Math.random() * 99999), true); saveView(); }
         if (e.code === 'KeyC') skids.clear();
-        if (e.code === 'KeyE') driver.shift(+1);
-        if (e.code === 'KeyQ') driver.shift(-1);
-        if (e.code === 'KeyT') driver.toggleTC();
-        if (e.code === 'KeyB') driver.toggleABS();
-        if (e.code === 'KeyH') driver.toggleRevMatch();
-        if (e.code === 'KeyG') driver.toggleSteerMode();
-        if (e.code === 'KeyO') driver.toggleSetup();
+        // Shifting by hand is for the manual box (set in the pause menu's assists).
+        if (!driver.state.auto && e.code === 'KeyE') driver.shift(+1);
+        if (!driver.state.auto && e.code === 'KeyQ') driver.shift(-1);
         if (e.code === 'KeyV') forceView.on = !forceView.on;
         return;
       }
@@ -1106,6 +1233,13 @@
     renderer.setAnimationLoop(() => {
       const dt = clock.getDelta();
       hemi.intensity = course ? HEMI_DAY : 0.6; // daylight (dimmed below in a tunnel)
+      // A race starting closes the pause menu (to the grid, eyes on the lights); one
+      // ending under an open menu unlocks its items.
+      if (pause) {
+        const roamNow = !document.getElementById('race') && !mp?.racing;
+        if (roamNow !== lastRoam) { lastRoam = roamNow; if (!roamNow) pause.close(); else pause.refresh(); }
+      }
+      if (state.driving && paused && !mp?.linking) { renderDriving(0, driver.state.vel.length() * 3.6); return; } // paused alone: the world waits
       if (state.driving) {
         const k = (...codes) => (codes.some((c) => keys[c]) ? 1 : 0);
         // Throttle builds over about half a second and drops off fast, so tapping W
@@ -1128,7 +1262,7 @@
         // key hands control straight back.
         if (window.__autopilot && ['KeyW', 'KeyS', 'KeyA', 'KeyD', ...DRIVE_KEYS].some((c) => keys[c])) window.__autopilot = null;
         // A race (race/race.js) drives the car itself; keys don't take it over.
-        const auto = window.__raceInput?.(dt) ?? window.__autopilot?.(dt, driver.state, driveCar, course);
+        const auto = window.__raceInput?.(dt) ?? mp?.input() ?? (paused ? holdStill() : null) ?? window.__autopilot?.(dt, driver.state, driveCar, course);
         driver.update(dt, auto ?? {
           throttle,
           brake: brakePedal,
@@ -1161,6 +1295,7 @@
         FX.cutOn.value = 1;
         // Dev/demo hook: anything else that moves each frame (race/race.js: a second car).
         window.__frameHook?.(dt);
+        mp?.update(dt);
         // The world follows the car: sun (so shadows stay sharp), ground and grid.
         sun.position.set(p.x + SUN_DIR[0] * 160, p.y + SUN_DIR[1] * 160, p.z + SUN_DIR[2] * 160);
         // Deep in a tunnel the daylight fades: only its lamps light the car.
@@ -1196,7 +1331,10 @@
         speedoDrift.textContent = auto?.label ? auto.label : ds.hit > 0 ? 'CONTACT' : off.length >= 2 ? off[0].toUpperCase() : kmh > 15 && angle > 7 ? `DRIFT ${Math.round(angle)}°` : '';
         showWeight(driver.state);
         roamT += dt;
-        if ((roamFrame = (roamFrame + 1) % 3) === 0) roamClock.textContent = `${Math.floor(roamT / 60)}:${(roamT % 60).toFixed(1).padStart(4, '0')}`;
+        if ((roamFrame = (roamFrame + 1) % 3) === 0) {
+          if (mpBadge?.mode !== 'race') setText(roamClock, clockText(roamT));
+          showBadge(mpBadge);
+        }
         renderDriving(dt, driver.state.vel.length() * 3.6);
         minimap.update(course, driveCar.position, camera);
         drawSpeedLines(dt, driver.state.vel.length() * 3.6);
@@ -1262,7 +1400,7 @@
       if (keepCamera) Object.assign(state, { cam: camera.position.toArray(), target: controls.target.toArray() });
       state.rotY = Object.fromEntries(cars.map((c) => [c.name, c.rotation.y]));
       if (driver) state.drive = driver.pose();
-      sessionStorage.setItem('viewer', JSON.stringify(state));
+      sessionStorage.setItem(VIEW_KEY, JSON.stringify(state));
     }
 
     if (state.driving) setDriving(true);

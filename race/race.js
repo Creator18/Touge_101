@@ -351,7 +351,7 @@ function inside(b, p) {
   return Math.abs(dot(d, b.f)) <= HALF_L && Math.abs(dot(d, b.s)) <= HALF_W;
 }
 // Returns the hit's strength (m/s closing speed) or 0.
-function carContact(A, B) {
+export function carContact(A, B) {
   const a = boxOf(A), b = boxOf(B);
   const d = [b.c[0] - a.c[0], b.c[1] - a.c[1]];
   if (dot(d, d) > 25) return 0;

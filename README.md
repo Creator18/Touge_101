@@ -15,6 +15,16 @@ Then open http://localhost:5173. Pick a car on the select screen (← → to tur
 ## Driving
 
 - W / ↑ throttle, S / ↓ brake and reverse, A D / ← → steer, Shift / Space handbrake
-- Q / E shift, T traction control, B ABS
-- Backspace back to start, N new road, Enter leave the car, Esc back to the car select
+- Q / E shift (with the manual gearbox)
+- Backspace back to start, N new road, Enter leave the car
+- Esc pauses. The pause menu has the driving assists (gearbox, traction control, ABS, rev-match, rev cap, steering, suspension) and multiplayer. Both are only available in free roam, not during a race.
 - In a race: Tab shows the standings
+
+## Multiplayer
+
+Esc → MULTIPLAYER. One player hosts a room and gets a 4-letter code; the other joins with it. The host picks the invite:
+
+- **Free roam**: both drive the same road. CATCH UP TO P1/P2 in the pause menu puts you beside the other car at its speed. The host can still start a race at any time.
+- **Race**: the race starts as soon as the guest is on the road.
+
+The connection is peer-to-peer (WebRTC through PeerJS). Some strict networks block it without a TURN server.

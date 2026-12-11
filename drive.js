@@ -301,6 +301,7 @@ export function createDriver(car, pose = {}) {
     lateral: 0,     // sideways acceleration, m/s²
     heave: 0, pitch: 0, roll: 0, // body on its springs: m, rad (nose up +), rad (+side up +)
     heaveV: 0, pitchV: 0, rollV: 0,
+    hop: 0, hopV: 0, // the whole car off the ground (m, m/s): ridden up a rock
     gear: 1,        // -1 reverse, 0 neutral, 1..6
     auto: true,     // automatic shifting until you shift yourself
     abs: false,     // ABS (off for now: the brakes can lock a wheel; B turns it on)
@@ -367,7 +368,7 @@ export function createDriver(car, pose = {}) {
     if (!g) return;
     const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
     car.rotation.order = 'YXZ';
-    car.position.y = g.y;
+    car.position.y = g.y + s.hop;
     car.rotation.x = -Math.atan(g.gx * fx + g.gz * fz);
     car.rotation.z = Math.atan(g.gx * fz - g.gz * fx);
   }
@@ -523,7 +524,7 @@ export function createDriver(car, pose = {}) {
       t.spring += SPEC.bumpStop * Math.max(0, -dz - SPEC.travel);
       // Through the roll centre: transferred at once, without leaning the body.
       const links = (-axleFy[axle] * rollCentre[axle] * sgn) / track;
-      t.load = Math.max(0, t.spring + links);
+      t.load = s.hop > 0.01 ? 0 : Math.max(0, t.spring + links); // (in the air: nothing to grip)
       let grip = T.mu * (t.front ? 1 : T.rearGrip) * t.load * Math.max(0.5, 1 - T.loadSensitivity * (t.load / nominal - 1));
       grip *= heatGrip(t.temp) * t.surf.grip;
 
@@ -687,6 +688,12 @@ export function createDriver(car, pose = {}) {
     s.heave += s.heaveV * dt;
     s.pitch += s.pitchV * dt;
     s.roll += s.rollV * dt;
+    // Off the ground (bounced up a rock): it falls, and lands on its springs.
+    if (s.hop > 0 || s.hopV > 0) {
+      s.hopV -= G * dt;
+      s.hop += s.hopV * dt;
+      if (s.hop <= 0) { s.heaveV += s.hopV * 0.6; s.hop = 0; s.hopV = 0; }
+    }
 
     // Parked with nothing pressed: settle rather than creep.
     if (!thr && !brk && s.vel.length() < 0.15 && Math.abs(s.yaw) < 0.05) {
@@ -834,6 +841,14 @@ export function createDriver(car, pose = {}) {
       const js = J * ns + Jt * ts;
       s.vel.addScaledVector(fwd, jf / m).addScaledVector(side, js / m);
       s.yaw += (worst.f * js - worst.sd * jf) / Iyaw;
+      // Rock: its base slopes up, so part of the hit pushes the car up it: a little hop,
+      // and that corner kicked up on its springs.
+      if (worst.rock) {
+        const Jv = 0.45 * J;
+        s.hopV = Math.max(s.hopV, Math.min(1.8, Jv / m)); // (a second scrape doesn't stack)
+        s.pitchV += (0.5 * Jv * worst.f) / Ipitch;
+        s.rollV += (0.5 * Jv * worst.sd) / Iroll;
+      }
     }
   }
 
@@ -841,8 +856,9 @@ export function createDriver(car, pose = {}) {
     s.vel.set(0, 0);
     s.speed = s.steer = s.yaw = s.slip = 0;
     s.heave = s.pitch = s.roll = s.heaveV = s.pitchV = s.rollV = 0;
+    s.hop = s.hopV = 0;
     s.gear = 1;
-    s.auto = true;
+    s.auto = autoPref;
     s.shifting = 0;
     s.sync = false;
     s.clutchSlip = 0;
@@ -868,12 +884,29 @@ export function createDriver(car, pose = {}) {
     }
   }
 
+  // A rolling start (after reset): moving at (vx, vz) m/s, wheels turning with the road,
+  // in the gear that speed wants and the revs that gear gives.
+  function roll(vx, vz) {
+    s.vel.set(vx, vz);
+    const vf = Math.max(0, vx * Math.sin(s.heading) + vz * Math.cos(s.heading));
+    s.speed = vf;
+    for (const t of tyres) t.u = vf;
+    const at = (g) => (vf / radius) * ratio(g) * RPM;
+    let g = 1;
+    while (g < SPEC.gears.length && at(g) > SPEC.upshiftRpm * 0.72) g++;
+    s.gear = g;
+    s.shifting = 0;
+    s.rpm = clamp(at(g), SPEC.engine.idle, SPEC.engine.redline ?? 8000);
+  }
+
   // Manual shift (Q/E): switches the box to manual until reset.
   function shift(dir) {
     s.auto = false;
     shiftTo(clamp(s.gear + dir, 1, SPEC.gears.length));
   }
 
+  // The gearbox you chose (the pause menu's assists): reset comes back to it.
+  let autoPref = true;
   let world = {};
   let start = { x: 0, z: 0, heading: 0 };
   const setWorld = (w) => { world = w ?? {}; };
@@ -898,7 +931,7 @@ export function createDriver(car, pose = {}) {
   }
   setSetup(s.setup);
 
-  return { update, reset, release, shift, setWorld, setStart, toggleTC: () => { s.tc = !s.tc; }, toggleABS: () => { s.abs = !s.abs; }, toggleRevMatch: () => { s.revMatch = !s.revMatch; }, cycleRpmCap: () => { const i = SPEC.rpmCaps.indexOf(s.rpmCap); s.rpmCap = SPEC.rpmCaps[(i + 1) % SPEC.rpmCaps.length]; return s.rpmCap; }, toggleSteerMode: () => { s.steerMode = s.steerMode === 'feel' ? 'direct' : 'feel'; }, setSetup, toggleSetup: () => setSetup(s.setup === 'oversteer' ? 'balanced' : 'oversteer'), state: s, pose: pose_ };
+  return { update, reset, roll, release, shift, setWorld, setStart, toggleTC: () => { s.tc = !s.tc; }, toggleABS: () => { s.abs = !s.abs; }, toggleRevMatch: () => { s.revMatch = !s.revMatch; }, cycleRpmCap: () => { const i = SPEC.rpmCaps.indexOf(s.rpmCap); s.rpmCap = SPEC.rpmCaps[(i + 1) % SPEC.rpmCaps.length]; return s.rpmCap; }, toggleSteerMode: () => { s.steerMode = s.steerMode === 'feel' ? 'direct' : 'feel'; }, setSetup, setAuto: (v) => { autoPref = s.auto = !!v; }, toggleSetup: () => setSetup(s.setup === 'oversteer' ? 'balanced' : 'oversteer'), state: s, pose: pose_ };
 }
 
 // Third-person camera that stays behind the car. It follows the car's heading as an
