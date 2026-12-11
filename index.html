@@ -903,7 +903,7 @@
       chase.reset(); skids.breakAll(); smoke.clear(); wake.clear();
     }
     const metresNow = () => (course && driveCar ? course.metresAt(driveCar.position.x, driveCar.position.z) : 0);
-    window.__dev = { course: () => course, placeAt: (m, lane) => placeAt(m, lane), driver: () => driver, car: () => driveCar, camera: () => camera }; // (dev)
+    window.__dev = { course: () => course, placeAt: (m, lane) => placeAt(m, lane), driver: () => driver, car: () => driveCar, camera: () => camera, renderer, scene }; // (dev)
     const mpHud = createMpHud();
     const driftHud = createDriftHud();
     let mpBadge = null;
