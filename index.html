@@ -352,6 +352,11 @@
       for (let k = 0; k < 12 && s.rpmCap !== assists.rpmCap; k++) d.cycleRpmCap();
     }
     applyAssists(driver);
+    function saveAssists() {
+      const s = driver.state;
+      Object.assign(assists, { auto: s.auto, tc: s.tc, abs: s.abs, revMatch: s.revMatch, steerMode: s.steerMode, setup: s.setup, rpmCap: s.rpmCap });
+      localStorage.setItem(ASSIST_KEY, JSON.stringify(assists));
+    }
     let chase = createChaseCamera(camera, driveCar ?? cars[0]);
     const speedo = document.getElementById('speedo');
     const speedoDrift = speedo.querySelector('.drift');
@@ -742,7 +747,7 @@
       <b>S</b> brakes to half pedal (steers), held over 0.8 s it presses on to a lock · heel-toe: braking with <b>S</b>, tap <b>W</b> to blip: the automatic shifts down on your blip (manual: tap <b>W</b> as you press <b>Q</b>).<br />
       <span style="color:#ff9a1f">tyre forces</span> · <span style="color:#ff3b3b">net force, and the velocity change it makes in 0.5 s</span><br />
       <span style="color:#3fb6ff">velocity now</span> · <span style="color:#9fdcff">velocity in 0.5 s</span><br />
-      <b>Backspace</b> back to start · <b>N</b> new road · <b>C</b> clear tyre marks · <b>Enter</b> leave the car`;
+      <b>R</b> rev cap: off → 3000 → … → 7000 rpm · <b>Backspace</b> back to start · <b>N</b> new road · <b>C</b> clear tyre marks · <b>Enter</b> leave the car`;
     const roamClock = document.querySelector('#freeroam .t');
     let roamT = 0, roamFrame = 0;
     function setDriving(on) {
@@ -886,8 +891,7 @@
           else if (id === 'rpmCap') d.cycleRpmCap();
           else if (id === 'steerMode') d.toggleSteerMode();
           else if (id === 'setup') d.toggleSetup();
-          Object.assign(assists, { auto: s.auto, tc: s.tc, abs: s.abs, revMatch: s.revMatch, steerMode: s.steerMode, setup: s.setup, rpmCap: s.rpmCap });
-          localStorage.setItem(ASSIST_KEY, JSON.stringify(assists));
+          saveAssists();
         },
         carSelect: () => { Object.assign(state, { view: 'showroom', driving: false, cam: null, target: null }); saveView(false); location.reload(); },
       },
@@ -1162,6 +1166,8 @@
         // Shifting by hand is for the manual box (set in the pause menu's assists).
         if (!driver.state.auto && e.code === 'KeyE') driver.shift(+1);
         if (!driver.state.auto && e.code === 'KeyQ') driver.shift(-1);
+        // The rev cap is the one assist on a key, any time: R steps off → 3000 → … → 7000.
+        if (e.code === 'KeyR' && !e.repeat) { const cap = driver.cycleRpmCap(); saveAssists(); mpHud.toast(cap > 0 ? `REV CAP · ${cap} RPM` : 'REV CAP · OFF'); }
         if (e.code === 'KeyV') forceView.on = !forceView.on;
         return;
       }

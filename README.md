@@ -16,8 +16,9 @@ Then open http://localhost:5173. Pick a car on the select screen (← → to tur
 
 - W / ↑ throttle, S / ↓ brake and reverse, A D / ← → steer, Shift / Space handbrake
 - Q / E shift (with the manual gearbox)
+- R steps the rev cap (off → 3000 → … → 7000 rpm), any time while driving
 - Backspace back to start, N new road, Enter leave the car
-- Esc pauses. The pause menu has the driving assists (gearbox, traction control, ABS, rev-match, rev cap, steering, suspension) and multiplayer. Both are only available in free roam, not during a race.
+- Esc pauses. The pause menu has the driving assists (gearbox, traction control, ABS, rev-match, rev cap, steering, suspension; the rev cap is also on R) and multiplayer. Both are only available in free roam, not during a race.
 - In a race: Tab shows the standings
 
 ## Multiplayer

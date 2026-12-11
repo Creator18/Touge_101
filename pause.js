@@ -28,7 +28,7 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
       <h2><span>CONTROLS</span></h2>
       <dl class="ps-keys">
         <dt>W / ↑</dt><dd>Throttle</dd><dt>S / ↓</dt><dd>Brake · reverse</dd><dt>A D / ← →</dt><dd>Steer</dd>
-        <dt>Shift / Space</dt><dd>Handbrake</dd><dt>Q / E</dt><dd>Shift down / up (manual box)</dd><dt>Backspace</dt><dd>Back to the start</dd>
+        <dt>Shift / Space</dt><dd>Handbrake</dd><dt>Q / E</dt><dd>Shift down / up (manual box)</dd><dt>R</dt><dd>Rev cap (off → 3000 … 7000)</dd><dt>Backspace</dt><dd>Back to the start</dd>
         <dt>N</dt><dd>New road (solo)</dd><dt>Tab</dt><dd>Race standings</dd><dt>U · P</dt><dd>Mute · sound settings</dd><dt>Esc</dt><dd>Pause</dd>
       </dl>
     </section>
