@@ -558,3 +558,43 @@ body.paused #speedo, body.paused #weight, body.paused #minimap { opacity: .25; }
 #trafficwarn.oncoming .tw-sub small { background: var(--paper); color: var(--red); }
 #trafficwarn .tw-sub span { font-size: 30px; line-height: 1; color: var(--paper); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
 body:not(.driving) #trafficwarn, body.paused #trafficwarn { display: none; }
+
+/* ---------------- radio: a YouTube playlist (audio/radio.js) ---------------- */
+/* YouTube's player has to stay visible while it plays (at least 200×200): a small box
+   right of the road, above the tachometer. Only while driving; closed, a tab. */
+#radio { position: fixed; z-index: 7; right: 14px; bottom: 206px; font-family: var(--body); color: var(--paper); }
+#radio:not(.enabled) { display: none; } /* driving only */
+#radio kbd { display: inline-block; min-width: 14px; margin-left: 4px; padding: 0 3px; background: var(--ink); color: var(--paper);
+  font: 400 11px/15px var(--display); text-align: center; transform: skewX(-10deg); }
+#radio button { cursor: pointer; border: 0; border-radius: 0; font: 400 14px/1 var(--display); letter-spacing: .05em; }
+#radio .rd-tab { padding: 6px 12px 5px; background: var(--paper); color: var(--ink); box-shadow: 4px 4px 0 var(--red);
+  clip-path: polygon(6% 0, 100% 0, 94% 100%, 0 100%); transform: rotate(-2deg); }
+#radio .rd-tab:hover { background: var(--red); color: var(--paper); }
+#radio.playing .rd-tab::after { content: ' ●'; color: var(--red); }
+#radio:not(.closed) .rd-tab, #radio.closed .rd-box { display: none; }
+#radio .rd-box { width: 220px; padding: 0 10px 10px; background: var(--ink); box-shadow: 5px 5px 0 var(--red); }
+#radio header { display: flex; align-items: center; gap: 6px; margin: 0 -10px 8px; padding: 5px 6px 6px 10px; background: var(--red);
+  clip-path: polygon(0 0, 100% 0, 100% 80%, 0 100%); }
+#radio header b { font: 400 18px/1 var(--display); letter-spacing: .05em; }
+#radio .rd-now { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 11.5px var(--body); text-transform: uppercase; letter-spacing: .03em; }
+#radio .rd-x { width: 20px; height: 20px; padding: 0; background: var(--ink); color: var(--paper); font-size: 12px; }
+#radio .rd-x:hover { background: var(--paper); color: var(--red); }
+#radio .rd-screen { position: relative; width: 200px; height: 200px; background: #000; outline: 2px solid var(--paper); }
+#radio .rd-player, #radio .rd-player iframe { display: block; width: 200px; height: 200px; }
+#radio .rd-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font: 400 15px/1.2 var(--display); letter-spacing: .05em; color: #8a8380; }
+#radio.loaded .rd-empty { display: none; }
+#radio .rd-ctl { display: flex; gap: 4px; margin-top: 8px; }
+#radio .rd-ctl button { flex: 1; height: 24px; padding: 0; background: var(--paper); color: var(--ink); font: 700 13px/1 var(--body);
+  clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%); }
+#radio .rd-ctl .rd-linkbtn { flex: 1.6; font: 400 13px/1 var(--display); letter-spacing: .06em; }
+#radio .rd-ctl button:hover, #radio .rd-ctl button.on { background: var(--red); color: var(--paper); }
+#radio .rd-link { display: none; margin-top: 8px; gap: 4px; flex-wrap: wrap; }
+#radio.linking .rd-link { display: flex; }
+#radio .rd-link input { flex: 1; min-width: 0; height: 24px; padding: 0 6px; border: 0; border-radius: 0; background: var(--paper); color: var(--ink);
+  font: 700 11.5px var(--body); text-transform: none; outline: none; }
+#radio .rd-link input::placeholder { color: #8a8380; letter-spacing: .04em; }
+#radio .rd-link input:focus { box-shadow: inset 0 0 0 2px var(--red); }
+#radio .rd-link button { padding: 0 10px; background: var(--red); color: var(--paper); }
+#radio .rd-link button:hover { background: var(--paper); color: var(--red); }
+#radio .rd-err { flex-basis: 100%; margin: 2px 0 0; font: 700 11px var(--body); color: var(--red); letter-spacing: .04em; }
+#radio .rd-err:empty { display: none; }

@@ -184,6 +184,7 @@
     import { createRoadMirror } from './src/render/reflect.js';
     import { createSpeedLines } from './src/render/manga.js';
     import { createAudio, soundPanel, DEFAULTS as AUDIO_DEFAULTS } from './src/audio/audio.js';
+    import { createRadio } from './src/audio/radio.js';
     import { createSpeedLens } from './src/render/lens.js';
     import { createHud } from './src/ui/hud.js';
     import { createMinimap } from './src/ui/minimap.js';
@@ -428,6 +429,8 @@
     const skids = driveCar ? createSkidMarks(scene) : null;
     // Sound (audio.js): the car you drive; a race adds a voice for the other car.
     const audio = createAudio();
+    // YouTube radio (Y): a playlist in place of the game's own music, while driving.
+    const radio = createRadio(audio);
     window.__audio = audio;
     const carVoice = driveCar ? audio.voice() : null;
     // Traffic (traffic.js): cars up the road in both lanes in free roam, called out on the
@@ -810,11 +813,9 @@
     skyEl.innerHTML = '<span></span><em></em>';
     const skyText = skyEl.firstChild, skyGrip = skyEl.lastChild;
     let roamT = 0, roamFrame = 0;
-    // While driving: another of yours, low under the car (about 10 dB below the engine,
-    // so the engine and tyres stay on top). The Music slider (P) sets it and the menu's.
-    const DRIVE_MUSIC = './assets/sounds/music/drive-loop.m4a', DRIVE_MUSIC_VOL = 0.2;
     function setDriving(on) {
-      if (driveCar) audio.music(DRIVE_MUSIC, on, DRIVE_MUSIC_VOL);
+      // While driving the only music is your own YouTube playlist (radio.js, Y).
+      radio.enable(on && !!driveCar);
       if (!on) pause?.close();
       state.driving = on && !!driver;
       hud.innerHTML = state.driving ? driveHelp : viewerHelp;
@@ -1155,8 +1156,8 @@
     }
     // The car select's music: your own loop (assets/sounds/music), from the first key or click
     // (browsers start sound only after one); it fades out as you pick a car.
-    const MENU_MUSIC = './assets/sounds/music/menu-loop.m4a';
-    if (carousel) audio.music(MENU_MUSIC, true);
+    const MENU_MUSIC = './assets/sounds/music/menu-loop.m4a', MENU_MUSIC_VOL = 0.3;
+    if (carousel) audio.music(MENU_MUSIC, true, MENU_MUSIC_VOL);
 
     if (carousel) {
       menu = createCarMenu({
@@ -1241,6 +1242,7 @@
     const keys = {};
     const DRIVE_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
     addEventListener('keydown', (e) => {
+      if (!(e.target instanceof HTMLInputElement && e.target.type !== 'range') && !pause?.isOpen && radio.key(e)) { e.preventDefault(); return; }
       // The garage open (and not driving): it takes WASD / arrows / Enter.
       const tuningOpen = garageUi && !garagePanel.hidden && !garagePanel.classList.contains('collapsed') && !state.driving;
       if (tuningOpen && !(e.target instanceof HTMLInputElement && e.target.type === 'text') && garageUi.key(e)) { e.preventDefault(); return; }

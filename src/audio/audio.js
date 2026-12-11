@@ -53,7 +53,7 @@ const MUSIC_MIX = 1.35;
 
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return { voice: () => ({ update() {}, dispose() {} }), thud() {}, beep() {}, music() {}, ambience() {}, thunder() {}, toggle() {}, setSetting() {}, settings: { ...DEFAULTS }, get on() { return false; }, needsGesture: false };
+  if (!AC) return { voice: () => ({ update() {}, dispose() {} }), thud() {}, beep() {}, music() {}, holdMusic() {}, ambience() {}, thunder() {}, toggle() {}, setSetting() {}, settings: { ...DEFAULTS }, get on() { return false; }, needsGesture: false };
   const ctx = new AC();
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch {}
@@ -293,6 +293,9 @@ export function createAudio() {
   // (so the mute key and the master slider take it too). Loaded the first time it's asked for.
   const musicGain = ctx.createGain(); musicGain.gain.value = 0; musicGain.connect(master);
   let musicSrc = null, musicWant = false, musicBuf = null, musicUrl = null, musicVol = 0.5;
+  // The radio (radio.js) playing: the game's own music steps aside (and comes back after).
+  let musicHeld = false;
+  const musicLevel = () => (musicHeld ? 0 : musicVol * MUSIC_MIX * settings.music);
   function music(url, play = true, vol = 0.5) {
     musicWant = play; musicVol = vol;
     if (!play) { set(musicGain.gain, 0, 0.25); return; }
@@ -309,7 +312,7 @@ export function createAudio() {
         musicSrc.connect(musicGain);
         musicSrc.start();
       }
-      set(musicGain.gain, musicVol * MUSIC_MIX * settings.music, 0.4);
+      set(musicGain.gain, musicLevel(), 0.4);
     };
     if (musicBuf && musicUrl === url) return start();
     if (musicSrc) { musicSrc.stop(); musicSrc.disconnect(); musicSrc = null; } // (another track)
@@ -359,6 +362,7 @@ export function createAudio() {
 
   return {
     voice, thud, beep, music, ambience, thunder,
+    holdMusic(v) { musicHeld = !!v; if (musicWant) set(musicGain.gain, musicLevel(), 0.5); },
     toggle() { on = !on; localStorage.setItem('sound', on ? 'on' : 'off'); set(master.gain, on ? settings.master : 0, 0.05); return on; },
     settings,
     setSetting(k, v) {
@@ -366,7 +370,7 @@ export function createAudio() {
       settings[k] = v;
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
       if (k === 'master' && on) set(master.gain, v, 0.05);
-      if (k === 'music' && musicWant) set(musicGain.gain, musicVol * MUSIC_MIX * v, 0.1);
+      if (k === 'music' && musicWant) set(musicGain.gain, musicLevel(), 0.1);
     },
     applyPreset(name) { for (const [k, v] of Object.entries({ ...DEFAULTS, ...PRESETS[name] })) this.setSetting(k, v); },
     get on() { return on; },
