@@ -52,7 +52,8 @@ export const MODELS = [
     // Mazda RX-7 (FD), cut from a 34 k-triangle Sketchfab model to ~6.5 k the same way.
     // Its own size: 2.38 m wheelbase, 1.42 m track.
     id: 'mazda-rx7', name: 'Mazda RX-7',
-    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/mazda-rx7/rx7_lp.glb'),
+    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/mazda-rx7/rx7_lp.glb', { wheel: { // clean built wheels (its converted rims came out faceted), sized to its own
+      front: { radius: 0.401, rimRadius: 0.29, width: 0.27 }, rear: { radius: 0.404, rimRadius: 0.29, width: 0.27 } } }),
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: null,
     config: { paint: '#f4f1e8', rims: '#c9ccd2' }, // white, silver wheels
@@ -73,7 +74,8 @@ export const MODELS = [
     // Porsche Cayman S (981), cut from a 90 k-triangle Sketchfab model to ~6.6 k the same
     // way. Its own size: 2.42 m wheelbase, 1.48 m track.
     id: 'porsche-cayman', name: 'Porsche Cayman S',
-    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/porsche-cayman/cayman_lp.glb'),
+    url: './models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./models/porsche-cayman/cayman_lp.glb', { wheel: { // clean built wheels (its converted rims came out jagged): 235/40 R19 front, 265/40 R19 rear
+      front: { radius: 0.34, rimRadius: 0.242, width: 0.228 }, rear: { radius: 0.351, rimRadius: 0.247, width: 0.259 } } }),
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: null,
     config: { paint: '#1d3f8f', rims: '#c9ccd2' }, // sapphire blue, silver wheels

@@ -107,6 +107,9 @@
     #freeroam .fr-tag span { font-size: 30px; line-height: 1; color: #0d0b0b; }
     #freeroam .fr-time { display: block; width: max-content; margin: -6px 18px 0 auto; padding: 3px 14px 2px 10px; background: #0d0b0b; font-size: 24px; letter-spacing: .04em;
       transform: skewX(-12deg); box-shadow: 4px 4px 0 #fbf7f0; font-variant-numeric: tabular-nums; }
+    #freeroam .fr-sky { display: block; width: max-content; margin: 6px 26px 0 auto; padding: 2px 10px 1px; background: #fbf7f0; color: #0d0b0b; font-size: 15px; letter-spacing: .1em; transform: skewX(-10deg); }
+    #freeroam .fr-sky em { font-style: normal; margin-left: 8px; padding: 0 5px; background: #0d0b0b; color: #fbf7f0; }
+    #freeroam .fr-sky em.low { background: #e0141f; }
     #freeroam .fr-time small { font-size: 12px; letter-spacing: .18em; color: #e0141f; margin-right: 8px; }
     #minimap .mm-call { position: absolute; left: 10px; top: 218px; padding: 4px 14px 2px 10px;
       background: #0d0b0b; color: #fbf7f0; box-shadow: 4px 4px 0 #e0141f;
@@ -156,7 +159,7 @@
   <div id="speedo" hidden><div class="drift"></div><div class="tachroot"></div><div class="aids"></div></div>
   <div id="meters" hidden></div>
   <div id="minimap" hidden></div>
-  <div id="freeroam"><div class="fr-tag"><b>FREE</b><span>ROAM</span></div><span class="fr-time"><small>TIME</small><span class="t">0:00.0</span></span><span class="fr-who"></span></div>
+  <div id="freeroam"><div class="fr-tag"><b>FREE</b><span>ROAM</span></div><span class="fr-time"><small>TIME</small><span class="t">0:00.0</span></span><span class="fr-who"></span><span class="fr-sky"></span></div>
   <div id="forces" hidden></div>
   <div id="weight" hidden></div>
   <div id="parts" class="panel"><b>Components</b></div>
@@ -188,6 +191,8 @@
     import { createDriftHud } from './drift.js';
     import { createPauseMenu, createMpHud } from './pause.js';
     import { carContact } from './race/race.js';
+    import { createTraffic, createTrafficHud, DENSITIES } from './traffic.js';
+    import { createClimate, SEGMENTS, SEASONS, WEATHERS } from './climate.js';
 
     // Views: the showroom (all models side by side), each model alone, then the
     // procedural car built in code.
@@ -206,7 +211,13 @@
     if (state.view !== 'showroom' && !state.cam) Object.assign(state, { cam: [5.2, 2.2, 5.8], target: [0, 0.6, 0] });
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // (see-through behind the car select)
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    // Graphics settings (pause menu > SETTINGS): a frame-rate cap and a quality level.
+    // HIGH draws at up to 1.5 pixels per screen point; LOW at 1, without multisampling in
+    // the speed lens, with half the tyre smoke and a smaller shadow map (for laptops).
+    const GFX_KEY = 'touge101-gfx';
+    const gfx = { fps: 'max', quality: 'high', ...JSON.parse(localStorage.getItem(GFX_KEY) || '{}') };
+    const pixelRatio = () => Math.min(devicePixelRatio, gfx.quality === 'low' ? 1 : 1.5);
+    renderer.setPixelRatio(pixelRatio());
     renderer.setSize(innerWidth, innerHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap; // crisp edges suit the cel look
@@ -418,6 +429,26 @@
     const audio = createAudio();
     window.__audio = audio;
     const carVoice = driveCar ? audio.voice() : null;
+    // Traffic (traffic.js): cars up the road in both lanes in free roam, called out on the
+    // left before you meet them. How many: Settings in the pause menu (kept).
+    const trafficHud = driveCar ? createTrafficHud() : null;
+    const traffic = driveCar ? createTraffic(scene, { audio, camera: () => camera, onWarn: (w) => trafficHud.show(w) }) : null;
+    window.__traffic = traffic; // (dev)
+    // Time of day, season, weather (climate.js): the light, the sky, rain and snow, the
+    // road's grip. Saved; the pause menu's Settings can hold any of them.
+    const climate = driveCar ? createClimate({ scene, sun, hemi, audio }) : null;
+    window.__climate = climate; // (dev)
+    // Headlights: a beam down the road ahead, up as it gets dark (and in a storm).
+    const headlight = driveCar ? new THREE.SpotLight(0xfff0d8, 0, 95, 0.46, 0.55, 1.15) : null;
+    if (headlight) {
+      headlight.position.set(0, 0.75, 1.9);
+      headlight.target.position.set(0, -0.6, 24);
+      driveCar.add(headlight, headlight.target);
+    }
+    if (traffic) {
+      const saved = localStorage.getItem('touge101-traffic');
+      traffic.density = DENSITIES.includes(saved) ? saved : 'medium';
+    }
     let wasHit = false;
     const soundHint = document.createElement('div');
     soundHint.id = 'soundHint';
@@ -673,10 +704,13 @@
           horizon: { value: new THREE.Color(0xf4ab70) },
           glow: { value: new THREE.Color(0xffc27a) },
           disc: { value: new THREE.Color(0xfff0cc) },
+          night: { value: 0 },
+          cloud: { value: 0 },
         },
         vertexShader: `varying vec3 vDir;
           void main() { vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
-        fragmentShader: `uniform vec3 sunDir, zenith, mid, horizon, glow, disc; varying vec3 vDir;
+        fragmentShader: `uniform vec3 sunDir, zenith, mid, horizon, glow, disc; uniform float night, cloud; varying vec3 vDir;
+          float hash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
           void main() {
             vec3 d = normalize(vDir);
             float h = max(d.y, 0.0);
@@ -690,6 +724,17 @@
             float wide = pow(s, 6.0) * (0.55 + 0.45 * (1.0 - smoothstep(0.0, 0.35, h)));
             c += glow * (wide * 0.75 + pow(s, 64.0) * 0.9);
             c = mix(c, disc * 1.6, smoothstep(0.99935, 0.99965, s));
+            // Night: stars (the moon is the disc), fewer toward the haze.
+            if (night > 0.01) {
+              vec3 q = floor(d * 380.0);
+              float st = step(0.9982, hash3(q)) * (0.5 + 0.5 * hash3(q + 7.0));
+              c += vec3(0.85, 0.9, 1.0) * st * night * smoothstep(0.04, 0.3, h);
+            }
+            // Cloud: soft banks of grey across the sky.
+            if (cloud > 0.01) {
+              float n = sin(d.x * 9.0 + d.z * 4.0) * sin(d.z * 7.0 - d.x * 3.0 + d.y * 11.0) * 0.5 + 0.5;
+              c = mix(c, c * (0.7 + 0.5 * n), cloud * smoothstep(0.0, 0.25, h));
+            }
             // Alpha 2 marks open sky for the god rays (lens.js): the sea, which writes
             // no depth, would otherwise pass for sky.
             gl_FragColor = vec4(c, 2.0);
@@ -702,11 +747,15 @@
       sky.frustumCulled = false;
       sky.renderOrder = -10;
       sky.onBeforeRender = (r, sc, cam) => sky.position.copy(cam.position);
+      skyUniforms = mat.uniforms;
       return sky;
     }
+    let skyUniforms = null, skyMesh = null;
+    let lastRegion = null;
     // style: 'coast' (the usual road) or 'drift' (twistier, for drift races).
     function buildRoad(seed, placeOnStart, style = 'coast') {
       if (course) { scene.remove(course.group); course.dispose(); }
+      traffic?.clear();
       course = createWorld(seed, { style });
       scene.add(course.group);
       state.trackSeed = seed;
@@ -728,7 +777,8 @@
       ground.visible = false;
       grid.visible = false;
       scene.background = new THREE.Color(SKY);
-      scene.add(makeSky());
+      skyMesh ??= makeSky();
+      scene.add(skyMesh);
       scene.fog = new THREE.Fog(SKY, 180, 2100);
       sun.color.set(SUN_COLOR);
       sun.intensity = 3.1;
@@ -752,6 +802,9 @@
       <span style="color:#3fb6ff">velocity now</span> · <span style="color:#9fdcff">velocity in 0.5 s</span><br />
       <b>R</b> rev cap: off → 3000 → … → 7000 rpm · <b>Backspace</b> back to start · <b>N</b> new road · <b>C</b> clear tyre marks · <b>Enter</b> leave the car`;
     const roamClock = document.querySelector('#freeroam .t');
+    const skyEl = document.querySelector('#freeroam .fr-sky');
+    skyEl.innerHTML = '<span></span><em></em>';
+    const skyText = skyEl.firstChild, skyGrip = skyEl.lastChild;
     let roamT = 0, roamFrame = 0;
     // While driving: another of yours, low under the car (about 10 dB below the engine,
     // so the engine and tyres stay on top). The Music slider (P) sets it and the menu's.
@@ -778,6 +831,7 @@
           buildRoad(state.trackSeed ?? 1 + Math.floor(Math.random() * 99999), !state.onTrack, state.trackStyle ?? 'coast');
         }
         enterWorld();
+        traffic?.prepare();
         // Drive from wherever the car is pointing, with every part back in place.
         Object.assign(state, { turntable: false, exploded: false });
         explodeT = 0;
@@ -831,10 +885,12 @@
       chase.reset(); skids.breakAll(); smoke.clear(); wake.clear();
     }
     const metresNow = () => (course && driveCar ? course.metresAt(driveCar.position.x, driveCar.position.z) : 0);
+    window.__dev = { course: () => course, placeAt: (m, lane) => placeAt(m, lane), driver: () => driver, car: () => driveCar, camera: () => camera }; // (dev)
     const mpHud = createMpHud();
     const driftHud = createDriftHud();
     let mpBadge = null;
     const mp = driveCar ? createMultiplayer({
+      climate,
       get driveCar() { return driveCar; }, get driver() { return driver; },
       config: () => configs[driveCar.name] ?? defaultConfigFor(driveCar.name),
       driverName: () => localStorage.getItem('touge101-driver') || '',
@@ -878,6 +934,18 @@
         restart: () => { driver.reset(); chase.reset(); skids.breakAll(); smoke.clear(); wake.clear(); },
         soundOn: () => audio.on,
         toggleSound: () => audio.toggle(),
+        climate: climate && {
+          lock: () => climate.lock, set: (k, v) => climate.setLock(k, v),
+          options: { time: ['cycle', ...SEGMENTS], season: ['cycle', ...SEASONS], weather: ['auto', ...WEATHERS] },
+        },
+        gfx: {
+          get: () => ({ ...gfx }),
+          set: (k, v) => { gfx[k] = v; applyGfx(); },
+        },
+        traffic: {
+          get: () => traffic.density,
+          set: (d) => { traffic.density = d; localStorage.setItem('touge101-traffic', traffic.density); traffic.prepare(); },
+        },
         sound: { settings: audio.settings, setSetting: (k, v) => audio.setSetting(k, v), defaults: AUDIO_DEFAULTS },
         // Free roam: no race on, solo (race/race.js puts up #race) or online.
         freeRoam: () => !document.getElementById('race') && !mp?.racing,
@@ -1230,7 +1298,20 @@
     const speedLines = createSpeedLines();
     // Speed lens: from about 40 km/h the view widens and stretches out from the car
     // (eased in and out, so a lift doesn't snap it back).
-    const lens = createSpeedLens(renderer);
+    const lens = createSpeedLens(renderer, { samples: gfx.quality === 'low' ? 0 : 2 });
+    function applyGfx() {
+      localStorage.setItem(GFX_KEY, JSON.stringify(gfx));
+      const low = gfx.quality === 'low';
+      renderer.setPixelRatio(pixelRatio());
+      renderer.setSize(innerWidth, innerHeight);
+      lens.setSamples(low ? 0 : 2);
+      lens.setSize();
+      smoke?.setLimit(low);
+      const map = low ? 2048 : 4096;
+      if (sun.shadow.mapSize.x !== map) { sun.shadow.mapSize.set(map, map); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+    }
+    applyGfx();
+    let lastFrameAt = 0;
     const BASE_FOV = camera.fov;
     let lensAmount = 0;
     const sunV = new THREE.Vector3();
@@ -1279,6 +1360,7 @@
           sunOn = THREE.MathUtils.smoothstep(facing, 0.05, 0.35) * (1 - THREE.MathUtils.smoothstep(out, 0, 0.9));
         }
       }
+      if (climate && course) sunOn *= climate.view().sunVisible ?? 1;
       lens.render(() => outline.render(scene, camera), { amount: lensAmount, cx, cy, sunX, sunY, sunOn });
     }
     // Speed lines close in on the car where it is on screen, leaving it clear: the radius
@@ -1290,11 +1372,19 @@
       const px = (1.5 / (2 * dist * Math.tan((camera.fov * Math.PI) / 360))) * innerHeight;
       speedLines.update(dt, kmh, (v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight, Math.max(70, px));
     }
-    renderer.setAnimationLoop(() => {
+    renderer.setAnimationLoop((now) => {
+      // Frame-rate cap: skip display frames until a frame is due. The schedule steps on by
+      // whole intervals (so 60 on a 144 Hz screen averages 60, not 48), restarting after
+      // a stall; the 1 ms slack absorbs the display's jitter.
+      const cap = +gfx.fps, iv = 1000 / cap;
+      if (cap) {
+        if (now - lastFrameAt < iv - 1) return;
+        lastFrameAt = now - lastFrameAt > iv * 2 ? now : lastFrameAt + iv;
+      }
       drawnFrames++;
       // (capped: back from a hidden tab, one huge step would jump the race clock and the car)
       const dt = Math.min(clock.getDelta(), 0.1);
-      hemi.intensity = course ? HEMI_DAY : 0.6; // daylight (dimmed below in a tunnel)
+      if (!course) hemi.intensity = 0.6; // (on the road, the climate sets the light)
       // A race starting closes the pause menu (to the grid, eyes on the lights); one
       // ending under an open menu unlocks its items.
       if (pause) {
@@ -1347,7 +1437,7 @@
         // (race/race.js: window.__otherCars) from how far it moved since the last frame.
         const boil = (v) => (v > 0.3 ? 0.3 + 0.7 * Math.min(1, v / 50) : 0);
         setTremble(driveCar, boil(driver.state.vel.length()));
-        for (const c of window.__otherCars ?? []) {
+        for (const c of [...(window.__otherCars ?? []), ...(traffic?.cars ?? [])]) {
           const last = c.userData.fxLast ?? c.position.clone();
           setTremble(c, boil(dt > 0 ? c.position.distanceTo(last) / dt : 0));
           c.userData.fxLast = last.copy(c.position);
@@ -1358,10 +1448,22 @@
         // Dev/demo hook: anything else that moves each frame (race/race.js: a second car).
         window.__frameHook?.(dt);
         mp?.update(dt);
+        // Traffic only in free roam (a race has the road to itself).
+        traffic?.update(dt, { course, player: { car: driveCar, driver }, on: !window.__split && !document.getElementById('race') && !mp?.racing });
         // The world follows the car: sun (so shadows stay sharp), ground and grid.
         sun.position.set(p.x + SUN_DIR[0] * 160, p.y + SUN_DIR[1] * 160, p.z + SUN_DIR[2] * 160);
         // Deep in a tunnel the daylight fades: only its lamps light the car.
-        hemi.intensity = (course ? HEMI_DAY : 0.6) * (1 - 0.8 * (course?.shade ?? 0));
+        if (course && climate) {
+          climate.update(dt, { shade: course.shade ?? 0, sky: skyUniforms, camera });
+          const cv = climate.view();
+          const ct = climate.takeToast();
+          if (ct) mpHud.toast(ct);
+          // Into a town or a village: its name called out.
+          const reg = course.regionAt?.(metresNow());
+          const regKey = reg ? reg.kind + reg.stretch : null;
+          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.kind === 'town' ? 'TOWN' : 'VILLAGE'}`); lastRegion = regKey; }
+          if (headlight) headlight.intensity = 70 * Math.min(1, cv.night * 1.1 + (1 - cv.sunVisible) * 0.35 + (course.shade ?? 0) * 0.5);
+        } else hemi.intensity = 0.6 * (1 - 0.8 * (course?.shade ?? 0));
         course?.update(dt, camera, window.__split?.cameras ?? []);
         sun.target.position.set(p.x, p.y, p.z);
         ground.position.set(p.x, 0, p.z);
@@ -1370,7 +1472,7 @@
         layTyreMarks();
         smoke.update(dt);
         updateWakes(dt);
-        updateBlobs([driveCar, ...(window.__otherCars ?? [])], true);
+        updateBlobs([driveCar, ...(window.__otherCars ?? []), ...(traffic?.cars ?? [])], true);
         showForces();
         const kmh = Math.round(driver.state.vel.length() * 3.6); // true speed, whichever way the car points
         const ds = driver.state;
@@ -1396,6 +1498,11 @@
         if ((roamFrame = (roamFrame + 1) % 3) === 0) {
           if (mpBadge?.mode !== 'race' && mpBadge?.mode !== 'drift') setText(roamClock, clockText(roamT));
           showBadge(mpBadge);
+          if (climate) {
+            const cv = climate.view(), g = Math.round((cv.grip ?? 1) * 100);
+            setText(skyText, `${cv.segment.toUpperCase()} · ${cv.season?.toUpperCase()} · ${cv.weather?.toUpperCase()}`);
+            if (skyGrip.textContent !== `GRIP ${g}%`) { skyGrip.textContent = `GRIP ${g}%`; skyGrip.classList.toggle('low', g < 90); }
+          }
         }
         renderDriving(dt, driver.state.vel.length() * 3.6);
         minimap.update(course, driveCar.position, camera);

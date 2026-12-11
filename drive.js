@@ -706,9 +706,15 @@ export function createDriver(car, pose = {}) {
     s.understeer = under;
   }
 
+  // Long frames (a low frame-rate cap, a slow machine) are split into steps of at most
+  // 1/60 s, so the car handles the same at 30 fps as at 60.
   function update(dt, input) {
     if (!(dt > 0)) return; // first frame (or a paused tab) has no elapsed time
-    dt = Math.min(dt, 1 / 20);
+    dt = Math.min(dt, 1 / 15);
+    const n = Math.max(1, Math.ceil(dt * 60 - 0.05));
+    for (let i = 0; i < n; i++) tick(dt / n, input);
+  }
+  function tick(dt, input) {
     s.input = input;
     const fwd = new THREE.Vector2(Math.sin(s.heading), Math.cos(s.heading));
     const side = new THREE.Vector2(fwd.y, -fwd.x);

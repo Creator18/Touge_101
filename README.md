@@ -21,6 +21,12 @@ Then open http://localhost:5173. Pick a car on the select screen (← → to tur
 - Esc pauses. The pause menu has the driving assists (gearbox, traction control, ABS, rev-match, rev cap, steering, suspension; the rev cap is also on R) and multiplayer. Both are only available in free roam, not during a race.
 - In a race: Tab shows the standings
 
+## Traffic
+
+In free roam the road has traffic. Japan keeps left, so cars going your way are ahead of you in the left lane (slower: overtake them), and cars coming the other way are in the right lane. A pop-up on the left calls each one out about 260 m before you meet it, with its lane and the distance counting down. Hit one hard and it's knocked loose and slides to a stop.
+
+You can set the density (off, low, medium, high) under Settings in the pause menu, and it's saved. Races and drift runs have the road to themselves. Online, each player sees their own traffic.
+
 ## Multiplayer
 
 Esc → MULTIPLAYER. One player hosts a room and gets a 4-letter code; the other joins with it. The host picks the invite:

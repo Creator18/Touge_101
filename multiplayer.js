@@ -79,7 +79,8 @@ export function createMultiplayer(ctx) {
         ui.connected({ role: 'guest', rival: rival.name, invite });
         break;
       }
-      case 's': if (rival) { rival.buf.push({ ...m, at: now }); if (rival.buf.length > 30) rival.buf.shift(); } break;
+      case 's': if (m.cl && net.role !== 'host') ctx.climate?.adopt(m.cl);
+        if (rival) { rival.buf.push({ ...m, at: now }); if (rival.buf.length > 30) rival.buf.shift(); } break;
       case 'race': beginRace(m.minutes, m.lane, m.kind, m.seed); break;
       case 'result': if (race) finishRace(m); break;
       case 'hit': if (net.role === 'host' && rival) steward(m.v); break;
@@ -159,6 +160,7 @@ export function createMultiplayer(ctx) {
       mk: (s.marks ?? []).map(r3), br: r3(s.braking ?? 0),
       m: Math.round(ctx.metres() * 10) / 10,
       dp: race?.score ? race.score.total : undefined, // drift race: banked drift points
+      cl: net.role === 'host' ? ctx.climate?.snapshot() : undefined, // the host's time and weather: one sky for both
     });
   }
 

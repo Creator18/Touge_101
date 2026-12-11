@@ -20,9 +20,9 @@ import * as THREE from 'three';
 //     screen (0..1 uv, may be off screen), sunOn 0..1 how strongly the rays show
 //   lens.setSize();                                    // on resize
 
-export function createSpeedLens(renderer) {
+export function createSpeedLens(renderer, { samples = 2 } = {}) {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  const target = new THREE.WebGLRenderTarget(size.x, size.y, { samples: 4, type: THREE.HalfFloatType });
+  const target = new THREE.WebGLRenderTarget(size.x, size.y, { samples, type: THREE.HalfFloatType });
   target.depthTexture = new THREE.DepthTexture(size.x, size.y);
 
   const material = new THREE.ShaderMaterial({
@@ -48,7 +48,8 @@ export function createSpeedLens(renderer) {
       // Open sky at q? (nothing drawn there: depth still at the far plane; off screen: no)
       float sky(vec2 q) {
         if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return 0.0;
-        return step(0.9999995, texture2D(depth, q).x) * step(1.5, texture2D(tex, q).a);
+        if (texture2D(depth, q).x < 0.9999995) return 0.0;  // (something drawn: skip the colour read)
+        return step(1.5, texture2D(tex, q).a);
       }
       // Interleaved gradient noise: an even, fine-grained jitter (much less visible than white noise).
       float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -65,22 +66,27 @@ export function createSpeedLens(renderer) {
         // Edge blur: a short smear along the line out from the car, nothing near the
         // centre, growing toward the edges (with r2) and with speed.
         float smear = 0.05 * amount * smoothstep(0.03, 0.35, r2);
+        // Four taps along the smear, full colour; the red/blue fringe from one extra pair
+        // of reads at the outermost tap (6 reads a pixel instead of 24).
         vec3 c = vec3(0.0);
-        for (int i = 0; i < 8; i++) {
-          float s = 1.0 - smear * float(i) / 7.0;
-          vec2 dd = d * s;
-          c.r += texture2D(tex, warp(dd, r2 * s * s, k * (1.0 + fringe))).r;
-          c.g += texture2D(tex, warp(dd, r2 * s * s, k)).g;
-          c.b += texture2D(tex, warp(dd, r2 * s * s, k * (1.0 - fringe))).b;
+        for (int i = 0; i < 4; i++) {
+          float s = 1.0 - smear * float(i) / 3.0;
+          c += texture2D(tex, warp(d * s, r2 * s * s, k)).rgb;
         }
-        c *= (1.0 / 8.0) * (1.0 - 0.35 * amount * min(1.0, r2 * 1.4));
+        c *= 0.25;
+        float fr = texture2D(tex, warp(d, r2, k * (1.0 + fringe))).r;
+        float fb = texture2D(tex, warp(d, r2, k * (1.0 - fringe))).b;
+        float fw = min(1.0, r2 * 3.0);
+        c.r = mix(c.r, fr, fw);
+        c.b = mix(c.b, fb, fw);
+        c *= 1.0 - 0.35 * amount * min(1.0, r2 * 1.4);
 
         // God rays: march from this pixel toward the sun, summing open sky, the samples
         // nearer the sun counting more. Jittered per pixel so the steps don't band.
         if (sunOn > 0.001) {
           vec2 uvw = warp(d, r2, k);
           vec2 toSun = sun - uvw;
-          const int N = 56;
+          const int N = 24;
           vec2 stepUv = toSun / float(N);
           vec2 q = uvw + stepUv * ign(gl_FragCoord.xy);
           float lit = 0.0, w = 0.0;
@@ -123,6 +129,8 @@ export function createSpeedLens(renderer) {
       renderer.setRenderTarget(null);
       renderer.render(scene, camera);
     },
+    // Multisampling of the picture (2 smooths the edges; 0 is cheaper, for LOW quality).
+    setSamples(n) { if (target.samples !== n) { target.samples = n; target.dispose(); } },
     setSize() {
       renderer.getDrawingBufferSize(size);
       target.setSize(size.x, size.y);

@@ -122,14 +122,24 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
 
   // ---- settings: sound on/off and each part of the mix ----
   const VOLUMES = [['master', 'MASTER', 1], ['engine', 'ENGINE', 1.5], ['whine', 'GEARBOX WHINE', 2], ['pops', 'EXHAUST POPS', 1.5],
-    ['tyres', 'TYRES', 1.5], ['wind', 'WIND', 1.5], ['music', 'MUSIC', 2]];
+    ['tyres', 'TYRES', 1.5], ['wind', 'WIND', 1.5], ['weather', 'RAIN & THUNDER', 2], ['music', 'MUSIC', 2]];
   function renderSettings() {
     const st = actions.sound.settings, on = actions.soundOn();
-    stBody.innerHTML = `<div class="ps-row"><small>SOUND</small>${[[true, 'ON'], [false, 'OFF']].map(([v, l]) => `<button class="ps-chip${v === on ? ' on' : ''}" data-snd="${v ? 1 : 0}">${l}</button>`).join('')}</div>
+    const tr = actions.traffic?.get();
+    const gf = actions.gfx?.get();
+    stBody.innerHTML = `${gf ? `<div class="ps-row"><small>FRAME RATE</small>${[['30', '30'], ['45', '45'], ['60', '60'], ['max', 'MAX']].map(([v, l]) => `<button class="ps-chip${String(gf.fps) === v ? ' on' : ''}" data-gfx="fps:${v}">${l}</button>`).join('')}</div>
+      <div class="ps-row"><small>QUALITY</small>${[['high', 'HIGH'], ['low', 'LOW']].map(([v, l]) => `<button class="ps-chip${gf.quality === v ? ' on' : ''}" data-gfx="quality:${v}">${l}</button>`).join('')}</div>
+      <p class="ps-note">A lower frame rate keeps a slow laptop steady (the car handles the same). LOW quality draws fewer pixels, less smoke and softer shadows.</p>` : ''}${actions.traffic ? `<div class="ps-row"><small>TRAFFIC</small>${['off', 'low', 'medium', 'high'].map((d) => `<button class="ps-chip${d === tr ? ' on' : ''}" data-traffic="${d}">${d.toUpperCase()}</button>`).join('')}</div>
+      <p class="ps-note">Cars ahead in your lane (keep left) and coming the other way, called out before you meet them. Free roam only.</p>` : ''}
+      ${actions.climate ? (() => { const L = actions.climate.lock(), O = actions.climate.options; return [['time', 'TIME OF DAY'], ['season', 'SEASON'], ['weather', 'WEATHER']].map(([k, label]) => `<div class="ps-row ps-wrap"><small>${label}</small>${O[k].map((v) => `<button class="ps-chip${v === L[k] ? ' on' : ''}" data-clim="${k}:${v}">${v.toUpperCase()}</button>`).join('')}</div>`).join(''); })() + '<p class="ps-note">CYCLE / AUTO: the day turns, a new season every day, the weather changes as it likes.</p>' : ''}
+      <div class="ps-row"><small>SOUND</small>${[[true, 'ON'], [false, 'OFF']].map(([v, l]) => `<button class="ps-chip${v === on ? ' on' : ''}" data-snd="${v ? 1 : 0}">${l}</button>`).join('')}</div>
       <div class="ps-vols${on ? '' : ' muted'}">${VOLUMES.map(([k, label, max]) => `<label class="ps-vol"><span>${label}</span>
         <input type="range" min="0" max="${max}" step="0.01" value="${st[k]}" data-vol="${k}" style="--fill:${((st[k] / max) * 100).toFixed(1)}%" />
         <b data-volv="${k}">${Math.round(st[k] * 100)}%</b></label>`).join('')}</div>
       <button class="ps-btn" data-reset="1">RESET TO DEFAULT</button>`;
+    stBody.querySelectorAll('[data-clim]').forEach((b) => b.addEventListener('click', () => { const [k, v] = b.dataset.clim.split(':'); actions.climate.set(k, v); renderSettings(); }));
+    stBody.querySelectorAll('[data-gfx]').forEach((b) => b.addEventListener('click', () => { const [k, v] = b.dataset.gfx.split(':'); actions.gfx.set(k, v); renderSettings(); }));
+    stBody.querySelectorAll('[data-traffic]').forEach((b) => b.addEventListener('click', () => { actions.traffic.set(b.dataset.traffic); renderSettings(); }));
     stBody.querySelectorAll('[data-snd]').forEach((b) => b.addEventListener('click', () => {
       if ((b.dataset.snd === '1') !== actions.soundOn()) actions.toggleSound();
       renderSettings(); renderList();

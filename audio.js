@@ -36,6 +36,7 @@ export const DEFAULTS = {
   tyres: 1,      // tyre squeal
   wind: 1,       // wind noise
   music: 1,      // background music (menu and driving)
+  weather: 1,    // rain, wind and thunder
 };
 export const PRESETS = {
   Stock: {},
@@ -50,7 +51,7 @@ const ENGINE_MIX = 0.72, TYRE_MIX = 0.68;
 
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return { voice: () => ({ update() {}, dispose() {} }), thud() {}, beep() {}, music() {}, toggle() {}, setSetting() {}, settings: { ...DEFAULTS }, get on() { return false; }, needsGesture: false };
+  if (!AC) return { voice: () => ({ update() {}, dispose() {} }), thud() {}, beep() {}, music() {}, ambience() {}, thunder() {}, toggle() {}, setSetting() {}, settings: { ...DEFAULTS }, get on() { return false; }, needsGesture: false };
   const ctx = new AC();
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch {}
@@ -315,8 +316,47 @@ export function createAudio() {
       .then((buf) => { musicBuf = buf; start(); }).catch((err) => console.warn(`music: ${url} not loaded`, err));
   }
 
+  // Weather: rain (bright noise, hissing on the road, with a softer patter under it),
+  // a gusting wind, and thunder (a crack and a long low roll).
+  let amb = null;
+  function ambience({ rain = 0, wind = 0 } = {}) {
+    if (ctx.state !== 'running') return;
+    if (!amb) {
+      const mk = (type, f, q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+      const src = ctx.createBufferSource(); src.buffer = noise(ctx); src.loop = true;
+      const hiss = ctx.createGain(); hiss.gain.value = 0;
+      src.connect(mk('highpass', 2400, 0.5)).connect(mk('lowpass', 9000, 0.4)).connect(hiss).connect(master);
+      const src2 = ctx.createBufferSource(); src2.buffer = noise(ctx); src2.loop = true; src2.playbackRate.value = 0.5;
+      const patter = ctx.createGain(); patter.gain.value = 0;
+      src2.connect(mk('bandpass', 700, 0.8)).connect(patter).connect(master);
+      const src3 = ctx.createBufferSource(); src3.buffer = noise(ctx); src3.loop = true; src3.playbackRate.value = 0.3;
+      const gust = ctx.createGain(); gust.gain.value = 0;
+      src3.connect(mk('lowpass', 380, 1.2)).connect(gust).connect(master);
+      for (const x of [src, src2, src3]) x.start(0, Math.random() * 2);
+      amb = { hiss, patter, gust, t: 0 };
+    }
+    amb.t += 1 / 60;
+    const S = settings.weather;
+    set(amb.hiss.gain, rain * 0.16 * S, 0.3);
+    set(amb.patter.gain, rain * 0.1 * S, 0.3);
+    set(amb.gust.gain, wind * (0.5 + 0.5 * Math.sin(amb.t * 0.7) * Math.sin(amb.t * 0.23)) * 0.35 * S, 0.3);
+  }
+  function thunder(strength = 1) {
+    if (ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource(); src.buffer = noise(ctx); src.playbackRate.value = 0.25;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(90, t + 3.5);
+    const g = ctx.createGain();
+    const peak = 0.55 * strength * settings.weather;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.06);
+    g.gain.setValueAtTime(peak * 0.6, t + 0.5); g.gain.exponentialRampToValueAtTime(0.001, t + 4.5);
+    src.connect(lp).connect(g).connect(master);
+    src.start(t, Math.random() * 1.5); src.stop(t + 4.6);
+  }
+
   return {
-    voice, thud, beep, music,
+    voice, thud, beep, music, ambience, thunder,
     toggle() { on = !on; localStorage.setItem('sound', on ? 'on' : 'off'); set(master.gain, on ? settings.master : 0, 0.05); return on; },
     settings,
     setSetting(k, v) {
