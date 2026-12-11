@@ -179,12 +179,13 @@
     import { createBlob } from './blob.js';
     import { createWorld, SUN_DIR } from './world.js';
     import { createSpeedLines } from './manga.js';
-    import { createAudio, soundPanel } from './audio.js';
+    import { createAudio, soundPanel, DEFAULTS as AUDIO_DEFAULTS } from './audio.js';
     import { createSpeedLens } from './lens.js';
     import { createHud } from './hud.js';
     import { createMinimap } from './minimap.js';
     import { createCarMenu } from './menu.js';
     import { createMultiplayer } from './multiplayer.js';
+    import { createDriftHud } from './drift.js';
     import { createPauseMenu, createMpHud } from './pause.js';
     import { carContact } from './race/race.js';
 
@@ -703,11 +704,13 @@
       sky.onBeforeRender = (r, sc, cam) => sky.position.copy(cam.position);
       return sky;
     }
-    function buildRoad(seed, placeOnStart) {
+    // style: 'coast' (the usual road) or 'drift' (twistier, for drift races).
+    function buildRoad(seed, placeOnStart, style = 'coast') {
       if (course) { scene.remove(course.group); course.dispose(); }
-      course = createWorld(seed);
+      course = createWorld(seed, { style });
       scene.add(course.group);
       state.trackSeed = seed;
+      state.trackStyle = style;
       driver.setWorld(course);
       driver.setStart(course.start);
       // A car left somewhere off this road (a saved spot from another road) starts over.
@@ -750,7 +753,11 @@
       <b>R</b> rev cap: off → 3000 → … → 7000 rpm · <b>Backspace</b> back to start · <b>N</b> new road · <b>C</b> clear tyre marks · <b>Enter</b> leave the car`;
     const roamClock = document.querySelector('#freeroam .t');
     let roamT = 0, roamFrame = 0;
+    // While driving: another of yours, low under the car (about 10 dB below the engine,
+    // so the engine and tyres stay on top). The Music slider (P) sets it and the menu's.
+    const DRIVE_MUSIC = './sounds/music/drive-loop.m4a', DRIVE_MUSIC_VOL = 0.2;
     function setDriving(on) {
+      if (driveCar) audio.music(DRIVE_MUSIC, on, DRIVE_MUSIC_VOL);
       if (!on) pause?.close();
       state.driving = on && !!driver;
       hud.innerHTML = state.driving ? driveHelp : viewerHelp;
@@ -768,7 +775,7 @@
       if (state.driving) buildWeightGauge();
       if (state.driving) {
         if (!course) {
-          buildRoad(state.trackSeed ?? 1 + Math.floor(Math.random() * 99999), !state.onTrack);
+          buildRoad(state.trackSeed ?? 1 + Math.floor(Math.random() * 99999), !state.onTrack, state.trackStyle ?? 'coast');
         }
         enterWorld();
         // Drive from wherever the car is pointing, with every part back in place.
@@ -825,6 +832,7 @@
     }
     const metresNow = () => (course && driveCar ? course.metresAt(driveCar.position.x, driveCar.position.z) : 0);
     const mpHud = createMpHud();
+    const driftHud = createDriftHud();
     let mpBadge = null;
     const mp = driveCar ? createMultiplayer({
       get driveCar() { return driveCar; }, get driver() { return driver; },
@@ -832,7 +840,7 @@
       driverName: () => localStorage.getItem('touge101-driver') || '',
       metres: metresNow,
       seed: () => state.trackSeed,
-      buildRoad: (seed) => { buildRoad(seed, true); saveView(); },
+      buildRoad: (seed, style) => { buildRoad(seed, true, style); saveView(); },
       place: placeAt,
       // A rolling start beside the other car: the lane on its far side, its heading, its speed.
       // m off the centre line (+ = left), as race/race.js measures it.
@@ -855,6 +863,7 @@
         connected: ({ rival, invite }) => { pause.mpConnected(rival); mpHud.toast(`LINKED · ${rival.toUpperCase()} · ${invite?.mode === 'race' ? `RACE · ${invite.minutes} MIN` : 'FREE ROAM'}`); },
         closed: (reason) => { pause.mpClosed(reason); if (reason) mpHud.toast(reason); mpBadge = null; showBadge(null); },
         penalty: (p) => mpHud.penalty(p),
+        drift: { show: (on) => driftHud.show(on), view: (v) => driftHud.update(v), event: (e) => driftHud.event(e) },
         toast: (t) => mpHud.toast(t), countdown: (n) => mpHud.countdown(n), result: (r) => mpHud.result(r), badge: (b) => { mpBadge = b; },
       },
     }) : null;
@@ -864,10 +873,12 @@
     const pause = driveCar ? createPauseMenu({
       mp,
       actions: {
-        resetCar: () => placeAt(metresNow(), 1.8),
+        resetCar: () => { mp?.carReset(); placeAt(metresNow(), 1.8); },
+        driftRun: (min) => mp?.soloDrift(min),
         restart: () => { driver.reset(); chase.reset(); skids.breakAll(); smoke.clear(); wake.clear(); },
         soundOn: () => audio.on,
         toggleSound: () => audio.toggle(),
+        sound: { settings: audio.settings, setSetting: (k, v) => audio.setSetting(k, v), defaults: AUDIO_DEFAULTS },
         // Free roam: no race on, solo (race/race.js puts up #race) or online.
         freeRoam: () => !document.getElementById('race') && !mp?.racing,
         assists: () => {
@@ -910,8 +921,20 @@
     const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
     function showBadge(b) {
       const gapTxt = (g) => (Math.abs(g) < 1 ? 'SIDE BY SIDE' : `${Math.round(Math.abs(g))} M ${g > 0 ? 'AHEAD' : 'BEHIND'}`);
-      badgeEl.classList.toggle('race', b?.mode === 'race');
-      if (b?.mode === 'race') {
+      const pts = (n) => Math.round(n).toLocaleString('en-US');
+      badgeEl.classList.toggle('race', b?.mode === 'race' || b?.mode === 'drift');
+      badgeEl.classList.toggle('drift', b?.mode === 'drift');
+      if (b?.mode === 'drift') {
+        // Drift race: place (or RUN alone), the clock, your score; the rival's or your best.
+        setText(badgeParts.b, b.solo ? 'DRIFT' : b.rank ? String(b.rank) : '–');
+        setText(badgeParts.span, b.solo ? 'RUN' : b.rank === 1 ? 'ST / 2' : b.rank === 2 ? 'ND / 2' : '/ 2');
+        setText(badgeParts.small, b.done ? 'FINAL' : 'TIME');
+        setText(roamClock, clockText(b.time));
+        const left = `${clockText(b.left).slice(0, -2)} LEFT`;
+        setText(badgeParts.who, b.solo
+          ? `${pts(b.score)} PTS · BEST ${pts(b.best)} · ${left}`
+          : `${pts(b.score)} PTS · ${b.rival.toUpperCase()} ${pts(b.rivalScore)} · ${b.rank ? gapTxt(b.gap) : 'ON THE GRID'} · ${left}`);
+      } else if (b?.mode === 'race') {
         setText(badgeParts.b, b.rank ? String(b.rank) : '–');
         setText(badgeParts.span, b.rank === 1 ? 'ST / 2' : b.rank === 2 ? 'ND / 2' : '/ 2');
         setText(badgeParts.small, b.done ? 'FINAL' : 'TIME');
@@ -1039,6 +1062,11 @@
       ringIndex = i;
       menu.set(i);
     }
+    // The car select's music: your own loop (sounds/music), from the first key or click
+    // (browsers start sound only after one); it fades out as you pick a car.
+    const MENU_MUSIC = './sounds/music/menu-loop.m4a';
+    if (carousel) audio.music(MENU_MUSIC, true);
+
     if (carousel) {
       menu = createCarMenu({
         cars: cars.map((car, i) => {
@@ -1068,6 +1096,7 @@
         if (name == null) { going = false; return; }
         localStorage.setItem('touge101-driver', name);
       }
+      audio.music(MENU_MUSIC, false);
       await menu?.confirm();
       Object.assign(state, { view: selected.name, driving: true, drive: null, cam: [5.2, 2.2, 5.8], target: [0, 0.6, 0] });
       saveView(false);
@@ -1126,7 +1155,7 @@
         return;
       }
       // Pause menu: it takes the keys while it's open; Esc opens it while driving.
-      if (pause?.key(e)) { e.preventDefault(); return; }
+      if (pause?.key(e)) { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); return; } // (sliders keep their arrow keys)
       if (state.driving && pause && e.code === 'Escape') { pause.open(); e.preventDefault(); return; }
       keys[e.code] = true;
       // The car select: turn the ring, tune, go.
@@ -1160,8 +1189,8 @@
         }
       }
       if (state.driving) {
-        if (e.code === 'Backspace') { e.preventDefault(); driver.reset(); chase.reset(); skids.breakAll(); smoke.clear(); wake.clear(); for (const wk of otherWakes.values()) wk.clear(); }
-        if (e.code === 'KeyN' && !mp?.linking) { buildRoad(1 + Math.floor(Math.random() * 99999), true); saveView(); }
+        if (e.code === 'Backspace') { e.preventDefault(); mp?.carReset(); driver.reset(); chase.reset(); skids.breakAll(); smoke.clear(); wake.clear(); for (const wk of otherWakes.values()) wk.clear(); }
+        if (e.code === 'KeyN' && !mp?.linking && !mp?.racing) { buildRoad(1 + Math.floor(Math.random() * 99999), true); saveView(); }
         if (e.code === 'KeyC') skids.clear();
         // Shifting by hand is for the manual box (set in the pause menu's assists).
         if (!driver.state.auto && e.code === 'KeyE') driver.shift(+1);
@@ -1263,7 +1292,8 @@
     }
     renderer.setAnimationLoop(() => {
       drawnFrames++;
-      const dt = clock.getDelta();
+      // (capped: back from a hidden tab, one huge step would jump the race clock and the car)
+      const dt = Math.min(clock.getDelta(), 0.1);
       hemi.intensity = course ? HEMI_DAY : 0.6; // daylight (dimmed below in a tunnel)
       // A race starting closes the pause menu (to the grid, eyes on the lights); one
       // ending under an open menu unlocks its items.
@@ -1364,7 +1394,7 @@
         showWeight(driver.state);
         roamT += dt;
         if ((roamFrame = (roamFrame + 1) % 3) === 0) {
-          if (mpBadge?.mode !== 'race') setText(roamClock, clockText(roamT));
+          if (mpBadge?.mode !== 'race' && mpBadge?.mode !== 'drift') setText(roamClock, clockText(roamT));
           showBadge(mpBadge);
         }
         renderDriving(dt, driver.state.vel.length() * 3.6);

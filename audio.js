@@ -35,6 +35,7 @@ export const DEFAULTS = {
   pops: 0.6,     // exhaust pops and crackle when you lift at high revs (0 = off)
   tyres: 1,      // tyre squeal
   wind: 1,       // wind noise
+  music: 1,      // background music (menu and driving)
 };
 export const PRESETS = {
   Stock: {},
@@ -43,10 +44,13 @@ export const PRESETS = {
   Calm: { master: 0.3, engine: 0.7, pops: 0, whine: 0.5, tyres: 0.7, wind: 0.6 },
 };
 const SETTINGS_KEY = 'soundSettings';
+// The stock mix under the settings: engine (and its gearbox whine) and tyres sit lower,
+// whatever the saved settings are.
+const ENGINE_MIX = 0.72, TYRE_MIX = 0.68;
 
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return { voice: () => ({ update() {}, dispose() {} }), thud() {}, beep() {}, toggle() {}, setSetting() {}, settings: { ...DEFAULTS }, get on() { return false; }, needsGesture: false };
+  if (!AC) return { voice: () => ({ update() {}, dispose() {} }), thud() {}, beep() {}, music() {}, toggle() {}, setSetting() {}, settings: { ...DEFAULTS }, get on() { return false; }, needsGesture: false };
   const ctx = new AC();
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch {}
@@ -151,7 +155,7 @@ export function createAudio() {
       update(dt, s, { pan: p = 0, gain = 1 } = {}) {
         if (ctx.state !== 'running') return;
         const S = settings;
-        const eg = gain * S.engine;
+        const eg = gain * S.engine * ENGINE_MIX;
         const rpm = Math.max(800, s.rpm || 0);
         const redline = s.redline || 8400;
         // The throttle as heard: the pedal, eased a touch so a lift doesn't click.
@@ -170,7 +174,7 @@ export function createAudio() {
         if (loops.limiter) set(loops.limiter.g.gain, Math.min(1, Math.max(0, (rpm - redline * 0.93) / (redline * 0.07))) * BANK.limiter.vol * eg, 0.02);
         const v = s.vel ? s.vel.length() : 0;
         const moving = s.gear > 0 && v > 1 ? 1 : 0;
-        const wg = gain * S.whine;
+        const wg = gain * S.whine * ENGINE_MIX;
         if (loops.tranny_on) { set(loops.tranny_on.src.detune, v * 25 - 400, 0.05); set(loops.tranny_on.g.gain, on * moving * BANK.tranny_on.vol * wg, 0.05); }
         if (loops.tranny_off) { set(loops.tranny_off.src.detune, v * 18 - 900, 0.05); set(loops.tranny_off.g.gain, off * moving * BANK.tranny_off.vol * wg, 0.05); }
 
@@ -186,7 +190,7 @@ export function createAudio() {
         lastThr = pedal;
 
         const slide = Math.max(0, ...(s.marks ?? [0]));
-        const tg = gain * S.tyres * Math.min(1, v / 6);
+        const tg = gain * S.tyres * TYRE_MIX * Math.min(1, v / 6);
         slideAvg += (slide - slideAvg) * Math.min(1, dt * 12);
         const sq = Math.min(1, Math.max(0, (slideAvg - 0.08) / 0.5));
         if (squealSrc) {
@@ -281,8 +285,38 @@ export function createAudio() {
     o.start(t); o.stop(t + secs);
   }
 
+  // Music: a looped track (the car select's, or the low one under the driving), faded in
+  // and out, under the master volume and the Music setting
+  // (so the mute key and the master slider take it too). Loaded the first time it's asked for.
+  const musicGain = ctx.createGain(); musicGain.gain.value = 0; musicGain.connect(master);
+  let musicSrc = null, musicWant = false, musicBuf = null, musicUrl = null, musicVol = 0.5;
+  function music(url, play = true, vol = 0.5) {
+    musicWant = play; musicVol = vol;
+    if (!play) { set(musicGain.gain, 0, 0.25); return; }
+    const start = () => {
+      if (!musicWant) return;
+      if (!musicSrc) {
+        musicSrc = ctx.createBufferSource();
+        musicSrc.buffer = musicBuf; musicSrc.loop = true;
+        // Each time round, skip the encoder's silence at the front (a gap at the seam).
+        const d = musicBuf.getChannelData(0);
+        let i = 0;
+        while (i < d.length && Math.abs(d[i]) < 0.001) i++;
+        if (i < musicBuf.sampleRate * 0.2) { musicSrc.loopStart = i / musicBuf.sampleRate; musicSrc.loopEnd = musicBuf.duration; }
+        musicSrc.connect(musicGain);
+        musicSrc.start();
+      }
+      set(musicGain.gain, musicVol * settings.music, 0.4);
+    };
+    if (musicBuf && musicUrl === url) return start();
+    if (musicSrc) { musicSrc.stop(); musicSrc.disconnect(); musicSrc = null; } // (another track)
+    musicUrl = url;
+    fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))
+      .then((buf) => { musicBuf = buf; start(); }).catch((err) => console.warn(`music: ${url} not loaded`, err));
+  }
+
   return {
-    voice, thud, beep,
+    voice, thud, beep, music,
     toggle() { on = !on; localStorage.setItem('sound', on ? 'on' : 'off'); set(master.gain, on ? settings.master : 0, 0.05); return on; },
     settings,
     setSetting(k, v) {
@@ -290,6 +324,7 @@ export function createAudio() {
       settings[k] = v;
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
       if (k === 'master' && on) set(master.gain, v, 0.05);
+      if (k === 'music' && musicWant) set(musicGain.gain, musicVol * v, 0.1);
     },
     applyPreset(name) { for (const [k, v] of Object.entries({ ...DEFAULTS, ...PRESETS[name] })) this.setSetting(k, v); },
     get on() { return on; },
@@ -308,7 +343,7 @@ export function soundPanel(audio) {
   const rows = [
     ['master', 'Volume', 0, 1, 0.01], ['engine', 'Engine', 0, 1.5, 0.01], ['tone', 'Tone: cabin → open pipe', 0, 1, 0.01],
     ['pitch', 'Engine pitch (semitones)', -6, 6, 0.5], ['whine', 'Gearbox whine', 0, 2, 0.01], ['pops', 'Exhaust pops', 0, 1.5, 0.01],
-    ['tyres', 'Tyre squeal', 0, 1.5, 0.01], ['wind', 'Wind', 0, 1.5, 0.01],
+    ['tyres', 'Tyre squeal', 0, 1.5, 0.01], ['wind', 'Wind', 0, 1.5, 0.01], ['music', 'Music', 0, 2, 0.01],
   ];
   el.innerHTML = `<div style="font:900 14px system-ui;letter-spacing:2px;margin-bottom:6px">SOUND <span style="float:right;font-weight:600;font-size:11px;letter-spacing:0">P closes · U mutes</span></div>
     <div id="sp-presets" style="display:flex;gap:4px;margin-bottom:8px"></div>`

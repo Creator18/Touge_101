@@ -11,7 +11,8 @@ import { addCut } from './fx.js';
 // other, tunnels through the spurs, a lay-by now and then, Fuji far across the water),
 // but open-ended, both ways from the start line.
 //
-//   const world = createWorld(seed);         same interface as createTrack:
+//   const world = createWorld(seed, { style }); same interface as createTrack ('drift':
+//                                            a twistier road, for drift races):
 //   world.surface(x, z), world.collide(x, z), world.start, world.at(metres, lane),
 //   world.update(dt, camera)                 streams the land in and out around the camera
 //   world.metresAt(x, z)                     how far along the road a point is
@@ -49,7 +50,10 @@ const SUN = SUN_DIR;
 const BROADLEAF = [0x3f6b35, 0x4d7a3a, 0x355e30, 0x5a8540, 0x46703a];
 
 // ---- the centre line ----
-function makePath(seed) {
+// style 'drift' (drift races): bend after bend, tighter and turning further, short
+// straights between, no lay-bys; tunnels and bridges as usual.
+function makePath(seed, style = 'coast') {
+  const drift = style === 'drift';
   // st, bl: which stretch of road a sample is on (stretches are the roads between
   // tunnels, numbered from 0 at the start, up ahead and down behind) and, inside a tunnel,
   // how far through it the sample is, 0 → 1 in index order: the land changes there.
@@ -115,21 +119,24 @@ function makePath(seed) {
         for (let j = 0; j < n; j++) seg.push([(d * dh) / (n * DS), -1, 0, lo, d > 0 ? (j + 0.5) / n : 1 - (j + 0.5) / n, bridges.length]);
         straight(6, g.st + d);
         g.sinceBr = 0;
-      } else if (g.sinceLay > 260 && u < 0.3 && Math.abs(s.h) < 0.7) {
+      } else if (!drift && g.sinceLay > 260 && u < 0.3 && Math.abs(s.h) < 0.7) {
         straight(4);
         for (let j = 0; j <= 32; j++) seg.push([0, -1, LAY_W * (j < 4 ? smooth(j / 4) : j > 28 ? smooth((32 - j) / 4) : 1)]);
         straight(4);
         lay = true;
         g.sinceLay = 0;
-      } else if (u < 0.55) straight(5 + Math.floor(r() * (r() < 0.3 ? 50 : 22)));
+      } else if (drift ? u < 0.36 : u < 0.55) straight(drift ? 4 + Math.floor(r() * 9) : 5 + Math.floor(r() * (r() < 0.3 ? 50 : 22)));
       else {
         const p = r();
-        const R = p < 0.28 ? 14 + r() * 16 : p < 0.72 ? 30 + r() * 45 : 80 + r() * 140;
+        const R = drift
+          ? (p < 0.5 ? 12 + r() * 13 : p < 0.88 ? 25 + r() * 25 : 50 + r() * 40)
+          : (p < 0.28 ? 14 + r() * 16 : p < 0.72 ? 30 + r() * 45 : 80 + r() * 140);
         // Toward a heading picked at random, pulled back toward the coast's line the
         // farther the road has wandered off it.
         const target = THREE.MathUtils.clamp((r() * 2 - 1) * BOUND - (d * s.x) / 260, -BOUND, BOUND);
         let dh = target - s.h;
-        if (Math.abs(dh) < 0.3) { dh = dh >= 0 ? 0.45 : -0.45; if (Math.abs(s.h + dh) > BOUND) dh = -dh; }
+        const least = drift ? 0.7 : 0.3; // (a drift road's bends turn further)
+        if (Math.abs(dh) < least) { dh = dh >= 0 ? least + 0.15 : -least - 0.15; if (Math.abs(s.h + dh) > BOUND) dh = -dh; }
         bend(dh, R);
       }
     }
@@ -162,8 +169,8 @@ function makePath(seed) {
   };
 }
 
-export function createWorld(seed = 1) {
-  const path = makePath(seed);
+export function createWorld(seed = 1, { style = 'coast' } = {}) {
+  const path = makePath(seed, style);
   const S = (i) => path.get(i);
   const group = new THREE.Group();
   group.name = 'world';
@@ -1996,7 +2003,7 @@ export function createWorld(seed = 1) {
   }
   const metresAt = (x, z) => climb(view, x, z) * DS;
   return {
-    group, surface, collide, start, at, update, dispose, seed, metresAt, endless: true,
+    group, surface, collide, start, at, update, dispose, seed, style, metresAt, endless: true,
     // The same road for one more car (driver.setWorld): its own lookups, same answers.
     forCar() {
       const hint = { i: 0 };

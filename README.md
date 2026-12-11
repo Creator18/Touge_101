@@ -26,6 +26,19 @@ Then open http://localhost:5173. Pick a car on the select screen (← → to tur
 Esc → MULTIPLAYER. One player hosts a room and gets a 4-letter code; the other joins with it. The host picks the invite:
 
 - **Free roam**: both drive the same road. CATCH UP TO P1/P2 in the pause menu puts you beside the other car at its speed. The host can still start a race at any time.
-- **Race**: the race starts as soon as the guest is on the road.
+- **Race**: a grip race (distance down the road) starts as soon as the guest is on the road.
+- **Drift race**: a drift race starts as soon as the guest is on the road.
+
+Once connected, the host can start either kind of race from the same panel.
+
+## Drift races
+
+Drift races run on a twistier road: tight bends one after another, short straights.
+
+- **Drift points**: slide the car (past about 12° above 25 km/h). Points come from the angle × speed × the multiplier, and they bank when the slide ends.
+- **Multiplier**: it goes up a step for every 2 s you hold a drift, and a step when you start the next drift within 2.5 s. Wait longer and it drops a step, then another every 2.5 s, back to ×1.
+- **Crash**: hitting a barrier or the other car mid-drift (or spinning round, or a reset) loses that drift's points, and the multiplier goes back to ×1.
+- **Score**: drift points + 60 points for every second in the lead + 1,500 for leading at the flag. Highest score wins.
+- **Solo**: Esc → DRIFT RUN is the same thing alone, against the clock and your best score.
 
 The connection is peer-to-peer (WebRTC through PeerJS). Some strict networks block it without a TURN server.

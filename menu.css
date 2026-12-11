@@ -441,3 +441,55 @@ body.paused #speedo, body.paused #weight, body.paused #minimap { opacity: .25; }
 .cm-ask-keys .cm-ask-go { background: var(--red); text-shadow: 2px 2px 0 var(--ink); }
 .cm-ask-keys button:hover { background: var(--paper); color: var(--red); text-shadow: none; }
 .cm-ask-keys kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; padding: 0 6px; background: var(--paper); color: var(--ink); font: 400 15px var(--display); text-shadow: none; box-shadow: 3px 3px 0 var(--ink); }
+
+.mh-count.fin b { font-size: 130px; background: var(--ink); color: var(--paper); -webkit-text-stroke-color: var(--red); }
+.mh-rows i.dr { background: none; color: #b9b1ae; font-size: 13px; padding: 0; }
+
+/* Drift pop-up (drift.js): in the middle, above the car (clear of it, whatever its colour). A red
+   starburst with the multiplier and its chain bar, the drift's points beside it in big
+   paper type with an ink outline; flashes for banked points, crashes, multiplier steps. */
+#drifthud { position: fixed; left: 50%; top: 27vh; translate: -50% 0; z-index: 30; pointer-events: none; font-family: var(--display); color: var(--paper); }
+#drifthud[hidden] { display: none; }
+.dh-core { display: flex; align-items: center; gap: 18px; opacity: 0; transform: scale(.85) rotate(-4deg); transition: opacity .18s, transform .22s cubic-bezier(.2,1.6,.4,1); }
+.dh-core.on { opacity: 1; transform: scale(1) rotate(-4deg); }
+.dh-mult { position: relative; display: grid; place-items: center; width: 116px; height: 116px; }
+.dh-mult::before { content: ''; position: absolute; inset: 0; background: var(--red);
+  clip-path: polygon(50% 0, 61% 18%, 82% 7%, 80% 30%, 100% 34%, 86% 52%, 100% 70%, 78% 72%, 82% 95%, 61% 83%, 50% 100%, 39% 83%, 18% 95%, 22% 72%, 0 70%, 14% 52%, 0 34%, 20% 30%, 18% 7%, 39% 18%);
+  filter: drop-shadow(5px 5px 0 var(--ink)); }
+.dh-core.drifting .dh-mult::before { animation: dh-spin 1.4s linear infinite; }
+@keyframes dh-spin { to { rotate: 360deg; } }
+.dh-mult b { position: relative; font-weight: 400; font-size: 50px; line-height: 1; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 3px 3px 0 var(--ink); }
+.dh-mult b.bump { animation: dh-bump .35s cubic-bezier(.2,2,.4,1); }
+@keyframes dh-bump { from { scale: 1.9; } }
+.dh-chain { position: absolute; left: 10px; right: 10px; bottom: -14px; height: 8px; background: var(--ink); transform: skewX(-20deg); box-shadow: 2px 2px 0 var(--paper); }
+.dh-chain > i { position: absolute; inset: 1px; background: var(--paper); transform-origin: left center; }
+.dh-core.drifting .dh-chain > i { background: var(--red); }
+.dh-live { display: flex; flex-direction: column; align-items: flex-start; min-width: 200px; }
+.dh-live small { font-size: 26px; line-height: 1; margin-bottom: 2px; }
+.dh-live b { font-weight: 400; font-size: 78px; line-height: .95; letter-spacing: .01em; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--red); min-height: 74px; }
+.dh-ang { margin-top: 4px; padding: 2px 10px 0; background: var(--ink); font-size: 18px; letter-spacing: .1em; transform: skewX(-12deg); }
+.dh-ang:empty { display: none; }
+.dh-pops { position: absolute; left: 50%; bottom: 100%; translate: -50% -14px; width: 0; }
+.dh-pop { position: absolute; left: 0; bottom: 0; translate: -50% 0; white-space: nowrap; text-align: center; animation: dh-rise 1.5s cubic-bezier(.2,1.4,.4,1) both; }
+.dh-pop b { display: block; font-weight: 400; font-size: 48px; line-height: 1; padding: 4px 16px 0; transform: skewX(-10deg) rotate(-3deg); }
+.dh-pop small { display: inline-block; margin-top: 4px; padding: 1px 8px 0; background: var(--ink); font-size: 16px; letter-spacing: .12em; }
+.dh-pop.bank b { background: var(--paper); color: var(--ink); box-shadow: 6px 6px 0 var(--red); }
+.dh-pop.crash b { background: var(--ink); color: var(--red); -webkit-text-stroke: 1px var(--paper); box-shadow: 6px 6px 0 var(--red); font-size: 58px; }
+.dh-pop.crash { animation: dh-crash 1.5s both; }
+.dh-pop.link b { background: var(--red); color: var(--paper); text-shadow: 3px 3px 0 var(--ink); font-size: 38px; }
+.dh-pop.drop b { background: #2b2626; color: #b9b1ae; font-size: 32px; }
+@keyframes dh-rise { 0% { opacity: 0; translate: -50% 30px; scale: 1.6; } 15% { opacity: 1; translate: -50% 0; scale: 1; } 75% { opacity: 1; } 100% { opacity: 0; translate: -50% -70px; } }
+@keyframes dh-crash { 0% { opacity: 0; scale: 2; } 10% { opacity: 1; scale: 1; translate: -50% 0; } 14% { translate: calc(-50% - 12px) 0; } 18% { translate: calc(-50% + 10px) 0; } 22% { translate: -50% 0; } 80% { opacity: 1; } 100% { opacity: 0; translate: -50% 40px; } }
+
+/* Settings: one row per part of the mix, label · slider · value. The slider is a slanted
+   paper track filled red to its value, with an ink block for a thumb. */
+.ps-vols { display: grid; gap: 8px; margin: 4px 0 6px; }
+.ps-vols.muted { opacity: .45; }
+.ps-vol { display: grid; grid-template-columns: 132px 1fr 52px; align-items: center; gap: 12px; font-size: 17px; letter-spacing: .06em; }
+.ps-vol b { font-weight: 400; text-align: right; font-size: 18px; }
+.ps-vol input { -webkit-appearance: none; appearance: none; height: 14px; margin: 0; cursor: pointer; transform: skewX(-14deg);
+  background: linear-gradient(90deg, var(--red) var(--fill, 50%), var(--paper) var(--fill, 50%)); box-shadow: 3px 3px 0 #2b2626; }
+.ps-vol input:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+.ps-vol input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 24px; background: var(--ink); border: 3px solid var(--paper); }
+.ps-vol input::-moz-range-thumb { width: 10px; height: 20px; border-radius: 0; background: var(--ink); border: 3px solid var(--paper); }
+.ps-vol input::-moz-range-track { background: transparent; }

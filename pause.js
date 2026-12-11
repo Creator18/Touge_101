@@ -20,8 +20,16 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
       <h2><span>MULTIPLAYER</span></h2>
       <div class="ps-body"></div>
     </section>
+    <section class="ps-panel" data-p="drift">
+      <h2><span>DRIFT RUN</span></h2>
+      <div class="ps-body"></div>
+    </section>
     <section class="ps-panel" data-p="assists">
       <h2><span>ASSISTS</span></h2>
+      <div class="ps-body"></div>
+    </section>
+    <section class="ps-panel" data-p="settings">
+      <h2><span>SETTINGS</span></h2>
       <div class="ps-body"></div>
     </section>
     <section class="ps-panel" data-p="controls">
@@ -29,7 +37,7 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
       <dl class="ps-keys">
         <dt>W / ↑</dt><dd>Throttle</dd><dt>S / ↓</dt><dd>Brake · reverse</dd><dt>A D / ← →</dt><dd>Steer</dd>
         <dt>Shift / Space</dt><dd>Handbrake</dd><dt>Q / E</dt><dd>Shift down / up (manual box)</dd><dt>R</dt><dd>Rev cap (off → 3000 … 7000)</dd><dt>Backspace</dt><dd>Back to the start</dd>
-        <dt>N</dt><dd>New road (solo)</dd><dt>Tab</dt><dd>Race standings</dd><dt>U · P</dt><dd>Mute · sound settings</dd><dt>Esc</dt><dd>Pause</dd>
+        <dt>N</dt><dd>New road (solo)</dd><dt>Tab</dt><dd>Race standings</dd><dt>U</dt><dd>Mute</dd><dt>Esc</dt><dd>Pause</dd>
       </dl>
     </section>
     <footer class="ps-foot"><span><kbd>▲</kbd><kbd>▼</kbd>SELECT</span><span><kbd>ENTER</kbd>OK</span><span><kbd>ESC</kbd>BACK</span></footer>`;
@@ -37,6 +45,9 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
   const list = root.querySelector('.ps-list');
   const mpBody = root.querySelector('[data-p="mp"] .ps-body');
   const asBody = root.querySelector('[data-p="assists"] .ps-body');
+  const drBody = root.querySelector('[data-p="drift"] .ps-body');
+  const stBody = root.querySelector('[data-p="settings"] .ps-body');
+  let raceKind = 'grip', runMin = 3;
   // Multiplayer and the assists are set in free roam only, never mid-race.
   const roam = () => actions.freeRoam();
   let sel = 0, panel = null, mpView = 'menu', mpError = '', mpCode = '', mpStatus = '', raceMin = 3, inviteMode = 'roam';
@@ -47,10 +58,11 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
     { id: 'reset', label: 'RESET CAR', sub: 'back on the road where you are' },
     !mp.connected && { id: 'restart', label: 'RESTART', sub: 'from the start of the road' },
     mp.connected && roam() && { id: 'catch', label: `CATCH UP TO P${mp.rivalNo}`, sub: 'rolling start beside them' },
+    !mp.linking && { id: 'drift', label: 'DRIFT RUN', sub: 'solo · stack drift points', lock: !roam() },
     { id: 'mp', label: 'MULTIPLAYER', tag: mp.connected ? 'ONLINE' : mp.linking ? '…' : '', lock: !roam() },
     { id: 'assists', label: 'ASSISTS', lock: !roam() },
     { id: 'controls', label: 'CONTROLS' },
-    { id: 'sound', label: 'SOUND', tag: actions.soundOn() ? 'ON' : 'OFF' },
+    { id: 'settings', label: 'SETTINGS', tag: actions.soundOn() ? '' : 'MUTED' },
     { id: 'select', label: 'CAR SELECT', sub: mp.connected || mp.linking ? 'leaves the room' : '' },
   ].filter(Boolean);
   let items = [];
@@ -70,6 +82,8 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
     root.querySelectorAll('.ps-panel').forEach((el) => el.classList.toggle('open', el.dataset.p === p));
     if (p === 'mp') renderMp();
     if (p === 'assists') renderAssists();
+    if (p === 'drift') renderDrift();
+    if (p === 'settings') renderSettings();
   }
   // A locked item shakes instead of opening.
   function nope(i) {
@@ -87,9 +101,10 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
       case 'restart': actions.restart(); close(); break;
       case 'mp': showPanel(panel === 'mp' ? null : 'mp'); break;
       case 'catch': if (mp.catchUp()) close(); else nope(sel); break;
+      case 'drift': showPanel(panel === 'drift' ? null : 'drift'); break;
       case 'assists': showPanel(panel === 'assists' ? null : 'assists'); break;
       case 'controls': showPanel(panel === 'controls' ? null : 'controls'); break;
-      case 'sound': actions.toggleSound(); renderList(); break;
+      case 'settings': showPanel(panel === 'settings' ? null : 'settings'); break;
       case 'select': mp.leave(); actions.carSelect(); break;
     }
   }
@@ -105,6 +120,40 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
     }));
   }
 
+  // ---- settings: sound on/off and each part of the mix ----
+  const VOLUMES = [['master', 'MASTER', 1], ['engine', 'ENGINE', 1.5], ['whine', 'GEARBOX WHINE', 2], ['pops', 'EXHAUST POPS', 1.5],
+    ['tyres', 'TYRES', 1.5], ['wind', 'WIND', 1.5], ['music', 'MUSIC', 2]];
+  function renderSettings() {
+    const st = actions.sound.settings, on = actions.soundOn();
+    stBody.innerHTML = `<div class="ps-row"><small>SOUND</small>${[[true, 'ON'], [false, 'OFF']].map(([v, l]) => `<button class="ps-chip${v === on ? ' on' : ''}" data-snd="${v ? 1 : 0}">${l}</button>`).join('')}</div>
+      <div class="ps-vols${on ? '' : ' muted'}">${VOLUMES.map(([k, label, max]) => `<label class="ps-vol"><span>${label}</span>
+        <input type="range" min="0" max="${max}" step="0.01" value="${st[k]}" data-vol="${k}" style="--fill:${((st[k] / max) * 100).toFixed(1)}%" />
+        <b data-volv="${k}">${Math.round(st[k] * 100)}%</b></label>`).join('')}</div>
+      <button class="ps-btn" data-reset="1">RESET TO DEFAULT</button>`;
+    stBody.querySelectorAll('[data-snd]').forEach((b) => b.addEventListener('click', () => {
+      if ((b.dataset.snd === '1') !== actions.soundOn()) actions.toggleSound();
+      renderSettings(); renderList();
+    }));
+    stBody.querySelectorAll('[data-vol]').forEach((inp) => inp.addEventListener('input', () => {
+      const k = inp.dataset.vol, v = +inp.value;
+      actions.sound.setSetting(k, v);
+      inp.style.setProperty('--fill', `${((v / +inp.max) * 100).toFixed(1)}%`);
+      stBody.querySelector(`[data-volv="${k}"]`).textContent = `${Math.round(v * 100)}%`;
+    }));
+    stBody.querySelector('[data-reset]').addEventListener('click', () => { for (const [k] of VOLUMES) actions.sound.setSetting(k, actions.sound.defaults[k]); renderSettings(); });
+  }
+
+  // ---- the solo drift run ----
+  function renderDrift() {
+    const best = +(localStorage.getItem('touge101-drift-best') || 0);
+    drBody.innerHTML = `<p class="ps-note">A fresh road of tight bends, against the clock. Hold a slide to build the multiplier, link the next one before it drops. Crash mid-drift and that drift's points are gone.</p>
+      <div class="ps-row"><small>TIME LIMIT</small>${[3, 5, 10].map((n) => `<button class="ps-chip${n === runMin ? ' on' : ''}" data-run="${n}">${n} MIN</button>`).join('')}</div>
+      <p class="ps-invite">BEST · ${best.toLocaleString('en-US')} PTS</p>
+      <button class="ps-btn go" data-go="1">START DRIFT RUN</button>`;
+    drBody.querySelectorAll('[data-run]').forEach((b) => b.addEventListener('click', () => { runMin = +b.dataset.run; renderDrift(); }));
+    drBody.querySelector('[data-go]').addEventListener('click', () => { if (!roam()) return; close(); actions.driftRun(runMin); });
+  }
+
   // ---- the multiplayer panel ----
   function renderMp() {
     const tiles = (s) => [...s.padEnd(4, ' ')].map((c) => `<b>${c.trim() || '&nbsp;'}</b>`).join('');
@@ -112,8 +161,9 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
     if (mp.connected) {
       h = `<div class="ps-vs"><small>RACING WITH</small><b>${esc(mpStatus || 'RIVAL')}</b></div><p class="ps-invite">${inviteText()}</p>`;
       if (mp.role === 'host') {
-        h += `<div class="ps-row"><small>RACE LENGTH</small>${[3, 5, 10].map((n) => `<button class="ps-chip${n === raceMin ? ' on' : ''}" data-min="${n}">${n} MIN</button>`).join('')}</div>
-          <button class="ps-btn go" data-a="race">${mp.racing ? 'RESTART RACE' : 'START RACE'}</button>`;
+        h += `<div class="ps-row"><small>RACE</small>${[['grip', 'GRIP · DISTANCE'], ['drift', 'DRIFT · POINTS']].map(([k, l]) => `<button class="ps-chip${k === raceKind ? ' on' : ''}" data-kind="${k}">${l}</button>`).join('')}</div>
+          <div class="ps-row"><small>RACE LENGTH</small>${[3, 5, 10].map((n) => `<button class="ps-chip${n === raceMin ? ' on' : ''}" data-min="${n}">${n} MIN</button>`).join('')}</div>
+          <button class="ps-btn go" data-a="race">${raceKind === 'drift' ? 'START DRIFT RACE' : 'START RACE'}</button>`;
       } else h += `<p class="ps-note">The host starts the races. Free roam till then.</p>`;
       h += `<button class="ps-btn" data-a="leave">LEAVE ROOM</button>`;
     } else if (mpView === 'hosting') {
@@ -128,12 +178,13 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
     } else {
       h = `<p class="ps-note">Two players, one road. One hosts a room, the other joins with its code.</p>
         ${mpError ? `<p class="ps-status err">${esc(mpError)}</p>` : ''}
-        <div class="ps-row"><small>INVITE TO</small>${[['roam', 'FREE ROAM'], ['race', 'A RACE']].map(([k, l]) => `<button class="ps-chip${k === inviteMode ? ' on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>
-        ${inviteMode === 'race' ? `<div class="ps-row"><small>RACE LENGTH</small>${[3, 5, 10].map((n) => `<button class="ps-chip${n === raceMin ? ' on' : ''}" data-min="${n}">${n} MIN</button>`).join('')}</div>` : ''}
+        <div class="ps-row"><small>INVITE TO</small>${[['roam', 'FREE ROAM'], ['race', 'A RACE'], ['drift', 'DRIFT RACE']].map(([k, l]) => `<button class="ps-chip${k === inviteMode ? ' on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>
+        ${inviteMode !== 'roam' ? `<div class="ps-row"><small>RACE LENGTH</small>${[3, 5, 10].map((n) => `<button class="ps-chip${n === raceMin ? ' on' : ''}" data-min="${n}">${n} MIN</button>`).join('')}</div>` : ''}
         <button class="ps-btn go" data-a="host">HOST A ROOM</button><button class="ps-btn" data-a="join">JOIN A ROOM</button>`;
     }
     mpBody.innerHTML = h;
     mpBody.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => mpAction(b.dataset.a)));
+    mpBody.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => { raceKind = b.dataset.kind; renderMp(); }));
     mpBody.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { inviteMode = b.dataset.mode; renderMp(); }));
     mpBody.querySelectorAll('[data-min]').forEach((b) => b.addEventListener('click', () => { raceMin = +b.dataset.min; renderMp(); }));
     const inp = mpBody.querySelector('.ps-input');
@@ -157,9 +208,10 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
       renderMp(); renderList();
     } else if (a === 'back') { mpView = 'menu'; renderMp(); }
     else if (a === 'leave') { mp.leave(); mpView = 'menu'; mpStatus = ''; renderMp(); renderList(); }
-    else if (a === 'race') { mp.startRace(raceMin); close(); }
+    else if (a === 'race') { mp.startRace(raceMin, raceKind); close(); }
   }
-  const inviteText = () => (mp.invite?.mode === 'race' ? `RACE INVITE · ${mp.invite.minutes} MIN · starts when they join` : 'FREE ROAM INVITE · same road, race any time');
+  const inviteText = () => (mp.invite?.mode === 'race' ? `RACE INVITE · ${mp.invite.minutes} MIN · starts when they join`
+    : mp.invite?.mode === 'drift' ? `DRIFT RACE INVITE · ${mp.invite.minutes} MIN · starts when they join` : 'FREE ROAM INVITE · same road, race any time');
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
   function open() {
@@ -213,6 +265,16 @@ export function createMpHud() {
   const toastEl = root.querySelector('.mh-toast'), countEl = root.querySelector('.mh-count'), resEl = root.querySelector('.mh-result');
   let toastT = 0;
   const pop = (el) => { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); };
+  // A drift race's card: the verdict, then each driver's score broken down.
+  const pts = (n) => Math.round(n).toLocaleString('en-US');
+  function driftResult(r) {
+    const line = (who, x) => `<div><small>${escH(who)}</small><b>${pts(x.total)}</b>
+      <i class="dr">DRIFT ${pts(x.drift)}${x.lead ? ` · LEAD ${pts(x.lead)}` : ''}${x.bonus ? ` · FLAG +${pts(x.bonus)}` : ''}</i></div>`;
+    const big = r.solo ? (r.record ? 'NEW BEST!' : 'FINISH!') : r.tie ? 'DEAD HEAT!' : r.win ? 'YOU WIN!' : 'YOU LOSE…';
+    resEl.innerHTML = `<div class="mh-big">${big}</div>
+      <div class="mh-rows">${line('YOU', r.me)}${r.solo ? `<div><small>BEST</small><b>${pts(Math.max(r.best, r.me.total))}</b></div>` : line(r.rival.toUpperCase(), r.them)}</div>`;
+    resEl.classList.add('on'); resEl.classList.toggle('lose', !r.solo && !r.win && !r.tie); pop(resEl);
+  }
   return {
     toast(text) {
       toastEl.textContent = text; toastEl.classList.add('on'); pop(toastEl);
@@ -220,7 +282,7 @@ export function createMpHud() {
     },
     countdown(n) {
       if (n == null) { countEl.classList.remove('on'); return; }
-      countEl.innerHTML = `<b>${n}</b>`; countEl.classList.add('on'); countEl.classList.toggle('go', n === 'GO'); pop(countEl);
+      countEl.innerHTML = `<b>${n}</b>`; countEl.classList.add('on'); countEl.classList.toggle('go', n === 'GO'); countEl.classList.toggle('fin', n === 'FINISH'); pop(countEl);
     },
     // A penalty: a slanted card slammed in from the right. `mine`: red (it's you), else
     // ink (the other car). { who, metres, seconds?, how, n, mine }
@@ -238,6 +300,7 @@ export function createMpHud() {
     },
     result(r) {
       if (!r) { resEl.classList.remove('on'); return; }
+      if (r.kind === 'drift') return driftResult(r);
       const m = (x) => `${(Math.max(0, x) / 1000).toFixed(2)} KM`;
       resEl.innerHTML = `<div class="mh-big">${r.tie ? 'DEAD HEAT!' : r.win ? 'YOU WIN!' : 'YOU LOSE…'}</div>
         <div class="mh-rows"><div><small>YOU</small><b>${m(r.mine)}</b>${r.penMine ? `<i>−${Math.round(r.penMine)} M PEN</i>` : ''}</div><div><small>${r.rival.toUpperCase()}</small><b>${m(r.theirs)}</b>${r.penTheirs ? `<i>−${Math.round(r.penTheirs)} M PEN</i>` : ''}</div></div>`;

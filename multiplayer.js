@@ -12,18 +12,28 @@
 // host with the solo races' stewards (race/race.js judge): the attacker who causes it
 // loses distance, shown to both as a penalty pop-up.
 //
+// A race is 'grip' (distance down the road decides it) or 'drift': on a twistier road
+// (world.js style 'drift'), scored on drift points (drift.js) plus points for every
+// second in the lead and a bonus for leading at the flag. The solo drift run is the
+// same race with nobody else: your score against your best.
+//
 //   const mp = createMultiplayer(ctx);   // ctx: see index.html
-//   mp.host({ mode: 'roam' | 'race', minutes }) / mp.join(code) / mp.leave() / mp.startRace(minutes)
+//   mp.host({ mode: 'roam' | 'race' | 'drift', minutes }) / mp.join(code) / mp.leave()
+//   mp.startRace(minutes, kind)   (host)      mp.soloDrift(minutes)   (alone)
 //   mp.input(dt)    // an input that overrides the keys (grid, countdown, after the flag), or null
 //   mp.update(dt)   // every frame while driving
 
 import * as THREE from 'three';
 import { createNet } from './net.js';
 import { racer, trackRacer, judge } from './race/race.js';
+import { createDriftScore } from './drift.js';
 
 const SEND_HZ = 20, DELAY = 0.11; // s the other car is shown behind: two updates' worth, smooth through a late one
 const GRID_M = 24, LANE = 2.2;
 const HOLD = { throttle: 0, brake: 0, steer: 0, handbrake: 1, direct: true };
+// Drift races: points for each second in the lead, and for leading at the flag.
+const LEAD_RATE = 60, LEAD_BONUS = 1500;
+const BEST_KEY = 'touge101-drift-best';
 
 export function createMultiplayer(ctx) {
   const ui = ctx.ui; // { status(text), connected(info), closed(reason), toast(text), countdown(n|'GO'|null), result(r), badge(b) }
@@ -58,7 +68,7 @@ export function createMultiplayer(ctx) {
         await makeRival(m);
         ui.connected({ role: 'host', rival: rival.name, invite });
         // A race invite: to the grid once their car is down (it loads as ours did).
-        if (invite.mode === 'race') setTimeout(() => { if (net?.connected && rival && !race) api.startRace(invite.minutes); }, 1500);
+        if (invite.mode !== 'roam') setTimeout(() => { if (net?.connected && rival && !race) api.startRace(invite.minutes, invite.mode === 'drift' ? 'drift' : 'grip'); }, 1500);
         break;
       }
       case 'welcome': { // (guest) take the host's road, start a little behind it in the other lane
@@ -70,7 +80,7 @@ export function createMultiplayer(ctx) {
         break;
       }
       case 's': if (rival) { rival.buf.push({ ...m, at: now }); if (rival.buf.length > 30) rival.buf.shift(); } break;
-      case 'race': beginRace(m.minutes, m.lane); break;
+      case 'race': beginRace(m.minutes, m.lane, m.kind, m.seed); break;
       case 'result': if (race) finishRace(m); break;
       case 'hit': if (net.role === 'host' && rival) steward(m.v); break;
       case 'pen': if (race) penalise(m.who, m.metres, m.how); break;
@@ -148,18 +158,24 @@ export function createMultiplayer(ctx) {
       rpm: Math.round(s.rpm), g: s.gear, rl: s.redline ?? 8400, th: r3(s.input?.throttle ?? 0),
       mk: (s.marks ?? []).map(r3), br: r3(s.braking ?? 0),
       m: Math.round(ctx.metres() * 10) / 10,
+      dp: race?.score ? race.score.total : undefined, // drift race: banked drift points
     });
   }
 
   // ---- racing ----
-  function beginRace(minutes, lane) {
-    race = { phase: 'count', t: -3.999, minutes, count: 4, lane,
+  function beginRace(minutes, lane, kind = 'grip', seed = null) {
+    // A drift race is on the drift road: both build it from the host's seed.
+    if (kind === 'drift') ctx.buildRoad(seed ?? ctx.seed(), 'drift');
+    race = { phase: 'count', t: -3.999, minutes, count: 4, lane, kind, solo: !net,
+      score: kind === 'drift' ? createDriftScore() : null, lead: { me: 0, them: 0 }, rivalDp: 0, flagT: 0,
       // the stewards' view of both cars (judged on the host), and the penalties so far
       R: { t: 0, contacts: 0, incidents: [] }, me: { ...racer(), name: 'me' }, them: { ...racer(), name: 'them' },
       pen: { me: 0, them: 0, nMe: 0, nThem: 0 } };
     ctx.place(GRID_M, lane);
-    ui.toast('TO THE GRID');
+    ui.toast(kind === 'drift' ? (net ? 'DRIFT RACE · TO THE GRID' : 'DRIFT RUN · TO THE GRID') : 'TO THE GRID');
+    ui.drift?.show(kind === 'drift');
   }
+  const endRace = () => { race = null; ui.result(null); ui.drift?.show(false); };
   // A penalty (`who`: 'host' | 'guest'): off that car's distance, and a pop-up for both.
   function penalise(who, metres, how) {
     const mine = who === net.role;
@@ -177,10 +193,22 @@ export function createMultiplayer(ctx) {
   }
   function finishRace(r) {
     race.phase = 'done';
-    const mine = net.role === 'host' ? r.host : r.guest, theirs = net.role === 'host' ? r.guest : r.host;
-    ui.result({ win: mine > theirs, tie: Math.abs(mine - theirs) < 0.5, mine, theirs, rival: rival?.name ?? 'RIVAL', penMine: race.pen.me, penTheirs: race.pen.them });
-    setTimeout(() => { if (race?.phase === 'done') { race = null; ui.result(null); } }, 7000);
+    if (r.kind === 'drift' && race.solo) {
+      const best = +(localStorage.getItem(BEST_KEY) || 0), score = r.me.total;
+      if (score > best) localStorage.setItem(BEST_KEY, String(score));
+      ui.result({ kind: 'drift', solo: true, me: r.me, best, record: score > best });
+    } else if (r.kind === 'drift') {
+      const me = net.role === 'host' ? r.host : r.guest, them = net.role === 'host' ? r.guest : r.host;
+      ui.result({ kind: 'drift', win: me.total > them.total, tie: me.total === them.total, me, them, rival: rival?.name ?? 'RIVAL' });
+    } else {
+      const mine = net.role === 'host' ? r.host : r.guest, theirs = net.role === 'host' ? r.guest : r.host;
+      ui.result({ win: mine > theirs, tie: Math.abs(mine - theirs) < 0.5, mine, theirs, rival: rival?.name ?? 'RIVAL', penMine: race.pen.me, penTheirs: race.pen.them });
+    }
+    const held = race;
+    setTimeout(() => { if (race === held) endRace(); }, 8000);
   }
+  // The drift race's scores: drift points, the lead's points, the flag bonus.
+  const driftLine = (drift, lead, bonus) => ({ drift: Math.round(drift), lead: Math.round(lead), bonus, total: Math.round(drift + lead + bonus) });
 
   const api = {
     get invite() { return invite; },
@@ -200,68 +228,110 @@ export function createMultiplayer(ctx) {
     get linking() { return !!net; },
     get role() { return net?.role ?? null; },
     get racing() { return !!race; },
-    async host(inv) { if (inv) invite = { mode: inv.mode === 'race' ? 'race' : 'roam', minutes: inv.minutes || 3 }; link(); try { return await net.host(); } catch (e) { net?.leave(); throw e; } },
+    async host(inv) { if (inv) invite = { mode: ['race', 'drift'].includes(inv.mode) ? inv.mode : 'roam', minutes: inv.minutes || 3 }; link(); try { return await net.host(); } catch (e) { net?.leave(); throw e; } },
     async join(code) { link(); try { await net.join(code); } catch (e) { net?.leave(); throw e; } },
     leave() { net?.leave(); },
-    startRace(minutes = 3) {
+    startRace(minutes = 3, kind = 'grip') {
       if (net?.role !== 'host' || !rival) return;
-      net.send({ t: 'race', minutes, lane: -LANE });
-      beginRace(minutes, LANE);
+      const seed = kind === 'drift' ? 1 + Math.floor(Math.random() * 99999) : null;
+      net.send({ t: 'race', minutes, lane: -LANE, kind, seed });
+      beginRace(minutes, LANE, kind, seed);
+    },
+    // Alone: a timed drift run on a fresh drift road.
+    soloDrift(minutes = 3) {
+      if (net || race) return;
+      beginRace(minutes, 0, 'drift', 1 + Math.floor(Math.random() * 99999));
+    },
+    get kind() { return race?.kind ?? null; },
+    // The car was put back on the road by hand (reset): a drift in progress is lost.
+    carReset() {
+      if (race?.score) ui.drift?.event(race.score.lose('reset'));
     },
     // The keys don't drive: on the grid until the lights, and after the flag.
     input() {
       if (!race) return null;
       if (race.phase === 'count') return HOLD;
-      if (race.phase === 'done') return Math.abs(ctx.driver.state.speed) > 0.5 ? { throttle: 0, brake: 1, steer: 0, handbrake: 0, direct: true } : HOLD;
+      if (race.phase === 'done' || race.phase === 'flag') return Math.abs(ctx.driver.state.speed) > 0.5 ? { throttle: 0, brake: 1, steer: 0, handbrake: 0, direct: true } : HOLD;
       return null;
     },
     update(dt) {
       now += dt;
-      if (!net) return;
-      if (net.connected && ctx.driveCar && (sendT += dt) >= 1 / SEND_HZ) { sendT = 0; send(); }
-      if (!rival) return;
-      showRival(dt);
-      // Its sound, from where it is (quieter with distance, panned to its side).
-      if (rival.voice) {
-        const cam = ctx.camera(), d = rival.car.position.clone().sub(cam.position);
-        const dist = d.length(), right = new THREE.Vector3().crossVectors(cam.getWorldDirection(new THREE.Vector3()), cam.up).normalize();
-        rival.voice.update(dt, rival.state, { gain: Math.max(0, 1 - dist / 90) ** 1.5, pan: THREE.MathUtils.clamp(d.dot(right) / Math.max(4, dist), -0.8, 0.8) });
-      }
-      // Solid: our car pushed off theirs (they do the same with ours).
-      const me = { car: ctx.driveCar, driver: ctx.driver }, them = { car: rival.car, driver: { state: rival.state } };
-      const hit = ctx.carContact(me, them);
-      if (hit > 0.3) ctx.audio?.thud(hit, 0);
-      // The stewards (host only): who caused it, and was it the attacker.
-      if (race?.phase === 'run') {
-        const A = race.me, B = race.them, c = ctx.driveCar.position, o = rival.car.position;
-        race.R.t = race.t;
-        A.metres = ctx.metres(); A.lateral = ctx.lateral(c.x, c.z, A.metres);
-        B.metres = rival.metres; B.lateral = ctx.lateral(o.x, o.z, B.metres);
-        trackRacer(A, race.t, dt); trackRacer(B, race.t, dt);
-        // Each side sees the other car a moment late, so a touch may show on one screen
-        // only (in a rear-ending, the attacker's): the guest reports its touches too.
-        if (hit > 0.3) { if (net.role === 'host') steward(hit); else net.send({ t: 'hit', v: hit }); }
-      }
-      // Race clock, positions, the flag.
-      const myM = ctx.metres(), gap = (myM - (race?.pen.me ?? 0)) - (rival.metres - (race?.pen.them ?? 0)); // (less penalties: what counts)
-      if (race) {
-        if (race.phase === 'count') {
-          ctx.hold(GRID_M, race.lane);
-          race.t += dt;
-          const n = Math.ceil(-race.t);
-          if (n !== race.count) { race.count = n; ui.countdown(n > 0 ? n : 'GO'); ctx.audio?.beep?.(n > 0 ? 520 : 1040, n > 0 ? 0.16 : 0.45); }
-          if (race.t >= 0) { race.phase = 'run'; race.t = 0; race.startM = myM; setTimeout(() => ui.countdown(null), 900); }
-        } else if (race.phase === 'run') {
-          race.t += dt;
-          if (net.role === 'host' && race.t >= race.minutes * 60) {
-            const r = { t: 'result', host: myM - GRID_M - race.pen.me, guest: rival.metres - GRID_M - race.pen.them };
-            net.send(r);
-            finishRace(r);
-          }
+      let hit = 0, gap = 0;
+      if (net) {
+        if (net.connected && ctx.driveCar && (sendT += dt) >= 1 / SEND_HZ) { sendT = 0; send(); }
+        if (!rival) return;
+        showRival(dt);
+        // Its sound, from where it is (quieter with distance, panned to its side).
+        if (rival.voice) {
+          const cam = ctx.camera(), d = rival.car.position.clone().sub(cam.position);
+          const dist = d.length(), right = new THREE.Vector3().crossVectors(cam.getWorldDirection(new THREE.Vector3()), cam.up).normalize();
+          rival.voice.update(dt, rival.state, { gain: Math.max(0, 1 - dist / 90) ** 1.5, pan: THREE.MathUtils.clamp(d.dot(right) / Math.max(4, dist), -0.8, 0.8) });
         }
-        const left = Math.max(0, race.minutes * 60 - Math.max(0, race.t));
-        ui.badge({ mode: 'race', rank: race.phase === 'count' ? 0 : gap >= 0 ? 1 : 2, time: Math.max(0, race.t), left, gap, rival: rival.name, done: race.phase === 'done' });
-      } else ui.badge({ mode: 'roam', gap, rival: rival.name });
+        // Solid: our car pushed off theirs (they do the same with ours).
+        const me = { car: ctx.driveCar, driver: ctx.driver }, them = { car: rival.car, driver: { state: rival.state } };
+        hit = ctx.carContact(me, them);
+        if (hit > 0.3) ctx.audio?.thud(hit, 0);
+        // The stewards (host only): who caused it, and was it the attacker.
+        if (race?.phase === 'run') {
+          const A = race.me, B = race.them, c = ctx.driveCar.position, o = rival.car.position;
+          race.R.t = race.t;
+          A.metres = ctx.metres(); A.lateral = ctx.lateral(c.x, c.z, A.metres);
+          B.metres = rival.metres; B.lateral = ctx.lateral(o.x, o.z, B.metres);
+          trackRacer(A, race.t, dt); trackRacer(B, race.t, dt);
+          // Each side sees the other car a moment late, so a touch may show on one screen
+          // only (in a rear-ending, the attacker's): the guest reports its touches too.
+          if (hit > 0.3) { if (net.role === 'host') steward(hit); else net.send({ t: 'hit', v: hit }); }
+        }
+        // (less penalties: what counts)
+        gap = (ctx.metres() - (race?.pen.me ?? 0)) - (rival.metres - (race?.pen.them ?? 0));
+        const dp = rival.buf[rival.buf.length - 1]?.dp;
+        if (race && dp != null) race.rivalDp = dp;
+      }
+      if (!race) { ui.badge(rival ? { mode: 'roam', gap, rival: rival.name } : null); return; }
+      if (race.solo && net) { endRace(); return; } // (a room opened mid-run: the run's off)
+
+      // Race clock, the drift score, positions, the flag.
+      const myM = ctx.metres();
+      if (race.phase === 'count') {
+        ctx.hold(GRID_M, race.lane);
+        race.t += dt;
+        const n = Math.ceil(-race.t);
+        if (n !== race.count) { race.count = n; ui.countdown(n > 0 ? n : 'GO'); ctx.audio?.beep?.(n > 0 ? 520 : 1040, n > 0 ? 0.16 : 0.45); }
+        if (race.t >= 0) { race.phase = 'run'; race.t = 0; race.startM = myM; setTimeout(() => ui.countdown(null), 900); }
+      } else if (race.phase === 'run') {
+        race.t += dt;
+        if (race.score) {
+          for (const e of race.score.update(dt, ctx.driver.state, { contact: hit })) ui.drift?.event(e);
+          if (!race.solo) { if (gap > 0) race.lead.me += dt * LEAD_RATE; else if (gap < 0) race.lead.them += dt * LEAD_RATE; }
+        }
+        if (race.t >= race.minutes * 60) {
+          // The flag: a drift in progress still counts. The host waits a moment for the
+          // guest's last points to arrive before it calls the result.
+          if (race.score) ui.drift?.event(race.score.bank());
+          race.phase = 'flag'; race.flagT = race.solo ? 0 : 0.7;
+          ui.countdown('FINISH');
+          setTimeout(() => ui.countdown(null), 1400);
+        }
+      } else if (race.phase === 'flag' && (race.flagT -= dt) <= 0) {
+        if (race.solo) finishRace({ kind: 'drift', me: driftLine(race.score.total, 0, 0) });
+        else if (net.role === 'host') {
+          let r;
+          if (race.kind === 'drift') {
+            const hostLeads = gap > 0, guestLeads = gap < 0;
+            r = { t: 'result', kind: 'drift',
+              host: driftLine(race.score.total, race.lead.me, hostLeads ? LEAD_BONUS : 0),
+              guest: driftLine(race.rivalDp, race.lead.them, guestLeads ? LEAD_BONUS : 0) };
+          } else r = { t: 'result', host: myM - GRID_M - race.pen.me, guest: rival.metres - GRID_M - race.pen.them };
+          net.send(r);
+          finishRace(r);
+        } else race.flagT = 99; // (the guest waits for the host's result)
+      }
+      if (race.score) ui.drift?.view(race.score.view());
+      const left = Math.max(0, race.minutes * 60 - Math.max(0, race.t));
+      const rank = race.solo || race.phase === 'count' ? 0 : gap >= 0 ? 1 : 2;
+      const myScore = race.score ? race.score.total + Math.round(race.lead.me) : 0;
+      ui.badge({ mode: race.kind === 'drift' ? 'drift' : 'race', solo: race.solo, rank, time: Math.max(0, race.t), left, gap, rival: rival?.name ?? '',
+        done: race.phase === 'done', score: myScore, rivalScore: Math.round(race.rivalDp + race.lead.them), best: +(localStorage.getItem(BEST_KEY) || 0) });
     },
   };
   return api;
