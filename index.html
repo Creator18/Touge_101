@@ -1156,7 +1156,7 @@
     }
     // The car select's music: your own loop (assets/sounds/music), from the first key or click
     // (browsers start sound only after one); it fades out as you pick a car.
-    const MENU_MUSIC = './assets/sounds/music/menu-loop.m4a', MENU_MUSIC_VOL = 0.15;
+    const MENU_MUSIC = './assets/sounds/music/menu-loop.m4a', MENU_MUSIC_VOL = 0.05; // (~10 dB under 0.15: what sounds like half as loud)
     if (carousel) audio.music(MENU_MUSIC, true, MENU_MUSIC_VOL);
 
     if (carousel) {
@@ -1496,6 +1496,7 @@
         // Deep in a tunnel the daylight fades: only its lamps light the car.
         if (course && climate) {
           climate.update(dt, { shade: course.shade ?? 0, sky: skyUniforms, camera, cover: course.coverNear?.(camera.position.x, camera.position.z) });
+          course.setReach?.(scene.fog?.far ?? Infinity);
           const cv = climate.view();
           const ct = climate.takeToast();
           if (ct) mpHud.toast(ct);

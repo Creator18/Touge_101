@@ -6,3 +6,6 @@ Thumbs.db
 
 # Netlify build output
 dist/
+
+# Graphify knowledge graph (local)
+graphify-out/

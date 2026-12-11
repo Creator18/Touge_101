@@ -374,6 +374,7 @@ export function createAudio() {
     },
     applyPreset(name) { for (const [k, v] of Object.entries({ ...DEFAULTS, ...PRESETS[name] })) this.setSetting(k, v); },
     get on() { return on; },
+    levels: () => ({ master: master.gain.value, music: musicGain.gain.value, compReduction: comp.reduction }), // (dev)
     get needsGesture() { return ctx.state !== 'running'; },
     ctx,
   };

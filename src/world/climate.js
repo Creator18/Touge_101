@@ -224,7 +224,9 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
     hemi.intensity = (look.hemiI * (1 + 0.15 * cl) + fl * 2.5) * (1 - 0.8 * shade);
     if (scene.fog) {
       scene.fog.color.copy(look.fog);
-      const f = W.fog;
+      // Valley mist on a still morning (more in spring and fall), lifting as the day warms.
+      const mist = weights[0] * (0.6 * seasonW.x + 0.35 * seasonW.y + 0.7 * seasonW.z + 0.45 * seasonW.w) * (1 - W.rain * 0.5);
+      const f = Math.max(W.fog, mist);
       scene.fog.near = THREE.MathUtils.lerp(180, 12, f) * (1 - 0.35 * night);
       scene.fog.far = THREE.MathUtils.lerp(2100, 230, Math.pow(f, 0.7)) * (1 - 0.3 * night);
       if (scene.background?.isColor) scene.background.copy(look.fog);
