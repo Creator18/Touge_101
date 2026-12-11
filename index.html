@@ -1503,7 +1503,7 @@
           // Into a town or a village: its name called out.
           const reg = course.regionAt?.(metresNow());
           const regKey = reg ? reg.kind + reg.stretch : null;
-          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.kind === 'town' ? 'TOWN' : 'VILLAGE'}`); lastRegion = regKey; }
+          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.city ? 'CITY' : reg.kind === 'town' ? 'TOWN' : 'VILLAGE'}`); lastRegion = regKey; }
           if (headlight) headlight.intensity = 70 * Math.min(1, cv.night * 1.1 + (1 - cv.sunVisible) * 0.35 + (course.shade ?? 0) * 0.5);
         } else hemi.intensity = 0.6 * (1 - 0.8 * (course?.shade ?? 0));
         course?.update(dt, camera, window.__split?.cameras ?? []);

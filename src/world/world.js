@@ -165,6 +165,7 @@ const BROADLEAF = [0x3f6b35, 0x4d7a3a, 0x355e30, 0x5a8540, 0x46703a];
 // town (houses and a konbini behind block walls, both sides) or a farming village out on
 // a flat plain (old houses among the rice paddies). Their roads are gentler.
 export const TOWN_NAMES = ['HINOKI-MACHI', 'KAWABE-MACHI', 'TAKASE-MACHI', 'ISHIZAKA-MACHI', 'MOMIJI-MACHI', 'SAKAI-MACHI', 'YUZAWA-MACHI'];
+export const CITY_NAMES = ['AKARI-CHO', 'HOSHINO-KU', 'YOZORA-CHO', 'KANDA-BASHI', 'SAKURADA-KU', 'TSUKI-MACHI'];
 export const VILLAGE_NAMES = ['TANAKA-MURA', 'ODA-MURA', 'KITANO-MURA', 'MIZUHO-MURA', 'SASABE-MURA', 'NOGI-MURA', 'HATANO-MURA'];
 function makePath(seed, style = 'coast') {
   const drift = style === 'drift';
@@ -172,6 +173,8 @@ function makePath(seed, style = 'coast') {
   const pick = (st) => { const u = mix((seed * 7919 + st * 104729 + 31) | 0); return u < 0.2 ? 'town' : u < 0.38 ? 'village' : null; };
   // (never two in a row: the road between is the mountains again)
   const regionOf = (st) => (st === 0 || drift || pick(st - 1) ? null : pick(st));
+  // About half the towns are a city instead: blocks of buildings and 90° crank corners.
+  const cityOf = (st) => regionOf(st) === 'town' && mix((seed * 31 + st * 7177 + 5) | 0) < 0.5;
   // st, bl: which stretch of road a sample is on (stretches are the roads between
   // tunnels, numbered from 0 at the start, up ahead and down behind) and, inside a tunnel,
   // how far through it the sample is, 0 → 1 in index order: the land changes there.
@@ -224,6 +227,14 @@ function makePath(seed, style = 'coast') {
         for (let j = 0; j < n; j++) seg.push([(d * dh) / (n * DS), tunnels.length, 0, lo, d > 0 ? (j + 0.5) / n : 1 - (j + 0.5) / n]);
         straight(6, g.st + d);
         g.sinceTun = 0;
+      } else if (cityOf(g.st) && g.sinceBr > 120 && g.sinceTun > 60 && u >= 0.2 && u < 0.45) {
+        // Over a canal: a short girder bridge that keeps to the city's own stretch.
+        straight(6);
+        const n = 10 + Math.floor(r() * 5);
+        bridge = { a: Infinity, b: -Infinity, kind: 'river' };
+        for (let j = 0; j < n; j++) seg.push([0, -1, 0, g.st, 0, bridges.length]);
+        straight(6);
+        g.sinceBr = 0;
       } else if (g.sinceBr > 300 && g.sinceTun > 80 && u >= 0.14 && u < 0.24 && Math.abs(s.h) < 0.6) {
         // Over a ravine: a bridge, a near-straight span with straights before and after.
         // Like a tunnel it is a transition: the land changes from one stretch's to the next
@@ -238,6 +249,12 @@ function makePath(seed, style = 'coast') {
         for (let j = 0; j < n; j++) seg.push([(d * dh) / (n * DS), -1, 0, lo, d > 0 ? (j + 0.5) / n : 1 - (j + 0.5) / n, bridges.length]);
         straight(6, g.st + d);
         g.sinceBr = 0;
+      } else if (cityOf(g.st)) {
+        // A city block, then a crank corner at a crossing: the heading swings from one side
+        // of the coast's line to the other (a 90-105° turn; past BOUND the land can't follow).
+        straight(12 + Math.floor(r() * 16));
+        const to = (s.h > 0.15 ? -1 : s.h < -0.15 ? 1 : r() < 0.5 ? -1 : 1) * 0.9;
+        bend(to - s.h, 9 + r() * 5);
       } else if (!drift && !reg && g.sinceLay > 260 && u < 0.3 && Math.abs(s.h) < 0.7) {
         straight(4);
         for (let j = 0; j <= 32; j++) seg.push([0, -1, LAY_W * (j < 4 ? smooth(j / 4) : j > 28 ? smooth((32 - j) / 4) : 1)]);
@@ -284,7 +301,7 @@ function makePath(seed, style = 'coast') {
       return i >= 0 ? fwd[i] : bwd[-i - 1];
     },
     range: () => [-bwd.length, fwd.length - 1],
-    tunnels, bridges, laybys, regionOf,
+    tunnels, bridges, laybys, regionOf, cityOf,
   };
 }
 
@@ -709,6 +726,45 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     m.userData.tex = tex;
     return m;
   });
+  // City advertising, bright in any light: wide billboards and tall hanging signs (kanban,
+  // their words stacked top to bottom).
+  const adMat = ([txt, bg, fg], w, h) => {
+    const tex = canvasSign((g2, cw, chh) => {
+      g2.fillStyle = bg; g2.fillRect(0, 0, cw, chh);
+      g2.strokeStyle = fg; g2.lineWidth = 4; g2.strokeRect(5, 5, cw - 10, chh - 10);
+      g2.fillStyle = fg; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+      const chars = [...txt];
+      if (chh > cw) { const s = Math.min(cw * 0.7, (chh * 0.86) / chars.length); g2.font = `900 ${Math.round(s)}px sans-serif`; chars.forEach((c, n) => g2.fillText(c, cw / 2, chh * 0.07 + s * (n + 0.5))); }
+      else { g2.font = `900 ${Math.round(Math.min(chh * 0.62, (cw * 0.86) / chars.length))}px sans-serif`; g2.fillText(txt, cw / 2, chh / 2); }
+    }, w, h);
+    const m = new THREE.MeshBasicMaterial({ map: tex });
+    m.userData.outlineParameters = { visible: false };
+    m.userData.tex = tex;
+    return m;
+  };
+  const billboardMat = [['ラーメン', '#d2342c', '#fff5d0'], ['カラオケ', '#7a3fb0', '#ffe14a'], ['コーヒー', '#3b2a20', '#f2e6d0'], ['大セール', '#f0c020', '#d2342c'], ['ゲーム', '#1aa0c8', '#ffffff'], ['ホテル', '#1f2a44', '#f0a0c8'], ['焼肉', '#111111', '#ff6a2a'], ['ドラッグ', '#2fae5a', '#ffffff']].map((a) => adMat(a, 256, 96));
+  const kanbanMat = [['居酒屋', '#d2342c', '#ffffff'], ['カラオケ', '#1f2a44', '#ffe14a'], ['麻雀', '#2fae5a', '#ffffff'], ['焼肉', '#111111', '#ff8a3a'], ['薬局', '#1aa0c8', '#ffffff'], ['ラーメン', '#f0c020', '#c01818'], ['寿司', '#f2f2ee', '#1f2a44']].map((a) => adMat(a, 64, 256));
+  // City surfaces, tinted by the colours they're given: a facade (one 4 m x 3.1 m tile a
+  // floor: the slab band, panel joints, a little grime) and the pavement (its tiles, the
+  // yellow tactile strip; u across it, kerb to wall, v along it every 2 m).
+  const tiled = (draw) => { const t = canvasSign(draw, 128, 128); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  const facadeTex = tiled((g2, w, h) => {
+    const rr = random(77);
+    g2.fillStyle = '#ececec'; g2.fillRect(0, 0, w, h);
+    for (let q = 0; q < 500; q++) { g2.fillStyle = `rgba(0,0,0,${0.03 + rr() * 0.05})`; g2.fillRect(rr() * w, rr() * h, 1 + rr() * 3, 1 + rr() * 6); }
+    g2.fillStyle = '#c4c4c4'; g2.fillRect(0, h - 15, w, 15);
+    g2.fillStyle = '#9c9c9c'; g2.fillRect(0, h - 16, w, 2); g2.fillRect(0, h - 2, w, 2);
+    g2.fillStyle = '#b4b4b4'; g2.fillRect(0, 0, 2, h); g2.fillRect(w / 2 - 1, 0, 2, h - 15); g2.fillRect(0, h * 0.42, w, 1);
+  });
+  const walkTex = tiled((g2, w, h) => {
+    g2.fillStyle = '#cdc8be'; g2.fillRect(0, 0, w, h);
+    g2.fillStyle = '#a7a298'; for (let q = 0; q <= w; q += 16) { g2.fillRect(q, 0, 1, h); g2.fillRect(0, q, w, 1); }
+    g2.fillStyle = '#e2bd2a'; g2.fillRect(24, 0, 18, h);
+    g2.fillStyle = '#c89f18'; for (let y = 3; y < h; y += 6) for (let x = 27; x < 42; x += 6) g2.fillRect(x, y, 3, 3);
+    g2.fillStyle = '#8f8b84'; g2.fillRect(0, 0, 6, h); // the kerb's top
+  });
+  const facadeMat = addSeason(addCut(toon({ vertexColors: true, map: facadeTex })));
+  const walkMat = addSeason(addCut(toon({ map: walkTex })));
   glowMat.userData.outlineParameters = { visible: false };
   const mirrorMat = toon({ color: 0xcfe3f0, emissive: 0x334455 });
   mirrorMat.userData.outlineParameters = { visible: false };
@@ -930,7 +986,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     geo.setAttribute('strength', new THREE.Float32BufferAttribute(new Array(6).fill(k), 1));
     return geo;
   }
-  const shared = [splashMat, splashGeo, riverTex, fallTex, riverMat, fallMat, windowGlowMat, storeGlowMat, ...konbiniSignMat, ...konbiniSignMat.map((m) => m.userData.tex), groundMat, roadMat, roadDryMat, propMat, farMat, lampMat, glowMat, mirrorMat, plaqueBlue, bannerRed, sunShaftMat, lampConeMat, poolMat, streetLensMat, streetPoolMat, streetConeMat, townLensMat, townPoolMat, townConeMat, lanternGlowMat, stallLightMat, steamGeo, steamMat, netTex, netMat, ...Object.values(signTex), ...Object.values(signMat)];
+  const shared = [splashMat, splashGeo, riverTex, fallTex, riverMat, fallMat, windowGlowMat, storeGlowMat, ...konbiniSignMat, ...konbiniSignMat.map((m) => m.userData.tex), ...billboardMat, ...kanbanMat, ...[...billboardMat, ...kanbanMat].map((m) => m.userData.tex), groundMat, roadMat, roadDryMat, propMat, farMat, facadeTex, walkTex, facadeMat, walkMat, lampMat, glowMat, mirrorMat, plaqueBlue, bannerRed, sunShaftMat, lampConeMat, poolMat, streetLensMat, streetPoolMat, streetConeMat, townLensMat, townPoolMat, townConeMat, lanternGlowMat, stallLightMat, steamGeo, steamMat, netTex, netMat, ...Object.values(signTex), ...Object.values(signMat)];
 
   // ---- the road rises and falls ----
   // The height of the road is a smooth function of z (the road always heads along +z, so
@@ -997,7 +1053,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const todo = [];
     root.traverse((o) => {
       if (!o.isMesh || o.userData.inked) return;
-      const deg = o.material === propMat ? 24 : o.material === groundMat || o.material === roadMat || o.material === roadDryMat ? 32 : 0;
+      const deg = o.material === propMat || o.material === facadeMat ? 24 : o.material === walkMat ? 32 : o.material === groundMat || o.material === roadMat || o.material === roadDryMat ? 32 : 0;
       if (deg) todo.push([o, deg]);
     });
     for (const [o, deg] of todo) {
@@ -1581,13 +1637,29 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     sagCache.set(key, sag);
     return sag;
   }
+  // City expressway crossings: at some plot boundaries on a city straight an elevated
+  // expressway crosses over the road on piers; the plots either side are left open.
+  const overpassAt = (k) => {
+    const b = k * TOWN_GRID;
+    return hash(ch('ovp'), k) < 0.3 && path.cityOf(S(b).st) && regionW(b - 12, 'town') > 0.99 && regionW(b + 12, 'town') > 0.99 && absK(b, 6) < 1 / 200 && !tunnelNear(b, 12);
+  };
+  // (and nothing built under its deck where the road bends back beneath it)
+  const underDeck = (x, z, k, clear) => {
+    for (let kk = k - 8; kk <= k + 8; kk++) {
+      if (!overpassAt(kk)) continue;
+      const b = kk * TOWN_GRID, [ax, , az] = pt(b, -80, 0), [bx, , bz] = pt(b, 80, 0);
+      const ex = bx - ax, ez = bz - az, u = THREE.MathUtils.clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez), 0, 1);
+      if (Math.hypot(x - ax - ex * u, z - az - ez * u) < clear) return true;
+    }
+    return false;
+  };
   const cornerOff = (b, side) => TOWN_WALL + 0.06 + Math.max(townSag(b / TOWN_GRID - 1, side), townSag(b / TOWN_GRID, side));
   function townSite(k, side) {
     const key = k * 2 + (side > 0 ? 1 : 0);
     if (townCache.has(key)) return townCache.get(key);
     let site = null;
     const i0 = k * TOWN_GRID, i1 = i0 + TOWN_GRID, i = i0 + TOWN_GRID / 2, D = TOWN_D;
-    let ok = absK(i, 5) < 1 / 30;
+    let ok = absK(i, 5) < (path.cityOf(S(i).st) ? 1 / 8 : 1 / 30) && !overpassAt(k) && !overpassAt(k + 1);
     for (let j = i0 - 2; j <= i1 + 2 && ok; j++) ok = regionW(j, 'town') > 0.99 && S(j).tun < 0 && S(j).br < 0;
     if (ok) {
       const oL = cornerOff(i0, side), oR = cornerOff(i1, side);
@@ -1598,6 +1670,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const l = Math.hypot(nx, nz); nx /= l; nz /= l;
       if ((S(i).x - FL[0]) * nx + (S(i).z - FL[1]) * nz < 0) { nx = -nx; nz = -nz; }
       const cx = (FL[0] + FR[0]) / 2 - nx * D / 2, cz = (FL[1] + FR[1]) / 2 - nz * D / 2;
+      if (underDeck(cx, cz, k, 19)) ok = false; // (half a plot plus half the deck)
       const yaw = Math.atan2(nx, nz), rx = nz, rz = -nx;
       const at = (lx, lz) => [cx + rx * lx + nx * lz, cz + rz * lx + nz * lz];
       at.yaw = yaw;
@@ -1618,7 +1691,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       if (ok) {
         const r = random(Math.floor(hash(ch(`town${side}`), k) * 4294967296) | 0);
         const u = r();
-        let type = u < 0.13 ? 'konbini' : u < 0.24 ? 'lot' : 'house';
+        let type = path.cityOf(S(i).st) ? (u < 0.1 ? 'konbini' : u < 0.16 ? 'lot' : 'tower') : u < 0.13 ? 'konbini' : u < 0.24 ? 'lot' : 'house';
         if (type === 'konbini' && wMin < 12) type = 'house'; // (too pinched on a curve's inside)
         if (type === 'house' && wMin < 9.2) type = 'lot';
         site = {
@@ -1721,6 +1794,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const props = new Props();
     const petals = new Tris();
     const signs = new THREE.Group();
+    const facades = []; // (city buildings' bodies: facadeBox)
     const addSign = (mat, w, h, x, y, z, yaw) => {
       const m = new THREE.Mesh(GEO.sign, mat);
       m.scale.set(w, h, 1);
@@ -1982,7 +2056,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         const inside = turn; // (+: the left, VAL side)
         for (let f = b + 1; f < end - 1; f += 0.5) {
           const k = Math.floor(f);
-          if (S(k).tun >= 0 || S(k).br >= 0 || (inside === VAL && S(k).lay > 0)) continue;
+          if (S(k).tun >= 0 || S(k).br >= 0 || (inside === VAL && S(k).lay > 0) || path.cityOf(S(k).st)) continue; // (a city corner has its kerb)
           const A = ptF(f, inside * (HALF - 0.2), 0.0), B = ptF(f + 0.5, inside * (HALF - 0.2), 0.0);
           props.beam(A, B, 0.06, 0.38, Math.round(f * 2) % 2 ? 0xd8262a : 0xf2f2ee);
         }
@@ -2367,6 +2441,98 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         const t = townSite(k, side);
         if (t && t.i >= i0 && t.i < i1) townPlot(t);
       }
+      const b = k * TOWN_GRID;
+      if (b >= i0 && b < i1 && overpassAt(k)) {
+        // The deck 8 m up, square across the road and 80 m out each side (in pieces, so it
+        // follows the land's rise; on past the edge of view), its parapets, a green sign over the lanes, the piers.
+        const DY = 7.6;
+        for (let o = -80; o < 80; o += 10) {
+          const A = pt(b, o, DY), B = pt(b, o + 10, DY);
+          props.beam(A, B, 1.1, 9, 0x9c9a94);
+          for (const e of [-4.3, 4.3]) props.beam(ptF(b + e / DS, o, DY + 1.1), ptF(b + e / DS, o + 10, DY + 1.1), 0.9, 0.3, 0xb9b6ae);
+        }
+        const [sx, , sz] = pt(b, 0, 0);
+        props.add(new THREE.BoxGeometry(6, 1.3, 0.12), 0x1f6b3a, sx, DY + 2.3, sz, yawAt(b) + Math.PI);
+        for (const o of [-72, -50, -28, -(TOWN_WALL + 1.4), TOWN_WALL + 1.4, 28, 50, 72]) {
+          const [px, , pz] = pt(b, o, 0);
+          if (Math.abs(nearest(px, pz, { i: b }).d) < HALF + 1.5) continue; // (not in the road where it bends back under)
+          props.add(new THREE.BoxGeometry(1.6, DY + 6, 3.2), 0xa8a59e, px, (DY - 6) / 2, pz, yawAt(b));
+        }
+      }
+    }
+    // A city fills in: more buildings wherever there's room (corners, the rows behind the
+    // street front), each clear of every bit of road, the plots, the expressways and each other.
+    const placed = [];
+    for (const small of [false, true]) for (let j = i0; j < i1; j += 2) {
+      if (regionW(j, 'town') < 0.99 || !path.cityOf(S(j).st) || tunnelNear(j, 3)) continue;
+      for (const side of [VAL, MTN]) for (const off of small ? [TOWN_WALL + 4.5, TOWN_WALL + 11, TOWN_WALL + 18, TOWN_WALL + 26] : [TOWN_WALL + 7, TOWN_WALL + 16, TOWN_WALL + 25, TOWN_WALL + 36, TOWN_WALL + 48]) {
+        const fr = random(Math.floor(hash(ch(small ? 'fillS' : 'fill'), j * 2 + (side > 0 ? 1 : 0), off) * 4294967296) | 0);
+        const w = small ? 5.5 + fr() * 2.5 : 8 + fr() * 6, d = small ? 5.5 + fr() * 2.5 : 8 + fr() * 6, R = Math.hypot(w, d) / 2;
+        const [x, , z] = pt(j, side * off, 0);
+        let ok = !underDeck(x, z, Math.round(j / TOWN_GRID), 4.5 + R + 1) && placed.every((q) => Math.hypot(q[0] - x, q[1] - z) > q[2] + R + 0.8);
+        for (let q = j - 60; q <= j + 60 && ok; q += 2) if (Math.hypot(S(q).x - x, S(q).z - z) < TOWN_WALL + R + 1) ok = false;
+        for (let kk = Math.round(j / TOWN_GRID) - 4; kk <= Math.round(j / TOWN_GRID) + 4 && ok; kk++) for (const sd of [VAL, MTN]) {
+          const t = townSite(kk, sd);
+          if (!t) continue;
+          const [lx, lz] = t.frame.local(x, z);
+          if (Math.abs(lx) < t.w / 2 + R && Math.abs(lz) < t.d / 2 + R) ok = false;
+        }
+        if (!ok) continue;
+        // facing the road: +z of its frame toward the centre line
+        const nx = -side * Math.cos(S(j).h), nz = side * Math.sin(S(j).h), rx = nz, rz = -nx, yaw = Math.atan2(nx, nz);
+        const at = (lx, lz) => [x + rx * lx + nx * lz, z + rz * lx + nz * lz];
+        const ys = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, c]) => landHeightXZ(...at((a * w) / 2, (c * d) / 2), side, j));
+        const lo = Math.min(...ys), hi = Math.max(...ys);
+        if (lo < -2.5 || hi - lo > 2.5) continue; // (not off the edge of the land, nor up a bank)
+        placed.push([x, z, R]);
+        const floors = small ? 2 + Math.floor(fr() * 4) : fr() < 0.4 ? 2 + Math.floor(fr() * 3) : 5 + Math.floor(fr() * 10), FH = 3.1, H = floors * FH;
+        const body = tone([0xb9b4aa, 0x9a9890, 0xd8d2c4, 0x7d8288, 0xc4b59a, 0x8f7f6c, 0xa9b4bc][Math.floor(fr() * 7)], 0.06).getHex();
+        const bx = (bw, bh, bd, col, lx, y, lz) => { const [px, pz] = at(lx, lz); props.add(new THREE.BoxGeometry(bw, bh, bd), col, px, y, pz, yaw); };
+        facadeBox(w, H + (hi - lo) + 0.5, d, body, x, (lo - 0.5 + hi + H) / 2, z, yaw, hi - lo + 0.5);
+        const n = Math.max(2, Math.round(w / 2.4));
+        for (let f = 1; f < floors; f++) for (let q = 0; q < n; q++) {
+          const wx = -w / 2 + (w * (q + 0.5)) / n, wy = hi + f * FH + 1.5;
+          if (fr() < 0.5) { const gg = new THREE.BoxGeometry(1.4, 1.5, 0.05); gg.rotateY(yaw); const [px, pz] = at(wx, d / 2 + 0.05); gg.translate(px, wy, pz); windows.push(gg); }
+          else bx(1.4, 1.5, 0.06, 0x2c323a, wx, wy, d / 2 + 0.03);
+        }
+        bx(w + 0.1, 0.5, d + 0.1, new THREE.Color(body).multiplyScalar(0.8).getHex(), 0, hi + H + 0.25, 0);
+        if (fr() < 0.55) roofBoard(at, yaw, 0, Math.min(w - 1, 8), hi + H + 0.5, d / 2 - 1.2, fr);
+        else bx(1.6, 1.4, 1.6, 0xb9bcc0, (fr() - 0.5) * (w - 2), hi + H + 1.2, 0);
+        if (floors >= 5 && fr() < 0.6) {
+          const sx = (fr() < 0.5 ? -1 : 1) * (w / 2 - 0.7), sh = Math.min(H - 4, 4 + fr() * 7);
+          bx(0.3, sh, 1.2, 0x3a3d42, sx, hi + 3.6 + sh / 2, d / 2 + 0.75);
+          adSign(kanbanMat[Math.floor(fr() * kanbanMat.length)], 1.05, sh - 0.3, at, yaw, sx, hi + 3.6 + sh / 2, d / 2 + 0.75, true);
+        }
+      }
+    }
+    // A city's pavements: raised 15 cm behind a kerb, from just off the road's edge to the
+    // wall line, both sides, wherever the city runs (not on its bridges or into a tunnel).
+    {
+      const pos = [], uvs = [], KERB = HALF + 0.35, TOP = 0.15;
+      const on = (j) => regionW(j, 'town') > 0.99 && path.cityOf(S(j).st) && !tunnelNear(j, 2);
+      for (let j = i0; j < i1; j++) {
+        if (!on(j) || !on(j + 1)) continue;
+        for (const side of [VAL, MTN]) {
+          const v0 = (j * DS) / 2, v1 = ((j + 1) * DS) / 2;
+          const quad = (a, b, c, d, ua, ub) => { // a, b at j; c, d at j + 1
+            const t = side > 0 ? [a, c, b, b, c, d] : [a, b, c, b, d, c];
+            const tu = side > 0 ? [[ua, v0], [ua, v1], [ub, v0], [ub, v0], [ua, v1], [ub, v1]] : [[ua, v0], [ub, v0], [ua, v1], [ub, v0], [ub, v1], [ua, v1]];
+            t.forEach((q) => pos.push(...q)); tu.forEach((q) => uvs.push(...q));
+          };
+          // the top, kerb to wall; the kerb's face down to the road
+          quad(pt(j, side * KERB, TOP), pt(j, side * TOWN_WALL, TOP), pt(j + 1, side * KERB, TOP), pt(j + 1, side * TOWN_WALL, TOP), 0.05, 1);
+          quad(pt(j, side * KERB, -0.05), pt(j, side * KERB, TOP), pt(j + 1, side * KERB, -0.05), pt(j + 1, side * KERB, TOP), 0, 0.04);
+        }
+      }
+      if (pos.length) {
+        const gw = new THREE.BufferGeometry();
+        gw.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        gw.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        gw.computeVertexNormals();
+        const m = new THREE.Mesh(gw, walkMat);
+        m.receiveShadow = true;
+        g.add(m);
+      }
     }
     if (storeGlass.length) { const m = new THREE.Mesh(mergeGeometries(storeGlass), storeGlowMat); m.userData.keepNormals = true; g.add(m); }
     // The rice paddies' ridges (aze), across the fields every few metres, round the houses.
@@ -2393,6 +2559,38 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const m = new THREE.Mesh(mergeGeometries(windows), windowGlowMat);
       m.userData.keepNormals = true;
       g.add(m);
+    }
+    // A building's body in the facade texture, its tiles a floor high from `floor0` (the
+    // height of the ground floor's floor above the box's bottom).
+    function facadeBox(w, h, d, color, x, y, z, yaw, floor0 = 0) {
+      const g0 = new THREE.BoxGeometry(w, h, d), uv = g0.attributes.uv;
+      const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+      for (let f = 0; f < 6; f++) for (let q = 0; q < 4; q++) { const n = f * 4 + q; uv.setXY(n, (uv.getX(n) * dims[f][0]) / 4, f === 2 || f === 3 ? uv.getY(n) * dims[f][1] / 4 : (uv.getY(n) * dims[f][1] - floor0) / 3.1); }
+      const g1 = g0.toNonIndexed();
+      g1.rotateY(yaw);
+      g1.translate(x, y, z);
+      const c = new THREE.Color(color), arr = new Float32Array(g1.attributes.position.count * 3);
+      for (let q = 0; q < arr.length; q += 3) { arr[q] = c.r; arr[q + 1] = c.g; arr[q + 2] = c.b; }
+      g1.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      facades.push(g1);
+    }
+    // An ad face on a frame: facing the road (or, side on, both ways along it).
+    function adSign(mat, w, h, at, yaw, lx, y, lz, sideOn = false) {
+      for (const f of sideOn ? [-1, 1] : [0]) {
+        const m = new THREE.Mesh(GEO.sign, mat);
+        m.scale.set(w, h, 1);
+        const [x, z] = at(lx + f * 0.17, lz + (sideOn ? 0 : 0.08));
+        m.position.set(x, y, z);
+        m.rotation.y = yaw + f * Math.PI / 2;
+        signs.add(m);
+      }
+    }
+    // A billboard up on a roof: its steel frame and legs, the ad facing the road.
+    function roofBoard(at, yaw, lx, w, y, lz, rr) {
+      const h = Math.min(3.2, w * 0.38), box = (bw, bh, bd, col, bx, by, bz) => { const [x, z] = at(bx, bz); props.add(new THREE.BoxGeometry(bw, bh, bd), col, x, by, z, yaw); };
+      box(w + 0.3, h + 0.3, 0.2, 0x3a3d42, lx, y + 1.2 + h / 2, lz - 0.12);
+      for (const sx of [-w / 3, w / 3]) box(0.16, 1.4, 0.16, 0x4a4d52, lx + sx, y + 0.6, lz - 0.3);
+      adSign(billboardMat[Math.floor(rr() * billboardMat.length)], w, h, at, yaw, lx, y + 1.2 + h / 2, lz);
     }
     // A town plot (townSite): its frame's +z toward the road, the front (wall line) at
     // lz = d / 2, its sides the lines t.eL / t.eR (not square on a curve): everything is
@@ -2507,6 +2705,32 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
           box(0.16, 1.6, 0.16, 0x5a4232, qx, y0 + 0.8, sz);
           for (const [dy, r2] of [[1.35, 0.6], [1.95, 0.45], [2.4, 0.3]]) props.add(GEO.blossom, tone(0x2f5a32, 0.1).getHex(), ...((p) => [p[0], y0 + dy, p[1]])(at(qx + (tr() - 0.5) * 0.3, sz)), tr() * 6, new THREE.Vector3(r2, r2 * 0.45, r2));
         }
+      } else if (t.type === 'tower') {
+        // A city building right on the pavement, low-rise or tall at random: a lit shop
+        // front with an awning, rows of windows, a vertical sign (kanban) on the taller ones,
+        // the clutter on the roof.
+        const floors = tr() < 0.4 ? 2 + Math.floor(tr() * 2) : 4 + Math.floor(tr() * 9), FH = 3.1, H = floors * FH;
+        const hd = Math.min(D - 1.5, 9 + tr() * 5), lzc = front - 0.4 - hd / 2, hz = lzc + hd / 2;
+        const [lo, hi] = span(lzc - hd / 2, hz), hw = hi - lo - 0.3, lx = (lo + hi) / 2;
+        const body = tone([0xb9b4aa, 0x9a9890, 0xd8d2c4, 0x7d8288, 0xc4b59a, 0x8f7f6c][Math.floor(tr() * 6)], 0.06).getHex();
+        const bright = [0xd8262a, 0xf0b020, 0x1aa0c8, 0x2fae5a, 0xe04a90, 0xf2f2ee][Math.floor(tr() * 6)];
+        { const [x, z] = at(lx, lzc); facadeBox(hw, H, hd, body, x, y0 + H / 2, z, yaw); }
+        glassAt(storeGlass, hw - 1.2, 2.1, lx, y0 + 1.35, hz + 0.06);
+        box(hw - 0.4, 0.14, 1.2, bright, lx, y0 + 2.75, hz + 0.6);                     // the awning
+        const n = Math.max(2, Math.round(hw / 2.4));
+        for (let f = 1; f < floors; f++) for (let q = 0; q < n; q++) {
+          const wx = lx - hw / 2 + (hw * (q + 0.5)) / n, wy = y0 + f * FH + 1.5;
+          if (tr() < 0.5) glassAt(windows, 1.4, 1.5, wx, wy, hz + 0.06); else box(1.4, 1.5, 0.06, 0x2c323a, wx, wy, hz + 0.04);
+        }
+        if (floors >= 4) {
+          const sx = tr() < 0.5 ? lo + 0.7 : hi - 0.7, sh = Math.min(H - 4, 4 + tr() * 7);
+          box(0.3, sh, 1.2, bright, sx, y0 + 3.6 + sh / 2, hz + 0.75);
+          adSign(kanbanMat[Math.floor(tr() * kanbanMat.length)], 1.05, sh - 0.3, at, yaw, sx, y0 + 3.6 + sh / 2, hz + 0.75, true);
+        }
+        if (tr() < 0.45) roofBoard(at, yaw, lx, Math.min(hw - 1, 8), y0 + H + 0.5, hz - 1.2, tr);
+        box(hw + 0.1, 0.5, hd + 0.1, new THREE.Color(body).multiplyScalar(0.8).getHex(), lx, y0 + H + 0.25, lzc); // the parapet
+        box(1.6, 1.4, 1.6, 0xb9bcc0, lx + (tr() - 0.5) * (hw - 2), y0 + H + 1.2, lzc - hd / 4);   // a water tank or plant room
+        box(1.2, 0.8, 0.9, 0xc9c9c4, lx + (tr() - 0.5) * (hw - 2), y0 + H + 0.9, lzc + hd / 4);   // air-con
       } else if (t.type === 'lot') {
         // A gravel lot: a pair of vending machines inside the wall, a little shed at the back.
         const vl = t.lineX(t.eL, front - 0.75);
@@ -2841,6 +3065,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       g.add(m);
     }
     if (props.list.length) g.add(props.mesh(propMat));
+    if (facades.length) { const m = new THREE.Mesh(mergeGeometries(facades), facadeMat); m.castShadow = m.receiveShadow = true; g.add(m); }
     if (petals.p.length) { const m = new THREE.Mesh(petals.geometry(), groundMat); m.receiveShadow = true; g.add(m); }
     g.add(signs);
     return { group: g, own, lamps };
@@ -3165,15 +3390,15 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       if (p.tun >= 0 || p.br >= 0) return null;
       const kind = path.regionOf(p.st);
       if (!kind) return null;
-      const names = kind === 'town' ? TOWN_NAMES : VILLAGE_NAMES;
-      return { kind, name: names[((p.st * 7 + seed) % names.length + names.length) % names.length], stretch: p.st };
+      const city = path.cityOf(p.st), names = city ? CITY_NAMES : kind === 'town' ? TOWN_NAMES : VILLAGE_NAMES;
+      return { kind, city, name: names[((p.st * 7 + seed) % names.length + names.length) % names.length], stretch: p.st };
     },
     // Dev: where the regions are: [{ kind, from, to }] in metres, over samples a … b.
     regions(a = -2000, b = 6000) {
       const out = [];
       for (let i = a; i <= b; i++) {
         const k = path.regionOf(S(i).st), last = out[out.length - 1];
-        if (k && S(i).tun < 0 && S(i).br < 0) { if (last && last.kind === k && last.to === (i - 1) * DS) last.to = i * DS; else out.push({ kind: k, from: i * DS, to: i * DS }); }
+        if (k && S(i).tun < 0 && S(i).br < 0) { if (last && last.kind === k && last.to === (i - 1) * DS) last.to = i * DS; else out.push({ kind: k, city: path.cityOf(S(i).st), from: i * DS, to: i * DS }); }
       }
       return out;
     },
