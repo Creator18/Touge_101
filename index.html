@@ -180,7 +180,8 @@
     import { createTyreSmoke } from './smoke.js';
     import { createWake } from './wake.js';
     import { createBlob } from './blob.js';
-    import { createWorld, SUN_DIR } from './world.js';
+    import { createWorld, SUN_DIR, REFL } from './world.js';
+    import { createRoadMirror } from './reflect.js';
     import { createSpeedLines } from './manga.js';
     import { createAudio, soundPanel, DEFAULTS as AUDIO_DEFAULTS } from './audio.js';
     import { createSpeedLens } from './lens.js';
@@ -1299,12 +1300,15 @@
     // Speed lens: from about 40 km/h the view widens and stretches out from the car
     // (eased in and out, so a lift doesn't snap it back).
     const lens = createSpeedLens(renderer, { samples: gfx.quality === 'low' ? 0 : 2 });
+    // The wet road's faint mirror (reflect.js): drawn small, only while the road is wet.
+    const mirror = createRoadMirror(renderer, scene, REFL, { scale: gfx.quality === 'low' ? 0.25 : 0.4 });
     function applyGfx() {
       localStorage.setItem(GFX_KEY, JSON.stringify(gfx));
       const low = gfx.quality === 'low';
       renderer.setPixelRatio(pixelRatio());
       renderer.setSize(innerWidth, innerHeight);
       lens.setSamples(low ? 0 : 2);
+      mirror.setScale(low ? 0.25 : 0.4);
       lens.setSize();
       smoke?.setLimit(low);
       const map = low ? 2048 : 4096;
@@ -1361,6 +1365,9 @@
         }
       }
       if (climate && course) sunOn *= climate.view().sunVisible ?? 1;
+      // The mirror first (it fades in with the wet, out under a tunnel's roof).
+      const wetNow = climate && course ? (climate.view().wet ?? 0) * (1 - (course.shade ?? 0)) : 0;
+      mirror.render(camera, driveCar.position.y, THREE.MathUtils.smoothstep(wetNow, 0.05, 0.5));
       lens.render(() => outline.render(scene, camera), { amount: lensAmount, cx, cy, sunX, sunY, sunOn });
     }
     // Speed lines close in on the car where it is on screen, leaving it clear: the radius
@@ -1563,6 +1570,7 @@
       camera.updateProjectionMatrix();
       renderer.setSize(innerWidth, innerHeight);
       lens.setSize();
+      mirror.setSize();
     });
 
     function saveView(keepCamera = true) {

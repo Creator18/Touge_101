@@ -241,7 +241,7 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
     }
     const lamps = Math.max(look.lamps, Math.min(1, cl * W.fog * 0.6 + W.storm * 0.5));
     setClimate({
-      season: [seasonW.x, seasonW.y, seasonW.z, seasonW.w], snow: landSnow, roadSnow, wet, grip, sky: look.horizon,
+      season: [seasonW.x, seasonW.y, seasonW.z, seasonW.w], snow: landSnow, roadSnow, wet, grip,
       lamps, petals: season === 'spring' || season === 'fall' ? season : 'none', sunShafts: weights[2] * (1 - cl),
     });
 

@@ -59,7 +59,6 @@ const CL = {
   uRoadSnow: { value: 0 }, // and on the road
   uWet: { value: 0 },      // the road wet
   uWetLand: { value: 0 },
-  uWetSky: { value: new THREE.Color(0x9aa6b4) }, // what a wet road mirrors (the sky by the horizon)
   uZero: { value: 0 },
   lamps: 0,                // street lights on (0 … 1)
   petals: 'spring',        // what falls round the camera: 'spring' petals, 'fall' leaves, or nothing
@@ -73,7 +72,6 @@ export function setClimate(c) {
   if (c.snow != null) CL.uSnow.value = c.snow;
   if (c.roadSnow != null) CL.uRoadSnow.value = c.roadSnow;
   if (c.wet != null) { CL.uWet.value = c.wet; CL.uWetLand.value = c.wet * 0.35; }
-  if (c.sky) CL.uWetSky.value.copy(c.sky);
   for (const k of ['lamps', 'petals', 'sunShafts']) if (c[k] != null) CL[k] = c[k];
   if (c.grip != null && c.grip !== CL.grip) {
     CL.grip = c.grip;
@@ -100,10 +98,11 @@ const SEASON_FRAG = /* glsl */ `
     diffuseColor.rgb = c;
   }
 `;
-// The wet road's sheen, after the lighting: the sky mirrored at a glancing angle, and
-// glints of the sun, the street lights and the headlights, banded like the rest of the
-// shading (cel highlights, not a smooth gloss); stronger in the puddles (soft patches
-// along the road), where the asphalt is darker too.
+// The wet road's mirror (reflect.js draws it): what's round the road seen faintly in
+// it, wobbled a little by ripples, clearer in the puddles (soft patches along the road,
+// where the asphalt is darker too); faint looking straight down, a touch more at a
+// glancing angle. Fades where the road is off the mirror's plane, and far away.
+export const REFL = { tex: { value: null }, mat: { value: new THREE.Matrix4() }, y: { value: 0 }, on: { value: 0 } };
 const WET_FRAG = /* glsl */ `
   {
     float wetG = uWet * (1.0 - uSnow);
@@ -114,42 +113,18 @@ const WET_FRAG = /* glsl */ `
       float h01 = fract(sin(dot(iq + vec2(0, 1), vec2(127.1, 311.7))) * 43758.5), h11 = fract(sin(dot(iq + vec2(1, 1), vec2(127.1, 311.7))) * 43758.5);
       vec2 sq = fq * fq * (3.0 - 2.0 * fq);
       float puddle = smoothstep(0.5, 0.72, mix(mix(h00, h10, sq.x), mix(h01, h11, sq.x), sq.y)) * smoothstep(0.4, 0.9, wetG);
-      float gloss = wetG * (0.55 + 0.45 * puddle);
-      vec3 Vw = normalize(vViewPosition);
-      vec3 Nw = normalize(normal);
-      float fres = pow(1.0 - clamp(dot(Nw, Vw), 0.0, 1.0), 3.0);
-      outgoingLight *= 1.0 - 0.3 * puddle * wetG;
-      outgoingLight = mix(outgoingLight, uWetSky * 0.9, clamp((0.06 + fres * 0.6) * gloss, 0.0, 0.6));
-      // Glints: the light seen mirrored in the road, drawn out into a streak toward the
-      // camera (narrow across the screen, long up and down), as on a real wet road.
-      vec3 Rw = reflect(-Vw, Nw), glint = vec3(0.0);
-      #if NUM_DIR_LIGHTS > 0
-        {
-          vec3 L = directionalLights[0].direction, lc = directionalLights[0].color;
-          float li = max(lc.r, max(lc.g, lc.b));
-          vec2 dd = (Rw - L).xy / vec2(0.05, 0.4);
-          glint += lc / max(li, 1e-3) * min(1.0, li) * smoothstep(0.35, 0.5, exp(-dot(dd, dd))) * 0.8;
-        }
-      #endif
-      #if NUM_POINT_LIGHTS > 0
-        for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
-          vec3 lv = pointLights[i].position + vViewPosition, lc = pointLights[i].color;
-          float dist = length(lv), li = max(lc.r, max(lc.g, lc.b));
-          vec2 dd = (Rw - lv / dist).xy / vec2(0.045, 0.35);
-          glint += lc / max(li, 1e-3) * min(1.0, li * 0.08) * smoothstep(0.3, 0.45, exp(-dot(dd, dd))) / (1.0 + dist * dist * 0.0015);
-        }
-      #endif
-      #if NUM_SPOT_LIGHTS > 0
-        for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
-          vec3 lv = spotLights[i].position + vViewPosition;
-          float dist = length(lv);
-          vec3 L = lv / dist;
-          float cone = smoothstep(spotLights[i].coneCos, spotLights[i].penumbraCos, dot(L, spotLights[i].direction));
-          float att = getDistanceAttenuation(dist, spotLights[i].distance, spotLights[i].decay);
-          glint += spotLights[i].color * att * cone * smoothstep(0.25, 0.4, pow(max(dot(Nw, normalize(L + Vw)), 0.0), 16.0)) * 0.3;
-        }
-      #endif
-      outgoingLight += glint * gloss;
+      outgoingLight *= 1.0 - (0.12 + 0.18 * puddle) * wetG;
+      if (uReflOn > 0.01 && vReflP.w > 0.0) {
+        vec3 Vw = normalize(vViewPosition);
+        float fres = pow(1.0 - clamp(dot(normalize(normal), Vw), 0.0, 1.0), 2.0);
+        vec2 rip = vec2(sin(vWetP.x * 3.1 + vWetP.y * 1.7), sin(vWetP.y * 2.9 - vWetP.x * 1.3)) * 0.004 * (1.0 - 0.7 * puddle);
+        vec2 ruv = vReflP.xy / vReflP.w + rip;
+        vec3 refl = texture2D(uReflTex, ruv).rgb;
+        float fade = (1.0 - smoothstep(0.4, 2.0, abs(vWorldY - uReflY))) * (1.0 - smoothstep(60.0, 140.0, length(vViewPosition)));
+        fade *= step(0.0, ruv.x) * step(ruv.x, 1.0) * step(0.0, ruv.y) * step(ruv.y, 1.0);
+        float k = uReflOn * wetG * fade * (0.1 + 0.22 * fres + 0.18 * puddle);
+        outgoingLight = mix(outgoingLight, refl, clamp(k, 0.0, 0.45));
+      }
     }
   }
 `;
@@ -165,9 +140,10 @@ function addSeason(mat, road = false) {
     shader.fragmentShader = 'uniform vec4 uSeason; uniform float uSnow; uniform float uWet;\n'
       + shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${SEASON_FRAG}`);
     if (road === true) {
-      shader.uniforms.uWetSky = CL.uWetSky;
-      shader.vertexShader = 'varying vec2 vWetP;\n' + shader.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vWetP = (modelMatrix * vec4(transformed, 1.0)).xz;');
-      shader.fragmentShader = 'uniform vec3 uWetSky; varying vec2 vWetP;\n'
+      Object.assign(shader.uniforms, { uReflTex: REFL.tex, uReflMat: REFL.mat, uReflY: REFL.y, uReflOn: REFL.on });
+      shader.vertexShader = 'uniform mat4 uReflMat; varying vec2 vWetP; varying vec4 vReflP; varying float vWorldY;\n' + shader.vertexShader.replace('#include <worldpos_vertex>',
+        '#include <worldpos_vertex>\n  { vec4 wp = modelMatrix * vec4(transformed, 1.0); vWetP = wp.xz; vWorldY = wp.y; vReflP = uReflMat * wp; }');
+      shader.fragmentShader = 'uniform sampler2D uReflTex; uniform float uReflY, uReflOn; varying vec2 vWetP; varying vec4 vReflP; varying float vWorldY;\n'
         + shader.fragmentShader.replace('#include <opaque_fragment>', `${WET_FRAG}\n#include <opaque_fragment>`);
     }
   };
