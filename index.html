@@ -1248,6 +1248,7 @@
     const keys = {};
     const DRIVE_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
     addEventListener('keydown', (e) => {
+      if (/^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return; // (the browser's own: F11 fullscreen, F5, Ctrl+…)
       if (!(e.target instanceof HTMLInputElement && e.target.type !== 'range') && !pause?.isOpen && radio.key(e)) { e.preventDefault(); return; }
       // The garage open (and not driving): it takes WASD / arrows / Enter.
       const tuningOpen = garageUi && !garagePanel.hidden && !garagePanel.classList.contains('collapsed') && !state.driving;
