@@ -1186,6 +1186,8 @@
       menu?.tuning(on);
     }
     let going = false;
+    // Driver names that start the drive in a zone.
+    const WARPS = { SAKANA: 'harbour', KONTENA: 'port', ZOSEN: 'shipyard', TOKYO: 'city', MACHI: 'town', MURA: 'village' };
     async function driveSelected() {
       if (going || !selected?.userData.tuning) return;
       going = true;
@@ -1197,7 +1199,8 @@
       }
       audio.music(MENU_MUSIC, false);
       await menu?.confirm();
-      Object.assign(state, { view: selected.name, driving: true, drive: null, cam: [5.2, 2.2, 5.8], target: [0, 0.6, 0] });
+      const warp = WARPS[(localStorage.getItem('touge101-driver') ?? '').trim().toUpperCase()] ?? null;
+      Object.assign(state, { view: selected.name, driving: true, drive: null, cam: [5.2, 2.2, 5.8], target: [0, 0.6, 0], warp });
       saveView(false);
       location.reload();
     }
@@ -1521,7 +1524,7 @@
           // Into a town or a village: its name called out.
           const reg = course.regionAt?.(metresNow());
           const regKey = reg ? reg.kind + reg.stretch : null;
-          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.city ? 'CITY' : reg.kind === 'town' ? 'TOWN' : 'VILLAGE'}`); lastRegion = regKey; }
+          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT' })[reg.kind]}`); lastRegion = regKey; }
           if (headlight) headlight.intensity = 70 * Math.min(1, cv.night * 1.1 + (1 - cv.sunVisible) * 0.35 + (course.shade ?? 0) * 0.5);
         } else hemi.intensity = 0.6 * (1 - 0.8 * (course?.shade ?? 0));
         course?.update(dt, camera, window.__split?.cameras ?? []);
@@ -1634,6 +1637,27 @@
     }
 
     if (state.driving) setDriving(true);
+    // Special driver names start the drive in a zone (the first one ahead on this road).
+    if (state.driving && state.warp && course) {
+      const kind = state.warp;
+      state.warp = null;
+      const m = zoneStart(kind);
+      if (m != null) placeAt(m, 1.8);
+      saveView(false);
+    }
+    function zoneStart(kind) {
+      const DS = 2, BLOCK = 5000; // samples per scan step (10 km), up to 200 km ahead
+      for (let a = 0; a < 100000; a += BLOCK) {
+        for (const r of course.regions(a, a + BLOCK)) {
+          const k = r.kind === 'town' && r.city ? 'city' : r.kind;
+          if (kind === 'shipyard' && k === 'port') {
+            const berth = course.footprints(r.from / DS, r.to / DS).find((f) => f.kind === 'berth');
+            if (berth) return course.metresAt(berth.x, berth.z) - 120; // the yard just ahead
+          } else if (k === kind && r.to - r.from > 300) return r.from + 150;
+        }
+      }
+      return null;
+    }
 
     // ---- live reload: poll the dev server, reload when any file changes ----
     // (only on this computer's dev server, serve.py: a hosted copy has no /__mtime)

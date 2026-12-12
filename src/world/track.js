@@ -92,7 +92,9 @@ export class Tris {
 
 // Standing objects: primitives, coloured, placed and merged into one outlined mesh.
 export class Props {
-  constructor() { this.list = []; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); }
+  // anchor: [x, z] of the object being built (several adds), else each add's own spot;
+  // world.js moves each object with the ground at its anchor (lift).
+  constructor() { this.list = []; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.anchor = null; }
   add(geo, color, x, y, z, yaw = 0, scale = null, tilt = 0) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     if (g.attributes.uv) g.deleteAttribute('uv');
@@ -104,6 +106,9 @@ export class Props {
     const arr = new Float32Array(g.attributes.position.count * 3);
     for (let i = 0; i < arr.length; i += 3) { arr[i] = c.r; arr[i + 1] = c.g; arr[i + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    const [ax, az] = this.anchor ?? [x, z], an = new Float32Array(g.attributes.position.count * 2);
+    for (let i = 0; i < an.length; i += 2) { an[i] = ax; an[i + 1] = az; }
+    g.setAttribute('anchor', new THREE.BufferAttribute(an, 2));
     this.list.push(g);
   }
   beam(a, b, h, w, color) { // a, b: [x, y, z] at the bottom of the beam
