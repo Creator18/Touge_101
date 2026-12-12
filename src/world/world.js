@@ -5,6 +5,15 @@ import {
   canvasSign, warningArrow, chevron, speedLimit, plaque, banner,
 } from './track.js';
 import { addCut } from '../render/fx.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// The city's towers from tools/buildings-convert.mjs: per building, a geometry per colour
+// (y up, base centred on the origin) and its size. None (plain blocks only) if it won't load.
+const BUILDINGS = await new GLTFLoader().loadAsync('./assets/models/buildings/buildings.glb').then((g) => g.scene.children.map((n) => {
+  const parts = [];
+  n.traverse((o) => { if (o.isMesh) parts.push({ geo: o.geometry, colour: o.material.color.getHex() }); });
+  return { parts, size: new THREE.Box3().setFromObject(n).getSize(new THREE.Vector3()) };
+})).catch((e) => { console.warn('city buildings:', e); return []; });
 
 // An endless coast road, generated as you drive: the same world as track.js (cliff and
 // forest rising on one side, guardrail, sakura and the slope down to the sea on the
@@ -252,9 +261,17 @@ function makePath(seed, style = 'coast') {
       } else if (cityOf(g.st)) {
         // A city block, then a crank corner at a crossing: the heading swings from one side
         // of the coast's line to the other (a 90-105° turn; past BOUND the land can't follow).
+        // Mostly; now and then a medium bend or a wide sweeper between the blocks instead,
+        // to a heading inside the same ±0.9.
         straight(12 + Math.floor(r() * 16));
-        const to = (s.h > 0.15 ? -1 : s.h < -0.15 ? 1 : r() < 0.5 ? -1 : 1) * 0.9;
-        bend(to - s.h, 9 + r() * 5);
+        const p = r();
+        if (p < 0.65) {
+          const to = (s.h > 0.15 ? -1 : s.h < -0.15 ? 1 : r() < 0.5 ? -1 : 1) * 0.9;
+          bend(to - s.h, 9 + r() * 5);
+        } else {
+          const to = THREE.MathUtils.clamp(s.h + (r() < 0.5 ? -1 : 1) * (0.35 + r() * 0.5), -0.9, 0.9);
+          bend(to - s.h, p < 0.85 ? 30 + r() * 30 : 80 + r() * 80);
+        }
       } else if (!drift && !reg && g.sinceLay > 260 && u < 0.3 && Math.abs(s.h) < 0.7) {
         straight(4);
         for (let j = 0; j <= 32; j++) seg.push([0, -1, LAY_W * (j < 4 ? smooth(j / 4) : j > 28 ? smooth((32 - j) / 4) : 1)]);
@@ -2559,6 +2576,14 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
             continue;
           }
           const H = (br() < 0.35 ? 8 + br() * 10 : 18 + br() * 45) + (side === MTN ? Math.min(25, (hi - lo) * 0.6) : 0);
+          // About half the tall ones a modelled tower, fitted to the plot (a little stretched
+          // up or down towards H), sunk to the plot's low corner like the blocks.
+          if (H > 18 && BUILDINGS.length && br() < 0.5) {
+            const b = BUILDINGS[Math.floor(br() * BUILDINGS.length)];
+            const s = Math.min(w / b.size.x, d / b.size.z), sy = Math.min(s * 1.3, Math.max(s * 0.8, (H + hi - lo) / b.size.y));
+            for (const p of b.parts) props.add(p.geo, tone(p.colour, 0.04).getHex(), x, lo - 0.5, z, yaw, new THREE.Vector3(s, sy, s));
+            continue;
+          }
           const body = tone([0xb9b4aa, 0x9a9890, 0xd8d2c4, 0x7d8288, 0xc4b59a, 0xa9b4bc, 0x8c95a0][Math.floor(br() * 7)], 0.06).getHex();
           facadeBox(w, H + (hi - lo) + 1, d, body, x, lo - 1 + (H + hi - lo + 1) / 2, z, yaw, hi - lo + 1, towers, 16, 12.4);
           if (br() < 0.3) roofBoard((lx, lz) => [x + Math.cos(yaw) * lx + Math.sin(yaw) * lz, z - Math.sin(yaw) * lx + Math.cos(yaw) * lz], yaw, 0, Math.min(w - 2, 10), hi + H, d / 2 - 1.5, br);
