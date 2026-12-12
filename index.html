@@ -905,7 +905,7 @@
       chase.reset(); skids.breakAll(); smoke.clear(); wake.clear();
     }
     const metresNow = () => (course && driveCar ? course.metresAt(driveCar.position.x, driveCar.position.z) : 0);
-    window.__dev = { course: () => course, placeAt: (m, lane) => placeAt(m, lane), driver: () => driver, car: () => driveCar, camera: () => camera, renderer, scene }; // (dev)
+    window.__dev = { course: () => course, placeAt: (m, lane) => placeAt(m, lane), driver: () => driver, car: () => driveCar, camera: () => camera, mp: () => mp, renderer, scene }; // (dev)
     const mpHud = createMpHud();
     const driftHud = createDriftHud();
     // Points (points.js): the run and the all-time total, scored any time you drive.
@@ -942,7 +942,7 @@
         status: (t) => pause.mpStatus(t),
         connected: ({ rival, invite }) => { pause.mpConnected(rival); mpHud.toast(`LINKED · ${rival.toUpperCase()} · ${invite?.mode === 'race' ? `RACE · ${invite.minutes} MIN` : invite?.mode === 'drift' ? `DRIFT RACE · ${invite.minutes} MIN` : 'FREE ROAM'}`); },
         closed: (reason) => { pause.mpClosed(reason); if (reason) mpHud.toast(reason); mpBadge = null; showBadge(null); },
-        penalty: (p) => mpHud.penalty(p),
+        penalty: (p) => mpHud.penalty(p), roster: () => pause.roster(),
         drift: { show: (on) => driftHud.show(on), view: (v) => driftHud.update(v), event: (e) => driftHud.event(e) },
         toast: (t) => mpHud.toast(t), countdown: (n) => mpHud.countdown(n), result: (r) => mpHud.result(r), badge: (b) => { mpBadge = b; },
       },
@@ -1014,27 +1014,28 @@
     function showBadge(b) {
       const gapTxt = (g) => (Math.abs(g) < 1 ? 'SIDE BY SIDE' : `${Math.round(Math.abs(g))} M ${g > 0 ? 'AHEAD' : 'BEHIND'}`);
       const pts = (n) => Math.round(n).toLocaleString('en-US');
+      const place = (b) => (b.rank ? `${['ST', 'ND', 'RD'][b.rank - 1] ?? 'TH'} / ${b.n}` : `/ ${b.n}`);
       badgeEl.classList.toggle('race', b?.mode === 'race' || b?.mode === 'drift');
       badgeEl.classList.toggle('drift', b?.mode === 'drift');
       if (b?.mode === 'drift') {
         // Drift race: place (or RUN alone), the clock, your score; the rival's or your best.
         setText(badgeParts.b, b.solo ? 'DRIFT' : b.rank ? String(b.rank) : '–');
-        setText(badgeParts.span, b.solo ? 'RUN' : b.rank === 1 ? 'ST / 2' : b.rank === 2 ? 'ND / 2' : '/ 2');
+        setText(badgeParts.span, b.solo ? 'RUN' : place(b));
         setText(badgeParts.small, b.done ? 'FINAL' : 'TIME');
         setText(roamClock, clockText(b.time));
         const left = `${clockText(b.left).slice(0, -2)} LEFT`;
         setText(badgeParts.who, b.solo
           ? `${pts(b.score)} PTS · BEST ${pts(b.best)} · ${left}`
-          : `${pts(b.score)} PTS · ${b.rival.toUpperCase()} ${pts(b.rivalScore)} · ${b.rank ? gapTxt(b.gap) : 'ON THE GRID'} · ${left}`);
+          : `${pts(b.score)} PTS · ${b.scoreRival.toUpperCase()} ${pts(b.rivalScore)} · ${b.rank ? `${gapTxt(b.gap)} ${b.rival.toUpperCase()}` : 'ON THE GRID'} · ${left}`);
       } else if (b?.mode === 'race') {
         setText(badgeParts.b, b.rank ? String(b.rank) : '–');
-        setText(badgeParts.span, b.rank === 1 ? 'ST / 2' : b.rank === 2 ? 'ND / 2' : '/ 2');
+        setText(badgeParts.span, place(b));
         setText(badgeParts.small, b.done ? 'FINAL' : 'TIME');
         setText(roamClock, clockText(b.time));
-        setText(badgeParts.who, `VS ${b.rival.toUpperCase()} · ${b.rank ? gapTxt(b.gap) : 'ON THE GRID'} · ${clockText(b.left).slice(0, -2)} LEFT`);
+        setText(badgeParts.who, `${b.rank ? `${gapTxt(b.gap)} ${b.rival.toUpperCase()}` : 'ON THE GRID'} · ${clockText(b.left).slice(0, -2)} LEFT`);
       } else {
         setText(badgeParts.b, 'FREE'); setText(badgeParts.span, 'ROAM'); setText(badgeParts.small, 'TIME');
-        setText(badgeParts.who, b ? `VS ${b.rival.toUpperCase()} · ${gapTxt(b.gap)}` : '');
+        setText(badgeParts.who, b ? `${b.n > 2 ? `${b.n} ONLINE · ` : ''}${gapTxt(b.gap)} ${b.rival.toUpperCase()}` : '');
       }
     }
     // Body sections can come from any model: load the others in the background, then

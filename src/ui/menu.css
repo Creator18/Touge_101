@@ -480,6 +480,10 @@ body.paused #speedo, body.paused #weight, body.paused #minimap { opacity: .25; }
 .cm-ask-keys kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; padding: 0 6px; background: var(--paper); color: var(--ink); font: 400 15px var(--display); text-shadow: none; box-shadow: 3px 3px 0 var(--ink); }
 
 .mh-count.fin b { font-size: 130px; background: var(--ink); color: var(--paper); -webkit-text-stroke-color: var(--red); }
+.mh-rows > div.me { background: var(--red); }
+.mh-rows.many > div { padding: 6px 14px 3px; }
+.mh-rows.many b { font-size: 24px; }
+.mh-rows.many small { font-size: 12px; }
 .mh-rows i.dr { background: none; color: #b9b1ae; font-size: 13px; padding: 0; }
 
 /* Drift pop-up (drift.js): in the middle, above the car (clear of it, whatever its colour). A red

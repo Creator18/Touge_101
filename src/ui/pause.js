@@ -170,7 +170,8 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
     let h = '';
     if (mp.connected) {
       // Online, free roam is the default: the race setup only once the host asks for it.
-      h = `<div class="ps-vs"><small>FREE ROAM WITH</small><b>${esc(mpStatus || 'RIVAL')}</b></div><p class="ps-invite">${inviteText()}</p>`;
+      h = `<div class="ps-vs"><small>FREE ROAM · ${mp.players}/6</small><b>${mp.names.map(esc).join('<br>')}</b></div>
+        ${mp.code && mp.players < 6 ? `<p class="ps-note">More can join with code <b>${esc(mp.code)}</b></p>` : ''}<p class="ps-invite">${inviteText()}</p>`;
       if (mp.role === 'host' && !raceOpen) h += `<button class="ps-btn" data-a="raceopen">CHALLENGE TO A RACE…</button>`;
       else if (mp.role === 'host') {
         h += `<div class="ps-row"><small>RACE</small>${[['grip', 'GRIP · DISTANCE'], ['drift', 'DRIFT · POINTS']].map(([k, l]) => `<button class="ps-chip${k === raceKind ? ' on' : ''}" data-kind="${k}">${l}</button>`).join('')}</div>
@@ -178,8 +179,8 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
           <button class="ps-btn go" data-a="race">${raceKind === 'drift' ? 'START DRIFT RACE' : 'START RACE'}</button><button class="ps-btn" data-a="raceclose">NOT NOW</button>`;
       } else h += `<p class="ps-note">The host starts the races. Free roam till then.</p>`;
       h += `<button class="ps-btn" data-a="leave">LEAVE ROOM</button>`;
-    } else if (mpView === 'hosting') {
-      h = `<p class="ps-note">Tell your friend this code:</p><div class="ps-code">${tiles(mpCode)}</div>
+    } else if (mpView === 'hosting' || (mp.role === 'host' && mp.code)) {
+      h = `<p class="ps-note">Tell your friends this code (up to 6 players):</p><div class="ps-code">${tiles(mp.code || mpCode)}</div>
         <p class="ps-invite">${inviteText()}</p>
         <p class="ps-status">${esc(mpStatus)}</p><button class="ps-btn" data-a="leave">CANCEL</button>`;
     } else if (mpView === 'join') {
@@ -188,7 +189,7 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
         <p class="ps-status">${esc(mpError || mpStatus)}</p>
         <button class="ps-btn go" data-a="dojoin">JOIN!</button><button class="ps-btn" data-a="back">BACK</button>`;
     } else {
-      h = `<p class="ps-note">Two players, one road. One hosts a room, the other joins with its code.</p>
+      h = `<p class="ps-note">Up to six players, one road. One hosts a room, the others join with its code.</p>
         ${mpError ? `<p class="ps-status err">${esc(mpError)}</p>` : ''}
         <div class="ps-row"><small>INVITE TO</small>${[['roam', 'FREE ROAM'], ['race', 'A RACE'], ['drift', 'DRIFT RACE']].map(([k, l]) => `<button class="ps-chip${k === inviteMode ? ' on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>
         ${inviteMode !== 'roam' ? `<div class="ps-row"><small>RACE LENGTH</small>${[3, 5, 10].map((n) => `<button class="ps-chip${n === raceMin ? ' on' : ''}" data-min="${n}">${n} MIN</button>`).join('')}</div>` : ''}
@@ -223,8 +224,8 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
     else if (a === 'raceopen' || a === 'raceclose') { raceOpen = a === 'raceopen'; renderMp(); }
     else if (a === 'race') { raceOpen = false; mp.startRace(raceMin, raceKind); close(); }
   }
-  const inviteText = () => (mp.invite?.mode === 'race' ? `RACE INVITE · ${mp.invite.minutes} MIN · starts when they join`
-    : mp.invite?.mode === 'drift' ? `DRIFT RACE INVITE · ${mp.invite.minutes} MIN · starts when they join` : 'FREE ROAM INVITE · same road, race any time');
+  const inviteText = () => (mp.invite?.mode === 'race' ? `RACE INVITE · ${mp.invite.minutes} MIN · starts a few seconds after the last one joins`
+    : mp.invite?.mode === 'drift' ? `DRIFT RACE INVITE · ${mp.invite.minutes} MIN · starts a few seconds after the last one joins` : 'FREE ROAM INVITE · same road, race any time');
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
   function open() {
@@ -263,6 +264,7 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
     mpStatus(text) { mpStatus = text; if (panel === 'mp') renderMp(); },
     // Linked: straight back to the road (free roam), not left on the menu.
     mpConnected(name) { mpStatus = name; mpView = 'menu'; raceOpen = false; close(); },
+    roster() { if (!root.hidden && panel === 'mp') renderMp(); },
     mpClosed(reason) { mpView = 'menu'; mpStatus = ''; if (reason) mpError = reason; if (!root.hidden) { renderList(); if (panel === 'mp') renderMp(); } },
   };
 }
@@ -281,13 +283,23 @@ export function createMpHud() {
   const pop = (el) => { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); };
   // A drift race's card: the verdict, then each driver's score broken down.
   const pts = (n) => Math.round(n).toLocaleString('en-US');
+  const ORD = (n) => `${n}${['ST', 'ND', 'RD'][n - 1] ?? 'TH'}`;
+  // A race's result: your place, then everyone in order.
+  function placeCard(r, row) {
+    resEl.innerHTML = `<div class="mh-big">${r.place === 1 ? 'YOU WIN!' : `${ORD(r.place)} PLACE`}</div>
+      <div class="mh-rows${r.n > 2 ? ' many' : ''}">${r.rows.map(row).join('')}</div>`;
+    resEl.classList.add('on'); resEl.classList.toggle('lose', r.place !== 1); pop(resEl);
+  }
   function driftResult(r) {
     const line = (who, x) => `<div><small>${escH(who)}</small><b>${pts(x.total)}</b>
       <i class="dr">DRIFT ${pts(x.drift)}${x.lead ? ` · LEAD ${pts(x.lead)}` : ''}${x.bonus ? ` · FLAG +${pts(x.bonus)}` : ''}</i></div>`;
-    const big = r.solo ? (r.record ? 'NEW BEST!' : 'FINISH!') : r.tie ? 'DEAD HEAT!' : r.win ? 'YOU WIN!' : 'YOU LOSE…';
-    resEl.innerHTML = `<div class="mh-big">${big}</div>
-      <div class="mh-rows">${line('YOU', r.me)}${r.solo ? `<div><small>BEST</small><b>${pts(Math.max(r.best, r.me.total))}</b></div>` : line(r.rival.toUpperCase(), r.them)}</div>`;
-    resEl.classList.add('on'); resEl.classList.toggle('lose', !r.solo && !r.win && !r.tie); pop(resEl);
+    if (r.solo) {
+      resEl.innerHTML = `<div class="mh-big">${r.record ? 'NEW BEST!' : 'FINISH!'}</div>
+        <div class="mh-rows">${line('YOU', r.me)}<div><small>BEST</small><b>${pts(Math.max(r.best, r.me.total))}</b></div></div>`;
+      resEl.classList.add('on'); resEl.classList.remove('lose'); pop(resEl);
+      return;
+    }
+    placeCard(r, (x, k) => line(`${ORD(k + 1)} · ${String(x.name).toUpperCase()}`, x.line).replace('<div>', `<div${x.me ? ' class="me"' : ''}>`));
   }
   return {
     toast(text) {
@@ -316,9 +328,7 @@ export function createMpHud() {
       if (!r) { resEl.classList.remove('on'); return; }
       if (r.kind === 'drift') return driftResult(r);
       const m = (x) => `${(Math.max(0, x) / 1000).toFixed(2)} KM`;
-      resEl.innerHTML = `<div class="mh-big">${r.tie ? 'DEAD HEAT!' : r.win ? 'YOU WIN!' : 'YOU LOSE…'}</div>
-        <div class="mh-rows"><div><small>YOU</small><b>${m(r.mine)}</b>${r.penMine ? `<i>−${Math.round(r.penMine)} M PEN</i>` : ''}</div><div><small>${r.rival.toUpperCase()}</small><b>${m(r.theirs)}</b>${r.penTheirs ? `<i>−${Math.round(r.penTheirs)} M PEN</i>` : ''}</div></div>`;
-      resEl.classList.add('on'); resEl.classList.toggle('lose', !r.win && !r.tie); pop(resEl);
+      placeCard(r, (x, k) => `<div${x.me ? ' class="me"' : ''}><small>${ORD(k + 1)} · ${escH(String(x.name).toUpperCase())}</small><b>${m(x.value)}</b>${x.pen ? `<i>−${Math.round(x.pen)} M PEN</i>` : ''}</div>`);
     },
   };
 }
