@@ -1,6 +1,6 @@
 // Boils a detailed car model down to the game's low-poly style, offline:
 //
-//   node tools/lowpoly-convert.mjs <car>        (car: gt86 | sp3 | alpine | rx7 | lotus | cayman | idx | gtr | viper | evo | ae86 | supra, see CARS below)
+//   node tools/lowpoly-convert.mjs <car>        (car: gt86 | sp3 | alpine | rx7 | lotus | cayman | idx | gtr | viper | evo | ae86 | supra | carry84 | carryvan | mustang67 | hoonicorn | r8 | c7 | jesko | f488gt3 | amggt3 | gr86 | gr86wb | p996, see CARS below)
 //
 // Needs @gltf-transform/core, @gltf-transform/extensions and meshoptimizer: npm i them in a
 // scratch folder and run a copy of this script from there (the game itself has no npm).
@@ -280,6 +280,337 @@ const CARS = {
     },
     // the lamp internals run front to back: the back ones are tail lamps
     retag: (b, [, , z]) => (b === 'head' && z < 0 ? 'tail' : b),
+  },
+  // Suzuki Carry truck (ST30/ST40, 1984; Sketchfab, already low-poly: 7.9 k triangles,
+  // metres, nose toward -z). Cab-over: the cab is a closed shell with black glass, so no
+  // interior to drop. The open bed (Cube.014) is a solid box: floor, sides, tailgate.
+  carry84: {
+    src: 'assets/source/1984_suzuki_kei_truck.glb', out: 'assets/models/suzuki-carry-truck/carry84_lp.glb',
+    flip: true,
+    wheelBudget: { tyre: 300, rim: 222 },
+    block(m) {
+      const n = m.getName();
+      if (/^TireRing/.test(n)) return 'tyre';
+      if (/^(PAINT|JAWIRRR|PLASTIC)/.test(n)) return n.startsWith('PAINT') ? 'paint' : 'trim'; // (JAWIRRR: the frame rails under the bed)
+      return {
+        glass: 'glass', thing: 'trim', '71Mtl.001': 'trim', // (the cab floor; the rear bumper)
+        'Material.001': 'head', 'Material.002': 'amber', yellow: 'amber', red_thing: 'tail',
+        material: 'metal', material_0: 'metal', mirror_mirror: 'metal', exahust: 'metal', 'Rims2Mtl.001': 'rim',
+      }[n] ?? null; // Material.003: the tailgate lettering, on top of the tailgate
+    },
+  },
+  // Suzuki Carry Van (DD51V/DE51V, 1991-99; a game-mod model on Sketchfab: 158 k
+  // triangles, metres but ~5 % oversize, nose +z, full cabin and chassis, Watanabe rims).
+  // Its rear side windows are panelled over (the blind van): that glass becomes paint.
+  carryvan: {
+    src: 'assets/source/suzuki_carry_blind_van.glb', out: 'assets/models/suzuki-carry-van/carryvan_lp.glb',
+    scale: 0.955, // to the van's 1.395 m width (3.30 m long)
+    lockBorder: ['paint', 'glass', 'head', 'tail'], outerOnly: ['paint', 'trim', 'metal'], weld: 0.002,
+    errorCap: { default: 0.015 }, wheelBudget: { tyre: 160, rim: 420, trim: 40 }, wheelBacking: true, clearWheels: true, budget: { paint: 1600, trim: 1100, caliper: 120 },
+    block(m) {
+      return {
+        'MAINBODY.007': 'paint', 'Black.007': 'trim', 'black.009': 'trim', 'CHASSIS.007': 'trim',
+        'Chrome.005': 'metal', 'mirrors.009': 'metal', 'mirror.007': 'metal', 'window.007': 'glass',
+        'focos_front.007': 'head', 'signal.005': 'amber', 'rearlight.007': 'tail', 'FM3_CALIPERRS.003': 'caliper',
+        'Tyre.007': 'tyre', 'EXT_rim.007': 'rim', 'WatanabeMaterial__1953.007': 'rim',
+      }[m.getName()] ?? null; // the cabin (dash, seats, wheel), suspension, brake discs, a one-sided red marker
+    },
+    // (and the SUZUKI lettering on the nose, which mirrored would read backwards: it sits on the paint)
+    retag: (b, [x, y, z]) => (b === 'glass' && Math.abs(x) > 0.55 && z < 0.3 ? 'paint' : b === 'trim' && z > 1.35 && y > 0.66 && y < 0.82 && Math.abs(x) < 0.3 ? null : b),
+  },
+  // Ford Mustang '67 fastback (Sketchfab, Blender export, cm, nose +z, 60 k triangles).
+  // Each axle's wheels are one node (Tyre_low, WheelRim, ...); the livery panels (Door,
+  // Vent, Sideskirt: blue) are materials of their own: all paint.
+  mustang67: {
+    lockBorder: ['paint', 'glass', 'head', 'tail'], outerOnly: ['paint', 'trim', 'metal'], weld: 0.002, // (as the GT-R)
+    src: 'assets/source/67_mustang.glb', out: 'assets/models/ford-mustang-67/mustang67_lp.glb',
+    scale: 0.0096, // to the fastback's 4.62 m (tyres then 0.65 m across, as its F70-14s)
+    wheelBudget: { tyre: 200, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2000, caliper: 200, tail: 300, metal: 1000, head: 360 },
+    brakes: /^BrakeDisc|^BrakeCaliber/,
+    block(m, node) {
+      const n = m.getName();
+      if (/^Headlight_Inner|^Headlight_back\.00[45]/.test(node) && /GlassYellow|GlassBlue/.test(n)) return null; // (behind the lamp glass)
+      if (/^AxleRear/.test(node)) return null;
+      if (/^HeadlightSmall(_back)?\.005/.test(node) && n === 'GlassHeadlight') return 'amber'; // the parking / turn lamps
+      return {
+        Body: 'paint', Bonnet: 'paint', BumperFront: 'paint', BumperRear: 'paint', Tailgate: 'paint', Door: 'paint', Sideskirt: 'paint', Vent: 'paint',
+        Floor: 'trim', Mesh: 'trim', BlackPolished: 'trim', Rubber: 'trim', 'Material.005': 'trim', BrakeDisc: 'trim', BrakeDiscInner: 'trim',
+        Chrome: 'metal', ChromeFlat: 'metal', Mirror: 'metal', NumberPlate: 'metal', Material: 'metal',
+        Glass: 'glass', GlassHeadlight: 'head', Emissive01: 'head',
+        Glass_TailLight: 'tail', EmissiveRed: 'tail', TailLightInside: 'tail', TailLightInsideDark: 'tail', 'Material.001': 'tail', 'Material.002': 'tail',
+        Tread: 'tyre', SideWall: 'tyre', Wheel: 'rim', BrakeCaliber: 'caliper',
+      }[n] ?? null; // the cabin (Interior), the rear axle
+    },
+    retag: (b, [, , z]) => (b === 'head' && z < 0 ? 'tail' : b), // (the white reflectors in the back bumper)
+  },
+  // Ford Mustang Hoonicorn V2 (Ken Block's 1965 AWD twin-turbo; Sketchfab tribute, rigged
+  // but unskinned, nose +z, units ~2.7 to the metre). Its livery is a dozen decal
+  // materials over the paint (all paint here); the twin turbos and intake that stand
+  // through the bonnet are kept (metal, trim), the cabin and its roll cage are not.
+  hoonicorn: {
+    lockBorder: ['paint', 'glass', 'head', 'tail'], outerOnly: ['paint', 'trim', 'metal'], weld: 0.002, // (as the GT-R)
+    errorCap: { default: 0.004 }, // (the decals' edges stall the pinned skin)
+    src: 'assets/source/hoonicorn_fixed.glb', out: 'assets/models/ford-mustang-hoonicorn/hoonicorn_lp.glb',
+    scale: 0.3663, // to its 107.1 in wheelbase (tyres then 0.67 m across)
+    wheelBudget: { tyre: 200, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { paint: 2000, glass: 240, trim: 2400, caliper: 200, tail: 300, metal: 900 },
+    block(m, node) {
+      const n = m.getName();
+      if (/^Object_(76|78|80|82|84|86|88|92|94|96|98|100|102|104|108|110|112|114|116|118|120|124|126|128|130|132|134|136)$/.test(node)) // the wheels
+        return /^Tire/.test(n) && n !== 'Tire_Bolts' ? 'tyre' : n === 'Caliper' || n === 'Tail_Lights' ? 'caliper' : 'rim';
+      if (node === 'Object_68') return null; // the headliner (it pokes through the roof)
+      if (/^Sticker_|^Body_Paint$/.test(n)) return 'paint'; // (the livery decals fill cut-outs in the paint)
+      return {
+        Carbon_Fiber_1: 'trim', Carbon_Fiber_2: 'trim', Carbon_Fiber_3: 'trim', Glossy_Black: 'trim', Under_Shell: 'trim', Chassis: 'trim',
+        Metal: 'metal', Back_Logo: 'metal',
+        Glass: 'glass', Window_Sticker: 'glass', Lights: 'head', Light_2: 'head', Tail_Lights: 'tail',
+      }[n] ?? null; // the seats, dash, suspension, the rivet decals (Leather, Black_Plastic, Inner_Rim, Bolts)
+    },
+    // (the aerial on the roof: a spike once simplified)
+    retag(b, [x, y, z]) {
+      if (b === 'head' && z < 1.5) return null; // (Light_2 is also the little studs round the rear window)
+      if (b === 'trim' && y > 1.3) return null;
+      if (b === 'glass' && (z > 1.5 || z < -2)) return null; // the lamp covers (they'd hide the lamps)
+      // the tail lamps sit in cups of the rear panel: once simplified, the cups close over them
+      if (b === 'trim' && z < -2.2 && Math.abs(x) > 0.55 && Math.abs(x) < 0.71 && y > 0.53 && y < 0.66) return null;
+      // the roll cage and whatever else is in the cabin
+      if ((b === 'metal' || b === 'trim') && Math.abs(x) < 0.68 && y > 0.3 && y < 1.2 && z > -1.6 && z < 0.7) return null;
+      return b;
+    },
+  },
+  // Audi R8 (first generation, Type 42, 4.2 FSI V8, 2008; Sketchfab, OBJ-derived, 33 k
+  // triangles, ~5.5x oversize, nose +z). Materials are bare 'MeshpartNMtl' names, told apart
+  // by looking at each: 2 the paint, 25 the black grilles, 30 the underbody and dark bits,
+  // 8 the glass, 64 the lamp housings front and back, 20 and 26 the headlamp lenses,
+  // 36 the side blades (35 a duplicate under them), 55 the door frames and jambs (the
+  // window surrounds: kept), 63/7 the cabin and door cards.
+  r8: {
+    lockBorder: ['paint', 'glass', 'head', 'trim'], errorCap: 0.004, // (pinned edges: the window surrounds and arches stay closed)
+    src: 'assets/source/audi_r8.glb', out: 'assets/models/audi-r8/r8_lp.glb',
+    tyreDiameter: 0.64, // 235/35 R19 front (0.647 m), 295/30 R19 rear: a touch under, as the model runs long
+    wheelBudget: { tyre: 200, rim: 700, trim: 80 }, wheelBacking: true, budget: { trim: 2000, tail: 300 },
+    block(m) {
+      return {
+        Meshpart2Mtl: 'paint', Meshpart25Mtl: 'trim', Meshpart30Mtl: 'trim', Meshpart55Mtl: 'trim', Meshpart63Mtl: 'cab', Meshpart42Mtl: 'trim',
+        Meshpart8Mtl: 'glass', Meshpart36Mtl: 'metal', Meshpart52Mtl: 'metal', Meshpart5Mtl: 'metal', Meshpart3Mtl: 'metal',
+        Meshpart65Mtl: 'metal', Meshpart60Mtl: 'metal',
+        Meshpart64Mtl: 'head', Meshpart20Mtl: 'head', Meshpart26Mtl: 'head',
+        Meshpart24Mtl: 'tail', Meshpart49Mtl: 'tail', Meshpart1Mtl: 'amber', Meshpart6Mtl: 'amber',
+        Tire1Mtl: 'tyre', Rim1Mtl: 'rim',
+      }[m.getName()] ?? null; // the door cards (7), dials, the lamp covers (16), the blade's twin (35)
+    },
+    // The cabin (63) only where it closes the pillars, by the side windows.
+    // The lamp housings run front to back: the back ones are tail lamps. The tail lamps'
+    // clear covers are in the glass: tail too. The amber material is also the nose badge.
+    retag: (b, [x, y, z]) => (b === 'cab' ? (Math.abs(x) > 0.6 ? 'trim' : null) : b === 'head' && z < 0 ? 'tail' : b === 'glass' && z < -1.7 && y < 0.88 ? 'tail' : b === 'amber' && z > 2 ? 'metal' : b),
+  },
+  // Chevrolet Corvette C7 Stingray (Sketchfab, FBX inside, 1 M triangles, half-centimetre
+  // units, nose +z): materials named for what they are. Each wheel node holds the rim, lug
+  // nuts, centre badge, tyre and disc; the calipers are nodes of their own.
+  c7: {
+    // (as the GT-R, with its trim pinned too: unpinned, the floor pan shrinks off the arches)
+    lockBorder: ['paint', 'glass', 'head', 'tail', 'trim'], outerOnly: ['paint', 'trim', 'metal'], weld: 0.002,
+    errorCap: 0.004,
+    src: 'assets/source/chevrolet_corvette_c7.glb', out: 'assets/models/corvette-c7/c7_lp.glb',
+    // To the C7's 4.49 m long, 1.24 m high. (Its wheels are modelled a size big: the tyres come
+    // out 0.72 m across where the Z51's 245/35 R19 and 285/30 R20 are 0.65 and 0.68 m.)
+    scale: 0.00503,
+    // (its skin and trim are big, many-holed sheets: they need the bigger budgets to
+    // collapse cleanly instead of falling back to the crumpling clustering)
+    wheelBudget: { tyre: 160, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 3300, caliper: 240, tail: 400, glass: 400 },
+    brakes: /Brake (Disc|Caliper)/,
+    block(m, node) {
+      const n = m.getName();
+      if (/^Rim [FR][LR]_/.test(node)) return 'rim'; // (rim, lug nuts, centre badge)
+      return {
+        Car_Paint: 'paint', Car_Paint_2: 'trim', // (the targa roof panel: black)
+        Glossy_Plastic: 'trim', Plastic: 'trim', Rubber: 'trim', WindowBorder: 'trim', Exhaust_Housing: 'trim', LicensePlate_Frame: 'trim',
+        // the floor pan with its arch liners, and the vent grilles: their insides are the point
+        // (outerOnly would drop them), so they're trim only after that ('under', see retag)
+        Undercarriage: 'under', Mesh: 'under',
+        Chrome: 'metal', Side_Mirrors: 'metal', Exhaust: 'metal', License_Plate: 'metal', CorvetteWingEmblem: 'metal', // (badges fill cut-outs: kept)
+        Windows: 'glass',
+        Reflectors: 'refl', Headlight_Cover: 'head', // (its smoked cover is the lamp's face: the lamp)
+        Tail_Lights_Red_Cover: 'tail', Tail_Lights_Red_Cover_2: 'tail', Spoiler_Light_Cover: 'tail',
+        Blinker_Glass_Cover: 'amber', Side_Reflectors_Cover: 'amber',
+        TireMaterial: 'tyre', Brake_Caliper: 'caliper',
+      }[n] ?? null; // the cabin, wipers, brake discs (behind the spokes' backing), the shadow plane, the lamp
+      // internals under the headlamp cover, the reverse-lamp covers (they'd hide the tail lamps)
+    },
+    // The lamp reflectors run front to back: the back ones are the tail lamps; the front ones
+    // (35 k triangles of chrome cups) go, under the headlamp cover.
+    // The side markers: amber in front, red behind.
+    retag: (b, [, , z]) => (b === 'under' ? 'trim' : b === 'refl' ? (z < 0 ? 'tail' : null) : (b === 'head' || b === 'amber') && z < 0 ? 'tail' : b),
+  },
+  // Koenigsegg Jesko Attack (Sketchfab, FBX inside: metres under a 0.01 node, nose +z).
+  // Parts are SK_/SM_ nodes (doors, hood, fenders, ...), each split into one mesh per
+  // material. The paint is MI_1361040001_002 (orange); Exhaust1 is a palette atlas used
+  // for every black/grey part; the wheels (carbon rims) are the Ani_Wheel_FL133,
+  // Ani_Disc_Scale_FR9, Rim_101 (rear left) and Ani_Wheel_BR152 nodes.
+  jesko: {
+    lockBorder: ['paint', 'glass', 'head', 'tail'], outerOnly: ['paint', 'trim', 'metal'], weld: 0.002,
+    src: 'assets/source/2023_koenigsegg_jesko_attack.glb', out: 'assets/models/koenigsegg-jesko/jesko_lp.glb',
+    tyreDiameter: 0.728, // 325/30 R21 (rear; fronts 265/35 R20)
+    wheelBudget: { tyre: 200, rim: 700, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 5000, caliper: 240, tail: 400, head: 600 },
+    brakes: /Caliper|Brake_101/,
+    keepFacing: /SideSkirts_101_MI_Exhaust_019|Dashboard_0(04|18)_|Spoiler_101/,
+    block(m, node, parent) {
+      const n = m.getName().replace(/^Attack/, ''), p = parent.replace(/^Attack:/, '');
+      if (/^(Ani_Wheel_FL|Ani_Disc_Scale_FR|SK_Rim_101|Ani_Wheel_BR)/.test(p)) // the wheels
+        return n === 'MI_ChangeA_Tyre1' ? 'tyre' : n === 'MI_Change_Brake1' ? 'trim' : 'rim'; // (carbon rim, its centre; the disc dark)
+      if (n === 'MI_Change_Brake1') return 'caliper';
+      if (n === 'MI_Engine_Plastic_A1') return 'trim'; // (the engine's covers: seen through the vents behind the doors and over the rear wheels)
+      if (/Cabin|Stitch|Dashboard1|Engine1|Engine_A1|Tinfoil|Engine_Grid_[AB]/.test(n)) return null; // inside
+      if (n === 'MI_Light1') return /Light_F/.test(p) ? 'head' : /SideMirror/.test(p) ? 'amber' : 'tail';
+      return {
+        MI_1361040001_002: 'paint', MI_Paint1: 'paint', MI_Carbon_A1: 'trim', MI_Exhaust1: 'trim', MI_Engine_Grid_C1: 'trim', gruid_alt: 'trim',
+        MI_Glass1: 'glass', MI_Mirror1: 'metal', MI_Logo1: 'metal', // (badges fill cut-outs: kept)
+      }[n] ?? null; // the lamp covers (Glass_Light1: they'd hide the lamps)
+    },
+  },
+  // Ferrari 488 GT3 (Sketchfab, metres). The car sits turned 37° about y in its scene, its
+  // parts under mirroring nodes: ferrari_488_gt3_fixed.glb is it turned straight (nose +z) by
+  // its axles, the mirrored parts rewound, textures dropped (tools/fixturn.mjs, −37.21°).
+  // Parts are bare Object_N nodes: told apart by material (mat_220 the livery = paint,
+  // mat_219/218 carbon) and, for the brakes, by node.
+  f488gt3: {
+    lockBorder: ['paint', 'glass', 'head', 'tail'], outerOnly: ['paint', 'trim', 'metal'], weld: 0.002, errorCap: 0.003,
+    src: 'assets/source/ferrari_488_gt3_fixed.glb', out: 'assets/models/ferrari-488-gt3/f488gt3_lp.glb',
+    tyreDiameter: 0.71, // 310/710 R18 slicks (rear; fronts 300/680 R18)
+    wheelBudget: { tyre: 200, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { paint: 3200, trim: 3000, caliper: 240, tail: 400, head: 400 },
+    // The lamps are chrome housings (mat_217) under clear covers (Window): both lit, front and back.
+    lamps: { headZ: 1.55, headMaxY: 0.78, headMinX: 0.05, tailZ: -2.0, tailMinY: 0.6, from: ['glass', 'metal'] },
+    // (the two roof aerials: thin sticks, and they'd make the car 30 cm taller)
+    retag: (b, [x, y]) => (b === 'trim' && y > 1.2 && Math.abs(x) < 0.06 ? null : b),
+    brakes: /^Object_(161|164|167|170|173|176|179|182)$/,
+    block(m, node) {
+      const n = m.getName();
+      if (n === 'mat_232') return /^Object_(167|170|173|176)$/.test(node) ? 'caliper' : 'trim'; // (the discs: dark)
+      return {
+        mat_220: 'paint', // the livery (one colour here); its decals and numbers (mat_37, mat_73) are sheets laid over it: left out
+        mat_219: 'trim', mat_218: 'trim', mat_236: 'trim', mat_263: 'trim', mat_217: 'metal',
+        Window: 'glass', AR3DMat_PBR_Light_Cool_White: 'head', mat_262: 'metal', mat_50: 'tail',
+        mat_235: 'tyre', mat_75: 'rim', mat_228: 'metal',
+      }[n] ?? null; // the cabin, the invisible (alpha 0) wheel covers
+    },
+  },
+  // Mercedes-AMG GT3 Evo (Sketchfab, a racing livery, metres, nose toward +x): the _fixed
+  // copy is it turned to nose +z, textures dropped (tools/fixturn.mjs, −90°). Parts are bare
+  // Object_N nodes, told apart by material (MI_Mercedes_AMG_GT3_Evo_*).
+  amggt3: {
+    lockBorder: ['paint', 'glass', 'head', 'tail'], outerOnly: ['paint', 'trim', 'metal'], weld: 0.002, errorCap: { default: 0.003, head: 0.02 },
+    src: 'assets/source/mercedes-amg_gt3_red_bull_racing_fixed.glb', out: 'assets/models/mercedes-amg-gt3/amggt3_lp.glb',
+    tyreDiameter: 0.71, // 31/71-18 slicks (rear; fronts 30/68-18)
+    wheelBudget: { tyre: 200, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { paint: 2600, trim: 3000, caliper: 240, tail: 400, head: 300 },
+    brakes: /^Object_(62|66|70)$/,
+    block(m) {
+      const n = m.getName().replace('MI_Mercedes_AMG_GT3_Evo_', '').replace('MI_Carbon_Fiber_Tile_Tow_Normalmap_', 'Carbon_');
+      return {
+        Livery: 'paint', // the race livery: one colour here
+        Exterior_Details: 'trim', Carbon_Exterior_Details: 'trim', Grille_Logo: 'trim', WorldGridMaterial: 'trim',
+        windows_Glass_Inst: 'glass', Lights: 'head', Brake_Disc_Inst: 'trim', Caliper_Inst: 'caliper',
+        Tyre_Inst: 'tyre', Rim_Inst: 'rim',
+      }[n] ?? null; // the cabin, engine, suspension, the lamp covers, the window stickers, screws
+    },
+    // the lamp units are one material: the back ones are tail lamps
+    retag: (b, [, , z]) => (b === 'head' && z < 0 ? 'tail' : b),
+  },
+  // Toyota GR86 (ZN8, EU; Sketchfab, FBX inside, 1/100 units, nose +z). Parts are named
+  // by their parent node (T:SM_Bumper_F_101_..., T:SK_Door_FL_..., polySurfaceN for the
+  // wheels). The black plastics share a swatch texture (Pastic_Ext, Black_Color_CP); the
+  // lamps are Light_Map under clear covers (dropped: they'd hide the lamps). Each wheel:
+  // a tire node, a rim of many polySurface nodes ('material'), the disc and caliper ('disk').
+  gr86: {
+    lockBorder: ['paint', 'glass', 'head', 'tail'], outerOnly: ['paint', 'trim', 'metal'], weld: 0.002, // (as the GT-R)
+    src: 'assets/source/2022_toyota_gr86_-_eu.glb', out: 'assets/models/toyota-gr86/gr86_lp.glb',
+    tyreDiameter: 0.629, // 215/40 R18
+    wheelBudget: { tyre: 200, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2400, caliper: 240, tail: 400, head: 300 },
+    // The hood, boot lid and doors are double-skinned; their inner panels are unwrapped into
+    // a sliver along the bottom of the paint's UV map: dropped, or they poke through the skin.
+    uvBlock: (b, parent, u, v) => (b === 'paint' && /^T:SK_(Hood|Trunk|Door)/.test(parent) && v < 0.035 ? null : b),
+    block(m, node, parent) {
+      const n = m.getName(), part = parent.replace(/^T:/, '').replace(/_10\d_.*$/, '');
+      if (n === 'disk') return /^polySurface6(11|13|20|23|26|34|37|38|40|42|46|47|48|50|53|54)$/.test(parent) ? null : 'caliper'; // (the discs: dark backing behind the spokes instead)
+      if (part === 'SK_Exhaust') return 'metal';
+      if (n === 'Light_Map') return part === 'SM_Light_F' ? 'head' : part === 'SM_Bumper_F' ? 'amber' : part === 'SK_Trunk' ? 'metal' : 'tail'; // (bumper corners: side markers; trunk: the plate lamp)
+      if (n === 'glass') return part === 'SM_Bumper_F' ? 'amber' : /^S[MK]_(Body|Door)/.test(part) ? 'glass' : null; // (the lamp covers)
+      if (n === 'mirror') return part.startsWith('SM_SideMirror') ? 'metal' : null; // (not the one inside)
+      return {
+        CAR_Paint: 'paint', Pastic_Ext: 'trim', Black_Color_CP: 'trim', red_glass: 'tail', logos: 'metal',
+        tyre: 'tyre', material: 'rim',
+      }[n] ?? null; // the cabin (Cabin_1_Met, lether, Dashboard, grile), the engine bay, the plate lamp's cover
+    },
+  },
+  // Toyota GR86 with a GT-spec wide-body kit (Sketchfab, a game rip: FBX inside, 1/100
+  // units, nose +z). Parts are GT86_1:<Part>_Geo_lodA_... nodes, named for what they are
+  // (Kit1_Paint, Hood1b_Paint, Wing1b_Carbon1, ...); the carbon hood, roof and wing go to
+  // trim. The lamps are one mesh (Kit1_Light) and their clear covers (Light_Glasss), told
+  // apart by where they sit (the covers give the lamps their outer shape; the insides alone
+  // collapse inside out); the emissive twin is dropped. Each wheel hangs under its caliper
+  // node: TireBlur the tyre, R_BBC_C1/C2 the mesh rim, the drilled disc dropped.
+  gr86wb: {
+    // (as the GT-R, but the lamps outward faces only too, and pinned edges may move 4 mm
+    // where they stall; the tail lamps unpinned, or they fold)
+    lockBorder: ['paint', 'glass', 'head'], outerOnly: ['paint', 'trim', 'metal', 'head', 'tail'], weld: 0.002, errorCap: 0.004,
+    src: 'assets/source/2023_xeno_gtspec_wide_body_toyota_gr86_zn8.glb', out: 'assets/models/toyota-gr86-widebody/gr86wb_lp.glb',
+    tyreDiameter: 0.65, // 275/35 R18
+    wheelBudget: { tyre: 200, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2400, caliper: 240, tail: 400, head: 300, paint: 2200 },
+    // The paint's hidden faces (panel backs, shut faces) are unwrapped into one corner of its UV map: dropped.
+    uvBlock: (b, parent, u, v) => (b === 'paint' && /Kit1_Paint/.test(parent) && u > 0.8 && v > 0.95 ? null : b),
+    block(m, node, parent) {
+      const n = m.getName().replace('GT86_1Toyota_GR86TNR1_2023', ''), part = parent.replace(/^GT86_1:/, '').replace(/_Geo_lodA.*$/, '');
+      if (/^emiss|^Interior|^Engine|^SeatBelt|^Textured|^Grille(Alpha|NoAlpha[59])|WindowInside/.test(part)) return null; // the cabin, the engine bay, the emissive twins
+      if (/TireBlur/.test(n)) return 'tyre';
+      if (/^R_BBC_C[12]$|^BBC_Badges$/.test(n)) return 'rim';
+      if (/Calliper|^phong5$/.test(n)) return 'caliper';
+      if (/BrakeDisc/.test(n)) return null; // (dark backing behind the spokes instead)
+      return {
+        PaintTNR_Material1: 'paint', Carbon1_Material1: 'trim', Coloured_Material1: 'trim', Base_Material_002: 'trim', glass_surr: 'trim',
+        GrilleAlpha2B_Material1: 'trim', GrilleNoAlpha1B_Material1: 'trim', GrilleNoAlpha3B_Material1: 'trim', GrilleNoAlpha4B_Material1: 'trim', GrilleNoAlpha6A_Material1: 'trim',
+        BadgeB_Material1: 'metal', Wing1b_Badge_Material1: 'metal', ManufacturerPlateB_Material1: 'metal', SpecularTintB_Material1: 'metal', // (badges fill cut-outs: kept; the tint: exhaust tips)
+        Window_Material1: 'glass', LightB_Material1: 'head', Light_Glasss: 'head', red_glass: 'tail',
+      }[n] ?? null;
+    },
+    // the lamp mesh runs front to back: the back ones are tail lamps, the bumper corners side markers
+    retag: (b, [x, , z]) => (b !== 'head' ? b : z < 0 ? 'tail' : Math.abs(x) > 0.86 ? 'amber' : b),
+  },
+  // Porsche 911 Carrera (996), Sketchfab (FBX inside, 1/100 units, nose +z): four meshes. The
+  // body's black parts, lamps, plates and badges are one textured mesh ('chassis', told apart
+  // by where they sit on its texture); the wheels share the cabin's mesh and texture
+  // ('Interior': tyres, rims, discs and calipers picked out by texture, kept only in the
+  // wheels; of the cabin only the floor pan, seen from below). The clear lamp covers
+  // (glass_light) are the lamps.
+  p996: {
+    lockBorder: ['paint', 'glass', 'head', 'tail'], outerOnly: ['paint', 'trim', 'metal'], weld: 0.002, // (as the GT-R)
+    src: 'assets/source/2000_porsche_911_carrera_996.glb', out: 'assets/models/porsche-911-996/p996_lp.glb',
+    scale: 100, // to the 996's 4.43 m (its tyres are modelled 0.62 m across, a touch under the real 205/50 R17's 0.64)
+    wheelBudget: { tyre: 200, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2400, caliper: 240, tail: 400, head: 300 },
+    block(m) {
+      return { CarPaint: 'paint', chassis: 'trim', glass_light: 'head', windows: 'glass', D_Glass: 'glass', Interior: 'int' }[m.getName()] ?? null; // ('material': a lens inside the headlamps)
+    },
+    uvBlock(b, parent, u, v) {
+      const inR = (u0, u1, v0, v1) => u >= u0 && u <= u1 && v >= v0 && v <= v1;
+      if (b === 'int') { // the cabin's texture: the wheel parts
+        if (inR(0, 0.41, 0.05, 0.14)) return 'tyre';
+        if (inR(0.2, 0.32, 0.13, 0.25)) return null; // the brake discs (dark backing behind the spokes instead)
+        if (inR(0.9, 0.99, 0.77, 0.88)) return 'caliper';
+        if (inR(0.33, 0.62, 0.05, 0.27) || inR(0.68, 0.74, 0.3, 0.52) || inR(0.85, 0.91, 0.3, 0.58) || inR(0.56, 0.62, 0.37, 0.43)) return 'rim';
+        return 'int';
+      }
+      if (b !== 'trim') return b;
+      if (inR(0.62, 0.76, 0.095, 0.135) || inR(0.7, 0.83, 0, 0.055)) return 'amber'; // side markers
+      if (inR(0.67, 1, 0.19, 0.42) || inR(0.74, 0.88, 0.08, 0.21) || inR(0.84, 0.99, 0.4, 0.54) || inR(0.94, 1, 0, 0.06)) return 'head'; // the headlamp insides
+      if (inR(0, 0.26, 0, 0.11) || inR(0.46, 0.58, 0.37, 0.4)) return 'tail'; // tail lamps, third brake light
+      if (inR(0.46, 0.58, 0.2, 0.25) || inR(0.46, 0.58, 0.45, 0.5) || inR(0.69, 0.77, 0.62, 0.73) || inR(0.47, 0.56, 0.31, 0.35)
+        || inR(0.58, 0.62, 0.25, 0.28) || inR(0.38, 0.65, 0, 0.035) || inR(0.03, 0.28, 0.54, 0.69)) return 'metal'; // plates, crest, script, exhausts, mirror glass
+      return b;
+    },
+    retag(b, [x, y, z]) {
+      const inWheel = Math.abs(x) > 0.55 && Math.hypot(y - 0.31, Math.abs(z) - 1.18) < 0.34;
+      if (b === 'tyre' || b === 'rim' || b === 'caliper') return inWheel ? b : null;
+      if (b === 'int') return y < 0.25 && !inWheel ? 'trim' : null; // the floor pan
+      if (b === 'head' && z < 0) return 'tail';
+      return b;
+    },
   },
 };
 // The Evo's wheels, in car space (m): hubs at y, front and rear z, outboard of |x|, radius.

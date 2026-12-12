@@ -194,6 +194,120 @@ export const CARS = {
       { name: 'Big turbo (Pure 800)', hp: 650, at: 6800, nm: 750, from: 4000, to: 6200, redline: 7400, kg: 8, turbo: true },
     ],
   },
+  'suzuki-carry-truck': {
+    d: 'RWD', m: 590, fw: 0.58, r: [3.818, 2.294, 1.500, 1.0], fd: 5.125, grip: 0.74, stagger: 1, brake: 0.7, cdA: 0.9, clA: 0,
+    diff: 'open', diffs: ['open', 'oneway', 'onehalf', 'twoway'], tyre: '5.00-12 4PR LT bias (period)',
+    engines: [
+      { name: 'F5A 543 cc 3-cyl', hp: 28, at: 5500, nm: 39, from: 3500, to: 3500, redline: 6000 },
+      { name: 'F6A 657 cc swap', hp: 42, at: 6000, nm: 57, from: 3500, to: 3500, redline: 6500, kg: 5 },
+      { name: 'F6A turbo swap (Jimny JA11)', hp: 64, at: 6000, nm: 88, from: 3500, to: 4000, redline: 6800, kg: 15, turbo: true },
+      { name: 'F6A turbo, big turbo & ECU', hp: 100, at: 7000, nm: 120, from: 4300, to: 5500, redline: 7500, kg: 20, turbo: true },
+    ],
+  },
+  'suzuki-carry-van': {
+    d: 'RWD', m: 780, fw: 0.55, r: [3.652, 2.200, 1.425, 1.0, 0.865], fd: 5.375, grip: 0.78, stagger: 1, brake: 0.75, cdA: 0.95, clA: 0,
+    diff: 'open', diffs: ['open', 'oneway', 'onehalf', 'twoway'], tyre: '145R12 6PR LT',
+    engines: [
+      { name: 'F6A 657 cc 3-cyl', hp: 42, at: 6000, nm: 57, from: 3500, to: 3500, redline: 6500 },
+      { name: 'F6A turbo (Every turbo)', hp: 64, at: 6000, nm: 85, from: 3500, to: 4000, redline: 6800, kg: 12, turbo: true },
+      { name: 'F6A twin-cam turbo (Alto Works) swap', hp: 64, at: 6500, nm: 103, from: 4000, to: 4500, redline: 7500, kg: 15, turbo: true },
+      { name: 'K6A turbo, boost-up & ECU', hp: 95, at: 6800, nm: 135, from: 3800, to: 5000, redline: 7500, kg: 15, turbo: true },
+    ],
+  },
+  'ford-mustang-67': {
+    d: 'RWD', m: 1340, fw: 0.56, r: [2.78, 1.93, 1.36, 1.0], fd: 3.25, grip: 0.8, stagger: 1, brake: 0.85, cdA: 0.78, clA: 0,
+    diff: 'open', diffs: ['open', 'helical', 'oneway', 'onehalf', 'twoway'], tyre: 'Firestone Wide Oval F70-14 (period)',
+    engines: [
+      { name: '289 V8 4V (C-code)', hp: 225, at: 4800, nm: 414, from: 3200, to: 3200, redline: 5500 },
+      { name: '390 GT V8 (S-code)', hp: 320, at: 4800, nm: 579, from: 3200, to: 3200, redline: 5500, kg: 45 },
+      { name: '428 Police Interceptor (Shelby GT500)', hp: 355, at: 5400, nm: 569, from: 3200, to: 3200, redline: 5800, kg: 50 },
+      { name: 'Coyote 5.0 crate swap (restomod)', hp: 460, at: 7000, nm: 569, from: 4600, to: 4600, redline: 7500, kg: 20 },
+    ],
+  },
+  'ford-mustang-hoonicorn': {
+    d: 'AWD', split: 0.4, couple: 0.6, m: 1360, fw: 0.52, r: [2.92, 2.11, 1.65, 1.36, 1.14, 0.97], fd: 4.1, grip: 1.12, stagger: 1, brake: 1.2, cdA: 0.85, clA: 0.6,
+    diff: 'twoway', diffs: ['oneway', 'onehalf', 'twoway'], tyre: 'Toyo Proxes R888R 295/35 R18',
+    engines: [
+      { name: 'Roush Yates 410 V8 twin-turbo, methanol (V2)', hp: 1400, at: 7000, nm: 1695, from: 4800, to: 6200, redline: 7800, turbo: true },
+      { name: 'Roush Yates 410 V8, NA (V1, 2014)', hp: 845, at: 8000, nm: 976, from: 6200, to: 6200, redline: 8500 },
+    ],
+  },
+  'audi-r8': {
+    d: 'AWD', split: 0.15, couple: 0.35, m: 1560, fw: 0.44, r: [4.373, 2.709, 1.878, 1.411, 1.126, 0.928], fd: 3.462, grip: 1.04, stagger: 1.12, brake: 1.1, cdA: 0.68, clA: 0.15,
+    diff: 'onehalf', diffs: ['open', 'oneway', 'onehalf', 'twoway'], tyre: 'Pirelli P Zero 235/35 R19 · 295/30 R19',
+    engines: [
+      { name: '4.2 FSI V8', hp: 414, at: 7800, nm: 430, from: 4500, to: 6000, redline: 8250 },
+      { name: '4.2 FSI ECU & exhaust', hp: 445, at: 7900, nm: 455, from: 4500, to: 6200, redline: 8250 },
+      { name: '4.2 FSI supercharger kit', hp: 560, at: 7500, nm: 540, from: 4500, to: 6500, redline: 8250, kg: 20, turbo: true },
+    ],
+  },
+  'corvette-c7': {
+    d: 'RWD', m: 1496, fw: 0.5, r: [2.29, 1.61, 1.21, 1.0, 0.85, 0.71, 0.57], fd: 3.73, grip: 1.06, stagger: 1.12, brake: 1.1, cdA: 0.62, clA: 0.25,
+    diff: 'active', diffs: ['open', 'oneway', 'onehalf', 'twoway', 'active'], tyre: 'Michelin Pilot Super Sport 245/35 R19 · 285/30 R20 (Z51)',
+    engines: [
+      { name: 'LT1 6.2 V8 (performance exhaust)', hp: 460, at: 6000, nm: 630, from: 4600, to: 4600, redline: 6600 },
+      { name: 'LT1 intake, headers & tune', hp: 500, at: 6200, nm: 670, from: 4600, to: 5000, redline: 6600 },
+      { name: 'LT1 cam & headers', hp: 540, at: 6500, nm: 690, from: 4800, to: 5400, redline: 6900 },
+      { name: 'LT1 ProCharger', hp: 650, at: 6400, nm: 800, from: 4500, to: 5500, redline: 6800, kg: 18, turbo: true },
+    ],
+  },
+  'koenigsegg-jesko': {
+    d: 'RWD', m: 1420, fw: 0.44, r: [3.81, 3.24, 2.76, 2.35, 2.0, 1.7, 1.45, 1.23, 1.04], fd: 3.4, grip: 1.12, stagger: 1.15, brake: 1.3, cdA: 0.78, clA: 2.2,
+    diff: 'active', diffs: ['active', 'onehalf', 'twoway'], tyre: 'Michelin Pilot Sport Cup 2 R 265/35 R20 · 325/30 R21',
+    engines: [
+      { name: '5.0 V8 twin-turbo (95 RON)', hp: 1280, at: 7800, nm: 1000, from: 2700, to: 6000, redline: 8500, turbo: true },
+      { name: '5.0 V8 twin-turbo on E85', hp: 1600, at: 7800, nm: 1500, from: 5100, to: 5100, redline: 8500, turbo: true },
+    ],
+  },
+  'ferrari-488-gt3': {
+    d: 'RWD', m: 1260, fw: 0.42, r: [2.55, 2.0, 1.65, 1.4, 1.19, 1.0], fd: 3.46, grip: 1.2, stagger: 1.05, brake: 1.35, cdA: 0.85, clA: 1.8,
+    diff: 'onehalf', diffs: ['oneway', 'onehalf', 'twoway'], tyre: 'Pirelli P Zero DHD slick 300/680 R18 · 310/710 R18',
+    engines: [
+      { name: 'F154CB 3.9 V8 twin-turbo (GT3 BoP)', hp: 550, at: 6750, nm: 650, from: 3500, to: 6000, redline: 7250, turbo: true },
+      { name: 'BoP relief (more boost)', hp: 580, at: 6750, nm: 690, from: 3500, to: 6000, redline: 7250, turbo: true },
+      { name: 'Unrestricted (no BoP)', hp: 620, at: 7000, nm: 730, from: 3800, to: 6250, redline: 7500, turbo: true },
+    ],
+  },
+  'mercedes-amg-gt3': {
+    d: 'RWD', m: 1285, fw: 0.47, r: [2.72, 2.11, 1.73, 1.46, 1.21, 1.0], fd: 3.38, grip: 1.2, stagger: 1.05, brake: 1.35, cdA: 0.85, clA: 1.8,
+    diff: 'onehalf', diffs: ['oneway', 'onehalf', 'twoway'], tyre: 'Pirelli P Zero DHD slick 30/68-18 · 31/71-18',
+    engines: [
+      { name: 'M159 6.2 V8 (GT3 BoP)', hp: 520, at: 6250, nm: 600, from: 4500, to: 5500, redline: 7200 },
+      { name: 'BoP relief (bigger restrictor)', hp: 550, at: 6500, nm: 630, from: 4500, to: 5750, redline: 7200 },
+      { name: 'Unrestricted (no BoP)', hp: 600, at: 7000, nm: 660, from: 4750, to: 6000, redline: 7500 },
+    ],
+  },
+  'toyota-gr86': {
+    d: 'RWD', m: 1275, fw: 0.53, r: [3.626, 2.188, 1.541, 1.213, 1.0, 0.767], fd: 4.3, grip: 0.98, stagger: 1, brake: 1, cdA: 0.61, clA: 0.1,
+    diff: 'helical', diffs: ['open', 'helical', 'oneway', 'onehalf', 'twoway'], tyre: 'Michelin Pilot Sport 4 215/40 R18',
+    engines: [
+      { name: 'FA24 2.4 flat-4', hp: 231, at: 7000, nm: 250, from: 3700, to: 3700, redline: 7400 },
+      { name: 'FA24 + headers & tune', hp: 255, at: 7200, nm: 270, from: 3800, to: 6400, redline: 7600 },
+      { name: 'FA24 supercharger kit', hp: 330, at: 7000, nm: 330, from: 4000, to: 6500, redline: 7500, kg: 12, turbo: true },
+      { name: 'FA24 turbo kit', hp: 400, at: 6500, nm: 450, from: 3800, to: 6000, redline: 7400, kg: 20, turbo: true },
+    ],
+  },
+  'toyota-gr86-widebody': {
+    // the GR86 on a wide-body kit: carbon bonnet, roof and wing, wider tyres, big brakes, downforce
+    d: 'RWD', m: 1240, fw: 0.53, r: [3.626, 2.188, 1.541, 1.213, 1.0, 0.767], fd: 4.3, grip: 1.1, stagger: 1.04, brake: 1.2, cdA: 0.72, clA: 0.5,
+    diff: 'onehalf', diffs: ['open', 'helical', 'oneway', 'onehalf', 'twoway'], tyre: 'Yokohama Advan A052 265/35 R18 · 275/35 R18',
+    engines: [
+      { name: 'FA24 2.4 flat-4', hp: 231, at: 7000, nm: 250, from: 3700, to: 3700, redline: 7400 },
+      { name: 'FA24 + headers & tune', hp: 255, at: 7200, nm: 270, from: 3800, to: 6400, redline: 7600 },
+      { name: 'FA24 supercharger kit', hp: 330, at: 7000, nm: 330, from: 4000, to: 6500, redline: 7500, kg: 12, turbo: true },
+      { name: 'FA24 turbo kit', hp: 400, at: 6500, nm: 450, from: 3800, to: 6000, redline: 7400, kg: 20, turbo: true },
+    ],
+  },
+  'porsche-911-996': {
+    d: 'RWD', m: 1320, fw: 0.38, r: [3.82, 2.2, 1.52, 1.22, 1.02, 0.84], fd: 3.44, grip: 0.96, stagger: 1.15, brake: 1, cdA: 0.58, clA: 0.05,
+    diff: 'open', diffs: ['open', 'oneway', 'onehalf', 'twoway'], tyre: 'Michelin Pilot Sport 205/50 ZR17 · 255/40 ZR17',
+    engines: [
+      { name: 'M96/01 3.4 flat-6', hp: 296, at: 6800, nm: 350, from: 4600, to: 4600, redline: 7300 },
+      { name: 'M96/03 3.6 (996.2) swap', hp: 316, at: 6800, nm: 370, from: 4250, to: 4250, redline: 7300, kg: 5 },
+      { name: '3.8 stroker, cams, headers', hp: 360, at: 7000, nm: 410, from: 4500, to: 5500, redline: 7400, kg: 5 },
+      { name: 'Mezger 3.6 (GT3) swap', hp: 355, at: 7200, nm: 370, from: 5000, to: 5000, redline: 7800, kg: 10 },
+    ],
+  },
 };
 
 const carOf = (id) => CARS[id] ?? CARS['ferrari-f599'];

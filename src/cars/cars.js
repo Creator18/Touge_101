@@ -145,6 +145,117 @@ export const MODELS = [
     physics: { likeTrack: 1.81 },
   },
   {
+    // Suzuki Carry truck (ST40, 1984), a 7.9 k-triangle Sketchfab model cut to ~5.5 k.
+    // Cab-over kei truck with an open bed. 1.84 m wheelbase, 1.05 m track.
+    id: 'suzuki-carry-truck', name: "Suzuki Carry Truck '84",
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/suzuki-carry-truck/carry84_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#f4f3ee', rims: '#d4d6d8' }, // white, silver steel wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Suzuki Carry Van (DE51V, 1991-99), a 158 k-triangle Sketchfab model cut to ~7.7 k.
+    // Blind (panel) van: no rear side windows. 1.81 m wheelbase, 1.13 m track.
+    id: 'suzuki-carry-van', name: 'Suzuki Carry Van',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/suzuki-carry-van/carryvan_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#eef0ee', rims: '#8a6a3a' }, // white, bronze Watanabes
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    id: 'ford-mustang-67', name: "Ford Mustang '67",
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/ford-mustang-67/mustang67_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#eeece3', rims: '#b4b7bc' }, // Wimbledon White (the GT500's), silver wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    id: 'ford-mustang-hoonicorn', name: 'Ford Mustang Hoonicorn',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/ford-mustang-hoonicorn/hoonicorn_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#1c1d1f', rims: '#f2f2f2' }, // the black Climbkhana livery, white wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Audi R8 (first generation, Type 42, 4.2 FSI V8; Sketchfab, 33 k triangles), its own
+    // wheels kept, the side blades in the metal block. 2.64 m wheelbase, 1.58 m track.
+    id: 'audi-r8', name: 'Audi R8',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/audi-r8/r8_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#eeeeea', rims: '#b4b7bc' }, // Ibis White, silver wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Chevrolet Corvette C7 Stingray (Sketchfab, 1 M triangles), its own wheels and calipers
+    // kept, the targa roof panel black. 2.71 m wheelbase, 1.58 m track.
+    // (A separate entry from the stylized 'Corvette Stingray'.)
+    id: 'corvette-c7', name: 'Chevrolet Corvette C7',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/corvette-c7/c7_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#1d4f8c', rims: '#b4b7bc' }, // Laguna Blue (the launch colour, and the model's own), silver wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    id: 'koenigsegg-jesko', name: 'Koenigsegg Jesko Attack',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/koenigsegg-jesko/jesko_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#f05a14', rims: '#2a2c30' }, // orange (the model's own), carbon-dark wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    id: 'ferrari-488-gt3', name: 'Ferrari 488 GT3',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/ferrari-488-gt3/f488gt3_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#c4111d', rims: '#2a2c30' }, // rosso corsa, dark wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    id: 'mercedes-amg-gt3', name: 'Mercedes-AMG GT3',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/mercedes-amg-gt3/amggt3_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#1c2a52', rims: '#2a2c30' }, // the livery's navy (AMG silver '#b9bdc2' is the other obvious pick), dark wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Toyota GR86 (ZN8, EU; Sketchfab, 320 k triangles with its cabin and engine), its own
+    // wheels kept. 2.53 m wheelbase, 1.55 m track.
+    id: 'toyota-gr86', name: 'Toyota GR86',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/toyota-gr86/gr86_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#b3121a', rims: '#2e3033' }, // Ignition Red, dark grey wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Toyota GR86 with a GT-spec wide-body kit, carbon bonnet, roof and wing (Sketchfab game
+    // rip, 480 k triangles), its own BBS-style mesh wheels kept. 2.53 m wheelbase, 1.65 m track.
+    id: 'toyota-gr86-widebody', name: 'Toyota GR86 Widebody',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/toyota-gr86-widebody/gr86wb_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#0b3a93', rims: '#c9cbce' }, // deep blue (the kit car's), silver mesh wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Porsche 911 Carrera (996.1; Sketchfab, 83 k triangles with its cabin), its own wheels
+    // kept. 2.37 m wheelbase, 1.48 m track.
+    id: 'porsche-911-996', name: 'Porsche 911 Carrera (996)',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/porsche-911-996/p996_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#c1121f', rims: '#b8babd' }, // Guards Red, silver wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
     id: 'ferrari-f599', name: 'Ferrari F599',
     url: './assets/models/ferrari-f599/source/ferrari-f599.glb',
     paint: [110, 15, 31], rims: [138, 141, 145],
