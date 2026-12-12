@@ -191,6 +191,8 @@
     import { createCarMenu } from './src/ui/menu.js';
     import { createMultiplayer } from './src/net/multiplayer.js';
     import { createDriftHud } from './src/driving/drift.js';
+    import { createPoints, createPointsHud } from './src/driving/points.js';
+    import { createNameTags } from './src/ui/nametags.js';
     import { createPauseMenu, createMpHud } from './src/ui/pause.js';
     import { carContact } from './src/race/race.js';
     import { createTraffic, createTrafficHud, DENSITIES } from './src/world/traffic.js';
@@ -906,6 +908,10 @@
     window.__dev = { course: () => course, placeAt: (m, lane) => placeAt(m, lane), driver: () => driver, car: () => driveCar, camera: () => camera, renderer, scene }; // (dev)
     const mpHud = createMpHud();
     const driftHud = createDriftHud();
+    // Points (points.js): the run and the all-time total, scored any time you drive.
+    const points = driveCar ? createPoints() : null, pointsHud = driveCar ? createPointsHud() : null;
+    const pointsReset = () => pointsHud?.event(points?.end('reset'));
+    const nameTags = driveCar ? createNameTags() : null;
     let mpBadge = null;
     const mp = driveCar ? createMultiplayer({
       climate,
@@ -934,7 +940,7 @@
       loadCar, carsGroup: () => driveCar.parent.parent, audio, setBrakeLights, camera: () => camera, carContact,
       ui: {
         status: (t) => pause.mpStatus(t),
-        connected: ({ rival, invite }) => { pause.mpConnected(rival); mpHud.toast(`LINKED · ${rival.toUpperCase()} · ${invite?.mode === 'race' ? `RACE · ${invite.minutes} MIN` : 'FREE ROAM'}`); },
+        connected: ({ rival, invite }) => { pause.mpConnected(rival); mpHud.toast(`LINKED · ${rival.toUpperCase()} · ${invite?.mode === 'race' ? `RACE · ${invite.minutes} MIN` : invite?.mode === 'drift' ? `DRIFT RACE · ${invite.minutes} MIN` : 'FREE ROAM'}`); },
         closed: (reason) => { pause.mpClosed(reason); if (reason) mpHud.toast(reason); mpBadge = null; showBadge(null); },
         penalty: (p) => mpHud.penalty(p),
         drift: { show: (on) => driftHud.show(on), view: (v) => driftHud.update(v), event: (e) => driftHud.event(e) },
@@ -947,9 +953,9 @@
     const pause = driveCar ? createPauseMenu({
       mp,
       actions: {
-        resetCar: () => { mp?.carReset(); placeAt(metresNow(), 1.8); },
+        resetCar: () => { mp?.carReset(); pointsReset(); placeAt(metresNow(), 1.8); },
         driftRun: (min) => mp?.soloDrift(min),
-        restart: () => { driver.reset(); chase.reset(); skids.breakAll(); smoke.clear(); wake.clear(); },
+        restart: () => { pointsReset(); driver.reset(); chase.reset(); skids.breakAll(); smoke.clear(); wake.clear(); },
         soundOn: () => audio.on,
         toggleSound: () => audio.toggle(),
         climate: climate && {
@@ -1285,7 +1291,7 @@
         }
       }
       if (state.driving) {
-        if (e.code === 'Backspace') { e.preventDefault(); mp?.carReset(); driver.reset(); chase.reset(); skids.breakAll(); smoke.clear(); wake.clear(); for (const wk of otherWakes.values()) wk.clear(); }
+        if (e.code === 'Backspace') { e.preventDefault(); mp?.carReset(); pointsReset(); driver.reset(); chase.reset(); skids.breakAll(); smoke.clear(); wake.clear(); for (const wk of otherWakes.values()) wk.clear(); }
         if (e.code === 'KeyN' && !mp?.linking && !mp?.racing) { buildRoad(1 + Math.floor(Math.random() * 99999), true); saveView(); }
         if (e.code === 'KeyC') skids.clear();
         // Shifting by hand is for the manual box (set in the pause menu's assists).
@@ -1491,6 +1497,16 @@
         mp?.update(dt);
         // Traffic only in free roam (a race has the road to itself).
         traffic?.update(dt, { course, player: { car: driveCar, driver }, on: !window.__split && !document.getElementById('race') && !mp?.racing });
+        // Points: scored all the time (a race's too, though they don't decide it); the drift
+        // pop-up shows the free-roam drifts unless a drift race has it.
+        if (points && !paused) {
+          const others = [...(window.__otherCars ?? []), ...(traffic?.cars ?? [])];
+          for (const e of points.update(dt, { state: driver.state, car: driveCar, others, contact: Math.max(traffic?.lastHit ?? 0, mp?.lastHit ?? 0) })) pointsHud.event(e);
+          const pv = points.view();
+          pointsHud.update(pv);
+          if (!mp?.racing && !window.__split) { driftHud.show(true); driftHud.update(pv.drift); }
+        }
+        if (nameTags && !window.__split) nameTags.update(window.__otherCars ?? [], camera);
         // The world follows the car: sun (so shadows stay sharp), ground and grid.
         sun.position.set(p.x + SUN_DIR[0] * 160, p.y + SUN_DIR[1] * 160, p.z + SUN_DIR[2] * 160);
         // Deep in a tunnel the daylight fades: only its lamps light the car.

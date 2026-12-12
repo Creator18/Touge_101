@@ -4,9 +4,10 @@
 //   radio.key(e) → true if it used the key (Y opens / closes, [ ] previous / next track)
 //   radio.enable(on) → only while driving: off, it's hidden and paused
 //
-// It plays through YouTube's own embedded player (IFrame Player API), which has to stay
-// on screen while it plays (YouTube's terms: no hidden players, at least 200×200), so the
-// radio is a small box; closing it pauses the music. The link is kept per browser.
+// It plays through YouTube's own embedded player (IFrame Player API), kept on the page at
+// 200×200 (a hidden player stops) but covered by a record spinning on a turntable: the
+// music, not the video. (YouTube's terms want the video visible; the owner chose to
+// cover it.) Closing the radio pauses the music. The link is kept per browser.
 // While it plays, the game's own music steps aside (audio.holdMusic).
 
 const KEY = 'touge101-radio';
@@ -51,7 +52,7 @@ export function createRadio(audio) {
     <button class="rd-tab" title="YouTube radio">♪ RADIO <kbd>Y</kbd></button>
     <div class="rd-box">
       <header><b>RADIO</b><span class="rd-now">No playlist yet</span><button class="rd-x" title="Close (pauses)">✕</button></header>
-      <div class="rd-screen"><div class="rd-player"></div><div class="rd-empty">PASTE A YOUTUBE<br>PLAYLIST LINK BELOW</div></div>
+      <div class="rd-screen"><div class="rd-player"></div><div class="rd-deck"><div class="rd-disc"><i></i></div><div class="rd-arm"></div></div><div class="rd-empty">PASTE A YOUTUBE<br>PLAYLIST LINK BELOW</div></div>
       <div class="rd-ctl">
         <button data-a="prev" title="Previous [">⏮</button><button data-a="play" title="Play / pause">⏯</button><button data-a="next" title="Next ]">⏭</button>
         <button data-a="shuffle" title="Shuffle">⤨</button><button data-a="link" class="rd-linkbtn">LINK</button>

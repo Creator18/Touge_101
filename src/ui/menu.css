@@ -598,3 +598,56 @@ body:not(.driving) #trafficwarn, body.paused #trafficwarn { display: none; }
 #radio .rd-link button:hover { background: var(--paper); color: var(--red); }
 #radio .rd-err { flex-basis: 100%; margin: 2px 0 0; font: 700 11px var(--body); color: var(--red); letter-spacing: .04em; }
 #radio .rd-err:empty { display: none; }
+
+/* ---------------- points: the run and the total, top right (driving/points.js) ---------------- */
+#points { display: none; position: fixed; top: 150px; right: 18px; z-index: 6; text-align: right; pointer-events: none;
+  font-family: var(--display); color: var(--paper); transform: rotate(-4deg); transform-origin: right top; }
+body.driving #points:not([hidden]) { display: block; }
+body:has(#race) #points, body.split #points { display: none !important; }
+#points .pt-run { display: inline-flex; align-items: baseline; gap: 8px; padding: 2px 14px 3px 12px; background: var(--ink); box-shadow: 4px 4px 0 var(--red);
+  transform: skewX(-10deg); font-variant-numeric: tabular-nums; }
+#points .pt-run small { font-size: 12px; letter-spacing: .18em; color: var(--red); }
+#points .pt-run b { font-weight: 400; font-size: 30px; line-height: 1; min-width: 3ch; }
+#points .pt-run em { font-style: normal; font-size: 20px; padding: 0 6px; background: var(--paper); color: var(--ink); }
+#points.boost .pt-run em { background: var(--red); color: var(--paper); }
+#points .pt-run em.bump { animation: pt-bump .35s cubic-bezier(.2,1.6,.4,1); }
+@keyframes pt-bump { from { transform: scale(1.7) rotate(-8deg); } }
+#points .pt-bar { width: 150px; height: 5px; margin: 6px 6px 0 auto; background: rgba(13,11,11,.55); transform: skewX(-10deg); }
+#points .pt-bar i { display: block; height: 100%; background: var(--red); transform-origin: left; transform: scaleX(0); }
+#points .pt-bar i.charging { background: var(--paper); opacity: .7; }
+#points .pt-total { display: block; width: max-content; margin: 5px 8px 0 auto; padding: 1px 10px 0; background: var(--paper); color: var(--ink);
+  font-size: 15px; letter-spacing: .06em; transform: skewX(-10deg); font-variant-numeric: tabular-nums; }
+#points .pt-total small { font-size: 11px; letter-spacing: .16em; margin-right: 6px; color: var(--red); }
+#points .pt-pops { position: absolute; right: 100%; top: 0; margin-right: 14px; display: grid; gap: 4px; justify-items: end; }
+#points .pt-pop { display: flex; align-items: baseline; gap: 8px; padding: 2px 10px 1px; background: var(--paper); color: var(--ink); white-space: nowrap;
+  box-shadow: 3px 3px 0 var(--ink); transform: skewX(-10deg); animation: pt-pop 1.8s ease-out forwards; }
+#points .pt-pop b { font-weight: 400; font-size: 16px; letter-spacing: .04em; }
+#points .pt-pop span { font-size: 18px; color: var(--red); }
+#points .pt-pop.big { background: var(--red); color: var(--paper); }
+#points .pt-pop.big span, #points .pt-pop.mult span { color: var(--paper); }
+#points .pt-pop.mult { background: var(--ink); color: var(--paper); box-shadow: 3px 3px 0 var(--red); }
+#points .pt-pop.down { background: var(--ink); color: #9a938f; }
+#points .pt-pop.end { background: var(--ink); color: var(--paper); box-shadow: 3px 3px 0 var(--red); }
+#points .pt-pop.end b { color: var(--red); }
+@keyframes pt-pop { 0% { opacity: 0; translate: 30px 0; } 10% { opacity: 1; translate: 0 0; } 80% { opacity: 1; } 100% { opacity: 0; translate: 0 -6px; } }
+
+/* ---------------- names over the other drivers' cars (ui/nametags.js) ---------------- */
+#nametags { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+body:not(.driving) #nametags, body.paused #nametags { display: none; }
+#nametags .nt { position: absolute; left: 0; top: 0; padding: 2px 10px 1px; background: var(--ink); color: var(--paper); white-space: nowrap;
+  font: 400 17px/1.1 var(--display); letter-spacing: .06em; box-shadow: 3px 3px 0 var(--red); transform-origin: center bottom; }
+/* The video's covered by a turntable: a record spins while it plays, the arm swings on. */
+#radio .rd-deck { position: absolute; inset: 0; display: none; place-items: center; overflow: hidden;
+  background: repeating-linear-gradient(-45deg, #1a1616 0 6px, #141111 6px 12px); }
+#radio.loaded .rd-deck { display: grid; }
+#radio .rd-disc { width: 168px; height: 168px; border-radius: 50%; display: grid; place-items: center; box-shadow: 0 0 0 3px var(--paper), 6px 6px 0 3px var(--red);
+  background: repeating-radial-gradient(circle, #0d0b0b 0 2px, #262020 2px 3px);
+  animation: rd-spin 1.8s linear infinite; animation-play-state: paused; }
+#radio .rd-disc i { width: 58px; height: 58px; border-radius: 50%; border: 2px solid var(--ink);
+  background: radial-gradient(circle, var(--ink) 0 4px, transparent 5px), conic-gradient(var(--red) 0 25%, var(--paper) 0 50%, var(--red) 0 75%, var(--paper) 0); }
+#radio.playing .rd-disc { animation-play-state: running; }
+#radio .rd-arm { position: absolute; right: 14px; top: 12px; width: 8px; height: 104px; background: var(--paper); border: 2px solid var(--ink);
+  transform-origin: 50% 6px; transform: rotate(-4deg); transition: transform .6s cubic-bezier(.3,1.4,.5,1); }
+#radio .rd-arm::after { content: ''; position: absolute; left: -6px; bottom: -8px; width: 16px; height: 14px; background: var(--red); border: 2px solid var(--ink); }
+#radio.playing .rd-arm { transform: rotate(22deg); }
+@keyframes rd-spin { to { transform: rotate(360deg); } }

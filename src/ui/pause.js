@@ -47,7 +47,7 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
   const asBody = root.querySelector('[data-p="assists"] .ps-body');
   const drBody = root.querySelector('[data-p="drift"] .ps-body');
   const stBody = root.querySelector('[data-p="settings"] .ps-body');
-  let raceKind = 'grip', runMin = 3;
+  let raceKind = 'grip', runMin = 3, raceOpen = false;
   // Multiplayer and the assists are set in free roam only, never mid-race.
   const roam = () => actions.freeRoam();
   let sel = 0, panel = null, mpView = 'menu', mpError = '', mpCode = '', mpStatus = '', raceMin = 3, inviteMode = 'roam';
@@ -169,11 +169,13 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
     const tiles = (s) => [...s.padEnd(4, ' ')].map((c) => `<b>${c.trim() || '&nbsp;'}</b>`).join('');
     let h = '';
     if (mp.connected) {
-      h = `<div class="ps-vs"><small>RACING WITH</small><b>${esc(mpStatus || 'RIVAL')}</b></div><p class="ps-invite">${inviteText()}</p>`;
-      if (mp.role === 'host') {
+      // Online, free roam is the default: the race setup only once the host asks for it.
+      h = `<div class="ps-vs"><small>FREE ROAM WITH</small><b>${esc(mpStatus || 'RIVAL')}</b></div><p class="ps-invite">${inviteText()}</p>`;
+      if (mp.role === 'host' && !raceOpen) h += `<button class="ps-btn" data-a="raceopen">CHALLENGE TO A RACE…</button>`;
+      else if (mp.role === 'host') {
         h += `<div class="ps-row"><small>RACE</small>${[['grip', 'GRIP · DISTANCE'], ['drift', 'DRIFT · POINTS']].map(([k, l]) => `<button class="ps-chip${k === raceKind ? ' on' : ''}" data-kind="${k}">${l}</button>`).join('')}</div>
           <div class="ps-row"><small>RACE LENGTH</small>${[3, 5, 10].map((n) => `<button class="ps-chip${n === raceMin ? ' on' : ''}" data-min="${n}">${n} MIN</button>`).join('')}</div>
-          <button class="ps-btn go" data-a="race">${raceKind === 'drift' ? 'START DRIFT RACE' : 'START RACE'}</button>`;
+          <button class="ps-btn go" data-a="race">${raceKind === 'drift' ? 'START DRIFT RACE' : 'START RACE'}</button><button class="ps-btn" data-a="raceclose">NOT NOW</button>`;
       } else h += `<p class="ps-note">The host starts the races. Free roam till then.</p>`;
       h += `<button class="ps-btn" data-a="leave">LEAVE ROOM</button>`;
     } else if (mpView === 'hosting') {
@@ -218,7 +220,8 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
       renderMp(); renderList();
     } else if (a === 'back') { mpView = 'menu'; renderMp(); }
     else if (a === 'leave') { mp.leave(); mpView = 'menu'; mpStatus = ''; renderMp(); renderList(); }
-    else if (a === 'race') { mp.startRace(raceMin, raceKind); close(); }
+    else if (a === 'raceopen' || a === 'raceclose') { raceOpen = a === 'raceopen'; renderMp(); }
+    else if (a === 'race') { raceOpen = false; mp.startRace(raceMin, raceKind); close(); }
   }
   const inviteText = () => (mp.invite?.mode === 'race' ? `RACE INVITE · ${mp.invite.minutes} MIN · starts when they join`
     : mp.invite?.mode === 'drift' ? `DRIFT RACE INVITE · ${mp.invite.minutes} MIN · starts when they join` : 'FREE ROAM INVITE · same road, race any time');
@@ -258,7 +261,8 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
     },
     // From the multiplayer side (multiplayer.js ui.*).
     mpStatus(text) { mpStatus = text; if (panel === 'mp') renderMp(); },
-    mpConnected(name) { mpStatus = name; mpView = 'menu'; if (!root.hidden) { renderList(); if (panel === 'mp') renderMp(); } },
+    // Linked: straight back to the road (free roam), not left on the menu.
+    mpConnected(name) { mpStatus = name; mpView = 'menu'; raceOpen = false; close(); },
     mpClosed(reason) { mpView = 'menu'; mpStatus = ''; if (reason) mpError = reason; if (!root.hidden) { renderList(); if (panel === 'mp') renderMp(); } },
   };
 }

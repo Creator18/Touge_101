@@ -476,6 +476,7 @@ export async function startRace(V, urlA, urlB, { minutes = 10, split = true, car
   carA.parent.parent.add(carB);
   carB.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   window.__otherCars = [carB]; // its outline boils with its own speed (index.html)
+  carB.userData.nameTag = modB.NAME ?? 'B'; // (its name over it, index.html)
   // Car A keeps the page's own driver (so the HUD, tyre marks and camera follow it); it
   // goes to the left lane, B to the right, side by side behind the line.
   const A = { car: carA, driver: V.driver, world: course.forCar(), brain: modA.createBrain({ road }), name: `Orange · ${modA.NAME ?? 'A'}`, metres: -6, top: 0, hits: 0, stuck: 0, resets: 0, colour: '#e2541c', ...racer() };

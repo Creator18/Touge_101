@@ -102,6 +102,7 @@ export function createMultiplayer(ctx) {
       rpm: 900, redline: 8400, gear: 0, input: { throttle: 0 }, marks: [0, 0, 0, 0], surfaces: [], braking: 0,
     };
     car.userData.driver = { state }; // (index.html lays its tyre wake from this)
+    car.userData.nameTag = info.name; // (and floats the driver's name over it)
     const body = car.userData.parts?.body ?? null;
     rival = { car, state, body, buf: [], name: info.name, metres: 0, voice: ctx.audio?.voice(), seen: false };
     window.__otherCars = [car];
@@ -258,6 +259,7 @@ export function createMultiplayer(ctx) {
     },
     update(dt) {
       now += dt;
+      api.lastHit = 0;
       let hit = 0, gap = 0;
       if (net) {
         if (net.connected && ctx.driveCar && (sendT += dt) >= 1 / SEND_HZ) { sendT = 0; send(); }
@@ -272,6 +274,7 @@ export function createMultiplayer(ctx) {
         // Solid: our car pushed off theirs (they do the same with ours).
         const me = { car: ctx.driveCar, driver: ctx.driver }, them = { car: rival.car, driver: { state: rival.state } };
         hit = ctx.carContact(me, them);
+        api.lastHit = hit;
         if (hit > 0.3) ctx.audio?.thud(hit, 0);
         // The stewards (host only): who caused it, and was it the attacker.
         if (race?.phase === 'run') {

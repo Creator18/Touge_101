@@ -53,6 +53,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
   const group = new THREE.Group();
   group.name = 'traffic';
   scene.add(group);
+  let lastHit = 0;
   const pool = [];     // loaded cars not on the road
   const live = [];     // { car, st, ... } on the road
   let loaded = 0, loading = null;
@@ -221,6 +222,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
 
   const camDir = new THREE.Vector3(), camRight = new THREE.Vector3(), rel = new THREE.Vector3();
   function update(dt, { course, player, on }) {
+    lastHit = 0;
     if (!course || !on || density === 'off' || !course.endless) {
       if (live.length) clear();
       voice?.update(dt, { rpm: 0, input: {}, vel: null }, { gain: 0 });
@@ -258,9 +260,11 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
 
     // Contact: with you, and with each other.
     const me = { car: player.car, driver: player.driver };
+    lastHit = 0;
     for (const e of live) {
       if (pc.distanceToSquared(e.car.position) > 49) continue;
       const hit = carContact(me, { car: e.car, driver: { state: e.st } });
+      lastHit = Math.max(lastHit, hit);
       if (hit > 0.3) audio?.thud?.(Math.min(12, hit), 0);
       if (hit > WRECK_HIT) e.wreck = true;
       else if (hit > 0 && !e.wreck) rejoin(course, e);
@@ -313,6 +317,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     group,
     update, prepare, clear,
     get cars() { return live.map((e) => e.car); },
+    get lastHit() { return lastHit; }, // (this frame's touch with you, m/s closing: points.js)
     get density() { return density; },
     set density(d) { density = DENSITIES.includes(d) ? d : 'off'; if (LEVELS[density].max < live.length) while (live.length > LEVELS[density].max) drop(live[live.length - 1]); },
     // Dev: what's on the road.
