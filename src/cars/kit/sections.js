@@ -233,7 +233,7 @@ function mapper(D, B) {
 
 // Each model's palette lives in one cell of a 4×2 atlas (index = MODELS order; room for
 // eight models — a ninth needs a bigger grid, or its UVs would land off the texture).
-export const ATLAS_COLS = 4, ATLAS_ROWS = 3; // 12 cells: full (a 13th model needs another row)
+export const ATLAS_COLS = 4, ATLAS_ROWS = 8; // 32 cells, one per model (cars.js throws if MODELS outgrows it)
 function toAtlas(g, index) {
   const uv = g.attributes.uv;
   if (!uv) return;

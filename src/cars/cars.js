@@ -280,6 +280,7 @@ export const MODELS = [
     mirrors: { minX: 0.88, minY: 0.9, maxY: 1.1, minZ: 0.52, maxZ: 0.88 },
   },
 ];
+if (MODELS.length > ATLAS_COLS * ATLAS_ROWS) throw new Error(`${MODELS.length} models outgrow the ${ATLAS_COLS}x${ATLAS_ROWS} palette atlas: raise ATLAS_ROWS in kit/sections.js`);
 
 const WHEELS = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'];
 const AERO_SLOTS = ['spoiler', 'hood', 'splitter', 'skirts', 'diffuser', 'mirrors'];

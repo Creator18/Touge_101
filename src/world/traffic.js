@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MODELS, loadCar, defaultConfigFor, setBrakeLights } from '../cars/cars.js';
+import { MODELS, loadCar, applyConfig, defaultConfigFor, setBrakeLights } from '../cars/cars.js';
 import { carContact } from '../race/race.js';
 
 // Traffic on the coast road. Japan keeps left: the left lane (lane +, world.js) runs
@@ -62,13 +62,14 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
   const voice = audio?.voice?.() ?? null; // the nearest car's engine, as it goes by
   let warned = null, warnT = 0; // the car the warning's about, and how long it's been up
 
-  // The pool: one car per slot the density allows, models and paint shuffled.
-  const order = MODELS.map((m) => m.id).sort(() => Math.random() - 0.5);
-  const paints = [...PAINTS].sort(() => Math.random() - 0.5);
+  // The pool: one car per slot the density allows, models shuffled. Every third slot is
+  // a Carry van or truck (the everyday kei work vehicles, so the commonest on the road).
+  const KEI = ['suzuki-carry-van', 'suzuki-carry-truck'];
+  const order = MODELS.map((m) => m.id).filter((id) => !KEI.includes(id)).sort(() => Math.random() - 0.5);
   async function loadOne() {
     const k = loaded++;
-    const id = order[k % order.length];
-    const car = await loadCar(id, { ...defaultConfigFor(id), paint: paints[k % paints.length], rims: pick(RIMS) });
+    const id = k % 3 === 0 ? KEI[(k / 3) % 2] : order[k % order.length];
+    const car = await loadCar(id, { ...defaultConfigFor(id), paint: pick(PAINTS), rims: pick(RIMS) });
     car.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     car.rotation.order = 'YXZ';
     car.visible = false;
@@ -110,6 +111,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     // room in that lane
     if (live.some((e) => e.lane === lane && Math.abs(e.m - m) < 60)) return;
     const car = pool.pop();
+    applyConfig(car, { ...car.userData.config, paint: pick(PAINTS), rims: pick(RIMS) }); // fresh paint each time it comes round
     const e = {
       car, st: car.userData.driver.state, lane, m,
       off: lane * LANE + (Math.random() - 0.5) * 0.35, // where in its lane it keeps
