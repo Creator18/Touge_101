@@ -724,6 +724,98 @@ function addTailGlow(material, uniform) {
 
 // Brake lights from the brake pedal (0..1): on as soon as the pedal is touched. An LED
 // light comes on almost at once and goes off as fast.
+// Where a car's headlamps are, in the car's own space: one Vector3 per lamp (two or
+// more, both sides). Found from the lamp glass (the body's 'lamp' part), else from what
+// glows white on the body's texture, else from glowing lamp parts, else guessed from the
+// car's size; the glass (or glow) is split into its separate lamps (lampsOf). Cached
+// until the body changes.
+export function headLamps(car) {
+  const t = car.userData?.tuning, body = t?.asm?.body, geo = body?.geometry;
+  const key = geo?.uuid ?? 'none';
+  if (car.userData.headLamps?.key === key) return car.userData.headLamps.pts;
+  const pos0 = car.position.clone(), rot0 = car.rotation.clone(), sc0 = car.scale.clone();
+  car.position.set(0, 0, 0); car.rotation.set(0, 0, 0); car.scale.set(1, 1, 1);
+  car.updateWorldMatrix(true, true); // car space = world space while we look
+  const tris = [];
+  const addTri = (a, b, c) => {
+    const ctr = a.clone().add(b).add(c).divideScalar(3);
+    if (ctr.z > 0) tris.push({ p: [a.clone(), b.clone(), c.clone()], ctr, area: b.clone().sub(a).cross(c.clone().sub(a)).length() / 2 + 1e-9 });
+  };
+  const eachTri = (g, m, keep) => {
+    const p = g.attributes.position, n = g.index ? g.index.count : p.count, at = (k) => (g.index ? g.index.getX(k) : k);
+    for (let i = 0; i < n; i += 3) {
+      if (keep && !keep(at(i), at(i + 1), at(i + 2))) continue;
+      addTri(...[0, 1, 2].map((q) => new THREE.Vector3().fromBufferAttribute(p, at(i + q)).applyMatrix4(m)));
+    }
+  };
+  car.traverse((o) => { if (o.isMesh && /lamp$/i.test(o.name) && o.geometry.attributes.position) eachTri(o.geometry, o.matrixWorld); });
+  let pts = lampsOf(tris);
+  const tex = t?.bodyLook?.standard?.emissiveMap, uv = geo?.attributes.uv;
+  if (!pts && tex?.image && uv) {
+    tris.length = 0;
+    const glow = readPixels(tex.image).data, { width: w, height: h } = tex.image;
+    eachTri(geo, body.matrixWorld, (i0, i1, i2) => {
+      const u = (uv.getX(i0) + uv.getX(i1) + uv.getX(i2)) / 3, v = (uv.getY(i0) + uv.getY(i1) + uv.getY(i2)) / 3;
+      const px = Math.min(w - 1, Math.max(0, Math.floor(u * w))), py = Math.min(h - 1, Math.max(0, Math.floor((tex.flipY ? 1 - v : v) * h)));
+      const o = (py * w + px) * 4;
+      return glow[o] >= 170 && glow[o + 1] >= 160 && glow[o + 2] >= 120; // white-ish glow only
+    });
+    pts = lampsOf(tris);
+  }
+  if (!pts) {
+    const found = [];
+    car.traverse((o) => {
+      const m = o.isMesh && !Array.isArray(o.material) ? o.material : null;
+      if (!m?.emissive || m.emissiveMap || !o.visible || (m.emissiveIntensity ?? 0) < 0.5) return;
+      const e = m.emissive;
+      if (e.r < 0.6 || e.g < 0.6 || e.b < 0.4) return;
+      const ctr = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+      if (ctr.z > 0) found.push(ctr);
+    });
+    if (found.some((p) => p.x < 0) && found.some((p) => p.x > 0)) pts = found;
+  }
+  if (!pts) {
+    const box = new THREE.Box3();
+    car.traverse((o) => { if (o.isMesh && o.name !== 'headlight-beam') box.expandByObject(o, false); });
+    const sz = box.getSize(new THREE.Vector3());
+    pts = [-1, 1].map((s) => new THREE.Vector3(s * sz.x * 0.33, box.min.y + sz.y * 0.42, box.max.z - 0.12));
+  }
+  car.position.copy(pos0); car.rotation.copy(rot0); car.scale.copy(sc0);
+  car.updateWorldMatrix(true, true);
+  car.userData.headLamps = { key, pts };
+  return pts;
+}
+// Lamps out of lit triangles: the pieces that touch (a shared corner, to the cm) are one
+// lamp; its centre, area-weighted. Of the lamps at least a third the size of a side's
+// biggest, the highest is the headlamp; one more level with it is kept too (twin round
+// lamps). Bumper lamps, indicators and stray texels are left out. Null unless
+// there's a lamp each side.
+function lampsOf(tris) {
+  if (!tris.length) return null;
+  const parent = tris.map((_, i) => i), find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const owner = new Map();
+  tris.forEach((tr, i) => tr.p.forEach((p) => {
+    const k = `${Math.round(p.x * 100)},${Math.round(p.y * 100)},${Math.round(p.z * 100)}`, j = owner.get(k);
+    if (j === undefined) owner.set(k, i); else parent[find(i)] = find(j);
+  }));
+  const lamps = new Map();
+  tris.forEach((tr, i) => {
+    const r = find(i);
+    if (!lamps.has(r)) lamps.set(r, { c: new THREE.Vector3(), area: 0 });
+    const l = lamps.get(r);
+    l.c.addScaledVector(tr.ctr, tr.area);
+    l.area += tr.area;
+  });
+  const pts = [];
+  for (const side of [-1, 1]) {
+    const list = [...lamps.values()].map((l) => ({ area: l.area, c: l.c.clone().divideScalar(l.area) })).filter((l) => l.c.x * side > 0.1).sort((a, b) => b.area - a.area);
+    if (!list.length) return null;
+    const big = list.filter((l) => l.area >= list[0].area * 0.35), top = big.reduce((m, l) => (l.c.y > m.c.y ? l : m));
+    pts.push(...big.filter((l) => Math.abs(l.c.y - top.c.y) < 0.12).slice(0, 2).map((l) => l.c));
+  }
+  return pts;
+}
+
 export function setBrakeLights(car, pedal, dt = 1 / 60) {
   const t = car?.userData?.tuning;
   const u = t?.tailGlow;

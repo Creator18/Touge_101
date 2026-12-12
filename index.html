@@ -173,13 +173,14 @@
     import { FX, setTremble } from './src/render/fx.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
     import { createCar } from './src/cars/car.js';
-    import { MODELS, loadCar, applyConfig, setGlassEnvironment, defaultConfigFor, ensureDonors, setBrakeLights } from './src/cars/cars.js';
+    import { MODELS, loadCar, applyConfig, setGlassEnvironment, defaultConfigFor, ensureDonors, setBrakeLights, headLamps } from './src/cars/cars.js';
     import { createGarage } from './src/cars/garage.js';
     import { createDriver, createChaseCamera } from './src/driving/drive.js';
     import { createSkidMarks } from './src/effects/skids.js';
     import { createTyreSmoke } from './src/effects/smoke.js';
     import { createWake } from './src/effects/wake.js';
     import { createBlob } from './src/effects/blob.js';
+    import { createHeadlights } from './src/effects/headlights.js';
     import { createWorld, SUN_DIR, REFL } from './src/world/world.js';
     import { createRoadMirror } from './src/render/reflect.js';
     import { createSpeedLines } from './src/render/manga.js';
@@ -447,10 +448,12 @@
     // Headlights: a beam down the road ahead, up as it gets dark (and in a storm).
     const headlight = driveCar ? new THREE.SpotLight(0xfff0d8, 0, 95, 0.46, 0.55, 1.15) : null;
     if (headlight) {
-      headlight.position.set(0, 0.75, 1.9);
-      headlight.target.position.set(0, -0.6, 24);
+      const lamps = headLamps(driveCar), mid = lamps.reduce((m, q) => m.add(q), new THREE.Vector3()).divideScalar(lamps.length); // from between the lamps
+      headlight.position.copy(mid);
+      headlight.target.position.set(mid.x, -0.6, mid.z + 22);
       driveCar.add(headlight, headlight.target);
     }
+    const otherLights = driveCar ? createHeadlights(scene) : null; // the other cars' headlights, with yours
     if (traffic) {
       const saved = localStorage.getItem('touge101-traffic');
       traffic.density = DENSITIES.includes(saved) ? saved : 'medium';
@@ -1525,7 +1528,9 @@
           const reg = course.regionAt?.(metresNow());
           const regKey = reg ? reg.kind + reg.stretch : null;
           if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT' })[reg.kind]}`); lastRegion = regKey; }
-          if (headlight) headlight.intensity = 70 * Math.min(1, cv.night * 1.1 + (1 - cv.sunVisible) * 0.35 + (course.shade ?? 0) * 0.5);
+          const lamps = Math.min(1, cv.night * 1.1 + (1 - cv.sunVisible) * 0.35 + (course.shade ?? 0) * 0.5);
+          if (headlight) headlight.intensity = 70 * lamps;
+          otherLights?.update([...(window.__otherCars ?? []), ...(traffic?.cars ?? [])], lamps, driveCar.position);
         } else hemi.intensity = 0.6 * (1 - 0.8 * (course?.shade ?? 0));
         course?.update(dt, camera, window.__split?.cameras ?? []);
         sun.target.position.set(p.x, p.y, p.z);
