@@ -236,8 +236,11 @@ body.menu #garage > b:first-child { box-shadow: inset 0 -3px 0 var(--ink); }
 /* ---------------- driving HUD: tachometer bottom right ---------------- */
 /* Same instrument (hud.js), restyled: ink plate cut at an angle with a red offset, white
    ticks lighting up, the redline red, km/h in big outlined type, the gear in a red tag. */
-#speedo { left: auto; right: 0; bottom: 0; transform: none; text-shadow: none; }
-.tach2 { width: 262px; padding: 16px 22px 12px 34px; }
+/* A size up from the corner; the bottom strip of the plate is left empty for the host's
+   "Powered by Netlify" badge (about 40 px tall, 12 px in from the corner), so the gauge
+   and the gear sit above it. */
+#speedo { left: auto; right: 0; bottom: 0; transform: scale(1.2); transform-origin: 100% 100%; text-shadow: none; }
+.tach2 { width: 262px; padding: 16px 22px 50px 34px; }
 .tach2::before, .tach2::after { content: ''; position: absolute; inset: 0 -10px -10px 0; clip-path: polygon(16% 0, 100% 0, 100% 100%, 0 100%, 3% 38%); }
 .tach2::before { z-index: -1; background: var(--ink); }
 /* (flush with the screen's bottom and right edges; the cuts on the inside, edged red and white) */
@@ -259,7 +262,7 @@ body.menu #garage > b:first-child { box-shadow: inset 0 -3px 0 var(--ink); }
 .t-label text { fill: var(--paper); font: 400 9px var(--display); }
 .t-peak { stroke: var(--red); stroke-width: 3; stroke-linecap: butt; }
 .t-cap { stroke: var(--paper); }
-.t-mid { bottom: 34px; }
+.t-mid { bottom: 72px; } /* (34 px over the gear row, plus the badge strip) */
 .t-kmh { font: 400 52px/1 var(--display); letter-spacing: 0; color: var(--paper); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill;
   text-shadow: 4px 4px 0 var(--red); transform: skewX(-8deg); }
 .t-unit { font: 400 11px var(--display); letter-spacing: .3em; opacity: 1; color: var(--red); margin-top: 4px; }
@@ -569,7 +572,7 @@ body:not(.driving) #trafficwarn, body.paused #trafficwarn { display: none; }
 /* ---------------- radio: a YouTube playlist (audio/radio.js) ---------------- */
 /* YouTube's player has to stay visible while it plays (at least 200×200): a small box
    right of the road, above the tachometer. Only while driving; closed, a tab. */
-#radio { position: fixed; z-index: 7; right: 14px; bottom: 206px; font-family: var(--body); color: var(--paper); }
+#radio { position: fixed; z-index: 7; right: 14px; bottom: 296px; /* (on the tachometer's top edge) */ font-family: var(--body); color: var(--paper); }
 #radio:not(.enabled) { display: none; } /* driving only */
 #radio kbd { display: inline-block; min-width: 14px; margin-left: 4px; padding: 0 3px; background: var(--ink); color: var(--paper);
   font: 400 11px/15px var(--display); text-align: center; transform: skewX(-10deg); }
