@@ -77,5 +77,6 @@ assets/
   sounds/             engine and tyre recordings, music
   source/             original downloads the low-poly models were made from (not deployed)
 tools/                dev server (serve.py) and the model conversion scripts (Node)
-netlify.toml          deploy: copies index.html, src/ and assets/models + sounds
+.github/workflows/     itch.yml: on every push to main, uploads index.html, src/ and
+                      assets/models + sounds to itch.io with butler
 ```
