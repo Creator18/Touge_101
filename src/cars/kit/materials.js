@@ -93,6 +93,9 @@ const UNDER_Y = 0.3; // m: the body below this is underside (diffuser, exhaust, 
 		fogFactor = ( floor( fogX ) + smoothstep( 0.5 - fogW, 0.5 + fogW, fract( fogX ) ) ) * 0.25;`) + `
 #ifdef CAR_UNDERSIDE
 	if ( carUnder > 0.5 ) gl_FragColor.rgb = linearToOutputTexel( vec4( ${UNDER_LINEAR.map((v) => v.toFixed(6)).join(', ')}, 1.0 ) ).rgb;
+	#ifdef OPAQUE
+		gl_FragColor.a = 4.0; // marks a car's pixels for the ink pass (lens.js), which leaves them alone; the screen clamps it to 1
+	#endif
 #endif
 `;
 })();

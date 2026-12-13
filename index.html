@@ -269,6 +269,7 @@
     scene.add(grid);
 
     const outline = new OutlineEffect(renderer, { defaultThickness: 0.006, defaultColor: [0, 0, 0] });
+    outline.enabled = false; // no thick black hull outlines: the ink pass (lens.js) draws the world's lines, cars keep their own thin ones
     const envMap = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 
     // ---- per-car tuning config, kept between visits ----

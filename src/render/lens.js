@@ -82,15 +82,20 @@ export function createSpeedLens(renderer, { samples = 2 } = {}) {
         q += wob * texel * 1.6 * linePx;
         float w0 = invZ(q);
         if (w0 <= 0.0) return 0.0;                         // sky: its edge is drawn from the land's side
+        // Cars mark their pixels (alpha 4, kit/materials.js): they have their own drawn lines
+        // and outline, so the ink leaves them, and the land right at their edge, alone.
+        if (texture2D(tex, q).a > 2.25) return 0.0;
+        float car = 0.0;
         float z = 1.0 / w0;
         float r = mix(2.2, 1.0, smoothstep(8.0, 90.0, z)) * linePx;   // thicker near
         float e = 0.0;
         for (int i = 0; i < 4; i++) {
           vec2 o = (i == 0 ? vec2(1, 0) : i == 1 ? vec2(0, 1) : i == 2 ? vec2(0.7071, 0.7071) : vec2(0.7071, -0.7071)) * texel * r;
           float wa = invZ(q + o), wb = invZ(q - o);
+          car = max(car, step(2.25, max(texture2D(tex, q + o).a, texture2D(tex, q - o).a)));
           e = max(e, abs(wa + wb - 2.0 * w0) / max(max(w0, wa), wb));
         }
-        float line = smoothstep(0.06, 0.14, e);
+        float line = smoothstep(0.06, 0.14, e) * (1.0 - car);
         // Pen lifts: short gaps along the lines, and the weight swells and thins a little.
         float g = vnoise(q * a * 28.0 + tick * 7.3);
         line *= smoothstep(0.08, 0.18, g) * (0.75 + 0.25 * g);
