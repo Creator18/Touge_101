@@ -481,6 +481,9 @@ body.paused #speedo, body.paused #weight, body.paused #minimap { opacity: .25; }
 
 .mh-count.fin b { font-size: 130px; background: var(--ink); color: var(--paper); -webkit-text-stroke-color: var(--red); }
 .mh-rows > div.me { background: var(--red); }
+.mh-rows > div.dnf { background: #4a4545; opacity: .75; } /* left mid-race */
+.mh-rows > div.dnf small { color: var(--paper); }
+.mh-rows > div.dnf i { background: var(--ink); }
 .mh-rows.many > div { padding: 6px 14px 3px; }
 .mh-rows.many b { font-size: 24px; }
 .mh-rows.many small { font-size: 12px; }
@@ -613,6 +616,8 @@ body:has(#race) #points, body.split #points { display: none !important; }
 #points .pt-run small { font-size: 12px; letter-spacing: .18em; color: var(--red); }
 #points .pt-run b { font-weight: 400; font-size: 30px; line-height: 1; min-width: 3ch; }
 #points .pt-run em { font-style: normal; font-size: 20px; padding: 0 6px; background: var(--paper); color: var(--ink); }
+/* the × in a heavier face: Anton's own is a small flat cross that reads as a minus */
+#points .pt-run em i { font-family: 'Arial Black', 'Segoe UI Black', sans-serif; font-style: normal; font-weight: 900; font-size: 1.3em; line-height: 0; position: relative; top: -0.05em; margin-right: 1px; }
 #points.boost .pt-run em { background: var(--red); color: var(--paper); }
 #points .pt-run em.bump { animation: pt-bump .35s cubic-bezier(.2,1.6,.4,1); }
 @keyframes pt-bump { from { transform: scale(1.7) rotate(-8deg); } }

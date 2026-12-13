@@ -8,6 +8,7 @@
 //   const code = await net.host();   // 'KZQP': read it to your friends
 //   await net.join('KZQP');
 //   net.send({ t: 's', ... }, to?);  // any JSON; host: to one guest (its id) or all; guest: to the host
+//   net.sendFast(msg, to?);          // the same, on a fire-and-forget channel (see FAST)
 //   net.leave();
 // Host: onOpen / onLeft fire per guest (id = that guest's peer id). Guest: onOpen once, and
 // every message comes from 'host'. onClose: the whole room is gone (for a guest, the host).
@@ -21,6 +22,13 @@ export const MAX_PLAYERS = 6;
 // Dec 2026), so this is an expressturn.com free-plan account.
 const TURN = [{ urls: ['turn:free.expressturn.com:3478', 'turn:free.expressturn.com:3478?transport=tcp'], username: '000000002112448042', credential: 'ecO4/IvheHQzrNWOlSVRIcP7ltA=' }];
 const OPTS = { config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, ...TURN] } };
+
+// Car states go on a second channel that never resends and never waits: a lost update is
+// simply skipped (the next one's 50 ms behind). On the main (PeerJS) channel a lost packet
+// is resent, and everything after it waits for it, so updates arrive late in a bunch: the
+// other cars rubberband. PeerJS can't open such a channel itself; both ends add it to the
+// connection's own RTCPeerConnection, pre-agreed (negotiated) on this id, no signalling.
+const FAST = { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 };
 
 let loading = null;
 function loadPeer() {
@@ -40,12 +48,23 @@ export const cleanCode = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z]/g,
 export function createNet({ onOpen, onMessage, onLeft, onClose, onStatus } = {}) {
   let peer = null, role = null, closed = false;
   const conns = new Map(); // id → open connection (a guest has one: 'host')
+  const fast = new Map();  // id → its fire-and-forget channel, once open
 
   function attach(c, id) {
-    c.on('open', () => { conns.set(id, c); onStatus?.('connected'); onOpen?.(role, id); });
+    c.on('open', () => {
+      conns.set(id, c);
+      try {
+        const ch = c.peerConnection.createDataChannel('state', FAST);
+        ch.onopen = () => fast.set(id, ch);
+        ch.onclose = () => fast.delete(id);
+        ch.onmessage = (e) => { try { onMessage?.(JSON.parse(e.data), id); } catch (err) { console.warn('net: bad message', err); } };
+      } catch (e) { console.warn('net: no fast channel, states go the slow way', e); }
+      onStatus?.('connected'); onOpen?.(role, id);
+    });
     c.on('data', (d) => { try { onMessage?.(typeof d === 'string' ? JSON.parse(d) : d, id); } catch (e) { console.warn('net: bad message', e); } });
     const gone = (why) => {
       if (role === 'guest') return end(why);
+      fast.delete(id);
       if (conns.delete(id)) onLeft?.(id);
     };
     c.on('close', () => gone('HOST LEFT'));
@@ -56,6 +75,7 @@ export function createNet({ onOpen, onMessage, onLeft, onClose, onStatus } = {})
     closed = true;
     for (const c of conns.values()) try { c.close(); } catch {}
     conns.clear();
+    fast.clear();
     try { peer?.destroy(); } catch {}
     peer = null;
     onClose?.(reason);
@@ -114,6 +134,32 @@ export function createNet({ onOpen, onMessage, onLeft, onClose, onStatus } = {})
     send(msg, to) {
       if (to != null) { const c = conns.get(to); if (c?.open) c.send(msg); return; }
       for (const c of conns.values()) if (c.open) c.send(msg);
+    },
+    // As send, but lost is lost (car states). Until that channel's open, the main one.
+    sendFast(msg, to) {
+      // (dev) window.__netSim = { lag: ms, jitter: ms, loss: 0..1 } fakes a bad link on this channel
+      const sim = window.__netSim;
+      if (sim && !msg.__sim) {
+        if (Math.random() < (sim.loss ?? 0)) return;
+        setTimeout(() => this.sendFast({ ...msg, __sim: 1 }, to), (sim.lag ?? 0) + Math.random() * (sim.jitter ?? 0));
+        return;
+      }
+      const str = JSON.stringify(msg);
+      for (const [id, c] of to != null ? [[to, conns.get(to)]] : conns) {
+        const ch = fast.get(id);
+        if (ch?.readyState === 'open' && ch.bufferedAmount < 64e3) ch.send(str);
+        else if (!ch && c?.open) c.send(msg);
+      }
+    },
+    // Round trip to a peer (s), as WebRTC measures it on the link in use; null if unknown.
+    async rtt(to) {
+      const c = to != null ? conns.get(to) : conns.values().next().value;
+      if (!c?.peerConnection) return null;
+      let r = null;
+      (await c.peerConnection.getStats()).forEach((s) => {
+        if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded' && s.currentRoundTripTime != null) r = s.currentRoundTripTime;
+      });
+      return r;
     },
     leave() { this.send({ t: 'bye' }); setTimeout(() => end(null), 60); },
   };

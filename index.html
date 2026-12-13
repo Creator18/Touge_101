@@ -631,10 +631,17 @@
         tyres ${tyreTemps(d)}`;
       drawGG(ax, ay);
     }
-    let brakePedal = 0, brakeHeld = 0, brakeStamp = false, brakeUp = 9;
-    // With ABS off, held S stops at a firm pedal that stays just short of locking on a dry
-    // road (~1.1 g); with ABS on it goes on to full pedal (the ABS keeps the wheels turning).
-    const BRAKE_HOLD_NO_ABS = 0.62;
+    let brakePedal = 0, brakeHeld = 0, brakeStamp = false, brakeUp = 9, brakeFelt = 0, brakeEdge = 0, brakeEasing = false, brakeWaited = 0;
+    // With ABS off, a held S is a careful foot: it presses on, and when the front wheels
+    // start to lock (felt through the wheel and the seat, a moment late, as a person feels
+    // it) it eases off, then presses again. It knows nothing of the road: rain, snow, a
+    // puddle or a wheel on the dirt show up only as the fronts starting to lock sooner. It
+    // remembers about where they locked and goes straight back to just under it.
+    // feel: s to sense it; ease/settle: front slip to ease off at / press on again under;
+    // off: s to lift a whole pedal; drop: eases to this share of where it locked (eases,
+    // doesn't jump off; still locked a reaction later, it eases again); back: s to press a
+    // whole pedal back toward the edge.
+    const FOOT = { feel: 0.12, ease: 0.12, settle: 0.06, off: 0.15, back: 0.15, drop: 0.7 };
 
     // Marks: each tyre leaves one as soon as it's past its grip (spinning, locked, or
     // sliding sideways beyond its peak), darker the further past and the more load on it.
@@ -723,18 +730,26 @@
           void main() { vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
         fragmentShader: `uniform vec3 sunDir, zenith, mid, horizon, glow, disc; uniform float night, cloud; varying vec3 vDir;
           float hash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+          float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + 1.0), f.x), f.y); }
+          float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + 7.1; a *= 0.5; } return v; }
+          // A value in flat steps (n of them per unit), each edge soft by about a pixel:
+          // the sky laid in as a few flat bands of colour, as a printed sky is.
+          float bands(float x, float n) { float y = x * n, w = fwidth(y) + 0.02; return (floor(y) + smoothstep(0.5 - w, 0.5 + w, fract(y))) / n; }
           void main() {
             vec3 d = normalize(vDir);
             float h = max(d.y, 0.0);
-            // Warm low down, through a soft lilac band, to blue overhead.
-            vec3 c = mix(horizon, mid, smoothstep(0.0, 0.22, h));
-            c = mix(c, zenith, smoothstep(0.18, 0.75, h));
+            // Warm low down, through a lilac band, to blue overhead: in flat bands.
+            float hb = bands(h, 9.0);
+            vec3 c = mix(horizon, mid, smoothstep(0.0, 0.22, hb));
+            c = mix(c, zenith, smoothstep(0.18, 0.45, hb)); // (flat overhead: bands there would ring the zenith)
             // Below the horizon (seen only past the sea's edge): the haze.
             c = mix(c, horizon * 0.92, smoothstep(0.0, -0.08, d.y));
             float s = max(dot(d, sunDir), 0.0);
             // The sun's glow: wide and warm along the horizon, tight round the disc.
             float wide = pow(s, 6.0) * (0.55 + 0.45 * (1.0 - smoothstep(0.0, 0.35, h)));
-            c += glow * (wide * 0.75 + pow(s, 64.0) * 0.9);
+            c += glow * (wide * 0.75 + bands(pow(s, 64.0) * 0.9, 3.0)); // (the wide glow stays soft: banded it rings half the sky)
             c = mix(c, disc * 1.6, smoothstep(0.99935, 0.99965, s));
             // Night: stars (the moon is the disc), fewer toward the haze.
             if (night > 0.01) {
@@ -746,6 +761,22 @@
             if (cloud > 0.01) {
               float n = sin(d.x * 9.0 + d.z * 4.0) * sin(d.z * 7.0 - d.x * 3.0 + d.y * 11.0) * 0.5 + 0.5;
               c = mix(c, c * (0.7 + 0.5 * n), cloud * smoothstep(0.0, 0.25, h));
+            }
+            // Drawn clouds: flat shapes on a sheet overhead, a shaded band along their
+            // bellies and an inked outline. A few on a clear day, the sky full of them when
+            // it's cloudy. Not drawn low down, where the sheet crowds toward the horizon.
+            if (d.y > 0.03) {
+              vec2 cu = d.xz / (d.y + 0.12) * 2.4;
+              float m = fbm(cu) - mix(0.6, 0.45, cloud);
+              float aa = fwidth(m);
+              float inside = smoothstep(-aa, aa, m);
+              float belly = 1.0 - smoothstep(-aa, aa, fbm(cu + vec2(0.03, 0.07)) - mix(0.6, 0.45, cloud) - 0.05);
+              vec3 cc = mix(mid, vec3(1.0, 0.98, 0.94), 0.85) * (1.0 - 0.75 * night) * (1.0 - 0.35 * cloud);
+              cc = mix(cc, mix(cc, mid, 0.55) * 0.9, belly);
+              float vis = smoothstep(0.03, 0.12, d.y);
+              c = mix(c, cc, inside * vis);
+              float line = 1.0 - smoothstep(aa * 1.2, aa * 2.4, abs(m));
+              c = mix(c, vec3(0.03, 0.03, 0.05), line * vis * 0.9);
             }
             // Alpha 2 marks open sky for the god rays (lens.js): the sea, which writes
             // no depth, would otherwise pass for sky.
@@ -917,7 +948,7 @@
     const nameTags = driveCar ? createNameTags() : null;
     let mpBadge = null;
     const mp = driveCar ? createMultiplayer({
-      climate,
+      climate, traffic,
       get driveCar() { return driveCar; }, get driver() { return driver; },
       config: () => configs[driveCar.name] ?? defaultConfigFor(driveCar.name),
       driverName: () => localStorage.getItem('touge101-driver') || '',
@@ -1287,6 +1318,7 @@
       }
       if (state.driving && DRIVE_KEYS.includes(e.code)) e.preventDefault();
       if (e.code === 'KeyU') audio.toggle(); // sound on / off
+      if (e.code === 'KeyI') { inkOn = !inkOn; localStorage.setItem('ink', inkOn ? '1' : '0'); } // the drawn finish (ink lines, paper) on / off (lens.js)
       if (e.code === 'KeyP') soundUI.toggle(); // sound settings
       if (e.code === 'Enter') {
         if (driver && state.driving && mp?.linking) mpHud.toast('IN A ROOM · ESC → MULTIPLAYER TO LEAVE'); // (out of the car, it would stop on their screen)
@@ -1360,6 +1392,7 @@
     let lastFrameAt = 0;
     const BASE_FOV = camera.fov;
     let lensAmount = 0;
+    let inkOn = localStorage.getItem('ink') !== '0'; // the world's ink lines (lens.js), I toggles
     const sunV = new THREE.Vector3();
     // Split screen (race/race.js sets window.__split = { cameras, cars }): one view per
     // car side by side, each with the sun's shadow box moved over its own car. Drawn
@@ -1410,7 +1443,7 @@
       // The mirror first (it fades in with the wet, out under a tunnel's roof).
       const wetNow = climate && course ? (climate.view().wet ?? 0) * (1 - (course.shade ?? 0)) : 0;
       mirror.render(camera, driveCar.position.y, THREE.MathUtils.smoothstep(wetNow, 0.05, 0.5));
-      lens.render(() => outline.render(scene, camera), { amount: lensAmount, cx, cy, sunX, sunY, sunOn });
+      lens.render(() => outline.render(scene, camera), { amount: lensAmount, cx, cy, sunX, sunY, sunOn, ink: inkOn ? 1 : 0, paper: inkOn ? 1 : 0, camera, time: FX.time.value });
     }
     // Speed lines close in on the car where it is on screen, leaving it clear: the radius
     // kept clear is about the car's size on screen at that distance.
@@ -1431,8 +1464,9 @@
         lastFrameAt = now - lastFrameAt > iv * 2 ? now : lastFrameAt + iv;
       }
       drawnFrames++;
-      // (capped: back from a hidden tab, one huge step would jump the race clock and the car)
-      const dt = Math.min(clock.getDelta(), 0.1);
+      // (capped: back from a hidden tab, one huge step would jump the race clock and the car;
+      // a hitch up to 0.25 s is caught up — the physics splits it into its own small steps)
+      const dt = Math.min(clock.getDelta(), 0.25);
       if (!course) hemi.intensity = 0.6; // (on the road, the climate sets the light)
       // A race starting closes the pause menu (to the grid, eyes on the lights); one
       // ending under an open menu unlocks its items.
@@ -1451,20 +1485,28 @@
         // On the brakes, W is a heel-toe blip: a quick stab (full in 0.08 s), so a short tap
         // revs the engine for the downshift. How long you tap is how much it revs.
         throttle = pedal ? Math.min(1, throttle + dt / (k('KeyS', 'ArrowDown') ? 0.08 : 0.5)) : Math.max(0, throttle - dt / 0.12);
-        // A key can't press "a bit", so S goes quickly (0.25 s) to half pedal: hard braking
-        // (~0.9 g) that still steers. Held on past 0.8 s it pushes on: with ABS on to full
-        // pedal (the ABS keeps the wheels turning, the shortest stop), with ABS off only to
-        // a firm pedal just short of locking on a dry road (wet or snowy, or light over a
-        // crest, it can still lock: that's having no ABS). Double-tap S and hold it to stamp
-        // on the brakes: full pedal, and with ABS off the wheels lock. Tapping modulates.
+        // A key can't press "a bit", so S goes quickly to half pedal: hard braking (~0.9 g)
+        // that still steers. Held on past 0.8 s it pushes on toward full pedal. With ABS on
+        // the ABS keeps the wheels turning; with ABS off the foot eases off as the fronts
+        // start to lock (FOOT above), so a held S threshold-brakes like a careful driver,
+        // with the odd brief lock a person's reaction lets through. Double-tap S and hold it
+        // to stamp on the brakes: full pedal, no easing, and with ABS off the wheels lock.
+        brakeFelt += ((driver?.frontSlip?.() ?? 0) - brakeFelt) * Math.min(1, dt / FOOT.feel);
         if (k('KeyS', 'ArrowDown')) {
           if (brakeHeld === 0 && brakeUp < 0.3) brakeStamp = true; // (pressed again right after letting go)
           brakeHeld += dt; brakeUp = 0;
-          const cap = brakeStamp || driver.state.abs ? 1 : BRAKE_HOLD_NO_ABS;
-          if (brakePedal < 0.5) brakePedal = Math.min(0.5, brakePedal + dt / (brakeStamp ? 0.15 : 0.5));
-          else if (brakeHeld > 0.8 || brakeStamp) brakePedal = Math.min(cap, brakePedal + dt / (brakeStamp ? 0.3 : 1.5));
-          brakePedal = Math.min(brakePedal, cap);
-        } else { brakeHeld = 0; brakeStamp = false; brakeUp += dt; brakePedal = Math.max(0, brakePedal - dt / 0.08); }
+          const foot = !brakeStamp && !driver.state.abs;
+          const locking = foot && brakeFelt > FOOT.ease;
+          // One easing per lock, then wait a reaction to feel the result; still locked, ease again.
+          brakeWaited = locking && brakePedal <= FOOT.drop * brakeEdge ? brakeWaited + dt : 0;
+          if (locking && (!brakeEasing || brakeWaited > FOOT.feel * 2)) { brakeEdge = brakePedal; brakeWaited = 0; }
+          brakeEasing = locking;
+          if (locking) brakePedal = Math.max(FOOT.drop * brakeEdge, brakePedal - dt / FOOT.off);
+          else if (foot && brakeFelt > FOOT.settle) { /* holding: the wheels are right at the edge */ }
+          else if (foot && brakeEdge && brakePedal < 0.9 * brakeEdge) brakePedal = Math.min(0.9 * brakeEdge, brakePedal + dt / FOOT.back);
+          else if (brakePedal < 0.5) brakePedal = Math.min(0.5, brakePedal + dt / (brakeStamp ? 0.15 : 0.5));
+          else if (brakeHeld > 0.8 || brakeStamp) brakePedal = Math.min(1, brakePedal + dt / (brakeStamp ? 0.3 : 1.5));
+        } else { brakeHeld = 0; brakeStamp = false; brakeUp += dt; brakeEdge = 0; brakePedal = Math.max(0, brakePedal - dt / 0.08); }
         // Dev/demo hook: a test driver (window.__autopilot) can take the wheel. Any drive
         // key hands control straight back.
         if (window.__autopilot && ['KeyW', 'KeyS', 'KeyA', 'KeyD', ...DRIVE_KEYS].some((c) => keys[c])) window.__autopilot = null;

@@ -62,28 +62,37 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
   const voice = audio?.voice?.() ?? null; // the nearest car's engine, as it goes by
   let warned = null, warnT = 0; // the car the warning's about, and how long it's been up
 
+  // Online (multiplayer.js link): one road's traffic for everyone. The host drives it round
+  // every player and sends each guest the cars near it (snapshotFor); a guest shows those
+  // (take: a moment behind, eased like the other players' cars) and tells the host when
+  // it knocks one (onHit → applyHit).
+  //   null (alone) | { role: 'host', others: [{ id, car, state }] } | { role: 'guest', onHit }
+  let net = null, nextK = 1, spawnI = 0;
+  const otherW = new Map(); // (host) player id → { look, lastM, dir }: where each other player is going
+
   // The pool: one car per slot the density allows, models shuffled. Every third slot is
   // a Carry van or truck (the everyday kei work vehicles, so the commonest on the road).
   const KEI = ['suzuki-carry-van', 'suzuki-carry-truck'];
   const order = MODELS.map((m) => m.id).filter((id) => !KEI.includes(id)).sort(() => Math.random() - 0.5);
-  async function loadOne() {
-    const k = loaded++;
-    const id = k % 3 === 0 ? KEI[(k / 3) % 2] : order[k % order.length];
+  // what the contact, sound, wake and blob read off a car (like the online rival's)
+  const newState = () => ({
+    heading: 0, vel: new THREE.Vector2(), speed: 0, yaw: 0, mass: 1350, yawInertia: 2000,
+    rpm: 900, redline: 7000, gear: 3, input: { throttle: 0.25 }, marks: [0, 0, 0, 0], surfaces: [], braking: 0,
+  });
+  async function makeCar(id) {
     const car = await loadCar(id, { ...defaultConfigFor(id), paint: pick(PAINTS), rims: pick(RIMS) });
     car.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     car.rotation.order = 'YXZ';
     car.visible = false;
+    car.userData.driver = { state: newState() };
     group.add(car);
-    // what the contact, sound, wake and blob read off a car (like the online rival's)
-    const st = {
-      heading: 0, vel: new THREE.Vector2(), speed: 0, yaw: 0, mass: 1350, yawInertia: 2000,
-      rpm: 900, redline: 7000, gear: 3, input: { throttle: 0.25 }, marks: [0, 0, 0, 0], surfaces: [], braking: 0,
-    };
-    car.userData.driver = { state: st };
-    pool.push(car);
+    return car;
   }
-  function prepare() {
-    const want = LEVELS[density].max;
+  async function loadOne() {
+    const k = loaded++;
+    pool.push(await makeCar(k % 3 === 0 ? KEI[(k / 3) % 2] : order[k % order.length]));
+  }
+  function prepare(want = LEVELS[density].max) {
     loading ??= (async () => { while (loaded < want) await loadOne(); loading = null; })();
     return loading;
   }
@@ -102,7 +111,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     return { m, lat: (x - c.x) * Math.cos(c.heading) - (z - c.z) * Math.sin(c.heading) };
   }
 
-  function spawn(course, playerM) {
+  function spawn(course, playerM, dir) {
     if (!pool.length) return;
     // Which lane: coming at you, or going your way (slower, to catch).
     const oncoming = Math.random() < 0.55;
@@ -111,9 +120,10 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     // room in that lane
     if (live.some((e) => e.lane === lane && Math.abs(e.m - m) < 60)) return;
     const car = pool.pop();
-    applyConfig(car, { ...car.userData.config, paint: pick(PAINTS), rims: pick(RIMS) }); // fresh paint each time it comes round
+    const paint = pick(PAINTS), rims = pick(RIMS);
+    applyConfig(car, { ...car.userData.config, paint, rims }); // fresh paint each time it comes round
     const e = {
-      car, st: car.userData.driver.state, lane, m,
+      car, st: car.userData.driver.state, lane, m, k: nextK++, paint, rims,
       off: lane * LANE + (Math.random() - 0.5) * 0.35, // where in its lane it keeps
       cruise: (oncoming ? 50 + Math.random() * 22 : 42 + Math.random() * 18) / 3.6,
       v: 0, wreck: false, still: 0, look: course.forCar(), warned: false, spin: 0,
@@ -159,7 +169,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
   }
 
   // How fast this car wants to go: its cruise, the bends ahead, what's in its lane.
-  function targetSpeed(course, e, others, player, pp) {
+  function targetSpeed(course, e, others, players) {
     let want = e.cruise;
     // bends: slow enough for each one ahead, braking gently from here
     for (let d = 0; d <= 70; d += 10) {
@@ -177,11 +187,10 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
       if (g < gap) { gap = g; theirV = v; }
     };
     for (const o of others) if (o !== e) consider(o.m, o.lat ?? o.off, o.wreck ? 0 : o.v * (o.lane === e.lane ? 1 : -1), 4.5);
-    if (pp) {
-      // your speed along its way (coming at it: negative, so it stops for you)
+    for (const P of players) {
+      // a player's speed along its way (coming at it: negative, so it stops for them)
       const fx = Math.sin(e.st.heading), fz = Math.cos(e.st.heading);
-      const pv = player.driver.state.vel.x * fx + player.driver.state.vel.y * fz;
-      consider(pp.m, pp.lat, pv, 4.5);
+      consider(P.m, P.lat, P.state.vel.x * fx + P.state.vel.y * fz, 4.5);
     }
     if (gap < Infinity) {
       const safe = 7 + e.v * 1.2;
@@ -224,6 +233,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
 
   const camDir = new THREE.Vector3(), camRight = new THREE.Vector3(), rel = new THREE.Vector3();
   function update(dt, { course, player, on }) {
+    if (net?.role === 'guest') return updateGuest(dt, { course, player, on });
     lastHit = 0;
     if (!course || !on || density === 'off' || !course.endless) {
       if (live.length) clear();
@@ -234,30 +244,43 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     const playerM = course.metresAt(pc.x, pc.z);
     // Which way you're going along the road (held while you're slow).
     if (lastM !== null && Math.abs(playerM - lastM) > 0.05 && player.driver.state.vel.length() > 2) dir = Math.sign(playerM - lastM);
-    if (lastM !== null && Math.abs(playerM - lastM) > 200) clear(); // put somewhere else on the road
+    if (!net && lastM !== null && Math.abs(playerM - lastM) > 200) clear(); // put somewhere else on the road
     lastM = playerM;
-    const pp = where(course, { metresAt: () => playerM }, pc.x, pc.z);
+    // Everyone it's for: you, and (hosting) the other players, each going its own way.
+    const players = [{ car: player.car, state: player.driver.state, m: playerM, dir }];
+    for (const o of net?.others ?? []) {
+      let w = otherW.get(o.id);
+      if (!w || w.course !== course) otherW.set(o.id, (w = { course, look: course.forCar(), lastM: null, dir: 1 }));
+      const m = w.look.metresAt(o.car.position.x, o.car.position.z);
+      if (w.lastM !== null && Math.abs(m - w.lastM) > 0.05 && o.state.vel.length() > 2) w.dir = Math.sign(m - w.lastM);
+      w.lastM = m;
+      players.push({ car: o.car, state: o.state, m, dir: w.dir });
+    }
+    for (const P of players) P.lat = where(course, { metresAt: () => P.m }, P.car.position.x, P.car.position.z).lat;
 
-    // New cars up the road.
+    // New cars up the road, round each player in turn (each its own share).
     const L = LEVELS[density];
+    if (players.length > 1 && loaded < L.max * players.length) prepare(L.max * players.length);
     spawnT -= dt;
     if (spawnT <= 0) {
-      if (live.length < L.max) spawn(course, playerM);
-      spawnT = L.every * (0.5 + Math.random());
+      const P = players[spawnI++ % players.length];
+      if (live.filter((e) => Math.abs(e.m - P.m) < GONE_AHEAD).length < L.max) spawn(course, P.m, P.dir);
+      spawnT = (L.every * (0.5 + Math.random())) / players.length;
     }
 
-    // Drive them.
+    // Drive them (off the road once they're behind or far ahead of everyone).
+    const gone = (e) => players.every((P) => { const behind = (P.m - e.m) * P.dir; return behind > GONE_BEHIND || -behind > GONE_AHEAD; });
     for (const e of [...live]) {
-      const behind = (playerM - e.m) * dir, ahead = -behind;
-      if (behind > GONE_BEHIND || ahead > GONE_AHEAD) { drop(e); continue; }
-      if (e.wreck) { slide(course, e, dt); if (e.still > 6 && pc.distanceTo(e.car.position) > 70) drop(e); continue; }
-      const want = targetSpeed(course, e, live, player, pp);
+      if (gone(e)) { drop(e); continue; }
+      if (e.wreck) { slide(course, e, dt); if (e.still > 6 && players.every((P) => P.car.position.distanceTo(e.car.position) > 70)) drop(e); continue; }
+      const want = targetSpeed(course, e, live, players);
       const a = THREE.MathUtils.clamp((want - e.v) * 1.2, -8, 2.2);
       e.v = Math.max(0, e.v + a * dt);
       e.m += e.lane * e.v * dt;
       e.lat = e.off;
       place(course, e, dt);
-      setBrakeLights(e.car, a < -0.8 || e.v < 0.5 ? Math.min(1, -a / 4 + 0.3) : 0, dt);
+      e.brake = a < -0.8 || e.v < 0.5 ? Math.min(1, -a / 4 + 0.3) : 0;
+      setBrakeLights(e.car, e.brake, dt);
     }
 
     // Contact: with you, and with each other.
@@ -281,9 +304,14 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     }
     for (const e of live) e.car.userData.wheels?.forEach((w) => { w.rotation.x = e.spin; });
 
-    // The warning: the nearest car up the road that hasn't been called yet.
+    callouts(dt, live, playerM, pc);
+  }
+
+  // The warning (the nearest car up the road that hasn't been called yet) and the nearest
+  // car's engine. `list`: cars with { car, st, m, lane, v, wreck, warned }.
+  function callouts(dt, list, playerM, pc) {
     let next = null, nextD = Infinity;
-    for (const e of live) {
+    for (const e of list) {
       if (e.wreck) continue;
       const d = (e.m - playerM) * dir;
       if (!e.warned && d > WARN_CLOSE && d < WARN_M && d < nextD) { next = e; nextD = d; }
@@ -293,14 +321,14 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     if (warned) {
       const d = (warned.m - playerM) * dir;
       warnT += dt;
-      if (d < WARN_CLOSE || warnT > WARN_FOR || warned.wreck || !live.includes(warned)) { warned = null; onWarn?.(null); }
+      if (d < WARN_CLOSE || warnT > WARN_FOR || warned.wreck || !list.includes(warned)) { warned = null; onWarn?.(null); }
       else onWarn?.({ id: warned, kind: warned.lane === dir ? 'ahead' : 'oncoming', side: warned.lane * dir > 0 ? 'LEFT' : 'RIGHT', dist: d });
     }
 
     // The nearest car's engine, from where it is.
     if (voice && camera) {
       let near = null, nd = Infinity;
-      for (const e of live) { const d = e.car.position.distanceTo(pc); if (d < nd) { nd = d; near = e; } }
+      for (const e of list) { const d = e.car.position.distanceTo(pc); if (d < nd) { nd = d; near = e; } }
       if (near) {
         const cam = camera();
         rel.copy(near.car.position).sub(cam.position);
@@ -315,10 +343,151 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     }
   }
 
+  // ---- online ----
+  function link(n) {
+    const was = net?.role;
+    net = n;
+    if (was === 'guest' && n?.role !== 'guest') clearShown();
+    if (n?.role === 'guest' && was !== 'guest') clear(); // (our own off the road: the host's instead)
+    if (n?.role !== 'host') otherW.clear();
+  }
+  // (host) The cars near a player, for its screen: [no, model, paint, rims, x, z, heading,
+  // vx, vz, metres, lane, wrecked, brake].
+  function snapshotFor(pos, range = 900) {
+    const r2 = (x) => Math.round(x * 100) / 100;
+    return live.filter((e) => e.car.position.distanceToSquared(pos) < range * range).map((e) => [
+      e.k, e.car.userData.model.id, e.paint, e.rims, r2(e.car.position.x), r2(e.car.position.z), r2(e.st.heading),
+      r2(e.st.vel.x), r2(e.st.vel.y), Math.round(e.m * 10) / 10, e.lane, e.wreck ? 1 : 0, r2(e.brake ?? 0)]);
+  }
+  // (host) A guest knocked one: it takes the knock as that guest saw it.
+  function applyHit(h) {
+    const e = live.find((x) => x.k === h.k);
+    if (!e) return;
+    e.st.vel.set(h.vx, h.vz); e.st.yaw = h.yaw ?? 0;
+    if (h.wreck) e.wreck = true;
+    else if (!e.wreck) e.v = Math.max(0, h.vx * Math.sin(e.st.heading) + h.vz * Math.cos(e.st.heading));
+  }
+
+  // (guest) The host's cars, each shown a moment behind on the host's clock (as the other
+  // players' cars are: multiplayer.js), eased between its updates.
+  const shown = new Map(); // car no → { k, car, st, buf, m, lane, v, wreck, warned, spin, hitT }
+  const spare = new Map(); // model → cars not on the road
+  let off = null, jit = 0, listTs = -Infinity;
+  const clock = () => performance.now() / 1000;
+  const herm = (p0, v0, p1, v1, T, u) => {
+    const u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * T * v0 + (-2 * u3 + 3 * u2) * p1 + (u3 - u2) * T * v1;
+  };
+  function take(msg) {
+    if (net?.role !== 'guest') return;
+    const at = clock(), ts = msg.ts / 1000, gap = at - ts;
+    off = off == null || gap < off ? gap : off + (gap - off) * 0.002;
+    jit += (gap - off - jit) * 0.1;
+    if (ts <= listTs) return; // (late: a newer list's in)
+    listTs = ts;
+    const seen = new Set();
+    for (const [k, model, paint, rims, x, z, h, vx, vz, m, lane, wreck, brake] of msg.cars) {
+      seen.add(k);
+      let p = shown.get(k);
+      if (!p) {
+        p = { k, car: null, st: newState(), buf: [], m, lane, v: 0, wreck: false, warned: false, spin: 0, hitT: 0, wheelR: 0.32 };
+        shown.set(k, p);
+        fetchCar(p, model, paint, rims);
+      }
+      p.buf.push({ ts, x, z, h, vx, vz, m, wreck, brake });
+      if (p.buf.length > 20) p.buf.shift();
+      p.lane = lane;
+    }
+    for (const p of [...shown.values()]) if (!seen.has(p.k)) unshow(p); // (each list is all of them near us)
+  }
+  async function fetchCar(p, model, paint, rims) {
+    const car = spare.get(model)?.pop() ?? await makeCar(model);
+    if (shown.get(p.k) !== p) { park(car); return; } // (gone while it loaded)
+    applyConfig(car, { ...car.userData.config, paint, rims });
+    car.userData.driver = { state: p.st };
+    p.car = car;
+  }
+  function park(car) {
+    car.visible = false;
+    setBrakeLights(car, 0, 1);
+    const id = car.userData.model.id;
+    if (!spare.has(id)) spare.set(id, []);
+    spare.get(id).push(car);
+  }
+  function unshow(p) {
+    shown.delete(p.k);
+    if (p.car) park(p.car);
+    if (warned === p) { warned = null; onWarn?.(null); }
+  }
+  function clearShown() { for (const p of [...shown.values()]) unshow(p); off = null; jit = 0; listTs = -Infinity; }
+
+  function updateGuest(dt, { course, player, on }) {
+    lastHit = 0;
+    if (!course || !on) {
+      if (shown.size) clearShown();
+      voice?.update(dt, { rpm: 0, input: {}, vel: null }, { gain: 0 });
+      return;
+    }
+    const pc = player.car.position;
+    const playerM = course.metresAt(pc.x, pc.z);
+    if (lastM !== null && Math.abs(playerM - lastM) > 0.05 && player.driver.state.vel.length() > 2) dir = Math.sign(playerM - lastM);
+    lastM = playerM;
+    // 10 updates a second: two of them behind, plus how unevenly they come
+    const t = clock() - (off ?? 0) - THREE.MathUtils.clamp(0.2 + 2.5 * jit, 0.15, 0.45);
+    const list = [];
+    for (const p of shown.values()) {
+      const b = p.buf;
+      if (!p.car || !b.length) continue;
+      while (b.length > 2 && b[1].ts <= t) b.shift();
+      let s0 = b[0], s1 = b[1] ?? b[0], u = 0, x, z, h;
+      if (t >= s1.ts) { // past the newest: on along its velocity a little, then held
+        const e = Math.min(t - s1.ts, 0.3);
+        s0 = s1; x = s1.x + s1.vx * e; z = s1.z + s1.vz * e; h = s1.h;
+      } else if (t <= s0.ts) { s1 = s0; x = s0.x; z = s0.z; h = s0.h; }
+      else {
+        const T = s1.ts - s0.ts;
+        u = (t - s0.ts) / T;
+        x = herm(s0.x, s0.vx, s1.x, s1.vx, T, u); z = herm(s0.z, s0.vz, s1.z, s1.vz, T, u);
+        h = s0.h + wrapA(s1.h - s0.h) * u;
+      }
+      const st = p.st, c = p.car;
+      st.yaw = dt > 0 ? wrapA(h - st.heading) / dt : 0;
+      st.heading = h;
+      st.vel.set(s0.vx + (s1.vx - s0.vx) * u, s0.vz + (s1.vz - s0.vz) * u);
+      p.v = st.speed = st.vel.length();
+      p.m = s0.m + (s1.m - s0.m) * u;
+      p.wreck = !!s1.wreck;
+      c.position.x = x; c.position.z = z;
+      pose(course, p, dt);
+      const steer = THREE.MathUtils.clamp(st.yaw / Math.max(1, p.v) * 2.6, -0.5, 0.5);
+      c.userData.frontPivots?.forEach((f) => { f.rotation.y = p.wreck ? 0 : steer; });
+      c.userData.wheels?.forEach((w) => { w.rotation.x = p.spin; });
+      setBrakeLights(c, s1.brake ?? 0, dt);
+      c.visible = true;
+      list.push(p);
+    }
+    // Contact: we push ourselves off (as with the other players' cars), and the host hears
+    // how the car was knocked (it drives it: it takes the knock for everyone).
+    const me = { car: player.car, driver: player.driver };
+    for (const p of list) {
+      p.hitT -= dt;
+      if (pc.distanceToSquared(p.car.position) > 49) continue;
+      const hit = carContact(me, { car: p.car, driver: { state: p.st } });
+      lastHit = Math.max(lastHit, hit);
+      if (hit > 0.3) audio?.thud?.(Math.min(12, hit), 0);
+      if (hit > 0 && (p.hitT <= 0 || hit > WRECK_HIT)) {
+        p.hitT = 0.15;
+        net.onHit?.({ k: p.k, vx: Math.round(p.st.vel.x * 100) / 100, vz: Math.round(p.st.vel.y * 100) / 100, yaw: Math.round(p.st.yaw * 100) / 100, wreck: hit > WRECK_HIT });
+      }
+    }
+    callouts(dt, list, playerM, pc);
+  }
+
   return {
     group,
     update, prepare, clear,
-    get cars() { return live.map((e) => e.car); },
+    link, snapshotFor, applyHit, take,
+    get cars() { return net?.role === 'guest' ? [...shown.values()].filter((p) => p.car?.visible).map((p) => p.car) : live.map((e) => e.car); },
     get lastHit() { return lastHit; }, // (this frame's touch with you, m/s closing: points.js)
     get density() { return density; },
     set density(d) { density = DENSITIES.includes(d) ? d : 'off'; if (LEVELS[density].max < live.length) while (live.length > LEVELS[density].max) drop(live[live.length - 1]); },

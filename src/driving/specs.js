@@ -60,8 +60,8 @@ export const CARS = {
     ],
   },
   'alpine-a110': {
-    d: 'RWD', m: 680, fw: 0.38, r: [3.61, 2.33, 1.61, 1.21, 0.97], fd: 4.375, grip: 0.82, stagger: 1, brake: 0.85, cdA: 0.55, clA: 0,
-    diff: 'open', diffs: ['open', 'oneway', 'onehalf', 'twoway'], tyre: 'Michelin XAS 145 R15 (period)',
+    d: 'RWD', m: 680, fw: 0.38, r: [3.61, 2.33, 1.61, 1.21, 0.97], fd: 4.375, grip: 0.82, stagger: 1.1, brake: 0.85, cdA: 0.55, clA: 0,
+    diff: 'open', diffs: ['open', 'oneway', 'onehalf', 'twoway'], tyre: 'Michelin XAS 165 R13 front, 185/70 R13 rear (period)',
     engines: [
       { name: '1296 cc 1300G (Gordini)', hp: 105, at: 6750, nm: 108, from: 5000, to: 5500, redline: 7200 },
       { name: '1565 cc 1600S', hp: 138, at: 6000, nm: 144, from: 5000, to: 5000, redline: 7000 },
@@ -404,6 +404,11 @@ export function buildSpec(id, config = {}) {
     diff: scaleDiff(df),
     diffFront: c.d === 'AWD' ? scaleDiff(DIFFS.open) : scaleDiff(df),
     brakeTorque: B.brakeTorque * k * c.brake * BRAKE_GAIN[pick(config, 'brakes', BRAKES)],
+    // Brake bias follows the car, as real ones are set up: the front's share of the load
+    // while braking at the tyres' limit (static split + transfer h/L ≈ 0.19 × ~1.2 g × tyre
+    // grip). A light nose (rear engine) gets more rear brake, a nose-heavy FWD more front.
+    // On the 1550 kg base (fw 0.47, grip 1.05) it comes out at its tuned 0.68.
+    brakeFront: Math.min(0.75, Math.max(0.52, fw + 0.19 * 1.2 * grip - 0.03)),
     handbrakeTorque: B.handbrakeTorque * k,
     cdA: c.cdA,
     clA: c.clA,

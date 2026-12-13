@@ -69,9 +69,12 @@ export const BASE_SPEC = {
   //     the car turns in sharply, rotates on a lift or a touch of brake, and slides
   //     the rear under power. Catching it is up to you.
   //   balanced: stiff front bar, soft rear. Gentle understeer, stable on the brakes.
+  // Each car gets its own bars for the setup's balance (rear/front grip at the limit,
+  // drive.js balanceAt): its weight split, tyre widths, CG, roll centres and grip all
+  // count, as on a real setup sheet. antiRoll only sets the total roll stiffness.
   setups: {
-    oversteer: { antiRoll: [5000, 17500] },
-    balanced: { antiRoll: [13800, 3700] },
+    oversteer: { antiRoll: [5000, 17500], balance: 1.04 },
+    balanced: { antiRoll: [13800, 3700], balance: 1.1 },
   },
   travel: 0.13,          // m of bump travel from ride height before the bump stops
   bumpStop: 140000,      // N/m once a corner is on its bump stop
@@ -333,6 +336,7 @@ export function createDriver(car, pose = {}) {
     steerMode: 'feel', // 'feel': held keys ask for front slip; 'direct': keys set the wheel angle
     steerDir: 0,    // which way a steering key is held
     steerHold: 0,   // s it has been held
+    counterLatch: false, // a countersteer under way (stays one through the swing back)
     revMatch: false, // aid: the gearbox blips the throttle on downshifts itself
     braking: 0,     // brake pedal actually braking, 0..1 (brake lights)
     blipArmed: true, // a fresh throttle press while braking can ask the automatic for a downshift
@@ -481,7 +485,7 @@ export function createDriver(car, pose = {}) {
     // ---- Steering ----
     const key = input.steer || 0;
     if (Math.abs(key) > 0.01) {
-      if (Math.sign(key) !== s.steerDir) { s.steerDir = Math.sign(key); s.steerHold = 0; }
+      if (Math.sign(key) !== s.steerDir) { s.steerDir = Math.sign(key); s.steerHold = 0; s.counterLatch = false; }
       s.steerHold += dt;
       const direct = key * SPEC.steerLock;
       let target = direct;
@@ -495,15 +499,22 @@ export function createDriver(car, pose = {}) {
           const rolling = Math.atan2(py, px);
           const ramp = clamp(s.steerHold / SPEC.feelRamp, 0, 1);
           const over = Math.max(0, s.steerHold - SPEC.overdriveAfter) * SPEC.overdriveRate;
-          // Countersteering (the key toward the side the rear is sliding out to): point the
-          // wheels where the front is going, not hard past it, so the slide is caught
-          // without whipping the car the other way.
+          // Countersteering (the key toward the side the rear is sliding out to, or the car
+          // is still travelling to): point the wheels where the car is going, a touch past,
+          // as a driver does. Not where the front axle is going: once the car swings back,
+          // its own rotation sweeps the front sideways, and chasing that holds big lock on
+          // through the swing and whips the car the other way. So the lock comes off as
+          // the slide dies.
           let rx = 0, ry = 0;
           for (const t of rears) { rx += vf - r * t.s; ry += vl + r * t.f; }
           const rearSlide = Math.atan2(ry, Math.abs(rx));
-          countering = Math.abs(rearSlide) > 0.03 && Math.sign(key) === Math.sign(rearSlide);
+          const travel = Math.atan2(vl, Math.abs(vf));
+          // Once a countersteer has begun, it stays one while the car still travels toward the
+          // key's side (the rear may already be swinging back); a plain corner never starts one.
+          countering = (Math.abs(rearSlide) > 0.03 && Math.sign(key) === Math.sign(rearSlide)) || (s.counterLatch && Math.abs(travel) > 0.03 && Math.sign(key) === Math.sign(travel));
+          s.counterLatch = countering;
           const slip = countering ? ramp * SPEC.counterSlip + over : ramp * SPEC.feelSlip + over;
-          const feel = rolling + key * Math.min(slip, SPEC.feelSlipMax);
+          const feel = (countering ? travel : rolling) + key * Math.min(slip, SPEC.feelSlipMax);
           target = clamp((1 - w) * direct + w * feel, -SPEC.steerLock, SPEC.steerLock);
           follow = w * SPEC.steerFollow;
           feelW = w;
@@ -525,6 +536,7 @@ export function createDriver(car, pose = {}) {
     } else {
       s.steerDir = 0;
       s.steerHold = 0;
+      s.counterLatch = false;
       // Keys off: the wheel comes back to centre smoothly and stops there. It never
       // swings past centre into a countersteer by itself: if the rear is sliding, the
       // car keeps rotating until you countersteer (the other key) or ease the throttle.
@@ -954,14 +966,51 @@ export function createDriver(car, pose = {}) {
   const setWorld = (w) => { world = w ?? {}; };
   const setStart = (p) => { start = { ...p }; };
 
+  // How far the front wheels have slowed below the car's speed (0 rolling, 1 locked): what
+  // a driver feels through the wheel and the seat as the fronts start to lock (index.html:
+  // a held S without ABS eases off on it, as a careful foot does).
+  const frontSlip = () => {
+    const v = Math.abs(s.speed);
+    return v < 3 ? 0 : Math.max(...fronts.map((t) => 1 - Math.abs(t.u) / v));
+  };
+
+
   const pose_ = () => ({ x: car.position.x, z: car.position.z, heading: s.heading, vx: s.vel.x, vz: s.vel.y });
   // Switch suspension setup: springs, dampers and anti-roll bars from SPEC.setups
   // (anything a setup leaves out comes from SPEC itself).
+  // Limit balance in a steady corner, as a setup sheet works it out: each axle's grip
+  // (its tyres' friction × load, less than in proportion as load moves across) over the
+  // sideways force it has to give. rear/front < 1: the rear lets go first (oversteer).
+  // e: the front's share of the roll stiffness (springs + bar).
+  const fw = SPEC.frontWeight;
+  const rcMid = fw * rollCentre[0] + (1 - fw) * rollCentre[1];
+  function balanceAt(e, ay = T.mu * G * 0.9) {
+    const axle = (share, front) => {
+      const N = m * G * share;
+      // Capped at half the axle: once the inside wheel lifts, the outside one carries it all.
+      const dF = Math.min(N / 2, (ay * m * ((cgHeight - rcMid) * (front ? e : 1 - e) + share * rollCentre[front ? 0 : 1])) / track);
+      const grip = (Fz) => Fz * Math.max(0.5, 1 - T.loadSensitivity * (Fz / nominal - 1));
+      return (T.mu * (front ? 1 : T.rearGrip) * (grip(N / 2 + dF) + grip(N / 2 - dF))) / (share * m * ay);
+    };
+    return axle(1 - fw, false) / axle(fw, true);
+  }
+  // A setup with a balance target gets this car's own bars for it: the front's share of
+  // the roll stiffness that gives that balance, total roll stiffness kept as the setup's.
+  function barsFor(balance, ref, hz) {
+    const kf = fronts[0].cornerMass * (2 * Math.PI * hz[0]) ** 2, kr = rears[0].cornerMass * (2 * Math.PI * hz[1]) ** 2;
+    const total = kf / 2 + ref[0] + kr / 2 + ref[1];
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 30; i++) { const e = (lo + hi) / 2; if (balanceAt(e) < balance) lo = e; else hi = e; }
+    const bf = Math.max(0, lo * total - kf / 2);
+    return [bf, Math.max(0, total - kf / 2 - kr / 2 - bf)];
+  }
   function setSetup(name) {
     const set = SPEC.setups[name];
     if (!set) return;
     s.setup = name;
-    const hz = set.springHz ?? SPEC.springHz, bars = set.antiRoll ?? SPEC.antiRoll, damping = set.damping ?? SPEC.damping;
+    const hz = set.springHz ?? SPEC.springHz, damping = set.damping ?? SPEC.damping;
+    const bars = set.balance != null ? barsFor(set.balance, set.antiRoll ?? SPEC.antiRoll, hz) : set.antiRoll ?? SPEC.antiRoll;
+    s.bars = bars;
     for (const t of tyres) {
       const i = t.front ? 0 : 1;
       t.k = t.cornerMass * (2 * Math.PI * hz[i]) ** 2;
@@ -973,7 +1022,7 @@ export function createDriver(car, pose = {}) {
   }
   setSetup(s.setup);
 
-  return { spec: SPEC, update, reset, roll, release, shift, setWorld, setStart, toggleTC: () => { s.tc = !s.tc; }, toggleABS: () => { s.abs = !s.abs; }, toggleRevMatch: () => { s.revMatch = !s.revMatch; }, cycleRpmCap: () => { const i = SPEC.rpmCaps.indexOf(s.rpmCap); s.rpmCap = SPEC.rpmCaps[(i + 1) % SPEC.rpmCaps.length]; return s.rpmCap; }, toggleSteerMode: () => { s.steerMode = s.steerMode === 'feel' ? 'direct' : 'feel'; }, setSetup, setAuto: (v) => { autoPref = s.auto = !!v; }, toggleSetup: () => setSetup(s.setup === 'oversteer' ? 'balanced' : 'oversteer'), state: s, pose: pose_ };
+  return { spec: SPEC, frontSlip, update, reset, roll, release, shift, setWorld, setStart, toggleTC: () => { s.tc = !s.tc; }, toggleABS: () => { s.abs = !s.abs; }, toggleRevMatch: () => { s.revMatch = !s.revMatch; }, cycleRpmCap: () => { const i = SPEC.rpmCaps.indexOf(s.rpmCap); s.rpmCap = SPEC.rpmCaps[(i + 1) % SPEC.rpmCaps.length]; return s.rpmCap; }, toggleSteerMode: () => { s.steerMode = s.steerMode === 'feel' ? 'direct' : 'feel'; }, setSetup, setAuto: (v) => { autoPref = s.auto = !!v; }, toggleSetup: () => setSetup(s.setup === 'oversteer' ? 'balanced' : 'oversteer'), balanceAt, state: s, pose: pose_ };
 }
 
 // Third-person camera that stays behind the car. It follows the car's heading as an

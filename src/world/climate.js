@@ -92,6 +92,9 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
   const seasonW = new THREE.Vector4(...SEASON_W[SEASONS[seasonI]]);
   let flash = 0, nextBolt = 6, saveT = 0;
   let toast = null; // what changed, for the HUD to call out
+  // Online, a guest follows the host's sky (adopt): its own locks and rolls are set aside
+  // till the room closes. { run }: whether the host's clock is running.
+  let remote = null;
 
   // ---- falling rain and snow round the camera ----
   const RAIN_N = 4200, SNOW_N = 3600, BOX = 56, TALL = 26;
@@ -132,7 +135,7 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
   const weights = [0, 0, 0, 0];
   function dayMix() {
     const L = SEGMENT * 4;
-    const tt = lock.time === 'cycle' ? ((t % L) + L) % L : SEGMENTS.indexOf(lock.time) * SEGMENT + SEGMENT * 0.4;
+    const tt = remote || lock.time === 'cycle' ? ((t % L) + L) % L : SEGMENTS.indexOf(lock.time) * SEGMENT + SEGMENT * 0.4;
     const seg = Math.floor(tt / SEGMENT), into = tt - seg * SEGMENT;
     const b = THREE.MathUtils.smoothstep(into, SEGMENT - BLEND, SEGMENT);
     weights.fill(0);
@@ -157,6 +160,7 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
   const grey = new THREE.Color();
   const greyed = (c, k, bright) => { grey.setRGB(1, 1, 1).multiplyScalar(c.r * 0.3 + c.g * 0.59 + c.b * 0.11).multiplyScalar(bright); return c.lerp(grey, k); };
 
+  const CALLS = { clear: 'CLEARING UP', cloudy: 'CLOUDING OVER', rain: 'RAIN · WET ROAD', storm: 'THUNDERSTORM · WET ROAD', fog: 'FOG ROLLING IN', snow: 'SNOW · SLIPPERY', blizzard: 'BLIZZARD · ICY ROAD' };
   function setWeather(w, why) {
     if (w === weather) return;
     weather = w;
@@ -166,21 +170,23 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
   function update(dt, { shade = 0, sky = null, camera = null, cover = null } = {}) {
     // The clock; a new day brings the next season.
     const before = Math.floor(t / (SEGMENT * 4)), segBefore = Math.floor(t / SEGMENT) % 4;
-    if (lock.time === 'cycle') t += dt;
+    const runs = remote ? remote.run : lock.time === 'cycle';
+    if (runs) t += dt;
     const day = Math.floor(t / (SEGMENT * 4)), seg = Math.floor(t / SEGMENT) % 4;
-    if (day !== before && lock.season === 'cycle') {
+    if (remote) { if (seg !== segBefore && runs) toast = SEGMENTS[seg].toUpperCase(); } // (season and weather: the host's)
+    else if (day !== before && lock.season === 'cycle') {
       seasonI = (seasonI + 1) % 4;
       toast = `${SEASONS[seasonI].toUpperCase()} COMES`;
       if (lock.weather === 'auto') { setWeather(roll(SEASONS[seasonI])); rollT = 60 + Math.random() * 120; }
     } else if (seg !== segBefore && lock.time === 'cycle') toast = SEGMENTS[seg].toUpperCase();
-    if (lock.season !== 'cycle') seasonI = SEASONS.indexOf(lock.season);
+    if (!remote && lock.season !== 'cycle') seasonI = SEASONS.indexOf(lock.season);
     const season = SEASONS[seasonI];
     // The weather changes now and then (what the season brings).
-    if (lock.weather === 'auto') {
+    if (remote) { /* the host's */ } else if (lock.weather === 'auto') {
       if ((rollT -= dt) <= 0) {
         rollT = 70 + Math.random() * 150;
         const w = roll(season);
-        if (w !== weather) setWeather(w, { clear: 'CLEARING UP', cloudy: 'CLOUDING OVER', rain: 'RAIN · WET ROAD', storm: 'THUNDERSTORM · WET ROAD', fog: 'FOG ROLLING IN', snow: 'SNOW · SLIPPERY', blizzard: 'BLIZZARD · ICY ROAD' }[w]);
+        if (w !== weather) setWeather(w, CALLS[w]);
       }
       if (!CHANCES[season][weather]) setWeather(roll(season)); // (out of season: the season's own)
     } else weather = lock.weather;
@@ -286,12 +292,12 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
     }
     audio?.ambience?.({ rain: W.rain * (1 - 0.85 * shade), wind: (W.storm * 0.7 + W.snow * W.storm) * (1 - 0.85 * shade) }); // (muffled in a tunnel)
 
-    if ((saveT += dt) > 3) { saveT = 0; save(); }
+    if (!remote && (saveT += dt) > 3) { saveT = 0; save(); } // (the host's sky isn't ours to keep)
     view.cache = { season, weather, grip, night, wet, roadSnow, lamps, cloud: cl, sunVisible: (1 - cl) * (1 - night) };
   }
   function save() { localStorage.setItem(LOCK_KEY, JSON.stringify({ t, season: seasonI, weather, lock })); }
   function view() {
-    const L = SEGMENT * 4, tt = lock.time === 'cycle' ? ((t % L) + L) % L : SEGMENTS.indexOf(lock.time) * SEGMENT;
+    const L = SEGMENT * 4, tt = remote || lock.time === 'cycle' ? ((t % L) + L) % L : SEGMENTS.indexOf(lock.time) * SEGMENT;
     return { ...(view.cache ?? {}), segment: SEGMENTS[Math.floor(tt / SEGMENT)] };
   }
   return {
@@ -299,7 +305,26 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
     get lock() { return lock; },
     setLock(k, v) { lock[k] = v; if (k === 'time' && v !== 'cycle') t = SEGMENTS.indexOf(v) * SEGMENT + SEGMENT * 0.4; save(); },
     takeToast() { const x = toast; toast = null; return x; },
-    snapshot: () => [Math.round(t), seasonI, WEATHERS.indexOf(weather)],
-    adopt([tt, si, wi]) { if (Math.abs(tt - t) > 4) t = tt; seasonI = si; weather = WEATHERS[wi] ?? weather; rollT = 1e9; },
+    // The sky as it is here, for the guests: the clock as shown (a held time: that time),
+    // whether it runs, the season, the weather, how far it's come in, the road and the land.
+    snapshot() {
+      const runs = remote ? remote.run : lock.time === 'cycle';
+      const tt = remote || runs ? t : SEGMENTS.indexOf(lock.time) * SEGMENT + SEGMENT * 0.4;
+      const r2 = (x) => Math.round(x * 100) / 100;
+      return [Math.round(tt * 10) / 10, runs ? 1 : 0, seasonI, WEATHERS.indexOf(weather), r2(wet), r2(roadSnow), r2(landSnow), ...Object.values(W).map(r2)];
+    },
+    // Follow the host's (null: back to our own, as we left it).
+    adopt(s) {
+      if (!s) { if (remote) { remote = null; rollT = 40 + Math.random() * 60; } return; }
+      const [tt, run, si, wi, wt, rs, ls, ...w] = s;
+      remote = { run: !!run };
+      if (Math.abs(tt - t) > 2) t = tt;
+      seasonI = si;
+      const was = weather;
+      weather = WEATHERS[wi] ?? weather;
+      if (weather !== was) toast = CALLS[weather] ?? null;
+      wet = wt ?? wet; roadSnow = rs ?? roadSnow; landSnow = ls ?? landSnow;
+      Object.keys(W).forEach((k, n) => { if (w[n] != null) W[k] = w[n]; });
+    },
   };
 }

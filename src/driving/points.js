@@ -129,10 +129,10 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US');
 export function createPointsHud() {
   const root = document.createElement('div');
   root.id = 'points';
-  root.innerHTML = `<div class="pt-run"><small>RUN</small><b>0</b><em>×1</em></div><div class="pt-bar"><i></i></div>
+  root.innerHTML = `<div class="pt-run"><small>RUN</small><b>0</b><em><i>×</i><span>1</span></em></div><div class="pt-bar"><i></i></div>
     <div class="pt-total"><small>TOTAL</small><span>0</span></div><div class="pt-pops"></div>`;
   document.body.appendChild(root);
-  const runEl = root.querySelector('.pt-run b'), multEl = root.querySelector('.pt-run em'), bar = root.querySelector('.pt-bar i');
+  const runEl = root.querySelector('.pt-run b'), multEl = root.querySelector('.pt-run em'), multN = multEl.querySelector('span'), bar = root.querySelector('.pt-bar i');
   const totEl = root.querySelector('.pt-total span'), pops = root.querySelector('.pt-pops');
   const set = (el, v) => { if (el.textContent !== v) el.textContent = v; };
   let lastMult = 1;
@@ -148,7 +148,7 @@ export function createPointsHud() {
     show(on) { root.hidden = !on; },
     update(v) {
       set(runEl, fmt(v.run));
-      set(multEl, `×${v.mult}`);
+      set(multN, String(v.mult));
       if (v.mult !== lastMult) { multEl.classList.remove('bump'); void multEl.offsetWidth; multEl.classList.add('bump'); lastMult = v.mult; }
       root.classList.toggle('boost', v.mult > 1);
       bar.style.transform = `scaleX(${(v.mult > 1 ? v.left : v.fast).toFixed(3)})`;

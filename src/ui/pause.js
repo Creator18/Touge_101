@@ -299,7 +299,9 @@ export function createMpHud() {
       resEl.classList.add('on'); resEl.classList.remove('lose'); pop(resEl);
       return;
     }
-    placeCard(r, (x, k) => line(`${ORD(k + 1)} · ${String(x.name).toUpperCase()}`, x.line).replace('<div>', `<div${x.me ? ' class="me"' : ''}>`));
+    placeCard(r, (x, k) => x.dnf
+      ? `<div class="dnf"><small>DNF · ${escH(String(x.name).toUpperCase())}</small><b>${pts(x.line.total)}</b><i>LEFT</i></div>`
+      : line(`${ORD(k + 1)} · ${String(x.name).toUpperCase()}`, x.line).replace('<div>', `<div${x.me ? ' class="me"' : ''}>`));
   }
   return {
     toast(text) {
@@ -328,7 +330,9 @@ export function createMpHud() {
       if (!r) { resEl.classList.remove('on'); return; }
       if (r.kind === 'drift') return driftResult(r);
       const m = (x) => `${(Math.max(0, x) / 1000).toFixed(2)} KM`;
-      placeCard(r, (x, k) => `<div${x.me ? ' class="me"' : ''}><small>${ORD(k + 1)} · ${escH(String(x.name).toUpperCase())}</small><b>${m(x.value)}</b>${x.pen ? `<i>−${Math.round(x.pen)} M PEN</i>` : ''}</div>`);
+      placeCard(r, (x, k) => x.dnf
+        ? `<div class="dnf"><small>DNF · ${escH(String(x.name).toUpperCase())}</small><b>${m(x.value)}</b><i>LEFT</i></div>`
+        : `<div${x.me ? ' class="me"' : ''}><small>${ORD(k + 1)} · ${escH(String(x.name).toUpperCase())}</small><b>${m(x.value)}</b>${x.pen ? `<i>−${Math.round(x.pen)} M PEN</i>` : ''}</div>`);
     },
   };
 }

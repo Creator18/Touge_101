@@ -116,14 +116,57 @@ const SEASON_FRAG = /* glsl */ `
 // where the asphalt is darker too); faint looking straight down, a touch more at a
 // glancing angle. Fades where the road is off the mirror's plane, and far away.
 export const REFL = { tex: { value: null }, mat: { value: new THREE.Matrix4() }, y: { value: 0 }, on: { value: 0 } };
+// The puddles are where the tyres find them too (puddleAt below, the same sums in JS):
+// a sine-free hash of small whole numbers, so the GPU and JS agree on where each one is.
+const PUDDLE_HASH = /* glsl */ `
+  float puddleHash(vec2 c) {
+    c = c - vec2(97.0, 89.0) * floor(c / vec2(97.0, 89.0));
+    float n = c.x * 57.0 + c.y * 113.0;
+    float a = n * 0.1031;
+    float b = fract(a) * (a + 33.33);
+    return fract(b);
+  }
+`;
+const f32 = Math.fround;
+function puddleHash(cx, cy) {
+  cx -= 97 * Math.floor(cx / 97);
+  cy -= 89 * Math.floor(cy / 89);
+  const n = f32(f32(cx * 57) + f32(cy * 113));
+  const a = f32(n * f32(0.1031));
+  const b = f32(f32(a - Math.floor(a)) * f32(a + f32(33.33)));
+  return b - Math.floor(b);
+}
+const smoothstep3 = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+// How deep in a puddle (0..1) the road is at world x, z, with the weather as it is now.
+export function puddleAt(x, z) {
+  const wetG = CL.uWet.value * (1 - CL.uRoadSnow.value);
+  if (wetG <= 0.4) return 0;
+  const qx = x * 0.11, qz = z * 0.11, ix = Math.floor(qx), iz = Math.floor(qz);
+  const fx = qx - ix, fz = qz - iz, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
+  const h0 = puddleHash(ix, iz) + (puddleHash(ix + 1, iz) - puddleHash(ix, iz)) * sx;
+  const h1 = puddleHash(ix, iz + 1) + (puddleHash(ix + 1, iz + 1) - puddleHash(ix, iz + 1)) * sx;
+  return smoothstep3(0.5, 0.72, h0 + (h1 - h0) * sz) * smoothstep3(0.4, 0.9, wetG);
+}
+// Standing water: the tread can't clear it all, so a puddle grips less than the wet road
+// around it (about 0.7 of it, at full depth). Same name: HUD and sound treat it as asphalt.
+const PUDDLE_LOSS = 0.3;
+const puddles = [];
+function puddleSurface(base, depth) {
+  const k = Math.round(depth * 10);
+  if (!k) return base;
+  const p = puddles[k];
+  if (p && p.base === base.grip) return p.s;
+  const s = { ...base, grip: base.grip * (1 - PUDDLE_LOSS * (k / 10)) };
+  puddles[k] = { base: base.grip, s };
+  return s;
+}
 const WET_FRAG = /* glsl */ `
   {
     float wetG = uWet * (1.0 - uSnow);
     if (wetG > 0.01) {
       vec2 q = vWetP * 0.11;
       vec2 fq = fract(q), iq = floor(q);
-      float h00 = fract(sin(dot(iq, vec2(127.1, 311.7))) * 43758.5), h10 = fract(sin(dot(iq + vec2(1, 0), vec2(127.1, 311.7))) * 43758.5);
-      float h01 = fract(sin(dot(iq + vec2(0, 1), vec2(127.1, 311.7))) * 43758.5), h11 = fract(sin(dot(iq + vec2(1, 1), vec2(127.1, 311.7))) * 43758.5);
+      float h00 = puddleHash(iq), h10 = puddleHash(iq + vec2(1, 0)), h01 = puddleHash(iq + vec2(0, 1)), h11 = puddleHash(iq + vec2(1, 1));
       vec2 sq = fq * fq * (3.0 - 2.0 * fq);
       float puddle = smoothstep(0.5, 0.72, mix(mix(h00, h10, sq.x), mix(h01, h11, sq.x), sq.y)) * smoothstep(0.4, 0.9, wetG);
       outgoingLight *= 1.0 - (0.12 + 0.18 * puddle) * wetG;
@@ -157,7 +200,7 @@ function addSeason(mat, road = false) {
       shader.vertexShader = 'uniform mat4 uReflMat; varying vec2 vWetP; varying vec4 vReflP; varying float vWorldY;\n' + shader.vertexShader.replace('#include <worldpos_vertex>',
         '#include <worldpos_vertex>\n  { vec4 wp = modelMatrix * vec4(transformed, 1.0); vWetP = wp.xz; vWorldY = wp.y; vReflP = uReflMat * wp; }');
       shader.fragmentShader = 'uniform sampler2D uReflTex; uniform float uReflY, uReflOn; varying vec2 vWetP; varying vec4 vReflP; varying float vWorldY;\n'
-        + shader.fragmentShader.replace('#include <opaque_fragment>', `${WET_FRAG}\n#include <opaque_fragment>`);
+        + shader.fragmentShader.replace('#include <opaque_fragment>', `${WET_FRAG}\n#include <opaque_fragment>`).replace('void main() {', `${PUDDLE_HASH}\nvoid main() {`);
     }
   };
   const key = mat.customProgramCacheKey?.call(mat) ?? '';
@@ -348,6 +391,9 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     return a + (b - a) * smooth(p.bl);
   };
   const inTown = (i) => regionW(i, 'town') > 0.5, inVillage = (i) => regionW(i, 'village') > 0.5;
+  // The mountain side has an open gutter (mizo) under a wooded bank — except where it's a
+  // town's, a village's or a port's (their own edges: no gutter, so no grates, no gutter grip).
+  const woodedBank = (i) => !inTown(i) && !inVillage(i) && regionW(i, 'port') <= 0.5;
   // How much of this side is a quay (a harbour's sea side, either side of a port): no trees, no houses.
   const quayW = (i, side) => regionW(i, 'port') + (side === VAL ? regionW(i, 'harbour') : 0);
   const TOWN_WALL = HALF + 2.35; // the block walls along a town's road, from the centre line
@@ -460,12 +506,12 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const a = Math.abs(h.d);
     const p = S(h.i);
     const T = p.tun >= 0 ? SURFACES : WET; // (dry in a tunnel)
-    if (a <= HALF) return T.asphalt;
+    if (a <= HALF) return T === WET ? puddleSurface(T.asphalt, puddleAt(x, z)) : T.asphalt;
     const side = Math.sign(h.d);
-    if (side === VAL && a <= HALF + p.lay) return T.asphalt;
+    if (side === VAL && a <= HALF + p.lay) return T === WET ? puddleSurface(T.asphalt, puddleAt(x, z)) : T.asphalt;
     if (a > HALF + 30) return T.grass;
     if (p.tun >= 0) return T.shoulder;
-    return isCliff(h.i, side) || (side === MTN && a <= HALF + 0.95 && !inTown(h.i) && !inVillage(h.i)) ? T.gutter : T.shoulder;
+    return isCliff(h.i, side) || (side === MTN && a <= HALF + 0.95 && woodedBank(h.i)) ? T.gutter : T.shoulder;
   }
   function collide(x, z, hint) {
     const h = nearest(x, z, hint);
@@ -1134,7 +1180,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         const p = o.geometry.attributes.position, an = o.geometry.attributes.anchor;
         for (let i = 0; i < p.count; i++) p.setY(i, an ? liftRigidY(an.getX(i), p.getY(i), an.getY(i)) : liftY(p.getY(i), p.getZ(i)));
         if (an) o.geometry.deleteAttribute('anchor');
-        if (!o.userData.keepNormals) o.geometry.computeVertexNormals();
+        if (!o.userData.keepNormals && !an) o.geometry.computeVertexNormals(); // (anchored pieces only move up, so their own normals hold)
         o.geometry.computeBoundingBox();
         o.geometry.computeBoundingSphere();
         o.userData.lifted = true;
@@ -1152,6 +1198,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const cosT = Math.cos((deg * Math.PI) / 180), open = new Map(), out = [];
     const v = [0, 0, 0].map(() => new THREE.Vector3()), nrm = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
     const key = (q) => `${Math.round(q.x * 500)},${Math.round(q.y * 500)},${Math.round(q.z * 500)}`;
+    const smooth = idx ? null : geo.attributes.normal;
     for (let t = 0; t < n; t += 3) {
       for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, idx ? idx.getX(t + k) : t + k);
       nrm.crossVectors(e1.subVectors(v[1], v[0]), e2.subVectors(v[2], v[0]));
@@ -1159,17 +1206,22 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       if (!(len > 1e-9)) continue;
       nrm.divideScalar(len);
       const ks = [key(v[0]), key(v[1]), key(v[2])];
+      // The normals the faces are shaded with, where they are their own (unindexed):
+      // a crease shaded smooth (a clump of leaves) is drawn as round, so gets no line.
+      const sm = smooth ? [0, 1, 2].map((k) => [smooth.getX(t + k), smooth.getY(t + k), smooth.getZ(t + k)]) : null;
       for (let k = 0; k < 3; k++) {
         const a = ks[k], b = ks[(k + 1) % 3];
         const ek = a < b ? `${a}|${b}` : `${b}|${a}`;
         const other = open.get(ek);
         if (other) {
           open.delete(ek);
-          if (other[0] * nrm.x + other[1] * nrm.y + other[2] * nrm.z < cosT) {
+          const s0 = other.s?.[a], s1 = sm?.[k];
+          const soft = s0 && s1 && s0[0] * s1[0] + s0[1] * s1[1] + s0[2] * s1[2] > cosT;
+          if (!soft && other.f[0] * nrm.x + other.f[1] * nrm.y + other.f[2] * nrm.z < cosT) {
             const A = v[k], B = v[(k + 1) % 3];
             out.push(A.x, A.y, A.z, B.x, B.y, B.z);
           }
-        } else open.set(ek, [nrm.x, nrm.y, nrm.z]);
+        } else open.set(ek, { f: [nrm.x, nrm.y, nrm.z], s: sm && { [a]: sm[k], [b]: sm[(k + 1) % 3] } });
       }
     }
     const g = new THREE.BufferGeometry();
@@ -1213,6 +1265,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     sign: new THREE.PlaneGeometry(1, 1),
     mirrorDisc: new THREE.CircleGeometry(0.36, 12),
   };
+  for (const g of [GEO.blossom, ...GEO.cedar]) g.userData.round = true; // leaves shade as soft balls (Props.add)
 
   // ---- a chunk's land, road and tunnels (seen from far: built out into the fog) ----
   const chunkRand = (kind, c) => random(Math.floor(hash(ch(kind), c) * 4294967296) | 0);
@@ -2029,7 +2082,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     // Drain grates across the open gutters (mizo) at a cliff's or a wooded bank's foot.
     for (let i = i0 + ((5 - (i0 % 5)) % 5); i < i1; i += 5) for (const side of [MTN, VAL]) {
       if (tunnelNear(i, 1) || waterfallNear(i, 4)) continue;
-      const wood = side === MTN && !isCliff(i, side) && !inTown(i) && !inVillage(i);
+      const wood = side === MTN && !isCliff(i, side) && woodedBank(i);
       if (!isCliff(i, side) && !wood) continue;
       const [x, , z] = pt(i, side * (HALF + 0.5), 0);
       props.add(new THREE.BoxGeometry(0.72, 0.05, 1.1), 0x34373a, x, 0.02, z, yawAt(i));
@@ -2775,7 +2828,10 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       }
     }
     if (windows.length) {
-      const m = new THREE.Mesh(mergeGeometries(windows), windowGlowMat);
+      // (every window anchored: those not set by their house, at their own centre)
+      const ctr = new THREE.Vector3();
+      const all = windows.map((gg) => { if (gg.attributes.anchor) return gg; gg.computeBoundingBox(); gg.boundingBox.getCenter(ctr); return anchored(gg, ctr.x, ctr.z); });
+      const m = new THREE.Mesh(mergeGeometries(all), windowGlowMat);
       m.userData.keepNormals = true;
       g.add(m);
     }
@@ -3570,7 +3626,18 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const i = Math.round(metres / DS), p = S(i), [tx, tz] = tangent(i);
     return { x: p.x + Math.cos(p.h) * lane, z: p.z - Math.sin(p.h) * lane, heading: Math.atan2(tx, tz) };
   }
-  const metresAt = (x, z) => climb(view, x, z) * DS;
+  // To the centimetre (between samples, not to the nearest one: race finishes are judged on it).
+  function metresAt(x, z) {
+    const i = climb(view, x, z);
+    let best = Infinity, m = i * DS;
+    for (const j of [i - 1, i]) {
+      const a = S(j), b = S(j + 1), ex = b.x - a.x, ez = b.z - a.z;
+      const u = THREE.MathUtils.clamp(((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez), 0, 1);
+      const d = (a.x + ex * u - x) ** 2 + (a.z + ez * u - z) ** 2;
+      if (d < best) { best = d; m = (j + u) * DS; }
+    }
+    return m;
+  }
   return {
     group, surface, collide, start, at, update, dispose, seed, style, metresAt, endless: true,
     // The same road for one more car (driver.setWorld): its own lookups, same answers.
