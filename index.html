@@ -156,18 +156,6 @@
     <b>←/→</b> steer · <b>M</b> next view · <b>Esc</b> car select<br />
     <b>Enter</b> drive
   </div>
-  <!-- Local dev only: a stand-in for the "Powered by Netlify" badge the live site shows in the
-       bottom-right corner (measured from the live page), so the HUD is laid out around it here too. -->
-  <script>
-    if (['localhost', '127.0.0.1'].includes(location.hostname)) addEventListener('DOMContentLoaded', () => {
-      const b = document.createElement('div');
-      b.id = 'netlify-badge-standin';
-      b.innerHTML = '<span style="font-size:15px">&#x2058;</span> Powered by <b>Netlify</b>';
-      b.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:2147483000;height:40px;width:170px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:7px;'
-        + 'border-radius:10px;background:#1a2a30;color:#fff;font:500 13px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none';
-      document.body.append(b);
-    });
-  </script>
   <div id="speedo" hidden><div class="drift"></div><div class="tachroot"></div><div class="aids"></div></div>
   <div id="meters" hidden></div>
   <div id="minimap" hidden></div>

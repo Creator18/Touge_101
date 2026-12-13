@@ -1,0 +1,45 @@
+# itch.io: on every push to main, collect what the game loads (the page, src/, the models
+# and sounds; not assets/source or tools/) and push it to the itch page with butler.
+#
+# Needs, in the repo's Settings → Secrets and variables → Actions:
+#   secret   BUTLER_API_KEY  an itch.io API key (itch.io → Settings → API keys)
+#   variable ITCH_TARGET     the game page as user/game, e.g. creator18/touge-101
+# Until both are set the job skips the upload (with a warning) instead of failing.
+name: Deploy to itch.io
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: itch
+  cancel-in-progress: true
+
+jobs:
+  itch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Collect the game files
+        run: |
+          mkdir -p dist/assets
+          cp index.html dist/
+          cp -r src dist/
+          cp -r assets/models assets/sounds dist/assets/
+          echo "$(find dist -type f | wc -l) files, $(du -sh dist | cut -f1)"
+
+      - name: Push to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+        run: |
+          if [ -z "$BUTLER_API_KEY" ] || [ -z "$ITCH_TARGET" ]; then
+            echo "::warning::BUTLER_API_KEY secret or ITCH_TARGET variable not set: skipping the itch.io upload"
+            exit 0
+          fi
+          curl -sSfL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler-bin && chmod +x butler-bin/butler
+          ./butler-bin/butler -V
+          ./butler-bin/butler push dist "$ITCH_TARGET:html5" --userversion "${GITHUB_SHA::7}"
