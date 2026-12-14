@@ -1164,7 +1164,9 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   }
   // (x, z): the object's anchor, so all of it moves alike.
   function liftRigidY(x, y, z) {
-    const e = elevation(z), w = THREE.MathUtils.clamp(-e / 10, 0, 1); // full by 10 m down
+    // (only where the road dips to the sea: elsewhere, a bridge's rib over a ravine would be
+    // pulled toward the ravine floor under it, off the deck)
+    const e = elevation(z), w = lowW(z);
     if (w === 0) return liftY(y, z);
     const t = (v) => THREE.MathUtils.clamp((v - SEA) / -SEA, 0, 1);
     return y + e * (t(y) + (t(groundY(x, z)) - t(y)) * w);

@@ -392,6 +392,9 @@ export async function loadCar(id, config = defaultConfigFor(id)) {
   const centre = bounds.getCenter(new THREE.Vector3());
   model.position.set(-centre.x, -bounds.min.y, -centre.z);
   car.updateMatrixWorld(true);
+  // The body's outline on the ground (model space, z forward; ox/oz: model to car), for
+  // keeping the whole car, nose to tail, off the barriers (drive.js, traffic.js).
+  const outline = { front: bounds.max.z, rear: bounds.min.z, left: bounds.max.x, right: bounds.min.x, ox: -centre.x, oz: -centre.z };
 
   const lift = model.position.y;
   const wheelBase = wheels.map((w) => {
@@ -517,6 +520,7 @@ export async function loadCar(id, config = defaultConfigFor(id)) {
 
   car.userData = {
     model: info,
+    outline,
     parts,
     wheels,
     frontPivots: wheels.filter((w) => w.name.startsWith('Wheel_F')),

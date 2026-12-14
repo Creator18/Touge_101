@@ -47,6 +47,12 @@ const PAINTS = ['#f1f0ec', '#c4c8cd', '#16181c', '#4c5058', '#1d3566', '#e6e2d6'
 const RIMS = ['#c9ccd2', '#2a2c30', '#8a8d91'];
 
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// A car's outline (cars.js outline) as points to test against the barriers, car frame
+// [forward, left]: the four corners and the middle of each side.
+const footPts = (fp) => {
+  const f = fp.front + fp.oz, r = fp.rear + fp.oz, l = fp.left + fp.ox, rt = fp.right + fp.ox, m = (f + r) / 2;
+  return (fp.pts ??= [[f, l], [f, rt], [r, l], [r, rt], [m, l], [m, rt]]);
+};
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export function createTraffic(scene, { audio, camera, onWarn } = {}) {
@@ -209,11 +215,27 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     const v = st.vel.length();
     if (v > 0) st.vel.multiplyScalar(Math.max(0, v - 7 * dt) / v);
     st.yaw *= Math.exp(-2.5 * dt);
-    const hit = e.look.collide(c.position.x, c.position.z);
-    if (hit && hit.pen > 0) {
-      c.position.x += hit.nx * hit.pen; c.position.z += hit.nz * hit.pen;
-      const vn = st.vel.x * hit.nx + st.vel.y * hit.nz;
-      if (vn < 0) { st.vel.x -= 1.4 * vn * hit.nx; st.vel.y -= 1.4 * vn * hit.nz; st.yaw *= 0.6; }
+    // The barriers: its whole body kept off them (corners and the middle of each side,
+    // cars.js outline), the deepest point pushed back out each pass; a hit off-centre
+    // also turns it a little.
+    const fp = c.userData.outline;
+    for (let pass = 0; pass < 3; pass++) {
+      const fx = Math.sin(st.heading), fz = Math.cos(st.heading);
+      let worst = null;
+      for (const [pz, px] of fp ? footPts(fp) : [[0, 0]]) {
+        const x = c.position.x + fz * px + fx * pz, z = c.position.z - fx * px + fz * pz;
+        const hit = e.look.collide(x, z);
+        if (hit && hit.pen > 0 && (!worst || hit.pen > worst.pen)) worst = { ...hit, pz, px };
+      }
+      if (!worst) break;
+      c.position.x += worst.nx * worst.pen; c.position.z += worst.nz * worst.pen;
+      const vn = st.vel.x * worst.nx + st.vel.y * worst.nz;
+      if (vn < 0) {
+        st.vel.x -= 1.4 * vn * worst.nx; st.vel.y -= 1.4 * vn * worst.nz;
+        // the push at that point, about the middle: the arm (car frame) across the normal
+        const ax = fz * worst.px + fx * worst.pz, az = -fx * worst.px + fz * worst.pz;
+        st.yaw = st.yaw * 0.6 + THREE.MathUtils.clamp(-0.25 * vn * (az * worst.nx - ax * worst.nz), -2, 2);
+      }
     }
     pose(course, e, dt);
     const w = where(course, e.look, c.position.x, c.position.z);

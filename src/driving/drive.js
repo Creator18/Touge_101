@@ -860,17 +860,22 @@ export function createDriver(car, pose = {}) {
   // Barriers: test the car's four corners; push the deepest one back out and give
   // the car the impulse of the hit at that corner (a little bounce, some scraping
   // friction), so a glancing blow also turns it.
-  const corners = [
-    [zFront + 0.95, xCg + track / 2 + 0.2], [zFront + 0.95, xCg - track / 2 - 0.2],
-    [zRear - 0.95, xCg + track / 2 + 0.2], [zRear - 0.95, xCg - track / 2 - 0.2],
-  ];
+  // The body's own outline (cars.js outline): its four corners and the middle of each
+  // side, so no part of it, nose, tail or flank, ends up through a wall. (A car without
+  // one: about where its bumpers and flanks are.)
+  const fp = car.userData.outline;
+  const corners = fp
+    ? [[fp.front, fp.left], [fp.front, fp.right], [fp.rear, fp.left], [fp.rear, fp.right], [(fp.front + fp.rear) / 2, fp.left], [(fp.front + fp.rear) / 2, fp.right]]
+    : [[zFront + 0.95, xCg + track / 2 + 0.2], [zFront + 0.95, xCg - track / 2 - 0.2], [zRear - 0.95, xCg + track / 2 + 0.2], [zRear - 0.95, xCg - track / 2 - 0.2]];
+  const cOff = fp ? [fp.oz, fp.ox] : [0, 0]; // model space to the car's (its position)
   function collide() {
     for (let pass = 0; pass < 3; pass++) {
       const fwd = new THREE.Vector2(Math.sin(s.heading), Math.cos(s.heading));
       const side = new THREE.Vector2(fwd.y, -fwd.x);
       let worst = null;
       for (const [cz, cx] of corners) {
-        const hit = world.collide(car.position.x + side.x * cx + fwd.x * cz, car.position.z + side.y * cx + fwd.y * cz);
+        const px = cx + cOff[1], pz = cz + cOff[0];
+        const hit = world.collide(car.position.x + side.x * px + fwd.x * pz, car.position.z + side.y * px + fwd.y * pz);
         if (hit && (!worst || hit.pen > worst.pen)) worst = { ...hit, f: cz - zCg, sd: cx - xCg };
       }
       if (!worst) return;
