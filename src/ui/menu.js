@@ -10,7 +10,7 @@
 //   menu.askName(n)    ask the driver's name (resolves with it, or null)
 //   menu.confirm()     play the "go" wipe; resolves when the screen is covered
 
-const COUNTRY = { JP: 'JAPAN', IT: 'ITALY', DE: 'GERMANY', FR: 'FRANCE', GB: 'BRITAIN', US: 'U.S.A.' };
+const COUNTRY = { JP: 'JAPAN', IT: 'ITALY', DE: 'GERMANY', FR: 'FRANCE', GB: 'BRITAIN', US: 'U.S.A.', SE: 'SWEDEN' };
 
 // The title, each letter its own cut-out (ransom-note style): a few looks, a slight tilt.
 export function ransom(text, seed = 7) {

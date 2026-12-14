@@ -1156,7 +1156,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const h = nearest(x, z, gHint);
       gHint.i = h.i;
       const side = h.d >= 0 ? 1 : -1, off = Math.abs(h.d);
-      g = off <= HALF ? 0 : landHeightXZ(x, z, side, h.i);
+      // (a bridge's ribs, rails and kerbs stand on its deck, not on the ravine floor below)
+      g = off <= HALF || (S(h.i).br >= 0 && off <= HALF + 3) ? 0 : landHeightXZ(x, z, side, h.i);
       if (groundCache.size > 200000) groundCache.clear();
       groundCache.set(key, g);
     }
@@ -1839,10 +1840,40 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const b = k * TOWN_GRID;
     return hash(ch('ovp'), k) < 0.3 && path.cityOf(S(b).st) && regionW(b - 12, 'town') > 0.99 && regionW(b + 12, 'town') > 0.99 && absK(b, 6) < 1 / 200 && !tunnelNear(b, 12);
   };
-  // (and nothing built under its deck where the road bends back beneath it)
+  // Now and then an end of the expressway goes on into a ramp that winds down around a
+  // tower to the street, passing under its own upper turn (where the land out there is
+  // flat enough). HR: its radius at the middle of the deck.
+  const HR = 22, HTURNS = 1.25, helixCache = new Map();
+  const helixAt = (k, sd) => {
+    const key = k * 2 + (sd > 0 ? 1 : 0);
+    if (helixCache.has(key)) return helixCache.get(key);
+    let hx = null;
+    if (overpassAt(k) && hash(ch('hlx'), k, sd > 0 ? 1 : 0) < 0.7) {
+      // (the city road winds: try it nearer or further out, turning either way, first fit)
+      const b = k * TOWN_GRID, [tx, tz] = tangent(b), t0 = hash(ch('hlxT'), k, sd > 0 ? 1 : 0) < 0.5 ? 1 : -1;
+      for (const ho of [40, 52, 64, 80]) for (const turn of [t0, -t0]) {
+        if (hx) break;
+        const E = pt(b, sd * ho, 0), F = pt(b, sd * (ho + 1), 0);
+        const ul = Math.hypot(F[0] - E[0], F[2] - E[2]), ux = (F[0] - E[0]) / ul, uz = (F[2] - E[2]) / ul;
+        const C = [E[0] + tx * turn * HR, E[2] + tz * turn * HR];
+        let ok = true;
+        for (let a = 0; a < 12 && ok; a++) for (const r of [0, HR - 4.5, HR + 4.5]) {
+          const x = C[0] + r * Math.cos((a * Math.PI) / 6), z = C[1] + r * Math.sin((a * Math.PI) / 6);
+          const g = landHeightXZ(x, z, sd, b);
+          if (!(g > -1.5 && g < 2) || Math.abs(nearest(x, z, { i: b }).d) < TOWN_WALL + 4) { ok = false; break; } // (flat, and clear of the street)
+        }
+        if (ok) hx = { b, o: ho, C, e1: [-tx * turn, -tz * turn], e2: [ux, uz] };
+      }
+    }
+    if (helixCache.size > 2000) helixCache.clear();
+    helixCache.set(key, hx);
+    return hx;
+  };
+  // (and nothing built under its deck where the road bends back beneath it, nor in a ramp's turns)
   const underDeck = (x, z, k, clear) => {
     for (let kk = k - 8; kk <= k + 8; kk++) {
       if (!overpassAt(kk)) continue;
+      for (const sd of [VAL, MTN]) { const hx = helixAt(kk, sd); if (hx && Math.hypot(x - hx.C[0], z - hx.C[1]) < HR + 4.5 + clear) return true; }
       const b = kk * TOWN_GRID, [ax, , az] = pt(b, -80, 0), [bx, , bz] = pt(b, 80, 0);
       const ex = bx - ax, ez = bz - az, u = THREE.MathUtils.clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez), 0, 1);
       if (Math.hypot(x - ax - ex * u, z - az - ez * u) < clear) return true;
@@ -2706,17 +2737,39 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         // The deck 8 m up, square across the road and 80 m out each side (in pieces, so it
         // follows the land's rise; on past the edge of view), its parapets, a green sign over the lanes, the piers.
         const DY = 7.6;
-        for (let o = -80; o < 80; o += 10) {
-          const A = pt(b, o, DY), B = pt(b, o + 10, DY);
+        const oLo = -(helixAt(k, -1)?.o ?? 80), oHi = helixAt(k, 1)?.o ?? 80; // (it stops where a ramp takes over)
+        for (let o = oLo; o < oHi; o += 10) {
+          const o1 = Math.min(o + 10, oHi), A = pt(b, o, DY), B = pt(b, o1, DY);
           props.beam(A, B, 1.1, 9, 0x9c9a94);
-          for (const e of [-4.3, 4.3]) props.beam(ptF(b + e / DS, o, DY + 1.1), ptF(b + e / DS, o + 10, DY + 1.1), 0.9, 0.3, 0xb9b6ae);
+          for (const e of [-4.3, 4.3]) props.beam(ptF(b + e / DS, o, DY + 1.1), ptF(b + e / DS, o1, DY + 1.1), 0.9, 0.3, 0xb9b6ae);
         }
         const [sx, , sz] = pt(b, 0, 0);
         props.add(new THREE.BoxGeometry(6, 1.3, 0.12), 0x1f6b3a, sx, DY + 2.3, sz, yawAt(b) + Math.PI);
         for (const o of [-72, -50, -28, -(TOWN_WALL + 1.4), TOWN_WALL + 1.4, 28, 50, 72]) {
           const [px, , pz] = pt(b, o, 0);
+          if (o < oLo || o > oHi) continue; // (past where a ramp takes over)
           if (Math.abs(nearest(px, pz, { i: b }).d) < HALF + 1.5) continue; // (not in the road where it bends back under)
           props.add(new THREE.BoxGeometry(1.6, DY + 6, 3.2), 0xa8a59e, px, (DY - 6) / 2, pz, yawAt(b));
+        }
+        // the winding ramps off its ends: deck, parapets and piers around a tower
+        for (const sd of [VAL, MTN]) {
+          const hx = helixAt(k, sd);
+          if (!hx) continue;
+          const { C, e1, e2 } = hx, PHI = HTURNS * Math.PI * 2, N = 120; // (fine enough that the slabs read as one curve)
+          const at = (f, r) => { const c = Math.cos(f), s = Math.sin(f); return [C[0] + r * (c * e1[0] + s * e2[0]), C[1] + r * (c * e1[1] + s * e2[1])]; };
+          const yOf = (f) => DY - (DY - 0.4) * Math.min(f / PHI, 1);
+          for (let q = 0; q < N; q++) {
+            const f0 = (q / N) * PHI, f1 = ((q + 1) / N) * PHI, y0 = yOf(f0), y1 = yOf(f1);
+            const [x0, z0] = at(f0, HR), [x1, z1] = at(f1, HR);
+            props.beam([x0, y0, z0], [x1, y1, z1], 1.1, 9, 0x9c9a94);
+            for (const e of [-4.3, 4.3]) { const [a0, b0] = at(f0, HR + e), [a1, b1] = at(f1, HR + e); props.beam([a0, y0 + 1.1, b0], [a1, y1 + 1.1, b1], 0.9, 0.3, 0xb9b6ae); }
+            if (q % 10 === 5 && y0 > 2.5) props.add(new THREE.BoxGeometry(1.6, y0 + 6, 3.2), 0xa8a59e, x0, (y0 - 6) / 2, z0, Math.atan2(x1 - x0, z1 - z0));
+          }
+          // and out onto the street at the foot
+          const [fx, fz] = at(PHI, HR), d0 = [Math.cos(PHI) * e2[0] - Math.sin(PHI) * e1[0], Math.cos(PHI) * e2[1] - Math.sin(PHI) * e1[1]];
+          props.beam([fx, 0.4, fz], [fx + d0[0] * 6, 0.4, fz + d0[1] * 6], 1.1, 9, 0x9c9a94); // (short: within the ground kept clear)
+          const tr = random(Math.floor(hash(ch('hlxB'), k, sd > 0 ? 1 : 0) * 4294967296) | 0), H = 3.1 * (9 + Math.floor(tr() * 8));
+          facadeBox(14, H + 0.5, 14, tone([0xb9b4aa, 0x7d8288, 0xd8d2c4, 0xa9b4bc][Math.floor(tr() * 4)], 0.05).getHex(), C[0], (H - 0.5) / 2, C[1], Math.atan2(e2[0], e2[1]), 0.5);
         }
       }
     }

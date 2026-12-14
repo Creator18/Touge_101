@@ -1184,7 +1184,7 @@
       partsPanel.insertAdjacentHTML('beforeend', `<div style="opacity:.6;margin-top:4px">${parts.length} components</div>`);
     }
     // ---- the car select menu (showroom) ----
-    const MAKERS = { Toyota: 'JP', Ferrari: 'IT', Alpine: 'FR', Mazda: 'JP', Lotus: 'GB', Porsche: 'DE', Nissan: 'JP', Honda: 'JP', Corvette: 'US' };
+    const MAKERS = { Tsubame: 'JP', Kitsune: 'JP', Akatsuki: 'JP', Shirasagi: 'JP', Kogarashi: 'JP', Vespertino: 'IT', Brisant: 'FR', Ashcombe: 'GB', Falkner: 'DE', Ironside: 'US', Halvorsen: 'US', Norrsken: 'SE' }; // (made-up makers)
     let menu = null, ringAngle = 0, ringIndex = -1, ringVel = 0;
     function spinTo(i) {
       if (!menu) return;
@@ -1204,8 +1204,7 @@
       menu = createCarMenu({
         cars: cars.map((car, i) => {
           const name = car.userData.model?.name ?? 'Car', first = name.split(' ')[0];
-          const maker = first === 'Corvette' ? 'Chevrolet' : first;
-          return { id: car.name, name, maker, model: first === 'Corvette' ? name : name.slice(first.length + 1), country: MAKERS[first],
+          return { id: car.name, name, maker: first, model: name.slice(first.length + 1), country: MAKERS[first],
             paint: configs[car.name]?.paint ?? '#ffffff', dims: carDims[i] };
         }),
         onPick: (i) => select(cars[((i % cars.length) + cars.length) % cars.length]),
