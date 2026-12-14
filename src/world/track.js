@@ -65,8 +65,7 @@ export function random(seed) {
   };
 }
 export const smooth = (t) => t * t * (3 - 2 * t);
-// WORLD_TONE: the land and everything on it shade with screentone more than with darker colour (materials.js).
-export const toon = (opts = {}) => new THREE.MeshToonMaterial({ gradientMap: GRADIENT, defines: { WORLD_TONE: '' }, ...opts });
+export const toon = (opts = {}) => new THREE.MeshToonMaterial({ gradientMap: GRADIENT, ...opts });
 
 // Coloured triangles, each turned to face the way asked: 'up', or toward / away from
 // a reference point.
@@ -100,11 +99,6 @@ export class Props {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     if (g.attributes.uv) g.deleteAttribute('uv');
     g.computeVertexNormals();
-    if (geo.userData.round) { // a clump of leaves: shaded as one soft ball round its middle, not as facets
-      g.computeBoundingBox();
-      const c = g.boundingBox.getCenter(new THREE.Vector3()), p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3();
-      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).sub(c).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
-    }
     this.q.setFromEuler(this.e.set(tilt, yaw, 0, 'YXZ'));
     this.m.compose(new THREE.Vector3(x, y, z), this.q, scale ?? new THREE.Vector3(1, 1, 1));
     g.applyMatrix4(this.m);
@@ -125,6 +119,13 @@ export class Props {
     const yaw = Math.atan2(dx, dz);
     const pitch = -Math.atan2(dy, Math.hypot(dx, dz));
     this.add(g, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + h / 2, (a[2] + b[2]) / 2, yaw, null, pitch);
+    // A beam on its own (a rail, a rib, a deck) runs along the ground: each end goes with
+    // the ground under it, so a run of them follows a slope instead of stepping. (On a
+    // house or the like, anchor set, it moves with the rest of that, whole.)
+    if (!this.anchor) {
+      const p = this.list.at(-1).attributes.position, an = this.list.at(-1).attributes.anchor;
+      for (let i = 0; i < p.count; i++) an.setXY(i, p.getX(i), p.getZ(i));
+    }
   }
   mesh(material) {
     const mesh = new THREE.Mesh(mergeGeometries(this.list), material);

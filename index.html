@@ -269,7 +269,6 @@
     scene.add(grid);
 
     const outline = new OutlineEffect(renderer, { defaultThickness: 0.006, defaultColor: [0, 0, 0] });
-    outline.enabled = false; // no thick black hull outlines: the ink pass (lens.js) draws the world's lines, cars keep their own thin ones
     const envMap = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 
     // ---- per-car tuning config, kept between visits ----
@@ -940,7 +939,7 @@
       chase.reset(); skids.breakAll(); smoke.clear(); wake.clear();
     }
     const metresNow = () => (course && driveCar ? course.metresAt(driveCar.position.x, driveCar.position.z) : 0);
-    window.__dev = { course: () => course, placeAt: (m, lane) => placeAt(m, lane), driver: () => driver, car: () => driveCar, camera: () => camera, mp: () => mp, renderer, scene }; // (dev)
+    window.__dev = { course: () => course, placeAt: (m, lane) => placeAt(m, lane), driver: () => driver, car: () => driveCar, camera: () => camera, mp: () => mp, intro: () => intro, renderer, scene }; // (dev)
     const mpHud = createMpHud();
     const driftHud = createDriftHud();
     // Points (points.js): the run and the all-time total, scored any time you drive.
@@ -1319,7 +1318,6 @@
       }
       if (state.driving && DRIVE_KEYS.includes(e.code)) e.preventDefault();
       if (e.code === 'KeyU') audio.toggle(); // sound on / off
-      if (e.code === 'KeyI') { inkOn = !inkOn; localStorage.setItem('ink', inkOn ? '1' : '0'); } // the drawn finish (ink lines, paper) on / off (lens.js)
       if (e.code === 'KeyP') soundUI.toggle(); // sound settings
       if (e.code === 'Enter') {
         if (driver && state.driving && mp?.linking) mpHud.toast('IN A ROOM · ESC → MULTIPLAYER TO LEAVE'); // (out of the car, it would stop on their screen)
@@ -1393,7 +1391,11 @@
     let lastFrameAt = 0;
     const BASE_FOV = camera.fov;
     let lensAmount = 0;
-    let inkOn = localStorage.getItem('ink') !== '0'; // the world's ink lines (lens.js), I toggles
+    // The start (on loading into the car): the car is held while the road ahead is built,
+    // and the picture is drawn in in pencil and coloured close behind, out from the car
+    // (sketch 0..1, lens.js). It waits short of done till the road's all there; control
+    // comes when it's coloured in.
+    const intro = { on: false, t: 0, p: 1, calm: 0 };
     const sunV = new THREE.Vector3();
     // Split screen (race/race.js sets window.__split = { cameras, cars }): one view per
     // car side by side, each with the sun's shadow box moved over its own car. Drawn
@@ -1444,7 +1446,7 @@
       // The mirror first (it fades in with the wet, out under a tunnel's roof).
       const wetNow = climate && course ? (climate.view().wet ?? 0) * (1 - (course.shade ?? 0)) : 0;
       mirror.render(camera, driveCar.position.y, THREE.MathUtils.smoothstep(wetNow, 0.05, 0.5));
-      lens.render(() => outline.render(scene, camera), { amount: lensAmount, cx, cy, sunX, sunY, sunOn, ink: inkOn ? 1 : 0, paper: inkOn ? 1 : 0, camera, time: FX.time.value });
+      lens.render(() => outline.render(scene, camera), { amount: lensAmount, cx, cy, sunX, sunY, sunOn, sketch: intro.p, camera });
     }
     // Speed lines close in on the car where it is on screen, leaving it clear: the radius
     // kept clear is about the car's size on screen at that distance.
@@ -1512,7 +1514,7 @@
         // key hands control straight back.
         if (window.__autopilot && ['KeyW', 'KeyS', 'KeyA', 'KeyD', ...DRIVE_KEYS].some((c) => keys[c])) window.__autopilot = null;
         // A race (race/race.js) drives the car itself; keys don't take it over.
-        const auto = window.__raceInput?.(dt) ?? mp?.input() ?? (paused ? holdStill() : null) ?? window.__autopilot?.(dt, driver.state, driveCar, course);
+        const auto = window.__raceInput?.(dt) ?? mp?.input() ?? (paused || intro.on ? holdStill() : null) ?? window.__autopilot?.(dt, driver.state, driveCar, course);
         driver.update(dt, auto ?? {
           throttle,
           brake: brakePedal,
@@ -1576,6 +1578,17 @@
           otherLights?.update([...(window.__otherCars ?? []), ...(traffic?.cars ?? [])], lamps, driveCar.position);
         } else hemi.intensity = 0.6 * (1 - 0.8 * (course?.shade ?? 0));
         course?.update(dt, camera, window.__split?.cameras ?? []);
+        if (intro.on) {
+          intro.t += dt;
+          // Begun once the black's faded off and the first heavy frames (shaders, the
+          // nearest road) are past: ten smooth frames in a row. Each frame moves it on by
+          // at most a 30th of a second, so a slow one pauses it rather than making it jump.
+          // (At most 10 s held, whatever's left then streams in as usual.)
+          intro.calm = dt < 0.05 ? intro.calm + 1 : 0;
+          const ready = !course?.building?.() || intro.t > 10;
+          if (intro.p > 0 || (intro.t > 0.7 && (intro.calm >= 10 && ready || intro.t > 4))) intro.p = Math.min(ready ? 1 : 0.72, intro.p + Math.min(dt, 1 / 30) / 2.4);
+          if (intro.p >= 1) { intro.on = false; course?.setBudget?.(6); }
+        }
         sun.target.position.set(p.x, p.y, p.z);
         ground.position.set(p.x, 0, p.z);
         grid.position.set(Math.round(p.x), 0.001, Math.round(p.z));
@@ -1685,6 +1698,10 @@
     }
 
     if (state.driving) setDriving(true);
+    if (state.driving && course && !window.__split) {
+      Object.assign(intro, { on: true, t: 0, p: 0, calm: 0 });
+      course.setBudget?.(12); // (the car's held: more than when driving, still a smooth ~60 fps)
+    }
     // Special driver names start the drive in a zone (the first one ahead on this road).
     if (state.driving && state.warp && course) {
       const kind = state.warp;

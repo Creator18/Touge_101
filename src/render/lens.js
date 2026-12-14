@@ -14,19 +14,12 @@ import * as THREE from 'three';
 // a beam; behind a solid cliff, none. The rays need no geometry, so they come and go as
 // the road turns the sun in and out of view.
 //
-// It also inks the world: a line wherever the depth breaks (an object's edge against what's
-// behind it) or bends (a crease: rock, kerb, a tree clump, a window frame), read from the
-// depth buffer so every angle gets the same hand. Measured on 1/depth, which runs evenly
-// across any flat surface on screen, so a road seen at a grazing angle draws no false
-// line. Thicker near, thinner and fainter far off; a slight wobble and the odd gap, re-
-// drawn ten times a second (the line boils a little, as hand-inked frames do).
-//
 //   const lens = createSpeedLens(renderer);
-//   lens.render(() => outline.render(scene, camera), { amount, cx, cy, sunX, sunY, sunOn, ink, camera, time });
-//     ink 0..1 the ink lines (camera: for its near/far; time: s, for the boil)
-//     paper 0..1 the page: warm whites, fewer inks, paper grain
+//   lens.render(() => outline.render(scene, camera), { amount, cx, cy, sunX, sunY, sunOn });
 //     amount 0..1 the speed warp, (cx, cy) the car on screen, (sunX, sunY) the sun on
 //     screen (0..1 uv, may be off screen), sunOn 0..1 how strongly the rays show
+//     sketch 0..1: the start (index.html) — the picture drawn in in pencil on paper, stroke
+//     by stroke from the car outward, the colour washed in close behind; camera: for depth
 //   lens.setSize();                                    // on resize
 
 export function createSpeedLens(renderer, { samples = 2 } = {}) {
@@ -44,13 +37,11 @@ export function createSpeedLens(renderer, { samples = 2 } = {}) {
       rayColor: { value: new THREE.Color(0xffb35c) },
       centre: { value: new THREE.Vector2(0.5, 0.5) },
       aspect: { value: size.x / size.y },
-      ink: { value: 0 },
-      paper: { value: 0 },
+      sketch: { value: 1 },
       near: { value: 0.1 },
       far: { value: 1000 },
-      tick: { value: 0 },
       texel: { value: new THREE.Vector2(1 / size.x, 1 / size.y) },
-      linePx: { value: Math.max(1, size.y / 720) },
+      px: { value: Math.max(1, size.y / 720) },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -59,48 +50,9 @@ export function createSpeedLens(renderer, { samples = 2 } = {}) {
     fragmentShader: /* glsl */ `
       #include <packing>
       uniform sampler2D tex, depth;
-      uniform float amount, aspect, sunOn, ink, paper, near, far, tick, linePx;
+      uniform float amount, aspect, sunOn, sketch, near, far, px;
       uniform vec2 centre, sun, texel;
       uniform vec3 rayColor;
-      // 1/distance at q (0 for open sky): even across any flat surface on screen.
-      float invZ(vec2 q) {
-        float d = texture2D(depth, q).x;
-        if (d > 0.9999995) return 0.0;
-        return -1.0 / perspectiveDepthToViewZ(d, near, far);
-      }
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float vnoise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-      }
-      // How strongly a line is drawn at q (0..1).
-      float inkLine(vec2 q) {
-        vec2 a = vec2(aspect, 1.0);
-        // The hand's wobble: the whole drawing nudged by a slow noise, re-drawn each tick.
-        vec2 wob = vec2(vnoise(q * a * 7.0 + tick * 3.1), vnoise(q * a * 7.0 + 17.0 + tick * 5.3)) - 0.5;
-        q += wob * texel * 1.6 * linePx;
-        float w0 = invZ(q);
-        if (w0 <= 0.0) return 0.0;                         // sky: its edge is drawn from the land's side
-        // Cars mark their pixels (alpha 4, kit/materials.js): they have their own drawn lines
-        // and outline, so the ink leaves them, and the land right at their edge, alone.
-        if (texture2D(tex, q).a > 2.25) return 0.0;
-        float car = 0.0;
-        float z = 1.0 / w0;
-        float r = mix(2.2, 1.0, smoothstep(8.0, 90.0, z)) * linePx;   // thicker near
-        float e = 0.0;
-        for (int i = 0; i < 4; i++) {
-          vec2 o = (i == 0 ? vec2(1, 0) : i == 1 ? vec2(0, 1) : i == 2 ? vec2(0.7071, 0.7071) : vec2(0.7071, -0.7071)) * texel * r;
-          float wa = invZ(q + o), wb = invZ(q - o);
-          car = max(car, step(2.25, max(texture2D(tex, q + o).a, texture2D(tex, q - o).a)));
-          e = max(e, abs(wa + wb - 2.0 * w0) / max(max(w0, wa), wb));
-        }
-        float line = smoothstep(0.06, 0.14, e) * (1.0 - car);
-        // Pen lifts: short gaps along the lines, and the weight swells and thins a little.
-        float g = vnoise(q * a * 28.0 + tick * 7.3);
-        line *= smoothstep(0.08, 0.18, g) * (0.75 + 0.25 * g);
-        return line * (1.0 - smoothstep(140.0, 420.0, z));  // far off, lighter
-      }
       // Open sky at q? (nothing drawn there: depth still at the far plane; off screen: no)
       float sky(vec2 q) {
         if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return 0.0;
@@ -110,6 +62,36 @@ export function createSpeedLens(renderer, { samples = 2 } = {}) {
       // Interleaved gradient noise: an even, fine-grained jitter (much less visible than white noise).
       float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
       varying vec2 vUv;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+      }
+      // 1/distance at q (0 for open sky): even across any flat surface on screen.
+      float invZ(vec2 q) {
+        float z = texture2D(depth, q).x;
+        return z > 0.9999995 ? 0.0 : -1.0 / perspectiveDepthToViewZ(z, near, far);
+      }
+      float luma(vec2 q) { return dot(texture2D(tex, q).rgb, vec3(0.299, 0.587, 0.114)); }
+      // The start's sketch: graphite on paper where the frame has an edge (depth breaking
+      // or bending, or a sharp change of tone), hatching in its darker parts.
+      vec3 drawing(vec2 q, float shade, out float ink) {
+        float w0 = invZ(q), e = 0.0, t = 0.0;
+        for (int i = 0; i < 4; i++) {
+          vec2 o = (i == 0 ? vec2(1, 0) : i == 1 ? vec2(0, 1) : i == 2 ? vec2(0.7071, 0.7071) : vec2(0.7071, -0.7071)) * texel * 1.5 * px;
+          float wa = invZ(q + o), wb = invZ(q - o);
+          e = max(e, abs(wa + wb - 2.0 * w0) / max(max(w0, wa), max(wb, 1e-4)));
+          t = max(t, abs(luma(q + o) - luma(q - o)));
+        }
+        float line = max(smoothstep(0.05, 0.12, e), smoothstep(0.08, 0.2, t) * 0.7);
+        vec2 f = gl_FragCoord.xy / px;
+        float dark = 1.0 - smoothstep(0.12, 0.42, shade); // (shade: as on screen)
+        float hatch = step(0.62, fract((f.x + f.y) / 5.0)) * smoothstep(0.0, 0.3, dark)
+                    + step(0.62, fract((f.x - f.y) / 5.0)) * smoothstep(0.35, 0.7, dark);
+        ink = clamp(line + 0.45 * hatch, 0.0, 1.0) * (0.75 + 0.25 * vnoise(f * 0.7));
+        return vec3(0.955, 0.935, 0.885); // the paper
+      }
       // Where to read for a pixel: nearer the centre the further out it is, so what's at
       // the edges is drawn stretched outward. The centre (the car) stays as it is.
       vec2 warp(vec2 d, float r2, float k) { return centre + d * (1.0 - k * r2); }
@@ -135,7 +117,6 @@ export function createSpeedLens(renderer, { samples = 2 } = {}) {
         float fw = min(1.0, r2 * 3.0);
         c.r = mix(c.r, fr, fw);
         c.b = mix(c.b, fb, fw);
-        if (ink > 0.001) c = mix(c, vec3(0.012, 0.012, 0.018), ink * inkLine(warp(d, r2, k)));
         c *= 1.0 - 0.35 * amount * min(1.0, r2 * 1.4);
 
         // God rays: march from this pixel toward the sun, summing open sky, the samples
@@ -161,16 +142,30 @@ export function createSpeedLens(renderer, { samples = 2 } = {}) {
           c += rayColor * rays * sunOn * 0.6;
         }
         vec4 o = linearToOutputTexel(vec4(c, 1.0));
-        // Paper: the frame printed on one page. Whites are the paper's warm off-white, colour
-        // a little less saturated (a printer's few inks), and the paper's grain shows
-        // through the lighter parts. The grain is fixed to the page, it doesn't crawl.
-        if (paper > 0.001) {
-          float l = dot(o.rgb, vec3(0.299, 0.587, 0.114));
-          vec3 p = mix(o.rgb, vec3(l), 0.12) * vec3(0.975, 0.955, 0.905);
-          vec2 g = gl_FragCoord.xy / linePx;
-          float fibre = vnoise(g * vec2(0.9, 0.22)) * 0.6 + vnoise(g * 0.45 + 31.0) * 0.4;
-          p *= 1.0 - 0.07 * smoothstep(0.25, 0.9, l) * fibre;
-          o.rgb = mix(o.rgb, p, paper);
+        if (sketch < 0.999) {
+          // One sweep out from the car (each spot's turn: mostly how far out, a little by
+          // chance): the pencil front first, the colour close behind it.
+          vec2 dc = vec2((vUv.x - centre.x) * aspect, vUv.y - centre.y);
+          float r = clamp(length(dc) / 1.1, 0.0, 1.0);
+          float P = sketch * 1.55; // (enough that the farthest blot is coloured by the end)
+          float turn = 0.62 * r + 0.38 * vnoise(vUv * vec2(aspect, 1.0) * 6.0);
+          // Pencil: long thin streaks (noise stretched along one slant, as a hand's strokes
+          // go, wavering a little) that grow lengthwise as the front reaches them: lines
+          // extending as strokes do, not appearing whole.
+          vec2 f = gl_FragCoord.xy / px;
+          float a = 0.75 + 0.35 * (vnoise(f * 0.002 + 11.0) - 0.5);
+          vec2 g = vec2(cos(a) * f.x + sin(a) * f.y, cos(a) * f.y - sin(a) * f.x);
+          float streak = vnoise(vec2(g.x * 0.009, g.y * 0.45));
+          float drawn = smoothstep(0.0, 0.06, (P - turn) / 0.3 - streak);
+          float ink;
+          vec3 paper = drawing(vUv, dot(o.rgb, vec3(0.299, 0.587, 0.114)), ink);
+          vec3 pencil = mix(paper, vec3(0.22, 0.21, 0.23), ink * drawn);
+          // Colour: washed in in soft blots behind the pencil; the pencil lines show through
+          // it till the very end.
+          float blot = 0.62 * r + 0.38 * vnoise(vUv * vec2(aspect, 1.0) * 4.0 + 3.0);
+          float wash = smoothstep(-0.06, 0.06, P - 0.4 - blot);
+          float keep = 1.0 - smoothstep(0.85, 1.0, sketch);
+          o.rgb = mix(pencil, o.rgb * (1.0 - 0.6 * ink * drawn * keep), wash);
         }
         gl_FragColor = o;
       }
@@ -185,14 +180,12 @@ export function createSpeedLens(renderer, { samples = 2 } = {}) {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   return {
-    render(draw, { amount = 0, cx = 0.5, cy = 0.5, sunX = 0.5, sunY = 0.8, sunOn = 0, ink = 0, paper = 0, camera, time = 0 } = {}) {
-      // Slow, no sun in view, no ink: straight to the screen.
-      if (amount < 0.003 && sunOn < 0.001 && ink < 0.001 && paper < 0.001) { draw(); return; }
+    render(draw, { amount = 0, cx = 0.5, cy = 0.5, sunX = 0.5, sunY = 0.8, sunOn = 0, sketch = 1, camera } = {}) {
+      // Slow, no sun in view, no sketch: straight to the screen.
+      if (amount < 0.003 && sunOn < 0.001 && sketch >= 0.999) { draw(); return; }
       const u = material.uniforms;
-      u.ink.value = camera ? ink : 0;
-      u.paper.value = paper;
+      u.sketch.value = camera ? sketch : 1;
       if (camera) { u.near.value = camera.near; u.far.value = camera.far; }
-      u.tick.value = Math.floor(time * 10) % 64;
       u.amount.value = amount;
       u.centre.value.set(cx, cy);
       u.sun.value.set(sunX, sunY);
@@ -209,7 +202,7 @@ export function createSpeedLens(renderer, { samples = 2 } = {}) {
       target.setSize(size.x, size.y);
       material.uniforms.aspect.value = size.x / size.y;
       material.uniforms.texel.value.set(1 / size.x, 1 / size.y);
-      material.uniforms.linePx.value = Math.max(1, size.y / 720);
+      material.uniforms.px.value = Math.max(1, size.y / 720);
     },
   };
 }

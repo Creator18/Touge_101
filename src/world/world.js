@@ -1172,20 +1172,23 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // A harbour's or a port's quays and water (ports.js), built where they stand.
   const ports = createPorts({ S, DS, HALF, VAL, MTN, SEA, limit, nearest, landPt, quayY: elevation, random, hash, ch, regionOf: path.regionOf, QUAY: { harbour: QUAY_H, port: QUAY_P } });
   let sharedGeo = null;
-  function lift(root) {
+  function* lift(o) {
     sharedGeo ??= new Set(Object.values(GEO).flat());
-    root.traverse((o) => {
+    {
       if (!o.isMesh || o.name === 'reflection' || o.userData.final) return; // (final: built where it stands, e.g. a harbour's boats on the water)
       if (o.position.lengthSq() === 0 && !sharedGeo.has(o.geometry) && !o.userData.lifted) {
         const p = o.geometry.attributes.position, an = o.geometry.attributes.anchor;
-        for (let i = 0; i < p.count; i++) p.setY(i, an ? liftRigidY(an.getX(i), p.getY(i), an.getY(i)) : liftY(p.getY(i), p.getZ(i)));
+        for (let i = 0; i < p.count; i++) {
+          p.setY(i, an ? liftRigidY(an.getX(i), p.getY(i), an.getY(i)) : liftY(p.getY(i), p.getZ(i)));
+          if ((i & 1023) === 1023) yield;
+        }
         if (an) o.geometry.deleteAttribute('anchor');
         if (!o.userData.keepNormals && !an) o.geometry.computeVertexNormals(); // (anchored pieces only move up, so their own normals hold)
         o.geometry.computeBoundingBox();
         o.geometry.computeBoundingSphere();
         o.userData.lifted = true;
       } else o.position.y = liftY(o.position.y, o.position.z);
-    });
+    }
   }
   // ---- ink: manga detail lines along the creases of the land and everything on it ----
   // Only edges shared by two faces that meet at more than `deg` degrees: a chunk's open
@@ -1193,13 +1196,14 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   const inkMat = addCut(new THREE.LineBasicMaterial({ color: 0x15100c, transparent: true, opacity: 0.6 }));
   inkMat.userData.outlineParameters = { visible: false };
   shared.push(inkMat);
-  function creaseEdges(geo, deg) {
+  function* creaseEdges(geo, deg) {
     const p = geo.attributes.position, idx = geo.index, n = idx ? idx.count : p.count;
     const cosT = Math.cos((deg * Math.PI) / 180), open = new Map(), out = [];
     const v = [0, 0, 0].map(() => new THREE.Vector3()), nrm = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
     const key = (q) => `${Math.round(q.x * 500)},${Math.round(q.y * 500)},${Math.round(q.z * 500)}`;
     const smooth = idx ? null : geo.attributes.normal;
     for (let t = 0; t < n; t += 3) {
+      if (t % 1536 === 1533) yield;
       for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, idx ? idx.getX(t + k) : t + k);
       nrm.crossVectors(e1.subVectors(v[1], v[0]), e2.subVectors(v[2], v[0]));
       const len = nrm.length();
@@ -1228,20 +1232,26 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
     return g;
   }
-  function ink(root) {
-    const todo = [];
-    root.traverse((o) => {
-      if (!o.isMesh || o.userData.inked) return;
-      const deg = o.material === propMat || o.material === facadeMat || o.material === towerMat ? 24 : o.material === walkMat ? 32 : o.material === groundMat || o.material === roadMat || o.material === roadDryMat ? 32 : 0;
-      if (deg) todo.push([o, deg]);
-    });
-    for (const [o, deg] of todo) {
-      const lines = new THREE.LineSegments(creaseEdges(o.geometry, deg), inkMat);
-      lines.raycast = () => {};
-      lines.matrixAutoUpdate = false;
-      o.add(lines);
-      o.userData.inked = true;
-    }
+  function* ink(o) {
+    if (!o.isMesh || o.userData.inked) return;
+    const deg = o.material === propMat || o.material === facadeMat || o.material === towerMat ? 24 : o.material === walkMat ? 32 : o.material === groundMat || o.material === roadMat || o.material === roadDryMat ? 32 : 0;
+    if (!deg) return;
+    const lines = new THREE.LineSegments(yield* creaseEdges(o.geometry, deg), inkMat);
+    lines.raycast = () => {};
+    lines.matrixAutoUpdate = false;
+    o.add(lines);
+    o.userData.inked = true;
+  }
+  // A chunk made in steps (built a section at a time, then its meshes lifted and inked a slice at a time), so a far one
+  // can be spread over several frames instead of hitching one. Returns the chunk when done.
+  function* make(kind, k) {
+    const chk = kind === 'terrain' ? buildTerrain(k) : yield* buildDetail(k);
+    yield;
+    const meshes = [];
+    chk.group.traverse((o) => meshes.push(o));
+    for (const o of meshes) { yield* lift(o); yield; }
+    for (const o of meshes) { yield* ink(o); yield; }
+    return chk;
   }
   // The road under (x, z): its height, slope (dy/dx, dy/dz) and how it curves (second
   // derivatives), for the physics.
@@ -1265,7 +1275,6 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     sign: new THREE.PlaneGeometry(1, 1),
     mirrorDisc: new THREE.CircleGeometry(0.36, 12),
   };
-  for (const g of [GEO.blossom, ...GEO.cedar]) g.userData.round = true; // leaves shade as soft balls (Props.add)
 
   // ---- a chunk's land, road and tunnels (seen from far: built out into the fog) ----
   const chunkRand = (kind, c) => random(Math.floor(hash(ch(kind), c) * 4294967296) | 0);
@@ -1996,7 +2005,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     return g;
   }
 
-  function buildDetail(c) {
+  function* buildDetail(c) {
     const i0 = c * C, i1 = i0 + C;
     S(i1 + 200); S(i0 - 200);
     const rand = chunkRand('detail', c);
@@ -2016,10 +2025,12 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       m.castShadow = true;
       signs.add(m);
     };
+    yield;
     // A sign on a post: its face a little in front of the post, so the post never shows
     // across it (only behind, from the back).
     const postSign = (mat, w, h, x, y, z, yaw) => addSign(mat, w, h, x + Math.sin(yaw) * 0.07, y, z + Math.cos(yaw) * 0.07, yaw);
     const yawAt = (i) => { const [tx, tz] = tangent(i); return Math.atan2(tx, tz); };
+    yield;
     // Paint on the road: a strip `len` m along it from fractional sample f, `w` wide, its
     // middle `off` m left of the centre line, reading for traffic going `dir` (+1: up the
     // samples, the left lane; -1: the other way).
@@ -2046,6 +2057,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const nightProps = new Props(), nightGlow = [], nightLight = []; // (a ramen stall: only out after dark)
     const roadClear = (f0, f1) => { for (let j = Math.floor(f0) - 1; j <= Math.ceil(f1) + 1; j++) if (S(j).tun >= 0 || S(j).br >= 0) return false; return true; };
 
+    yield;
     // White guardrail along the open sides (not under a cliff), posts every 4 m.
     for (let i = i0; i < i1; i++) {
       const j = i + 1;
@@ -2070,6 +2082,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         if (i % 2 === 0) { const p = pt(i, side * (limit(i, side) + 0.2), 0); props.add(GEO.post, COL.post, p[0], 0.42, p[2]); }
       }
     }
+    yield;
     // Slope protection: a concrete lattice on some stretches of cliff.
     for (let i = i0; i < i1; i++) for (const side of [MTN, VAL]) {
       if (tunnelNear(i, 1) || waterfallNear(i, 6) || noise(`lattice${side}`, i) < 0.35) continue;
@@ -2079,6 +2092,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       for (let k = 5; k <= 7; k++) props.beam(landPt(i, side, sec[k][0] - 0.1, sec[k][1] + 0.05), landPt(j, side, secJ[k][0] - 0.1, secJ[k][1] + 0.05), 0.3, 0.3, 0xcfcac0);
       if (i % 3 === 0) for (let k = 4; k < 7; k++) props.beam(landPt(i, side, sec[k][0] - 0.1, sec[k][1]), landPt(i, side, sec[k + 1][0] - 0.1, sec[k + 1][1]), 0.3, 0.3, 0xcfcac0);
     }
+    yield;
     // Drain grates across the open gutters (mizo) at a cliff's or a wooded bank's foot.
     for (let i = i0 + ((5 - (i0 % 5)) % 5); i < i1; i += 5) for (const side of [MTN, VAL]) {
       if (tunnelNear(i, 1) || waterfallNear(i, 4)) continue;
@@ -2087,6 +2101,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const [x, , z] = pt(i, side * (HALF + 0.5), 0);
       props.add(new THREE.BoxGeometry(0.72, 0.05, 1.1), 0x34373a, x, 0.02, z, yawAt(i));
     }
+    yield;
     // Rockfall netting: wire mesh pinned over some bare rock faces, a cable along its top
     // on anchor posts.
     const netOn = (i, side) => isCliff(i, side) && isCliff(i + 1, side) && !tunnelNear(i, 1) && !waterfallNear(i, 4)
@@ -2118,6 +2133,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         g.add(net);
       }
     }
+    yield;
     // The rock face itself: outcrops bulging from it and ledges along its strata, the same
     // lumpy chains as a waterfall's banks (not where the face is netted in concrete).
     for (let i = i0; i < i1; i++) for (const side of [MTN, VAL]) {
@@ -2148,6 +2164,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         }
       }
     }
+    yield;
     // Boulders that have come down at the foot of the cliff.
     for (let n = 0; n < C / 6; n++) {
       const i = i0 + Math.floor(rand() * C);
@@ -2157,6 +2174,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const [x, , z] = pt(i, side * (HALF + (side === VAL ? S(i).lay : 0) + 1.6 + rand() * 0.6), 0);
       props.add(GEO.rock, pick(COL.rock), x, s * 0.4, z, rand() * 6, new THREE.Vector3(s, s * 0.7, s));
     }
+    yield;
     // Utility poles on the valley side every 36 m, wires to the one before.
     const poleTops = (i) => {
       if (tunnelNear(i, 6) || S(i).lay > 0) return null;
@@ -2168,6 +2186,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const yaw = yawAt(i) + Math.PI / 2;
       return { x, z, y0, yaw, tops: [-0.8, 0, 0.8].map((f) => [x + Math.sin(yaw) * f, y0 + 8.5, z + Math.cos(yaw) * f]) };
     };
+    yield;
     // In a town they come every 18 m and carry more: a second, lower arm with the
     // low-voltage and phone lines sagging between, a transformer drum on some.
     const isPole = (j) => ((j % 18) + 18) % 18 === 0 || (inTown(j) && ((j % 9) + 9) % 9 === 0);
@@ -2193,6 +2212,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       }
     }
 
+    yield;
     // Signs: yellow curve warnings before the tight bends, chevrons round them, curve
     // mirrors at the blind ones, speed limits after the start and tunnels.
     // Every post goes where it's clear: searched along the road near where it's wanted
@@ -2282,11 +2302,13 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       props.add(GEO.signPost, 0xb8b8b8, sp.x, sp.y + 1.3, sp.z);
       postSign(signMat.limit, 0.8, 0.8, sp.x, sp.y + 2.3, sp.z, yawAt(sp.j) + Math.PI);
     }
+    yield;
     // A 40 painted in the lane past the start and every tunnel (with the speed limit sign).
     for (const i of [14, ...path.tunnels.map((t) => t.b + 10)]) {
       if (i < i0 || i >= i1 || !roadClear(i, i + 3)) continue;
       decal(paintMat('40', ['40']), i, 5, HALF / 2, 2.2, 1);
     }
+    yield;
     // Kilometre posts (kiro-posuto) every kilometre, on the valley side where there's room.
     for (let i = i0 + ((((500 - i0) % 500) + 500) % 500); i < i1; i += 500) {
       if (i === 0) continue;
@@ -2295,6 +2317,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       props.add(new THREE.BoxGeometry(0.16, 0.95, 0.16), 0xf2f2ee, sp.x, sp.y + 0.47, sp.z, yawAt(sp.j));
       addSign(kmPlate(Math.round(Math.abs(i) * DS / 1000)), 0.42, 0.32, sp.x, sp.y + 1.15, sp.z, yawAt(sp.j) + Math.PI);
     }
+    yield;
     // Street lights, on at dusk (climate.js): every ~44 m a grey pole behind the rail, its
     // arm reaching out over the road's edge with the lamp head on the end; on the mountain
     // side where it can be (the utility poles keep to the valley side, and their wires
@@ -2351,6 +2374,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       g.add(pool, cone);
     }
 
+    yield;
     // The lay-by: vending machines glowing at the back, a torii framing the view,
     // stone lanterns, a bench.
     for (const first of path.laybys) {
@@ -2423,6 +2447,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       }
     }
 
+    yield;
     // Shrines (shrineSite) whose foot is in this chunk: a torii at the foot of the bank,
     // stone lanterns and jizo statues either side, stone steps up to a small hall.
     for (let k = Math.floor(i0 / SHRINE_GRID); k <= Math.floor(i1 / SHRINE_GRID); k++) {
@@ -2476,6 +2501,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       }
     }
 
+    yield;
     // Trees: a row of sakura lining the valley side of the road, more down the slope,
     // cedars lower down and across the mountain above the cliffs, a few sakura among them.
     // No tree on a house's plot: its foot and its crown (radius r) kept clear of the
@@ -2537,6 +2563,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       GEO.cedar.forEach((cg, k) => props.add(cg, green, x, y + s * (3.4 + k * 1.7), z, rand() * 6, sc));
       props.anchor = null;
     }
+    yield;
     // A bamboo grove (takebayashi): a cluster of tall green culms, leaning a little, their
     // feathery tops high over the road.
     const bambooZone = (i, side) => side === MTN && noise('bamboo', i, 45) > 0.15;
@@ -2554,6 +2581,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       }
       props.anchor = null;
     }
+    yield;
     // Broadleaf trees: tall, a wide crown; `lx, lz` leans the crown that far (m) over
     // toward the road.
     function broadleaf(x, y, z, lx, lz) {
@@ -2579,6 +2607,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       }
       props.anchor = null;
     }
+    yield;
     // Where a tree stands: the lowest ground across its foot (a metre or so), a little
     // under it, so on a slope no side of the trunk stands on air.
     const footY = (i, side, off, sink = 0.35) => Math.min(heightAt(i, side, off - 0.7), heightAt(i, side, off), heightAt(i, side, off + 0.7)) - sink;
@@ -2622,6 +2651,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         else cedar(x, y, z);
       }
     }
+    yield;
     // Lower down the valley slope: cedars.
     for (let n = 0; n < 22; n++) {
       const i = i0 + Math.floor(rand() * C);
@@ -2630,6 +2660,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const [x, , z] = landPt(i, VAL, off, 0);
       cedar(x, footY(i, VAL, off, 0.45), z);
     }
+    yield;
     // Over a sea-side cliff: cedars across the headland.
     for (let n = 0; n < 40; n++) {
       const i = i0 + Math.floor(rand() * C);
@@ -2648,8 +2679,10 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       if (rand() < 0.15) sakura(x, y - 0.9, z);
       else cedar(x, y - 0.9, z);
     }
+    yield;
     // Houses on this chunk's plots.
     const windows = [];
+    yield;
     // (lift: a window moves with the ground at its anchor, as its house does)
     const anchored = (gg, ax, az) => { const an = new Float32Array(gg.attributes.position.count * 2); for (let q = 0; q < an.length; q += 2) { an[q] = ax; an[q + 1] = az; } gg.setAttribute('anchor', new THREE.BufferAttribute(an, 2)); return gg; };
     for (let k = Math.floor(i0 / HOUSE_GRID) - 1; k <= Math.ceil(i1 / HOUSE_GRID) + 1; k++) {
@@ -2657,6 +2690,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         const h = houseSite(k, side);
         if (h && h.i >= i0 && h.i < i1) { props.anchor = h.frame(0, 0); house(h); props.anchor = null; }
       }
+      yield;
     }
     const storeGlass = [];
     for (let k = Math.floor(i0 / TOWN_GRID) - 1; k <= Math.ceil(i1 / TOWN_GRID) + 1; k++) {
@@ -2664,6 +2698,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         const t = townSite(k, side);
         if (t && t.i >= i0 && t.i < i1) townPlot(t);
       }
+      yield;
       const b = k * TOWN_GRID;
       if (b >= i0 && b < i1 && overpassAt(k)) {
         // The deck 8 m up, square across the road and 80 m out each side (in pieces, so it
@@ -2683,6 +2718,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         }
       }
     }
+    yield;
     // A city fills in: more buildings wherever there's room (corners, the rows behind the
     // street front), each clear of every bit of road, the plots, the expressways and each other.
     const placed = [];
@@ -2728,6 +2764,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         }
       }
     }
+    yield;
     // The city behind: towers on out over the land on both sides (up the hillside too, not
     // into the sea), so from its streets it's buildings all the way back, not hills.
     {
@@ -2777,6 +2814,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         }
       }
     }
+    yield;
     // A city's pavements: raised 15 cm behind a kerb, from just off the road's edge to the
     // wall line, both sides, wherever the city runs (not on its bridges or into a tunnel).
     {
@@ -2807,6 +2845,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       }
     }
     if (storeGlass.length) { const m = new THREE.Mesh(mergeGeometries(storeGlass), storeGlowMat); m.userData.keepNormals = true; g.add(m); }
+    yield;
     // The rice paddies' ridges (aze), across the fields every few metres, round the houses.
     for (let i = i0 + ((6 - (i0 % 6)) % 6); i < i1; i += 6) {
       if (!inVillage(i) || tunnelNear(i, 3)) continue;
@@ -2835,6 +2874,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       m.userData.keepNormals = true;
       g.add(m);
     }
+    yield;
     // A building's body in the facade texture, its tiles a floor high from `floor0` (the
     // height of the ground floor's floor above the box's bottom).
     function facadeBox(w, h, d, color, x, y, z, yaw, floor0 = 0, list = facades, pw = 4, ph = 3.1) {
@@ -2849,6 +2889,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       g1.setAttribute('color', new THREE.BufferAttribute(arr, 3));
       list.push(g1);
     }
+    yield;
     // An ad face on a frame: facing the road (or, side on, both ways along it).
     function adSign(mat, w, h, at, yaw, lx, y, lz, sideOn = false) {
       for (const f of sideOn ? [-1, 1] : [0]) {
@@ -2860,6 +2901,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         signs.add(m);
       }
     }
+    yield;
     // A billboard up on a roof: its steel frame and legs, the ad facing the road.
     function roofBoard(at, yaw, lx, w, y, lz, rr) {
       const h = Math.min(3.2, w * 0.38), box = (bw, bh, bd, col, bx, by, bz) => { const [x, z] = at(bx, bz); props.add(new THREE.BoxGeometry(bw, bh, bd), col, x, by, z, yaw); };
@@ -2867,6 +2909,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       for (const sx of [-w / 3, w / 3]) box(0.16, 1.4, 0.16, 0x4a4d52, lx + sx, y + 0.6, lz - 0.3);
       adSign(billboardMat[Math.floor(rr() * billboardMat.length)], w, h, at, yaw, lx, y + 1.2 + h / 2, lz);
     }
+    yield;
     // A town plot (townSite): its frame's +z toward the road, the front (wall line) at
     // lz = d / 2, its sides the lines t.eL / t.eR (not square on a curve): everything is
     // sized and placed to fit between them, clear of the neighbours' walls.
@@ -3293,6 +3336,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       }
     }
 
+    yield;
     // Shafts of sun slanting down through gaps in the canopy: only where the side of the
     // road toward the sun is open wood (thick, no cliff, no tunnel), coming down out of
     // those trees across the road. The sun is low, so they run long and shallow; each
@@ -3418,6 +3462,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   let reach = Infinity;
   const ahead = (kind) => Math.min(AHEAD[kind], Math.ceil(reach / DS) + (kind === 'terrain' ? 2 : 1) * C);
   const tmp = new THREE.Vector3();
+  const pending = new Map(); // chunks part-made (make), by kind + index
+  let missing = 0, budget = 6; // chunks wanted near the camera and not yet made (last stream); ms a frame to make them
   // Streams the road round one or more viewpoints ([sample index, direction] each: a
   // split screen has one per view); chunks near any of them stay.
   function stream(centres, budgetMs) {
@@ -3445,16 +3491,24 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         }
       }
     }
+    for (const id of pending.keys()) if (!seen.has(id)) pending.delete(id); // (passed by before it was done)
     want.sort((p, q) => p.d - q.d);
     for (const w of want) {
-      // The chunks round the camera at once; the rest a few per frame, nearest first.
-      if (w.d > 1.5 && performance.now() - t0 > budgetMs) break;
-      const chk = w.kind === 'terrain' ? buildTerrain(w.k) : buildDetail(w.k);
-      lift(chk.group);
-      ink(chk.group);
-      w.map.set(w.k, chk);
-      chunks.add(chk.group);
+      // The chunks round the camera at once; the rest in steps within the frame's budget,
+      // nearest first. A new chunk starts only at the top of a frame (its first step, the
+      // land's or the first section's, is the biggest), so it never lands on top of other work.
+      const id = w.kind + w.k, urgent = w.d <= 1.5;
+      let g = pending.get(id);
+      if (!urgent && performance.now() - t0 > (g ? budgetMs : 1)) break;
+      if (!g) pending.set(id, (g = make(w.kind, w.k)));
+      let r;
+      do r = g.next(); while (!r.done && (urgent || performance.now() - t0 < budgetMs));
+      if (!r.done) break;
+      pending.delete(id);
+      w.map.set(w.k, r.value);
+      chunks.add(r.value.group);
     }
+    missing = want.filter((w) => w.d <= 2.5 && !w.map.has(w.k)).length; // (the next ~250 m either way)
     return want.length;
   }
   stream([[0, 1]], Infinity); // everything round the start, before the first frame
@@ -3522,6 +3576,12 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   let time = 0;
   // `more`: other cameras that need the road round them too (a split screen).
   const views = [];
+  // Whether an animated thing's chunk is gone: out of the scene after being in it, or never
+  // arrived (a chunk still being made is out of it for a few frames: stream, make).
+  function gone(e, o) {
+    if (o.parent?.parent) { e.live = true; return false; }
+    return e.live || (e.born ??= time) < time - 30;
+  }
   const _sm = new THREE.Matrix4(), _sv = new THREE.Vector3(), _sq = new THREE.Quaternion(), _ss = new THREE.Vector3();
   function update(dt, camera, more = []) {
     time += dt;
@@ -3536,7 +3596,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const i = climb(view, c.x, c.z);
     camera.getWorldDirection(tmp);
     const [tx, tz] = tangent(i);
-    stream([[i, tmp.x * tx + tmp.z * tz >= 0 ? 1 : -1], ...centres], 6);
+    stream([[i, tmp.x * tx + tmp.z * tz >= 0 ? 1 : -1], ...centres], budget);
     sea.position.set(c.x, 0, c.z);
     backdrop.position.set(0, 0, c.z);
     backdrop.visible = reach > 1400; // (lost in the mist anyway)
@@ -3553,13 +3613,15 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     // after dark: the ramen stalls open
     towerMat.emissiveIntensity = CL.lamps * 0.85; // (the city's windows light up)
     for (let n = nightGroups.length - 1; n >= 0; n--) {
-      if (!nightGroups[n].parent?.parent) { nightGroups.splice(n, 1); continue; }
+      if (gone(nightGroups[n].userData, nightGroups[n])) { nightGroups.splice(n, 1); continue; }
+      if (!nightGroups[n].parent?.parent) continue;
       nightGroups[n].visible = CL.lamps > 0.35;
     }
     // the steam off the onsen pools, rising and thinning
     for (let n = steams.length - 1; n >= 0; n--) {
       const { mesh, seeds } = steams[n];
-      if (!mesh.parent?.parent) { steams.splice(n, 1); continue; }
+      if (gone(steams[n], mesh)) { steams.splice(n, 1); continue; }
+      if (!mesh.parent?.parent) continue;
       if (mesh.position.distanceToSquared(c) > 160 * 160) continue;
       seeds.forEach((d, k) => {
         const t = (time * d.rate + d.ph) % 1, s2 = d.r * Math.sin(Math.PI * t) * (0.6 + t);
@@ -3576,7 +3638,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     fallTex.offset.y = -time * 1.4;
     for (let n = splashes.length - 1; n >= 0; n--) {
       const { mesh, seeds } = splashes[n];
-      if (!mesh.parent?.parent) { splashes.splice(n, 1); continue; } // its chunk is gone
+      if (gone(splashes[n], mesh)) { splashes.splice(n, 1); continue; }
+      if (!mesh.parent?.parent) continue;
       if (mesh.position.distanceToSquared(c) > 200 * 200) continue;
       seeds.forEach((d, k) => {
         const t = (time * d.rate + d.ph) % 1, T = t * 1.1;
@@ -3640,6 +3703,10 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   }
   return {
     group, surface, collide, start, at, update, dispose, seed, style, metresAt, endless: true,
+    // Chunks still to make close round the camera (0: the next ~250 m is all built; further
+    // out streams in as you drive), and the ms a frame spent making them (more while the
+    // car is held at the start: index.html).
+    building: () => missing, setBudget: (ms) => { budget = ms; },
     // The same road for one more car (driver.setWorld): its own lookups, same answers.
     forCar() {
       const hint = { i: 0 };

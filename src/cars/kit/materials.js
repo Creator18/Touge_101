@@ -37,11 +37,7 @@ const UNDER_Y = 0.3; // m: the body below this is underside (diffuser, exhaust, 
 	toonShadow = 1.0;
 	mangaLit = min( mangaLit, lit );
 	#ifdef USE_GRADIENTMAP
-		float band = texture2D( gradientMap, vec2( lit, 0.0 ) ).r;
-		#ifdef WORLD_TONE
-			band = mix( band, 1.0, 0.4 ); // the shade stays near the paint's own colour; the tone below draws it
-		#endif
-		vec3 irradiance = vec3( band ) * directLight.color;
+		vec3 irradiance = vec3( texture2D( gradientMap, vec2( lit, 0.0 ) ).r ) * directLight.color;
 	#else
 		vec3 irradiance = mix( vec3( 0.7 ), vec3( 1.0 ), step( 0.5, lit ) ) * directLight.color;
 	#endif`);
@@ -57,11 +53,7 @@ const UNDER_Y = 0.3; // m: the body below this is underside (diffuser, exhaust, 
 		float deep = 1.0 - step( 0.3333, mangaLit );
 		float dotMask = 1.0 - step( 0.24 + 0.14 * deep, d );
 		float hatch = deep * ( 1.0 - step( 0.2, fract( ( px.x - px.y ) / 4.5 ) ) );
-		#ifdef WORLD_TONE
-			outgoingLight *= 1.0 - 0.5 * mid * dotMask - 0.4 * hatch;
-		#else
-			outgoingLight *= 1.0 - 0.3 * mid * dotMask - 0.25 * hatch;
-		#endif
+		outgoingLight *= 1.0 - 0.3 * mid * dotMask - 0.25 * hatch;
 	}
 #endif
 ` + C.opaque_fragment;
@@ -85,17 +77,9 @@ const UNDER_Y = 0.3; // m: the body below this is underside (diffuser, exhaust, 
 	float carUnder = max( step( carWn.y, -0.3 ), step( vCarY, ${UNDER_Y.toFixed(2)} ) );
 #endif
 ` + C.opaque_fragment;
-  // Distance drawn the way a painter lays in haze: a few flat steps (near, middle, far,
-  // gone), not a smooth gradient. Each step's edge is soft by about a pixel.
-  C.fog_fragment = C.fog_fragment.replace('float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );',
-    `float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
-		float fogX = fogFactor * 4.0, fogW = fwidth( fogX ) + 0.04;
-		fogFactor = ( floor( fogX ) + smoothstep( 0.5 - fogW, 0.5 + fogW, fract( fogX ) ) ) * 0.25;`) + `
+  C.fog_fragment = C.fog_fragment + `
 #ifdef CAR_UNDERSIDE
 	if ( carUnder > 0.5 ) gl_FragColor.rgb = linearToOutputTexel( vec4( ${UNDER_LINEAR.map((v) => v.toFixed(6)).join(', ')}, 1.0 ) ).rgb;
-	#ifdef OPAQUE
-		gl_FragColor.a = 4.0; // marks a car's pixels for the ink pass (lens.js), which leaves them alone; the screen clamps it to 1
-	#endif
 #endif
 `;
 })();
