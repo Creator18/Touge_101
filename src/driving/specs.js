@@ -308,6 +308,35 @@ export const CARS = {
       { name: 'Mezger 3.6 (GT3) swap', hp: 355, at: 7200, nm: 370, from: 5000, to: 5000, redline: 7800, kg: 10 },
     ],
   },
+  'honda-nsx-r': {
+    d: 'RWD', m: 1270, fw: 0.42, r: [3.066, 1.956, 1.428, 1.125, 0.914, 0.717], fd: 4.235, grip: 1.0, stagger: 1.1, brake: 1.05, cdA: 0.6, clA: 0.25,
+    diff: 'onehalf', diffs: ['open', 'oneway', 'onehalf', 'twoway'], tyre: 'Bridgestone Potenza RE070 215/45 R16 · 255/40 R17',
+    engines: [
+      { name: 'C32B 3.2 V6 VTEC', hp: 290, at: 7300, nm: 304, from: 5300, to: 5300, redline: 8000 },
+      { name: 'C32B + ITBs, headers & tune', hp: 320, at: 7800, nm: 320, from: 5500, to: 6500, redline: 8300 },
+      { name: 'C32B supercharger kit', hp: 400, at: 7500, nm: 390, from: 4500, to: 6500, redline: 8000, kg: 15, turbo: true },
+      { name: 'C32B twin-turbo', hp: 480, at: 7000, nm: 480, from: 4500, to: 6000, redline: 7800, kg: 25, turbo: true },
+    ],
+  },
+  'ford-focus-rs': {
+    d: 'AWD', split: 0.45, couple: 0.5, m: 1530, fw: 0.59, r: [3.23, 2.1, 1.49, 1.0, 0.86, 0.69], fd: 4.06, grip: 1.0, stagger: 1, brake: 1.05, cdA: 0.72, clA: 0.15,
+    diff: 'active', diffs: ['open', 'oneway', 'onehalf', 'active'], tyre: 'Michelin Pilot Sport 4S 235/35 R19',
+    engines: [
+      { name: 'EcoBoost 2.3 turbo', hp: 350, at: 6000, nm: 440, from: 2000, to: 4500, redline: 6800, turbo: true },
+      { name: 'EcoBoost + intake, downpipe & tune', hp: 400, at: 6000, nm: 540, from: 2500, to: 4500, redline: 6800, turbo: true },
+      { name: 'EcoBoost hybrid turbo', hp: 480, at: 6500, nm: 600, from: 3000, to: 5000, redline: 7000, kg: 5, turbo: true },
+    ],
+  },
+  'nissan-fairlady-z-s30': {
+    d: 'RWD', m: 1150, fw: 0.53, r: [3.321, 2.077, 1.308, 1.0, 0.864], fd: 3.7, grip: 0.82, stagger: 1, brake: 0.8, cdA: 0.75, clA: 0,
+    diff: 'open', diffs: ['open', 'oneway', 'onehalf', 'twoway'], tyre: 'Bridgestone 195/70 HR14',
+    engines: [
+      { name: 'L28E 2.8 straight-6', hp: 150, at: 5200, nm: 221, from: 4000, to: 4000, redline: 6000 },
+      { name: 'L28 triple Webers, cam & headers', hp: 220, at: 6800, nm: 260, from: 4800, to: 5500, redline: 7200 },
+      { name: 'L28 3.1 stroker race build', hp: 280, at: 7500, nm: 300, from: 5500, to: 6500, redline: 8000 },
+      { name: 'RB26 swap', hp: 330, at: 6800, nm: 370, from: 4400, to: 5500, redline: 7600, kg: 40, turbo: true },
+    ],
+  },
 };
 
 const carOf = (id) => CARS[id] ?? CARS['ferrari-f599'];

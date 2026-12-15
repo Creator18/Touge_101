@@ -9,6 +9,7 @@
 //   v.update(dt, driver.state, { pan, gain });   // every frame
 //   audio.thud(strength, pan);           // a hit (m/s closing speed)
 //   audio.beep(freq, seconds);           // start lights
+//   audio.bell(vol, pan); audio.rumble(level);   // a level crossing's bell, a train going by
 //   audio.toggle();                      // mute / unmute
 //   audio.setSetting('engine', 0.8);     // see DEFAULTS / PRESETS
 //
@@ -53,7 +54,7 @@ const MUSIC_MIX = 1.35;
 
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return { voice: () => ({ update() {}, dispose() {} }), thud() {}, beep() {}, music() {}, holdMusic() {}, ambience() {}, thunder() {}, toggle() {}, setSetting() {}, settings: { ...DEFAULTS }, get on() { return false; }, needsGesture: false };
+  if (!AC) return { voice: () => ({ update() {}, dispose() {} }), thud() {}, beep() {}, bell() {}, rumble() {}, music() {}, holdMusic() {}, ambience() {}, thunder() {}, toggle() {}, setSetting() {}, settings: { ...DEFAULTS }, get on() { return false; }, needsGesture: false };
   const ctx = new AC();
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch {}
@@ -288,6 +289,33 @@ export function createAudio() {
     o.start(t); o.stop(t + secs);
   }
 
+  // A level crossing's bell (kan, kan): a struck bell, bright and quick to fade; vol 0..1.
+  function bell(vol = 1, p = 0) {
+    if (ctx.state !== 'running' || vol < 0.02) return;
+    const t = ctx.currentTime, g = ctx.createGain(), pan = ctx.createStereoPanner();
+    pan.pan.value = p;
+    g.gain.setValueAtTime(0.16 * vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+    g.connect(pan).connect(master);
+    for (const [f, a] of [[880, 1], [2210, 0.45], [3530, 0.2]]) {
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f; og.gain.value = a;
+      o.connect(og).connect(g); o.start(t); o.stop(t + 0.4);
+    }
+  }
+  // A train going by: a low rumble and the wheels' clatter, level 0..1 (call every frame).
+  let rumbleG = null;
+  function rumble(level) {
+    if (ctx.state !== 'running') return;
+    if (!rumbleG) {
+      const src = ctx.createBufferSource(); src.buffer = noise(ctx); src.loop = true;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+      rumbleG = ctx.createGain(); rumbleG.gain.value = 0;
+      src.connect(lp).connect(rumbleG).connect(master); src.start();
+    }
+    set(rumbleG.gain, Math.min(1, level) * 0.7, 0.08);
+  }
+
   // Music: a looped track (the car select's, or the low one under the driving), faded in
   // and out, under the master volume and the Music setting
   // (so the mute key and the master slider take it too). Loaded the first time it's asked for.
@@ -361,7 +389,7 @@ export function createAudio() {
   }
 
   return {
-    voice, thud, beep, music, ambience, thunder,
+    voice, thud, beep, bell, rumble, music, ambience, thunder,
     holdMusic(v) { musicHeld = !!v; if (musicWant) set(musicGain.gain, musicLevel(), 0.5); },
     toggle() { on = !on; localStorage.setItem('sound', on ? 'on' : 'off'); set(master.gain, on ? settings.master : 0, 0.05); return on; },
     settings,

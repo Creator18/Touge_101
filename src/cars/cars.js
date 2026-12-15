@@ -256,6 +256,36 @@ export const MODELS = [
     physics: { likeTrack: 1.81 },
   },
   {
+    // Honda NSX-R (NA2, 2002; a game rip, 52 k triangles), its own wheels kept.
+    // 2.57 m wheelbase, 1.52 m track.
+    id: 'honda-nsx-r', name: 'Shirasagi Tsurugi R',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/honda-nsx-r/nsxr_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#f2f0ea', rims: '#c9cbce' }, // Championship White, silver wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Ford Focus RS (Mk3, 2016; a game rip, 85 k triangles with its cabin), its own wheels
+    // kept. 2.66 m wheelbase, 1.52 m track.
+    id: 'ford-focus-rs', name: 'Halvorsen Vane RS',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/ford-focus-rs/focusrs_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#1f5fb0', rims: '#2a2c30' }, // Nitrous Blue, dark wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Nissan Fairlady Z (S30, 1978; an OBJ conversion, 230 k triangles, cabin and cage
+    // dropped), its own wheels kept. 2.47 m wheelbase, 1.57 m track.
+    id: 'nissan-fairlady-z-s30', name: "Akatsuki Hime '78",
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/nissan-fairlady-z-s30/s30_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#8e1414', rims: '#b8babd' }, // the model's dark red, chrome-ish wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
     id: 'ferrari-f599', name: 'Vespertino Tempesta',
     url: './assets/models/ferrari-f599/source/ferrari-f599.glb',
     paint: [110, 15, 31], rims: [138, 141, 145],

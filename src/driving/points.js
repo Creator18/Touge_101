@@ -9,6 +9,7 @@
 //   Trading paint  a light touch with another car at speed: a bonus (a hard one is a crash).
 //   Threading the needle  near misses either side within a second: a bigger bonus, and
 //               the multiplier up a step for a while.
+//   Beat the train  over a level crossing ahead of a train (railway.js): the closer, the more.
 //   Flat out    held above FAST_KMH for FAST_HOLD s: the multiplier up a step for a while
 //               (up to three), held as long as you keep it up.
 //   The run ends when the car stops, or crashes (a hit that takes the speed off it).
@@ -54,6 +55,8 @@ export function createPoints() {
   return {
     get run() { return run; }, get total() { return total; },
     end,
+    // A bonus from outside (railway.js: beating a train over a crossing), times the multiplier.
+    award(label, pts, big = false) { const p = Math.round(pts * mult()); add(p); return { type: 'bonus', label, pts: p, big }; },
     update(dt, { state: s, car, others = [], contact = 0 }) {
       const ev = [];
       t += dt;

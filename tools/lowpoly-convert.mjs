@@ -1,6 +1,6 @@
 // Boils a detailed car model down to the game's low-poly style, offline:
 //
-//   node tools/lowpoly-convert.mjs <car>        (car: gt86 | sp3 | alpine | rx7 | lotus | cayman | idx | gtr | viper | evo | ae86 | supra | carry84 | carryvan | mustang67 | hoonicorn | r8 | c7 | jesko | f488gt3 | amggt3 | gr86 | gr86wb | p996, see CARS below)
+//   node tools/lowpoly-convert.mjs <car>        (car: gt86 | sp3 | alpine | rx7 | lotus | cayman | idx | gtr | viper | evo | ae86 | supra | carry84 | carryvan | mustang67 | hoonicorn | r8 | c7 | jesko | f488gt3 | amggt3 | gr86 | gr86wb | p996 | nsxr | focusrs | s30, see CARS below)
 //
 // Needs @gltf-transform/core, @gltf-transform/extensions and meshoptimizer: npm i them in a
 // scratch folder and run a copy of this script from there (the game itself has no npm).
@@ -609,6 +609,83 @@ const CARS = {
       if (b === 'tyre' || b === 'rim' || b === 'caliper') return inWheel ? b : null;
       if (b === 'int') return y < 0.25 && !inWheel ? 'trim' : null; // the floor pan
       if (b === 'head' && z < 0) return 'tail';
+      return b;
+    },
+  },
+  // Honda NSX-R (NA2, 2002; a game rip, 52 k triangles, metres, nose +z, right-hand drive).
+  // Parts named by node (LOD_A_<PART>_mm_<layer>); the BONNETCAM_HOOD is a copy of the HOOD.
+  nsxr: {
+    lockBorder: ['paint', 'glass', 'head', 'tail'], weld: 0.002,
+    src: 'assets/source/2002_honda_nsx-r.glb', out: 'assets/models/honda-nsx-r/nsxr_lp.glb',
+    tyreDiameter: 0.612, // 215/45 R16 front (the rears, 225/50 R17, come out a touch small)
+    wheelBudget: { tyre: 200, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2400, caliper: 240, tail: 400, head: 300 },
+    block(m, node, parent) {
+      const p = parent.replace(/^LOD_A_/, '');
+      if (p.startsWith('BONNETCAM_HOOD')) return null;
+      const layer = p.match(/_mm_([a-z]+)/)?.[1];
+      if (layer === 'ext') return p.startsWith('EXHAUST') ? 'metal' : 'paint';
+      if (layer === 'misc') return p.startsWith('BRAKE_CALIPER') ? 'caliper' : p.startsWith('MIRROR_GLASS') ? 'metal' : 'trim';
+      if (layer === 'windows') return p.startsWith('HEADLIGHT') ? 'head' : 'glass';
+      if (layer === 'lights') return 'lights'; // sorted by where they sit (retag)
+      if (p.startsWith('CHASSIS_mm_chassis')) return 'shell'; // an inner hull just under the paint: only its floor and arch liners kept
+      return { tyre: 'tyre', wheel: 'rim', badges: 'metal', chassis: 'trim' }[layer] ?? null; // (the cabin, the brake discs)
+    },
+    retag(b, [x, y, z]) {
+      if (b === 'shell') return y < 0.3 || Math.hypot(y - 0.31, Math.abs(z) - 1.28) < 0.42 ? 'trim' : null;
+      if (b !== 'lights') return b;
+      if (z > 1.3) return y < 0.65 && Math.abs(x) > 0.75 ? 'amber' : 'head';
+      if (z < -1.85) return 'tail';
+      return Math.abs(x) > 0.8 ? 'amber' : 'trim';
+    },
+  },
+  // Ford Focus RS (Mk3, 2016; a game rip, 85 k triangles with its cabin, in cm under a
+  // 1/100 node, nose +z, left-hand drive). Lamps by where they sit.
+  focusrs: {
+    lockBorder: ['paint', 'glass', 'head', 'tail'], weld: 0.002,
+    src: 'assets/source/2016_ford_focus_rs.glb', out: 'assets/models/ford-focus-rs/focusrs_lp.glb',
+    tyreDiameter: 0.647, // 235/35 R19
+    wheelBudget: { tyre: 200, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, brakes: /SM_Brake/, budget: { trim: 2400, caliper: 240, tail: 400, head: 300 },
+    block(m, node, parent) {
+      const n = m.getName().replace(/^FocusMAT_/, '');
+      if (/SM_Interior|SteeringWheel/.test(parent)) return null; // the cabin
+      if (n === 'Ford_FocusRS_2016_Base_004') return 'paint';
+      if (n === 'Tire_Hub1') return 'rim';
+      if (n === 'phong1') return 'tyre';
+      if (n === 'Tire_Brake1') return 'caliper';
+      if (n === 'Lights1') return /FrontKit/.test(parent) ? 'head' : /RearKit/.test(parent) ? 'tail' : 'amber'; // (the mirror repeaters)
+      if (n === 'Light_glass') return 'lens'; // the clear covers, sorted by where they sit (retag)
+      if (n === 'red_glass') return 'tail';
+      if (n === 'glass_N') return 'metal'; // the reversing lamps
+      if (n === 'Glass1') return 'glass';
+      if (n === 'Details_EXT1') return 'metal';
+      return { Details_MAT1: 'trim', Ford_FocusRS_2016_CarPaint2_002: 'trim', Alpha_02: 'trim', Details_Grid_05: 'trim', Details_Chassis_0000_002: 'trim' }[n] ?? null; // (the discs, Details_INT1)
+    },
+    retag(b, [x, y, z]) {
+      if (y > 1.5) return null; // the whip aerial
+      if (b !== 'lens') return b;
+      return z > 1.6 ? 'head' : z < -1.75 ? 'tail' : null;
+    },
+    cabin: { x: 0.62, y: [0.45, 1.3], z: [-1.0, 0.9], roofY: 1.25 },
+  },
+  // Nissan Fairlady Z (S30, 1978; an OBJ conversion, 230 k triangles, every part merged,
+  // materials unnamed, nose +z, with a cabin and roll cage). Blocks by material.
+  s30: {
+    lockBorder: ['paint', 'glass', 'head', 'tail'], weld: 0.002,
+    src: 'assets/source/nissan_fairlady_z_s30240z_1978.glb', out: 'assets/models/nissan-fairlady-z-s30/s30_lp.glb',
+    tyreDiameter: 0.629, // 195/70 R14
+    wheelBudget: { tyre: 200, rim: 700, trim: 80 }, wheelBacking: true, clearWheels: true, brakes: /^$/, budget: { trim: 2000, metal: 900, caliper: 120, tail: 300, head: 300 },
+    block(m) {
+      return {
+        'Material.001': 'paint', Material: 'glass', 'Material.009': 'head',
+        'Material.011': 'tyre', 'Material.023': 'rim', 'Material.021': 'rim', 'Material.018': 'rim', 'Material.042': 'caliper',
+        'Material.035': 'metal', 'Material.007': 'metal', 'Material.029': 'metal', 'Material.037': 'metal', 'plate_d-dds': 'metal',
+        'Material.003': 'trim', 'Material.012': 'trim', 'Material.030': 'trim', 'Material.034': 'trim', 'Material.005': 'trim',
+        'Material.006': 'lamp', 'Material.024': 'lamp', 'Material.002': 'amber',
+      }[m.getName()] ?? null; // the cabin, roll cage, gauges, brake discs
+    },
+    retag(b, [x, y, z]) {
+      if (b === 'lamp') return z < -1.6 ? 'tail' : z > 1.6 ? 'amber' : 'amber';
+      if (b === 'metal' && z > 1.75 && y > 0.5 && y < 0.8 && Math.abs(x) > 0.45) return 'head'; // the headlamp buckets
       return b;
     },
   },

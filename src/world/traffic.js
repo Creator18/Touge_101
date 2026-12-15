@@ -60,6 +60,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
   group.name = 'traffic';
   scene.add(group);
   let lastHit = 0;
+  let holds = []; // metres of level crossings with their gates down
   const pool = [];     // loaded cars not on the road
   const live = [];     // { car, st, ... } on the road
   let loaded = 0, loading = null;
@@ -193,6 +194,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
       if (g < gap) { gap = g; theirV = v; }
     };
     for (const o of others) if (o !== e) consider(o.m, o.lat ?? o.off, o.wreck ? 0 : o.v * (o.lane === e.lane ? 1 : -1), 4.5);
+    for (const m of holds) consider(m - e.lane * 7, e.off, 0, 0); // a level crossing's gates down (railway.js): wait at the stop line
     for (const P of players) {
       // a player's speed along its way (coming at it: negative, so it stops for them)
       const fx = Math.sin(e.st.heading), fz = Math.cos(e.st.heading);
@@ -510,6 +512,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     update, prepare, clear,
     link, snapshotFor, applyHit, take,
     get cars() { return net?.role === 'guest' ? [...shown.values()].filter((p) => p.car?.visible).map((p) => p.car) : live.map((e) => e.car); },
+    set holds(v) { holds = v; },
     get lastHit() { return lastHit; }, // (this frame's touch with you, m/s closing: points.js)
     get density() { return density; },
     set density(d) { density = DENSITIES.includes(d) ? d : 'off'; if (LEVELS[density].max < live.length) while (live.length > LEVELS[density].max) drop(live[live.length - 1]); },

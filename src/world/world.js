@@ -1883,7 +1883,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     if (i > 40 && r() < chance) {
       const w = 7 + r() * 3 + (vill ? 1.5 : 0), d = 5 + r() * 2 + (vill ? 1 : 0);
       const span = Math.ceil((w / 2 + 3) / DS);
-      let ok = !tunnelNear(i, span + 10) && !waterfallNear(i, span + 8);
+      let ok = !tunnelNear(i, span + 10) && !waterfallNear(i, span + 8) && !railNear(i, span + 12);
       for (let j = -span; j <= span && ok; j++) ok = !isCliff(i + j, side) && !(side === VAL && S(i + j).lay > 0);
       if (ok) {
         const offF = limit(i, side) + 4.5 + r() * (vill ? 14 : 3); // the front wall, from the centre line (a village's set back among its fields)
@@ -2173,6 +2173,38 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     }
     return null;
   };
+  // Level crossings (踏切): a single line across a village's paddies, straight across the
+  // road, out of a tunnel through a low hill on one side and into another on the other
+  // (so only the stretch between the portals is ever built). One at most every RAIL_GRID
+  // samples, on a straight, level-ish piece of village road clear of lay-bys and tunnels.
+  // The trains themselves run in railway.js.
+  const RAIL_GRID = 600, RAIL_P = 30, railCache = new Map(); // RAIL_P: the portals, m out from the centre line
+  function railSite(k) {
+    if (railCache.has(k)) return railCache.get(k);
+    let site = null;
+    const r = random(Math.floor(hash(ch('rail'), k) * 4294967296) | 0);
+    for (let n = 0; n < 12 && !site; n++) {
+      const i = k * RAIL_GRID + 40 + Math.floor(r() * (RAIL_GRID - 80));
+      if (Math.abs(i) > 120 && style !== 'drift') {
+        let ok = absK(i, 12) < 1 / 140 && !tunnelNear(i, 40) && !waterfallNear(i, 30);
+        for (let j = i - 30; j <= i + 30 && ok; j += 2) ok = regionW(j, 'village') > 0.99 && S(j).lay === 0;
+        if (ok) {
+          const p = S(i);
+          site = { i, x: p.x, z: p.z, nx: Math.cos(p.h), nz: -Math.sin(p.h), tx: Math.sin(p.h), tz: Math.cos(p.h), P: RAIL_P };
+        }
+      }
+    }
+    if (railCache.size > 4000) railCache.clear();
+    railCache.set(k, site);
+    return site;
+  }
+  const railNear = (i, span) => {
+    for (let k = Math.floor((i - span) / RAIL_GRID); k <= Math.floor((i + span) / RAIL_GRID); k++) {
+      const s = railSite(k);
+      if (s && Math.abs(s.i - i) <= span) return s;
+    }
+    return null;
+  };
   // Hairpins (a bend tight enough for a curve mirror) are numbered from the start line,
   // each way: No.1, No.2, … as on the old passes.
   const hairStart = (b) => Math.abs(S(b).k) > 1 / 38 && Math.abs(S(b - 1).k) <= 1 / 38 && absK(b + 6, 6) > 1 / 26;
@@ -2262,6 +2294,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       if (S(i).br >= 0 && S(j).br >= 0) continue; // a bridge has its own parapet
       if (inTown(i) || inTown(j)) continue; // (a town has its walls)
       if (regionW(i, 'forest') > 0.5 || regionW(j, 'forest') > 0.5) continue; // (a forest track: the trees are its edge)
+      if (railNear(i, 4)) continue; // (a level crossing: the gates instead)
       if (S(i).br >= 0 || S(j).br >= 0) { // the last length, on to the bridge's railing
         const [k, kb] = S(i).br >= 0 ? [j, i] : [i, j];
         for (const side of [VAL, MTN]) {
@@ -2375,7 +2408,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     yield;
     // Utility poles on the valley side every 36 m, wires to the one before.
     const poleTops = (i) => {
-      if (tunnelNear(i, 6) || S(i).lay > 0 || regionW(i, 'forest') > 0.5) return null; // (no power line out in the forest)
+      if (tunnelNear(i, 6) || S(i).lay > 0 || regionW(i, 'forest') > 0.5 || railNear(i, 8)) return null; // (no power line out in the forest)
       const side = !isCliff(i, VAL) ? VAL : !isCliff(i, MTN) ? MTN : 0;
       if (!side) return null;
       const off = inTown(i) ? TOWN_WALL - 0.55 : limit(i, side) + 1.3; // (in a town: on the pavement, before the walls)
@@ -2423,7 +2456,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     function postSpot(i, prefer, out, order, cliffOk = true, margin = 1) {
       for (const pass of cliffOk ? [0, 1] : [0]) for (const d of order) for (const side of [prefer, -prefer]) {
         const j = i + d;
-        if (tunnelNear(j, 6) || waterfallNear(j, 7) || poleNear(j) || (side === MTN && shrineNear(j, 6))) continue;
+        if (tunnelNear(j, 6) || waterfallNear(j, 7) || railNear(j, 6) || poleNear(j) || (side === MTN && shrineNear(j, 6))) continue;
         if (side === VAL && (S(j - 3).lay > 0 || S(j).lay > 0 || S(j + 3).lay > 0)) continue;
         const cliff = isCliff(j - 1, side) || isCliff(j, side) || isCliff(j + 1, side);
         if (cliff !== (pass === 1)) continue;
@@ -3226,7 +3259,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     yield;
     // The rice paddies' ridges (aze), across the fields every few metres, round the houses.
     for (let i = i0 + ((6 - (i0 % 6)) % 6); i < i1; i += 6) {
-      if (!inVillage(i) || tunnelNear(i, 3)) continue;
+      if (!inVillage(i) || tunnelNear(i, 3) || railNear(i, 12)) continue;
       for (const side of [VAL, MTN]) {
         let from = null;
         const reach = side === VAL ? 92 : 19;
@@ -3243,6 +3276,45 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
           }
         }
       }
+    }
+    // ---- a level crossing: the line across the paddies, between two tunnel portals ----
+    // (the gates, lamps and trains: railway.js)
+    for (let k = Math.floor(i0 / RAIL_GRID); k <= Math.floor((i1 - 1) / RAIL_GRID); k++) {
+      const s = railSite(k);
+      if (!s || s.i < i0 || s.i >= i1) continue;
+      const P = s.P, yaw = Math.atan2(s.nx, s.nz);
+      const R = (off, y, t = 0) => [s.x + s.nx * off + s.tx * t, y, s.z + s.nz * off + s.tz * t];
+      const BALLAST = 0x8b867d, SLEEPER = 0x9c9890, STEEL = 0x5f5c58, CONC = 0xa7a49c, DARK = 0x3b3e41;
+      for (const sd of [VAL, MTN]) {
+        // the ballast bank out from the road's edge to the tunnel, sleepers and the rails on it
+        props.beam(R(sd * (HALF + 0.4), -0.85), R(sd * (P + 10), -0.85), 0.72, 3.2, BALLAST);
+        for (let o = HALF + 0.6; o < P + 10; o += 0.62) props.add(new THREE.BoxGeometry(2.0, 0.14, 0.22), SLEEPER, ...R(sd * o, -0.07), yaw);
+        // the portal: two piers and a lintel round the opening, the concrete tube behind it
+        // (dark inside, a black end wall the train runs on through), and the hill over all of it
+        const at = (off, y, t = 0) => R(sd * off, y, t);
+        for (const t of [-2.7, 2.7]) props.add(new THREE.BoxGeometry(1.2, 5.8, 1.0), CONC, ...at(P, 2.6, t), yaw);
+        props.add(new THREE.BoxGeometry(6.6, 1.1, 1.0), CONC, ...at(P, 5.0, 0), yaw);
+        props.add(new THREE.BoxGeometry(7.4, 0.35, 1.3), CONC, ...at(P, 5.7, 0), yaw);
+        for (const t of [-2.45, 2.45]) props.add(new THREE.BoxGeometry(0.5, 5.0, 10), DARK, ...at(P + 5.3, 2.0, t), yaw);
+        props.add(new THREE.BoxGeometry(5.4, 0.5, 10), DARK, ...at(P + 5.3, 4.65, 0), yaw);
+        // (the hill's earth over the tube where it comes out of the dome by the portal)
+        for (const t of [-3.05, 3.05]) props.add(new THREE.BoxGeometry(0.8, 5.6, 9.4), 0x55703f, ...at(P + 5.6, 2.2, t), yaw);
+        props.add(new THREE.BoxGeometry(6.9, 0.8, 9.4), 0x55703f, ...at(P + 5.6, 5.0, 0), yaw);
+        props.add(new THREE.BoxGeometry(4.6, 5.2, 0.3), 0x08090a, ...at(P + 10.3, 2.0, 0), yaw);
+        const dome = new THREE.SphereGeometry(1, 16, 7, 0, Math.PI * 2, 0, Math.PI / 2);
+        props.add(dome, 0x55703f, ...at(P + 20, -0.6, 0), yaw, new THREE.Vector3(17, 10.5, 18.5));
+        for (let n = 0; n < 7; n++) { // cedars up the hill
+          const u = (rand() - 0.5) * 1.3, v = rand() * 0.75, h = 1 - u * u - v * v;
+          if (h < 0.15) continue;
+          const [x, , z] = at(P + 20 + v * 18.5 * (rand() < 0.4 ? -0.3 : 1), 0, u * 17);
+          cedar(x, -0.6 + 10.5 * Math.sqrt(h) - 0.8, z);
+        }
+      }
+      // the rails, right through (flush with the road across it), and the crossing's
+      // panels between them, with a stop line before it in each direction
+      for (const t of [-0.535, 0.535]) props.beam(R(-(P + 10), -0.02, t), R(P + 10, -0.02, t), 0.09, 0.07, STEEL);
+      props.add(new THREE.BoxGeometry(2.3, 0.04, 2 * HALF + 0.8), 0x56544f, ...R(0, -0.005), yaw);
+      for (const sd of [VAL, MTN]) props.add(new THREE.BoxGeometry(0.45, 0.02, HALF - 0.5), 0xf2f0ea, ...R(sd * HALF / 2, 0.012, -sd * 6.5), yaw);
     }
     // ---- an industrial bay: the boundary walls, a pipe rack, and the plants behind ----
     const CONC = 0xa9a7a0, STEEL = 0x9da3a8, RAIL = 0xd8b23a;
@@ -3336,6 +3408,43 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       props.anchor = null;
     }
     // ---- tea terraces: rows of tea along the slope, soil between, a frost fan here and there ----
+    // A row (a kamaboko hedge, clipped round on top): a rounded-box section swept from a to b,
+    // lumpy along its top, the new leaves lighter on the crown, closed at both ends. Deep
+    // blue-greens: tea is evergreen, and the season shader turns only leafy greens.
+    const TEA_ARC = [0, 0.2, 0.4, 0.6, 0.8, 1], TEA_W = 1.25, TEA_H = 1.05, TEA_N = 6;
+    const teaRow = (a, b, key) => {
+      const ux = b[0] - a[0], uz = b[2] - a[2], L = Math.hypot(ux, uz), vx = uz / L, vz = -ux / L;
+      const P = [];
+      for (let n = 0; n <= TEA_N; n++) {
+        const f = n / TEA_N, row = [];
+        for (let k = 0; k < TEA_ARC.length; k++) {
+          const th = Math.PI * TEA_ARC[k], c = Math.cos(th), sn = Math.sin(th);
+          const sx = Math.sign(c) * Math.abs(c) ** 0.65, sy = sn ** 0.5;
+          const r = n === 0 || n === TEA_N ? 1 : 1 + (hash(ch('teaLump'), key, n * 8 + k) - 0.5) * 0.3 + (n % 2 ? 0.08 : -0.06) * sn; // (bush by bush; the ends kept, so rows meet)
+          row.push([a[0] + ux * f + vx * sx * TEA_W / 2 * r, a[1] + (b[1] - a[1]) * f - 0.25 + sy * TEA_H * r, a[2] + uz * f + vz * sx * TEA_W / 2 * r]);
+        }
+        P.push(row);
+      }
+      const pos = [], col = [], cc = new THREE.Color();
+      const tri = (p, q, r, hex) => { pos.push(...p, ...q, ...r); cc.setHex(hex); for (let t = 0; t < 3; t++) col.push(cc.r, cc.g, cc.b); };
+      const crown = new THREE.Color(0x5a7e7a), flank = tone(0x2e504a, 0.08), end = 0x284540;
+      for (let n = 0; n < TEA_N; n++) for (let k = 0; k < TEA_ARC.length - 1; k++) {
+        const top = k > 0 && k < TEA_ARC.length - 2, hex = (top ? crown.clone().multiplyScalar(0.86 + 0.28 * hash(ch('teaFlush'), key, n * 8 + k)) : flank).getHex(); // (the new leaves patchy on the crown)
+        tri(P[n][k], P[n][k + 1], P[n + 1][k + 1], hex); tri(P[n][k], P[n + 1][k + 1], P[n + 1][k], hex);
+      }
+      for (const [n, flip] of [[0, true], [TEA_N, false]]) for (let k = 1; k < TEA_ARC.length - 1; k++) { // the ends: a fan
+        const A = P[n][0], B = P[n][k], C = P[n][k + 1];
+        flip ? tri(A, C, B, end) : tri(A, B, C, end);
+      }
+      const gg = new THREE.BufferGeometry();
+      gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      gg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      const an = new Float32Array(pos.length / 3 * 2);
+      for (let v = 0; v < pos.length / 3; v++) { an[v * 2] = pos[v * 3]; an[v * 2 + 1] = pos[v * 3 + 2]; } // (each vertex with the ground under it, like a beam)
+      gg.setAttribute('anchor', new THREE.BufferAttribute(an, 2));
+      gg.computeVertexNormals();
+      props.list.push(gg);
+    };
     for (const side of [VAL, MTN]) {
       const far = side === VAL ? 48 : 18.5;
       for (let i = i0 - (i0 % 4 + 4) % 4; i < i1; i += 4) {
@@ -3343,9 +3452,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         for (let n = 0, off = HALF + 3.2; off < HALF + far; n++, off += 1.9) {
           if (hash(ch('teaGap'), Math.floor(i / 20), n * 2 + (side > 0 ? 1 : 0)) < 0.08) continue; // (a path across now and then)
           const a = landPt(i, side, off, heightAt(i, side, off)), b = landPt(i + 4, side, off, heightAt(i + 4, side, off));
-          // (a deep blue-green: tea is evergreen, and the season shader turns only leafy greens)
-          props.beam(a, b, 0.7, 1.3, tone(0x33574e, 0.08).getHex());
-          props.beam([a[0], a[1] + 0.7, a[2]], [b[0], b[1] + 0.7, b[2]], 0.22, 0.9, tone(0x3e6358, 0.06).getHex());
+          teaRow(a, b, i * 64 + n * 2 + (side > 0 ? 1 : 0));
         }
         if (hash(ch('teaFan'), i, side > 0 ? 1 : 0) < 0.3) { // a frost fan on its pole, over a gap between two rows
           const off = HALF + 4.15 + 1.9 * Math.floor(hash(ch('teaFanO'), i, side > 0 ? 1 : 0) * ((far - 4) / 1.9)), y = heightAt(i, side, off);
@@ -4478,6 +4585,17 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     get bamboo() { const o = []; for (let i = -2000; i < 2000; i += 10) if (noise('bamboo', i, 45) > 0.15 && !isCliff(i, MTN) && !regionW(i, 'town') && !regionW(i, 'village') && !tunnelNear(i, 10)) o.push(i * DS); return o; }, // (dev)
     landmarks(k0 = -20, k1 = 60) { const out = []; for (let K = k0; K < k1; K++) for (const sd of [VAL, MTN]) { const l = oldLandmark(K, sd); if (l) out.push({ m: l.j * DS, side: sd, kind: l.kind, x: l.x, z: l.z, y: l.lo }); } return out; }, // (dev)
     get shrines() { const out = []; for (let k = -30; k <= 30; k++) { const t = shrineSite(k); if (t) out.push(t.i * DS); } return out; }, // (dev)
+    // Level crossings over metres a … b (railway.js runs their gates and trains):
+    // { m, x, z, nx, nz (the line, toward the sea side), tx, tz (the road), P (portals, m
+    // out), half (the road's half-width) }; y(x, z) is the rail's height there.
+    crossings(a, b) {
+      const out = [];
+      for (let k = Math.floor(a / DS / RAIL_GRID); k <= Math.floor(b / DS / RAIL_GRID); k++) {
+        const s = railSite(k);
+        if (s && s.i * DS >= a && s.i * DS <= b) out.push({ ...s, m: s.i * DS, half: HALF, y: (x, z) => liftY(0.07, z) });
+      }
+      return out;
+    },
     // The town or village at `metres` along the road, if any: { kind, name }.
     regionAt(metres) {
       const p = S(Math.round(metres / DS));

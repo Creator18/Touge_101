@@ -211,6 +211,7 @@
     import { createPauseMenu, createMpHud } from './src/ui/pause.js';
     import { carContact } from './src/race/race.js';
     import { createTraffic, createTrafficHud, DENSITIES } from './src/world/traffic.js';
+    import { createRailway } from './src/world/railway.js';
     import { createClimate, SEGMENTS, SEASONS, WEATHERS } from './src/world/climate.js';
 
     // Views: the showroom (all models side by side), each model alone, then the
@@ -458,6 +459,9 @@
     const trafficHud = driveCar ? createTrafficHud() : null;
     const traffic = driveCar ? createTraffic(scene, { audio, camera: () => camera, onWarn: (w) => trafficHud.show(w) }) : null;
     window.__traffic = traffic; // (dev)
+    // Level crossings (railway.js): the gates and bell, and now and then a train through.
+    const railway = driveCar ? createRailway(scene, { audio }) : null;
+    window.__railway = railway; // (dev)
     // Time of day, season, weather (climate.js): the light, the sky, rain and snow, the
     // road's grip. Saved; the pause menu's Settings can hold any of them.
     const climate = driveCar ? createClimate({ scene, sun, hemi, audio }) : null;
@@ -816,6 +820,7 @@
     function buildRoad(seed, placeOnStart, style = 'coast') {
       if (course) { scene.remove(course.group); course.dispose(); }
       traffic?.clear();
+      railway?.clear();
       course = createWorld(seed, { style });
       scene.add(course.group);
       state.trackSeed = seed;
@@ -1565,12 +1570,17 @@
         window.__frameHook?.(dt);
         mp?.update(dt);
         // Traffic only in free roam (a race has the road to itself).
-        traffic?.update(dt, { course, player: { car: driveCar, driver }, on: !window.__split && !document.getElementById('race') && !mp?.racing });
+        const roam = !window.__split && !document.getElementById('race') && !mp?.racing;
+        // Trains first: the traffic waits at a crossing whose gates are down.
+        const railEvents = railway && roam && !paused ? railway.update(dt, { course, car: driveCar, driver }) : [];
+        if (traffic) traffic.holds = roam ? railway?.holds ?? [] : [];
+        traffic?.update(dt, { course, player: { car: driveCar, driver }, on: roam });
         // Points: scored all the time (a race's too, though they don't decide it); the drift
         // pop-up shows the free-roam drifts unless a drift race has it.
         if (points && !paused) {
           const others = [...(window.__otherCars ?? []), ...(traffic?.cars ?? [])];
-          for (const e of points.update(dt, { state: driver.state, car: driveCar, others, contact: Math.max(traffic?.lastHit ?? 0, mp?.lastHit ?? 0) })) pointsHud.event(e);
+          for (const e of points.update(dt, { state: driver.state, car: driveCar, others, contact: Math.max(traffic?.lastHit ?? 0, mp?.lastHit ?? 0, railway?.lastHit ?? 0) })) pointsHud.event(e);
+          for (const r of railEvents) pointsHud.event(points.award(...r));
           const pv = points.view();
           pointsHud.update(pv);
           if (!mp?.racing && !window.__split) { driftHud.show(true); driftHud.update(pv.drift); }
