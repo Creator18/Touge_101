@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- Touge101, the clean logo: built from the in-game FREE ROAM badge (index.html #freeroam),
+     the same tag, type and strip, three times the size. ?bg=dark|light for a backdrop. -->
+<html>
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Noto+Sans+JP:wght@900&display=block" rel="stylesheet" />
+<style>
+  :root { --red: #e0141f; --ink: #0d0b0b; --paper: #fbf7f0; }
+  html, body { margin: 0; height: 100%; background: transparent; }
+  body { display: grid; place-items: center; }
+  body.dark { background: #141212; } body.light { background: #ece6dc; }
+  .logo { zoom: 3; display: inline-block; transform: rotate(-4deg); text-align: right; padding: 10px 14px 14px;
+    font-family: Anton, Impact, 'Arial Black', sans-serif; color: var(--paper); }
+  .tag { display: inline-flex; align-items: baseline; gap: 8px; padding: 4px 22px 6px 14px; background: var(--red);
+    clip-path: polygon(0 6%, 100% 0, 94% 100%, 3% 92%); }
+  .tag b { font-weight: 400; font-size: 46px; line-height: 1; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--ink); }
+  .tag span { font-size: 30px; line-height: 1; color: var(--ink); }
+  .strip { display: block; width: max-content; margin: 1px 22px 0 auto; padding: 3px 14px 2px 10px; background: var(--ink);
+    font-size: 14px; letter-spacing: .08em; transform: skewX(-12deg); box-shadow: 4px 4px 0 var(--paper); }
+  .strip small { font: 900 12px "Noto Sans JP", sans-serif; letter-spacing: 0; color: var(--red); margin-right: 8px; }
+</style>
+</head>
+<body>
+  <div class="logo">
+    <div class="tag"><b>TOUGE</b><span>101</span></div>
+    <span class="strip"><small>峠</small>MOUNTAIN PASS</span>
+  </div>
+  <script>document.body.className = new URLSearchParams(location.search).get('bg') ?? '';</script>
+</body>
+</html>

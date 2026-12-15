@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 676 226" width="676" height="226">
+  <!-- Touge101, the simple mark: a hairpin in a red square, TOUGE on an ink slab, 101 on a red tag. -->
+  <style>@import url('https://fonts.googleapis.com/css2?family=Anton&amp;display=block');</style>
+  <!-- a paper edge round everything (each shape and its shadow, stroked wide underneath),
+       so the ink parts still read on a dark background -->
+  <g fill="#fbf7f0" stroke="#fbf7f0" stroke-width="12" stroke-linejoin="round">
+    <path d="M18 26 L160 20 L152 176 L8 182 Z"/><path d="M18 26 L160 20 L152 176 L8 182 Z" transform="translate(8 8)"/>
+    <path d="M182 34 L548 22 L536 172 L170 184 Z"/><path d="M182 34 L548 22 L536 172 L170 184 Z" transform="translate(-9 -9)"/>
+    <path d="M492 112 L650 104 L638 196 L478 202 Z"/><path d="M492 112 L650 104 L638 196 L478 202 Z" transform="translate(8 8)"/>
+  </g>
+  <!-- the hairpin (a U-turn seen from above) in a red square, an ink shadow under it -->
+  <path d="M18 26 L160 20 L152 176 L8 182 Z" fill="#0d0b0b" transform="translate(8 8)"/>
+  <path d="M18 26 L160 20 L152 176 L8 182 Z" fill="#e0141f"/>
+  <g fill="none" transform="translate(4 0) rotate(-3 84 100)">
+    <path d="M6 64 L86 64 Q128 64 128 100 Q128 136 86 136 L6 136" stroke="#0d0b0b" stroke-width="40"/>
+    <path d="M6 64 L86 64 Q128 64 128 100 Q128 136 86 136 L6 136" stroke="#fbf7f0" stroke-width="4" stroke-dasharray="12 10"/>
+  </g>
+  <!-- TOUGE on the ink slab, a red edge offset behind -->
+  <path d="M182 34 L548 22 L536 172 L170 184 Z" fill="#e0141f" transform="translate(-9 -9)"/>
+  <path d="M182 34 L548 22 L536 172 L170 184 Z" fill="#0d0b0b"/>
+  <text x="344" y="152" text-anchor="middle" font-family="Anton, Impact, sans-serif" font-size="124" letter-spacing="3" fill="#fbf7f0" transform="skewX(-10) translate(26 0)">TOUGE</text>
+  <!-- 101 on a red tag -->
+  <path d="M492 112 L650 104 L638 196 L478 202 Z" fill="#0d0b0b" transform="translate(8 8)"/>
+  <path d="M492 112 L650 104 L638 196 L478 202 Z" fill="#e0141f"/>
+  <text x="566" y="190" text-anchor="middle" font-family="Anton, Impact, sans-serif" font-size="88" fill="#fbf7f0" stroke="#0d0b0b" stroke-width="5" paint-order="stroke fill" transform="skewX(-12) translate(40 0)">101</text>
+</svg>

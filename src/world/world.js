@@ -1277,7 +1277,11 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     crossArm: new THREE.BoxGeometry(2, 0.12, 0.12),
     sign: new THREE.PlaneGeometry(1, 1),
     mirrorDisc: new THREE.CircleGeometry(0.36, 12),
+    hipRoof: new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4), // square pyramid, half-side 1/√2
   };
+  // Lay-by vending machines: [body, brand band]; the drinks in their windows.
+  const VEND = [[0xf4f4f2, 0xd6402f], [0xd6402f, 0xf4f4f2], [0x2f62b0, 0xf4f4f2], [0xf0c020, 0x2a2d33], [0x2fae5a, 0xf4f4f2]];
+  const DRINKS = [0xd6402f, 0xf0c020, 0x2fae5a, 0x2f62b0, 0xf4f4f2, 0x8a5a30, 0xe07a20];
 
   // ---- a chunk's land, road and tunnels (seen from far: built out into the fog) ----
   const chunkRand = (kind, c) => random(Math.floor(hash(ch(kind), c) * 4294967296) | 0);
@@ -2408,8 +2412,9 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     }
 
     yield;
-    // The lay-by: vending machines glowing at the back, a torii framing the view,
-    // stone lanterns, a bench.
+    // The lay-by: a row of vending machines glowing at the back, a torii framing the view,
+    // stone lanterns, a bench looking out.
+    const layGlow = [];
     for (const first of path.laybys) {
       const i = first + 16;
       if (i < i0 || i >= i1) continue;
@@ -2418,24 +2423,37 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const lx = Math.cos(S(i).h) * VAL, lz = -Math.sin(S(i).h) * VAL;
       const back = HALF + LAY_W - 0.2;
       const at = (along, off) => { const p = pt(i + Math.round(along / DS), VAL * off, 0); return [p[0], p[2]]; };
-      // Every other one is a scenic parking area instead (展望駐車場): bays marked out, a
-      // small rest house with toilets, a P sign, lamps; the vending machines stay.
+      // A box `w` across (+: out toward the back), `h` high, `d` along, its middle `a` m along
+      // and `o` m out from (x, z); a glowing one goes in layGlow.
+      const bx = (w, h, d, col, x, z, a, o, y) => props.add(new THREE.BoxGeometry(w, h, d), col, x + tx * a + lx * o, y, z + tz * a + lz * o, yaw);
+      const glow = (w, h, d, x, z, a, o, y) => { const b = new THREE.BoxGeometry(w, h, d); b.rotateY(yaw); b.translate(x + tx * a + lx * o, y, z + tz * a + lz * o); layGlow.push(b); };
+      // Every other one is a scenic parking area instead (展望駐車場): bays marked out with
+      // wheel stops, a small rest house with toilets, a P sign, lamps; the vending machines stay.
       const parking = hash(ch('parking'), first) < 0.5;
       if (parking) {
-        for (let along = -5; along <= 12; along += 2.6) {
+        for (let along = -3; along <= 12.6; along += 2.6) {
           const [x, z] = at(along, HALF + 3.3);
           props.add(new THREE.BoxGeometry(3.4, 0.03, 0.12), 0xeeeeea, x, 0.03, z, yaw);
+          if (along < 12) { const [wx, wz] = at(along + 1.3, HALF + 4.55); bx(0.16, 0.12, 1.5, 0xc4c0b6, wx, wz, 0, 0, 0.06); } // wheel stop
         }
         {
-          const [x, z] = at(-9, back - 1.45);
-          props.add(new THREE.BoxGeometry(4, 0.25, 2.9), 0x9a968e, x, 0.12, z, yaw);       // its slab
-          props.add(new THREE.BoxGeometry(3.6, 2.5, 2.5), 0xe9e3d3, x, 1.5, z, yaw);       // walls
-          props.add(new THREE.BoxGeometry(4.3, 0.22, 3.2), 0x55595e, x, 2.86, z, yaw);     // flat roof
+          // the rest house: cream walls on a dark wood base, corner posts, a pyramid roof
+          // of slate tiles (hōgyō) with deep eaves, a lit sign band over the two doors
+          const [x, z] = at(-8.2, back - 1.4);
+          const wood = 0x4a3828;
+          bx(3.0, 0.2, 4.1, 0x9a968e, x, z, 0, -0.1, 0.1);              // its slab
+          bx(2.6, 2.4, 3.6, 0xe9e3d3, x, z, 0, 0, 1.4);                 // walls
+          bx(2.64, 0.6, 3.64, 0x6b5a4a, x, z, 0, 0, 0.5);               // wood base
+          for (const a of [-1.8, 1.8]) for (const o of [-1.3, 1.3]) bx(0.14, 2.4, 0.14, wood, x, z, a, o, 1.4);
           for (const f of [-0.85, 0.85]) {
-            const dx = x + tx * f - lx * 1.27, dz = z + tz * f - lz * 1.27;
-            props.add(new THREE.BoxGeometry(0.75, 1.9, 0.06), 0x6a4a32, dx, 1.2, dz, yaw); // doors
+            bx(0.06, 1.9, 0.75, 0x6a4a32, x, z, f, -1.32, 1.15);         // doors
+            bx(0.04, 0.24, 0.24, f < 0 ? 0x2f62b0 : 0xd6402f, x, z, f, -1.34, 2.32); // 男 / 女
           }
-          addSign(toiletSign, 1.1, 0.42, x - lx * 1.3, 2.45, z - lz * 1.3, Math.atan2(-lx, -lz));
+          for (const a of [-1.83, 1.83]) bx(0.9, 0.32, 0.04, 0xcfe3ea, x, z, a, 0.2, 2.05); // frosted windows
+          bx(3.6, 0.12, 4.6, 0x2b2f36, x, z, 0, 0, 2.66);               // the eaves
+          props.add(GEO.hipRoof, 0x4a5566, x, 2.72 + 0.55, z, yaw, new THREE.Vector3(1.8 * Math.SQRT2, 1.1, 2.3 * Math.SQRT2));
+          bx(0.16, 0.3, 0.16, 0x2b2f36, x, z, 0, 0, 3.9);               // its finial
+          addSign(toiletSign, 1.1, 0.42, x - lx * 1.36, 2.32, z - lz * 1.36, Math.atan2(-lx, -lz));
         }
         {
           const [x, z] = at(13, back - 0.3);
@@ -2443,42 +2461,115 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
           postSign(parkingSign, 0.8, 0.8, x, 2.45, z, yaw + Math.PI);
           postSign(parkingName, 1.5, 0.5, x, 1.5, z, yaw + Math.PI);
         }
-        for (const along of [-3, 6]) {
+        for (const along of [-3, 6]) { // lamps: a pole, an arm out over the bays, the head
           const [x, z] = at(along, back - 0.1);
           props.add(new THREE.CylinderGeometry(0.07, 0.1, 5, 6), 0x9a9ea3, x, 2.5, z);
-          props.add(new THREE.BoxGeometry(0.5, 0.18, 0.5), 0x6a6e73, x, 5.05, z, yaw);
+          bx(1.2, 0.08, 0.08, 0x9a9ea3, x, z, 0, -0.55, 4.98);
+          bx(0.62, 0.14, 0.32, 0x4a4e53, x, z, 0, -1.15, 4.95);
+          bx(0.52, 0.03, 0.24, 0xf2eedc, x, z, 0, -1.15, 4.87);
         }
       }
       if (!parking) {
-        const [x, z] = at(0, back + 0.2);
-        for (const f of [-1.6, 1.6]) props.add(new THREE.CylinderGeometry(0.18, 0.2, 3.6, 8), COL.torii, x + tx * f, 1.8, z + tz * f);
-        props.add(new THREE.BoxGeometry(0.3, 0.25, 4.2), COL.torii, x, 3.0, z, yaw);   // nuki
-        props.add(new THREE.BoxGeometry(0.4, 0.3, 4.9), COL.torii, x, 3.72, z, yaw);   // kasagi
-        props.add(new THREE.BoxGeometry(0.42, 0.14, 5.3), 0x1d1f24, x, 3.94, z, yaw);  // its black top
-        props.add(new THREE.BoxGeometry(0.2, 0.7, 0.35), COL.torii, x, 3.35, z, yaw);  // gakuzuka
-      }
-      for (const [along, body] of [[-14, 0xf4f4f2], [-12.8, 0xd6402f]]) {
-        const [x, z] = at(along, back - 0.4);
-        props.add(new THREE.BoxGeometry(1.1, 1.85, 0.75), body, x, 0.93, z, yaw - Math.PI / 2);
-        props.add(new THREE.BoxGeometry(0.9, 0.9, 0.05), 0x3b6fb0, x - lx * 0.4, 1.25, z - lz * 0.4, yaw + Math.PI / 2);
-        const glow = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.9), glowMat);
-        glow.position.set(x - lx * 0.42, 1.65, z - lz * 0.42);
-        glow.rotation.y = yaw;
-        signs.add(glow);
-      }
-      if (!parking) for (const along of [-5, 5]) {
-        const [x, z] = at(along, back - 0.3);
-        props.add(new THREE.BoxGeometry(0.7, 0.25, 0.7), 0x9a968e, x, 0.12, z, yaw);
-        props.add(new THREE.CylinderGeometry(0.14, 0.18, 0.9, 6), 0xa7a39a, x, 0.7, z);
-        props.add(new THREE.BoxGeometry(0.55, 0.45, 0.55), 0xa7a39a, x, 1.37, z, yaw);
-        props.add(new THREE.ConeGeometry(0.55, 0.4, 4), 0x8f8b83, x, 1.8, z, yaw + Math.PI / 4);
+        // A wayside shrine: the torii (black-footed pillars, the kasagi's ends turned up, a
+        // gold-edged plaque, a straw rope with paper streamers) on stepping stones, a pair
+        // of stone lanterns lit inside, an ema rack, a stone water basin, a cherry tree.
+        const put = (geo, col, x, z, a, o, y, sc = null, tilt = 0) => props.add(geo, col, x + tx * a + lx * o, y, z + tz * a + lz * o, yaw, sc, tilt);
+        const ink = 0x1d1f24, stone = 0xa7a39a, stoneDark = 0x8f8b83, wood = 0x5a4232;
+        {
+          const [x, z] = at(0, back + 0.2);
+          for (const f of [-1.6, 1.6]) {
+            put(new THREE.CylinderGeometry(0.18, 0.2, 3.6, 8), COL.torii, x, z, f, 0, 1.8);
+            put(new THREE.CylinderGeometry(0.25, 0.25, 0.4, 8), ink, x, z, f, 0, 0.2);   // nemaki
+          }
+          bx(0.3, 0.25, 4.2, COL.torii, x, z, 0, 0, 3.0);                 // nuki
+          bx(0.4, 0.3, 4.9, COL.torii, x, z, 0, 0, 3.72);                 // kasagi
+          bx(0.42, 0.14, 4.9, ink, x, z, 0, 0, 3.94);                     // its black top
+          for (const s of [-1, 1]) {                                      // its ends, swept up
+            put(new THREE.BoxGeometry(0.4, 0.3, 0.7), COL.torii, x, z, s * 2.75, 0, 3.8, null, -s * 0.25);
+            put(new THREE.BoxGeometry(0.42, 0.14, 0.75), ink, x, z, s * 2.78, 0, 4.03, null, -s * 0.25);
+          }
+          bx(0.2, 0.45, 0.3, COL.torii, x, z, 0, 0, 3.35);                // gakuzuka
+          bx(0.05, 0.6, 0.48, 0xc9a227, x, z, 0, -0.13, 3.35);            // the plaque, gold-edged
+          bx(0.06, 0.48, 0.36, ink, x, z, 0, -0.15, 3.35);
+          put(new THREE.CylinderGeometry(0.09, 0.09, 3.1, 6), 0xcdb67a, x, z, 0, 0, 2.72, null, Math.PI / 2); // shimenawa
+          for (const a of [-1.05, -0.35, 0.35, 1.05]) for (const [dy, da] of [[0, 0], [-0.13, 0.06], [-0.26, 0]]) bx(0.02, 0.14, 0.1, 0xf6f4ee, x, z, a + da, 0, 2.58 + dy); // shide
+          for (const o of [-1.3, -2.5, -3.7]) bx(1.0, 0.05, 1.3, 0xb5b0a5, x, z, (o === -2.5 ? 0.12 : -0.08), o, 0.03); // stepping stones
+        }
+        for (const along of [-3.4, 3.4]) { // stone lanterns (tōrō)
+          const [x, z] = at(along, back - 0.3);
+          put(new THREE.CylinderGeometry(0.4, 0.46, 0.22, 6), stoneDark, x, z, 0, 0, 0.11);
+          put(new THREE.CylinderGeometry(0.13, 0.17, 0.9, 8), stone, x, z, 0, 0, 0.67);
+          put(new THREE.CylinderGeometry(0.36, 0.24, 0.2, 6), stone, x, z, 0, 0, 1.22);
+          bx(0.46, 0.46, 0.46, stone, x, z, 0, 0, 1.55);
+          glow(0.48, 0.18, 0.22, x, z, 0, 0, 1.57);                       // its light, through both sides
+          put(new THREE.CylinderGeometry(0.66, 0.6, 0.06, 6), stoneDark, x, z, 0, 0, 1.81);
+          put(new THREE.ConeGeometry(0.6, 0.34, 6), stoneDark, x, z, 0, 0, 2.0);
+          put(new THREE.SphereGeometry(0.1, 8, 6), stone, x, z, 0, 0, 2.24);
+        }
+        {
+          const [x, z] = at(-7, back - 0.6); // the ema rack: wooden plaques hung on two rails under a little roof
+          for (const a of [-0.75, 0.75]) bx(0.08, 1.6, 0.08, wood, x, z, a, 0, 0.8);
+          bx(0.55, 0.06, 1.9, 0x3b3a38, x, z, 0, 0, 1.63);
+          for (const y of [0.95, 1.3]) {
+            bx(0.04, 0.04, 1.5, wood, x, z, 0, 0, y);
+            for (let k = 0; k < 6; k++) bx(0.02, 0.16, 0.19, k % 4 === 1 ? 0xd9a08a : 0xd9b98a, x, z, -0.6 + k * 0.24, -0.04, y - 0.1);
+          }
+        }
+        {
+          const [x, z] = at(12, back - 0.7); // the water basin (chōzubachi), a bamboo spout running into it
+          bx(0.9, 0.2, 1.2, 0x9a968e, x, z, 0, 0, 0.1);
+          bx(0.7, 0.5, 1.0, stoneDark, x, z, 0, 0, 0.45);
+          bx(0.56, 0.02, 0.86, 0x5a8ab0, x, z, 0, 0, 0.71);
+          bx(0.08, 1.0, 0.08, 0x8aa040, x, z, 0.62, 0, 0.5);
+          put(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 6), 0x8aa040, x, z, 0.28, 0, 0.95, null, Math.PI / 2);
+        }
+        {
+          const [x, z] = at(6.2, back - 0.5); // a cherry tree
+          props.add(GEO.trunk, 0x4a3828, x, 1.3, z, yaw);
+          put(GEO.blossom, 0xf2b8c8, x, z, 0, 0, 3.0, new THREE.Vector3(1, 0.7, 1));
+          put(GEO.blossom, 0xf7cad6, x, z, 0.7, -0.4, 3.5, new THREE.Vector3(0.6, 0.5, 0.6));
+          put(GEO.blossom, 0xeaa6ba, x, z, -0.8, 0.3, 2.6, new THREE.Vector3(0.6, 0.45, 0.6));
+        }
       }
       {
-        const [x, z] = at(9, back - 0.6);
-        props.add(new THREE.BoxGeometry(0.5, 0.08, 1.8), 0x8a6140, x, 0.45, z, yaw);
-        for (const f of [-0.7, 0.7]) props.add(new THREE.BoxGeometry(0.4, 0.45, 0.08), 0x4a4a4a, x + tx * f, 0.22, z + tz * f, yaw);
+        // Three vending machines (自販機) in this lay-by's mix of colours: a brand band on
+        // top, a lit window of drinks on three shelves, the coin panel and the pickup slot;
+        // a can bin beside them.
+        const k0 = Math.floor(hash(ch('vend'), first) * VEND.length);
+        for (let q = 0; q < 3; q++) {
+          const [body, band] = VEND[(k0 + q * 2) % VEND.length];
+          const [x, z] = at(-14 + q * 1.15, back - 0.5);
+          bx(0.75, 1.8, 1.0, body, x, z, 0, 0, 0.9);
+          bx(0.79, 0.22, 1.03, band, x, z, 0, -0.01, 1.68);
+          glow(0.02, 0.64, 0.84, x, z, 0, -0.385, 1.22);
+          for (let r = 0; r < 3; r++) {
+            const y = 1.0 + r * 0.2;
+            bx(0.06, 0.02, 0.84, 0x8a8f96, x, z, 0, -0.39, y - 0.08);   // shelf
+            for (let c = 0; c < 6; c++) bx(0.05, 0.13, 0.08, DRINKS[(c + r * 2 + q + k0) % DRINKS.length], x, z, -0.34 + c * 0.136, -0.405, y);
+          }
+          bx(0.03, 0.5, 0.3, 0x2a2d33, x, z, 0.28, -0.385, 0.62);       // coins and notes
+          bx(0.03, 0.18, 0.55, 0x15171b, x, z, -0.12, -0.385, 0.25);    // the pickup slot
+          bx(0.03, 0.08, 1.0, 0x3a3d42, x, z, 0, -0.38, 0.04);          // kick plate
+        }
+        const [x, z] = at(-14.9, back - 0.5);
+        bx(0.5, 0.85, 0.45, 0x2f62b0, x, z, 0, 0, 0.43);                // the can bin
+        bx(0.52, 0.12, 0.47, 0xf4f4f2, x, z, 0, 0, 0.7);
+        bx(0.02, 0.1, 0.16, 0x15171b, x, z, 0, -0.25, 0.7);             // its hole
+      }
+      {
+        // a slatted bench on a steel frame, its back to the road, looking out at the view
+        const [x, z] = at(parking ? -4.6 : 9, back - 0.9);
+        const wood = 0x9a6a42, steel = 0x3a3d42;
+        for (let s = 0; s < 3; s++) bx(0.12, 0.05, 1.8, wood, x, z, 0, -0.15 + s * 0.14, 0.45);
+        for (const y of [0.66, 0.84]) bx(0.05, 0.12, 1.8, wood, x, z, 0, -0.33, y);
+        for (const f of [-0.7, 0.7]) {
+          bx(0.5, 0.04, 0.05, steel, x, z, f, -0.06, 0.41);
+          for (const o of [-0.26, 0.14]) bx(0.05, 0.4, 0.05, steel, x, z, f, o, 0.2);
+          bx(0.04, 0.5, 0.05, steel, x, z, f, -0.36, 0.66);
+        }
       }
     }
+    if (layGlow.length) signs.add(new THREE.Mesh(mergeGeometries(layGlow), glowMat));
 
     yield;
     // Shrines (shrineSite) whose foot is in this chunk: a torii at the foot of the bank,

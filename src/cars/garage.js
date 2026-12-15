@@ -20,60 +20,100 @@ const TRIMS = ['#1c1c1c', '#2e2e30', '#5a5d63', '#8a8d91'];
 const TYRES = ['#1c1c1c', '#2a2a2a', '#3a3a3a'];
 const TINTS = ['#2e4152', '#1c3f5c', '#1f3d2b', '#4a3a1c', '#3a2d4f', '#333333'];
 
+// Values shown in plain units instead of raw model numbers.
+const pct = (v) => `${Math.round(v * 100)}%`;
+const cm = (v, sign = false) => `${sign && v > 0 ? '+' : ''}${(v * 100).toFixed(1).replace(/\.0$/, '')} cm`;
+
+// One line each, shown under the sheet for the focused row: what it does, in plain words.
+const HINTS = {
+  engine: 'More power. Heavier engines shift weight forward.',
+  diff: 'How the driven wheels share power. Tighter diffs push the car out of corners and slide more easily.',
+  brakes: 'Stronger brakes stop sooner, but lock up more easily if you stamp on them.',
+  tyreGrade: 'Grippier tyres corner and brake harder. Harder tyres slide sooner.',
+  weight: 'A lighter car speeds up, stops and turns better.',
+  final: 'Shorter gearing pulls harder but tops out sooner. Longer is the reverse.',
+  paint: 'Body colour. The first swatch is the factory colour.',
+  rims: 'Wheel colour.', trim: 'Bumpers, grilles and other plastic parts.', tyres: 'Tyre sidewall colour.',
+  windowTint: 'Glass colour.', glassTint: 'How dark the windows are.', headlights: 'Headlight brightness at night.',
+  rimStyle: 'Wheel design.', wheelScale: 'Bigger or smaller wheels. Looks only.',
+  rideHeight: 'Lower or raise the body. Looks only.', track: 'Push the wheels out toward the arches. Looks only.',
+  camber: 'Tilt the wheels in at the top, the stance look. Looks only.',
+  spoiler: 'Rear wing. Looks only.', hood: 'Bonnet style.', splitter: 'Front lip under the bumper.', skirts: 'Side skirts.',
+  diffuser: 'Rear diffuser under the bumper.', mirrors: 'Mirror style.', aeroFinish: 'Bare carbon or body colour for the add-on parts.',
+  widebody: 'Flared arches.', frontBumper: 'Stretch the front bumper.', rearBumper: 'Stretch the rear bumper.',
+  hoodBulge: 'Raise a bulge in the bonnet.', roofChop: 'Lower the roof line.',
+  frontFrom: 'Use another car\'s front end on this one.', cabinFrom: 'Use another car\'s cabin.', rearFrom: 'Use another car\'s rear end.',
+  shading: 'Cel (flat, comic) or realistic shading on this car.', outline: 'Thick ink outline around the car.',
+  outlineWidth: 'How thick the outline is.', edges: 'Thin ink lines on the panel edges.',
+};
+
+// The tabs, and the rows in each.
+const TABS = ['Speed', 'Paint', 'Wheels', 'Body', 'More'];
+
 function fields(id, defaults) {
   const sw = (key, list) => {
     const own = (defaults[key] ?? list[0]).toLowerCase();
     return [own, ...list.filter((c) => c.toLowerCase() !== own)];
   };
   return [
-    { section: 'Performance' },
-    ...partsFor(id).map((p) => ({ key: p.key, label: p.label, type: 'choice', options: p.options, perf: true })),
+    { tab: 0 },
     { type: 'specs' },
-    { section: 'Colours' },
-    { key: 'paint', label: 'Paint', type: 'swatch', options: sw('paint', PAINTS) },
-    { key: 'rims', label: 'Rims', type: 'swatch', options: sw('rims', RIMS) },
+    ...partsFor(id).map((p) => ({ key: p.key, label: p.label, type: 'choice', options: p.options, perf: true })),
+    { tab: 1 },
+    { key: 'paint', label: 'Body', type: 'swatch', options: sw('paint', PAINTS) },
+    { key: 'rims', label: 'Wheels', type: 'swatch', options: sw('rims', RIMS) },
     { key: 'trim', label: 'Trim', type: 'swatch', options: sw('trim', TRIMS) },
     { key: 'tyres', label: 'Tyres', type: 'swatch', options: sw('tyres', TYRES) },
-    { section: 'Windows' },
-    { key: 'windowTint', label: 'Tint colour', type: 'swatch', options: sw('windowTint', TINTS) },
-    { key: 'glassTint', label: 'Tint dark', type: 'range', min: 0, max: 0.95, step: 0.05 },
-    { section: 'Lights' },
-    { key: 'headlights', label: 'Brightness', type: 'range', min: 0, max: 5, step: 0.1 },
-    { section: 'Stance' },
-    { key: 'rideHeight', label: 'Ride height', type: 'range', min: -0.08, max: 0.15, step: 0.005 },
-    { key: 'wheelScale', label: 'Wheel size', type: 'range', min: 0.85, max: 1.25, step: 0.01 },
-    { key: 'track', label: 'Track width', type: 'range', min: -0.04, max: 0.15, step: 0.005 },
-    { key: 'camber', label: 'Camber °', type: 'range', min: -10, max: 5, step: 0.5 },
-    { section: 'Body swap' },
-    { key: 'frontFrom', label: 'Front', type: 'choice', options: DONOR_OPTIONS },
-    { key: 'cabinFrom', label: 'Cabin', type: 'choice', options: DONOR_OPTIONS },
-    { key: 'rearFrom', label: 'Rear', type: 'choice', options: DONOR_OPTIONS },
-    { section: 'Parts' },
+    { key: 'windowTint', label: 'Glass', type: 'swatch', options: sw('windowTint', TINTS) },
+    { key: 'glassTint', label: 'Window tint', type: 'range', min: 0, max: 0.95, step: 0.05, fmt: pct },
+    { key: 'headlights', label: 'Headlights', type: 'range', min: 0, max: 5, step: 0.1, fmt: (v) => `${v.toFixed(1)}×` },
+    { tab: 2 },
     { key: 'rimStyle', label: 'Rim style', type: 'choice', options: opts(RIM_STYLES) },
+    { key: 'wheelScale', label: 'Wheel size', type: 'range', min: 0.85, max: 1.25, step: 0.01, fmt: pct },
+    { key: 'rideHeight', label: 'Ride height', type: 'range', min: -0.08, max: 0.15, step: 0.005, fmt: (v) => cm(v, true) },
+    { key: 'track', label: 'Wheels out', type: 'range', min: -0.04, max: 0.15, step: 0.005, fmt: (v) => cm(v, true) },
+    { key: 'camber', label: 'Camber', type: 'range', min: -10, max: 5, step: 0.5, fmt: (v) => `${v}°` },
+    { tab: 3 },
     { key: 'spoiler', label: 'Spoiler', type: 'choice', options: opts(AERO_OPTIONS.spoiler) },
-    { key: 'hood', label: 'Hood', type: 'choice', options: opts(AERO_OPTIONS.hood) },
+    { key: 'hood', label: 'Bonnet', type: 'choice', options: opts(AERO_OPTIONS.hood) },
     { key: 'splitter', label: 'Splitter', type: 'choice', options: opts(AERO_OPTIONS.splitter) },
     { key: 'skirts', label: 'Side skirts', type: 'choice', options: opts(AERO_OPTIONS.skirts) },
     { key: 'diffuser', label: 'Diffuser', type: 'choice', options: opts(AERO_OPTIONS.diffuser) },
     { key: 'mirrors', label: 'Mirrors', type: 'choice', options: opts(AERO_OPTIONS.mirrors) },
-    { key: 'aeroFinish', label: 'Aero finish', type: 'choice', options: opts(['carbon', 'paint']) },
-    { section: 'Bodywork' },
-    { key: 'widebody', label: 'Widebody', type: 'range', min: 0, max: 1, step: 0.05 },
-    { key: 'frontBumper', label: 'Front bumper', type: 'range', min: 0, max: 0.2, step: 0.01 },
-    { key: 'rearBumper', label: 'Rear bumper', type: 'range', min: 0, max: 0.2, step: 0.01 },
-    { key: 'hoodBulge', label: 'Hood bulge', type: 'range', min: 0, max: 0.08, step: 0.005 },
-    { key: 'roofChop', label: 'Roof chop', type: 'range', min: 0, max: 0.08, step: 0.005 },
-    { section: 'Look' },
+    { key: 'aeroFinish', label: 'Kit finish', type: 'choice', options: opts(['carbon', 'paint']) },
+    { key: 'widebody', label: 'Widebody', type: 'range', min: 0, max: 1, step: 0.05, fmt: pct },
+    { key: 'frontBumper', label: 'Front bumper', type: 'range', min: 0, max: 0.2, step: 0.01, fmt: cm },
+    { key: 'rearBumper', label: 'Rear bumper', type: 'range', min: 0, max: 0.2, step: 0.01, fmt: cm },
+    { key: 'hoodBulge', label: 'Bonnet bulge', type: 'range', min: 0, max: 0.08, step: 0.005, fmt: cm },
+    { key: 'roofChop', label: 'Roof chop', type: 'range', min: 0, max: 0.08, step: 0.005, fmt: cm },
+    { tab: 4 },
+    { section: 'Body swap' },
+    { key: 'frontFrom', label: 'Front', type: 'choice', options: DONOR_OPTIONS },
+    { key: 'cabinFrom', label: 'Cabin', type: 'choice', options: DONOR_OPTIONS },
+    { key: 'rearFrom', label: 'Rear', type: 'choice', options: DONOR_OPTIONS },
+    { section: 'Drawing style' },
     { key: 'shading', label: 'Shading', type: 'choice', options: opts(['cel', 'realistic']) },
-    { key: 'outline', label: 'Outlines', type: 'checkbox' },
-    { key: 'outlineWidth', label: 'Outline width', type: 'range', min: 0.002, max: 0.014, step: 0.001 },
+    { key: 'outline', label: 'Outline', type: 'checkbox' },
+    { key: 'outlineWidth', label: 'Outline width', type: 'range', min: 0.002, max: 0.014, step: 0.001, fmt: (v) => `${Math.round(v * 1000)}` },
     { key: 'edges', label: 'Ink lines', type: 'checkbox' },
   ];
 }
 
+let lastTab = 0; // (kept when you switch cars)
+
 export function createGarage(container, config, defaults, onChange, id) {
-  container.innerHTML = '<b>Garage</b><div class="g-hint"><kbd>W</kbd><kbd>S</kbd> pick · <kbd>A</kbd><kbd>D</kbd> change</div>';
-  const rows = []; // focusable: { el, f, step(dir), show() }
+  container.innerHTML = '<b>Garage</b><div class="g-tabs"></div><div class="g-body"></div><div class="g-help"></div>'
+    + '<div class="g-hint"><kbd>Q</kbd><kbd>E</kbd> tab · <kbd>W</kbd><kbd>S</kbd> pick · <kbd>A</kbd><kbd>D</kbd> change</div>';
+  const tabBar = container.querySelector('.g-tabs'), body = container.querySelector('.g-body'), help = container.querySelector('.g-help');
+  const tabEls = TABS.map((t, i) => {
+    const b = Object.assign(document.createElement('button'), { textContent: t, tabIndex: -1 });
+    b.onclick = () => showTab(i);
+    tabBar.appendChild(b);
+    return b;
+  });
+  const pages = TABS.map(() => body.appendChild(Object.assign(document.createElement('div'), { className: 'g-page' })));
+  let page = pages[0], tab = 0;
+  const rows = []; // focusable: { el, f, tab, step(dir), show() }
   let cur = 0;
   let specsEl = null;
   const stock = statsFor(id, {});
@@ -81,14 +121,15 @@ export function createGarage(container, config, defaults, onChange, id) {
   const change = (key, v) => { config[key] = v; onChange(config); };
 
   for (const f of fields(id, defaults)) {
+    if (f.tab !== undefined) { tab = f.tab; page = pages[tab]; continue; }
     if (f.section) {
-      container.insertAdjacentHTML('beforeend', `<div class="section">${f.section}</div>`);
+      page.insertAdjacentHTML('beforeend', `<div class="section">${f.section}</div>`);
       continue;
     }
     if (f.type === 'specs') {
       specsEl = document.createElement('div');
       specsEl.className = 'g-specs';
-      container.appendChild(specsEl);
+      page.appendChild(specsEl);
       continue;
     }
     const row = document.createElement('div');
@@ -97,15 +138,16 @@ export function createGarage(container, config, defaults, onChange, id) {
     name.className = 'g-label';
     name.textContent = f.label;
     row.appendChild(name);
-    const r = { el: row, f };
+    const r = { el: row, f, tab };
 
     if (f.type === 'choice') {
       // ◀ value ▶: cycles through the options
       const box = document.createElement('div');
       box.className = 'g-cycle';
-      box.innerHTML = '<button class="g-prev" tabindex="-1">◀</button><span class="g-val"></span><button class="g-next" tabindex="-1">▶</button>';
+      box.innerHTML = '<button class="g-prev" tabindex="-1"></button><span class="g-val"></span><button class="g-next" tabindex="-1"></button><span class="g-pips"></span>';
       row.appendChild(box);
-      const val = box.querySelector('.g-val');
+      const val = box.querySelector('.g-val'), pips = box.querySelector('.g-pips');
+      pips.innerHTML = '<i></i>'.repeat(f.options.length);
       const idx = () => Math.max(0, f.options.findIndex(([v]) => v === config[f.key]));
       r.step = (dir) => {
         const n = f.options.length;
@@ -115,8 +157,13 @@ export function createGarage(container, config, defaults, onChange, id) {
       };
       r.show = () => {
         const i = idx();
-        val.textContent = f.options[i][1];
-        box.dataset.pos = `${i + 1}/${f.options.length}`;
+        // "(stock)" / "Stock: …" / "Stock 4.10" become a STOCK tag beside the name
+        const name = f.options[i][1], stock = f.options[i][0] === 'stock' || /\(stock\)/i.test(name);
+        const text = name.replace(/\s*\(stock\)/i, '').replace(/^stock:?\s*(?=\S)/i, '').trim();
+        val.innerHTML = '';
+        val.append(Object.assign(document.createElement('span'), { textContent: text }));
+        if (stock && !/^stock$/i.test(text)) val.insertAdjacentHTML('beforeend', '<em>Stock</em>');
+        [...pips.children].forEach((p, k) => p.classList.toggle('on', k === i));
       };
       box.querySelector('.g-prev').onclick = () => r.step(-1);
       box.querySelector('.g-next').onclick = () => r.step(1);
@@ -154,7 +201,7 @@ export function createGarage(container, config, defaults, onChange, id) {
       };
       r.show = () => {
         input.value = config[f.key];
-        value.textContent = Number(config[f.key]).toFixed(f.step < 0.01 ? 3 : 2);
+        value.textContent = f.fmt ? f.fmt(Number(config[f.key])) : Number(config[f.key]).toFixed(f.step < 0.01 ? 3 : 2);
       };
     } else if (f.type === 'checkbox') {
       const input = Object.assign(document.createElement('input'), { type: 'checkbox', tabIndex: -1 });
@@ -165,19 +212,19 @@ export function createGarage(container, config, defaults, onChange, id) {
       r.show = () => { input.checked = !!config[f.key]; };
     }
     row.addEventListener('pointerdown', () => focus(rows.indexOf(r), false));
-    container.appendChild(row);
+    page.appendChild(row);
     rows.push(r);
   }
 
   const buttons = document.createElement('div');
   buttons.className = 'buttons';
-  const reset = Object.assign(document.createElement('button'), { textContent: 'Reset', tabIndex: -1 });
+  const reset = Object.assign(document.createElement('button'), { textContent: 'Reset all', tabIndex: -1 });
   const random = Object.assign(document.createElement('button'), { textContent: 'Random look', tabIndex: -1 });
   buttons.append(reset, random);
-  container.appendChild(buttons);
+  container.insertBefore(buttons, container.querySelector('.g-hint'));
   // The two buttons are a row too: A/D picks one, Enter presses it.
   let btn = 0;
-  const btnRow = { el: buttons, f: { type: 'buttons' }, step: () => { btn = 1 - btn; btnRow.show(); },
+  const btnRow = { el: buttons, f: { type: 'buttons' }, tab: -1, step: () => { btn = 1 - btn; btnRow.show(); },
     press: () => (btn ? random : reset).onclick(), show: () => { reset.classList.toggle('on', btn === 0); random.classList.toggle('on', btn === 1); } };
   rows.push(btnRow);
 
@@ -191,27 +238,49 @@ export function createGarage(container, config, defaults, onChange, id) {
       return `<em class="${(x > 0) !== flip ? 'up' : 'down'}">${x > 0 ? '+' : '−'}${Math.abs(x)}${unit}</em>`;
     };
     const fr = Math.round(s.front * 100);
+    // a tile per figure: the number big, a slanted bar for where it sits (scaled to the fastest cars)
+    const tile = (label, v, unit, bar, delta = '') =>
+      `<div class="g-tile"><span>${label}</span><b>${v}<small>${unit}</small></b>${delta}<i style="--k:${Math.max(0.04, Math.min(1, bar))}"></i></div>`;
     specsEl.innerHTML = `
-      <div class="g-eng">${s.engine}</div>
-      <div><span>Power</span><b>${s.hp} hp</b>${d(s.hp, stock.hp, '')}<i>@ ${s.at} rpm</i></div>
-      <div><span>Torque</span><b>${s.nm} N·m</b>${d(s.nm, stock.nm, '')}<i>redline ${s.redline}</i></div>
-      <div><span>Weight</span><b>${s.mass} kg</b>${d(s.mass, stock.mass, '', true)}<i>${fr}/${100 - fr} F/R</i></div>
-      <div><span>kg / hp</span><b>${s.kgPerHp.toFixed(2)}</b></div>
-      <div><span>Drive</span><b>${s.layout}</b><i>${s.gears}-speed · ${s.diff}</i></div>`;
+      <div class="g-eng"><span>${s.engine}</span></div>
+      <div class="g-tiles">
+        ${tile('Power', s.hp, 'hp', s.hp / 1300, d(s.hp, stock.hp, ''))}
+        ${tile('Torque', s.nm, 'N·m', s.nm / 1100, d(s.nm, stock.nm, ''))}
+        ${tile('Weight', s.mass, 'kg', 1 - (s.mass - 700) / 1500, d(s.mass, stock.mass, '', true))}
+        ${tile('kg / hp', s.kgPerHp.toFixed(2), '', 1 - (s.kgPerHp - 1) / 9)}
+      </div>
+      <div class="g-chips"><em>${s.layout}</em><em>${s.gears}-speed</em><em>${s.diff}</em><em>${fr}/${100 - fr} F/R</em><em>redline ${s.redline}</em></div>`;
   }
 
+  // Only the open tab's rows (and the buttons) can be picked.
+  const live = () => rows.filter((r) => r.tab === lastTab || r.tab === -1);
   function focus(i, scroll = true) {
     cur = Math.max(0, Math.min(rows.length - 1, i));
     rows.forEach((r, k) => r.el.classList.toggle('focus', k === cur));
     if (scroll) rows[cur].el.scrollIntoView({ block: 'nearest' });
+    const r = rows[cur];
+    help.textContent = r.f.type === 'buttons' ? 'Reset puts the whole car back to factory. Random look changes only the looks.' : HINTS[r.f.key] ?? '';
+  }
+  function move(dir) {
+    const l = live(), k = l.indexOf(rows[cur]);
+    focus(rows.indexOf(l[Math.max(0, Math.min(l.length - 1, k + dir))]));
+  }
+  function showTab(i) {
+    lastTab = (i + TABS.length) % TABS.length;
+    pages.forEach((p, k) => { p.hidden = k !== lastTab; });
+    tabEls.forEach((b, k) => b.classList.toggle('on', k === lastTab));
+    body.scrollTop = 0;
+    focus(rows.indexOf(live()[0]), false);
   }
 
   function key(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
     const r = rows[cur];
     switch (e.code) {
-      case 'KeyW': case 'ArrowUp': focus(cur - 1); return true;
-      case 'KeyS': case 'ArrowDown': focus(cur + 1); return true;
+      case 'KeyW': case 'ArrowUp': move(-1); return true;
+      case 'KeyS': case 'ArrowDown': move(1); return true;
+      case 'KeyQ': showTab(lastTab - 1); return true;
+      case 'KeyE': case 'Tab': showTab(lastTab + (e.shiftKey ? -1 : 1)); return true;
       case 'KeyA': case 'ArrowLeft': r.step(-1); return true;
       case 'KeyD': case 'ArrowRight': r.step(1); return true;
       case 'Enter': case 'Space': if (r.press) { r.press(); return true; } return false;
@@ -262,6 +331,6 @@ export function createGarage(container, config, defaults, onChange, id) {
   };
 
   sync();
-  focus(0, false);
+  showTab(lastTab);
   return { key, focus };
 }

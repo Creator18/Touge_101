@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Narrow:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@900&text=%E5%B3%A0&display=swap" rel="stylesheet" /><!-- (just 峠, for the splash) -->
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1116; font-family: system-ui, sans-serif; }
     .panel { position: fixed; color: #cfd6e0; font-size: 13px; line-height: 1.6;
@@ -134,11 +135,23 @@
     /* plain black while the cars load, then it fades into the game */
     #loading { position: fixed; inset: 0; z-index: 100; background: #000; pointer-events: none; transition: opacity .8s ease-out; }
     #loading.out { opacity: 0; }
+    /* The logo on the first load, sketched in as the car is (src/ui/splash.js draws it on the
+       canvas); a slow push in while the cars load, then it pushes on and fades before the
+       paper does (#loading.out). */
+    #loading:has(.splash) { background: #f3eee2; }
+    #loading .splash { position: absolute; inset: 0; width: 100%; height: 100%; animation: sp-push 10s linear both; }
+    #loading.out .splash { animation: sp-out .45s ease-in both; }
+    #loading.out { transition-delay: .3s; }
+    @keyframes sp-push { from { scale: .98; } to { scale: 1.04; } }
+    @keyframes sp-out { from { scale: 1.04; } to { opacity: 0; scale: 1.2; filter: blur(4px); } }
     .tag { position: fixed; transform: translate(-50%, -100%); padding: 3px 10px; border-radius: 12px;
            background: rgba(0,0,0,0.55); color: #cfd6e0; font-size: 12px; white-space: nowrap; cursor: pointer;
            border: 1px solid transparent; user-select: none; }
     .tag:hover { color: #fff; }
     .tag.selected { color: #fff; border-color: #ffb400; background: rgba(40,30,0,0.75); }
+    /* UI scales down with the window (--ui is set from the window size below); designed at 1280x720. */
+    .panel, #speedo, #meters, #minimap, #freeroam, #forces, #race, #pitwall, #drifthud, #points, #trafficwarn,
+    #weight, #radio, #soundPanel, #carmenu, #pause, #mphud { zoom: var(--ui, 1); }
   </style>
   <link rel="stylesheet" href="./src/ui/menu.css" />
   <script type="importmap">
@@ -165,7 +178,8 @@
   <div id="parts" class="panel"><b>Components</b></div>
   <div id="garage" class="panel" hidden></div>
   <div id="live"></div>
-  <div id="loading"></div>
+  <div id="loading"><canvas class="splash"></canvas></div>
+  <script type="module" src="./src/ui/splash.js"></script>
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -289,10 +303,13 @@
     // shadows are built by then, so nothing pops in under the fade).
     {
       const black = document.getElementById('loading');
+      // the logo only on the way into the car select, till it's drawn in (splash.js; 8 s at most)
+      const splash = state.view === 'showroom';
+      if (!splash) black.querySelector('.splash')?.remove();
       const tick = () => {
-        if (drawnFrames < 4) return requestAnimationFrame(tick);
+        if (drawnFrames < 4 || (splash && !black.dataset.drawn && performance.now() < 8000)) return requestAnimationFrame(tick);
         black.classList.add('out');
-        setTimeout(() => black.remove(), 900);
+        setTimeout(() => black.remove(), splash ? 1200 : 900);
       };
       requestAnimationFrame(tick);
     }
@@ -1680,8 +1697,11 @@
       });
     });
 
+    const uiScale = () => innerWidth && innerHeight && document.documentElement.style.setProperty('--ui', Math.min(1, Math.max(0.5, Math.min(innerWidth / 1280, innerHeight / 720))));
+    uiScale();
     addEventListener('resize', () => {
       if (!innerWidth || !innerHeight) return; // hidden pane: keep the last good size
+      uiScale();
       camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(innerWidth, innerHeight);
