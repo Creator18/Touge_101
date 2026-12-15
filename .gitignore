@@ -9,3 +9,6 @@ dist/
 
 # Graphify knowledge graph (local)
 graphify-out/
+
+# Zone reference photos (local only; their attribution is in the .txt beside them)
+design/zones/refs/**/*.jpg

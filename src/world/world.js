@@ -219,6 +219,7 @@ const BROADLEAF = [0x3f6b35, 0x4d7a3a, 0x355e30, 0x5a8540, 0x46703a];
 // a flat plain (old houses among the rice paddies). Their roads are gentler.
 export const TOWN_NAMES = ['HINOKI-MACHI', 'KAWABE-MACHI', 'TAKASE-MACHI', 'ISHIZAKA-MACHI', 'MOMIJI-MACHI', 'SAKAI-MACHI', 'YUZAWA-MACHI'];
 export const CITY_NAMES = ['AKARI-CHO', 'HOSHINO-KU', 'YOZORA-CHO', 'KANDA-BASHI', 'SAKURADA-KU', 'TSUKI-MACHI'];
+export const OLD_NAMES = ['MIYAKO-ZAKA', 'SHIRAKABE-CHO', 'KOGANE-MACHI', 'HANAZONO-KYO', 'AKANE-KYO'];
 export const HARBOUR_NAMES = ['ISOBE-KO', 'URASHIMA-KO', 'KAMOME-KO', 'SHIOYA-KO', 'AJIRO-KO', 'NAGIHAMA-KO'];
 export const PORT_NAMES = ['HIGASHI-FUTO', 'MINATO-FUTO', 'KAIUN-FUTO', 'OKINO-FUTO', 'SEIRYU-FUTO'];
 export const VILLAGE_NAMES = ['TANAKA-MURA', 'ODA-MURA', 'KITANO-MURA', 'MIZUHO-MURA', 'SASABE-MURA', 'NOGI-MURA', 'HATANO-MURA'];
@@ -233,8 +234,10 @@ function makePath(seed, style = 'coast') {
   };
   // (never two in a row: the road between is the mountains again)
   const regionOf = (st) => (st === 0 || drift || pick(st - 1) ? null : pick(st));
-  // About half the towns are a city instead: blocks of buildings and 90° crank corners.
-  const cityOf = (st) => regionOf(st) === 'town' && mix((seed * 31 + st * 7177 + 5) | 0) < 0.5;
+  // About 60% of the towns are a city instead: blocks of buildings and 90° crank corners;
+  // half of those an old capital (古都): palace halls, pagodas, wooden townhouses.
+  const cityOf = (st) => regionOf(st) === 'town' && mix((seed * 31 + st * 7177 + 5) | 0) < 0.6;
+  const oldOf = (st) => cityOf(st) && mix((Math.floor(mix((seed * 53 + st * 3391 + 11) | 0) * 4294967296) ^ 0x5bd1e995) | 0) < 0.5; // (hashed twice: once clusters)
   // st, bl: which stretch of road a sample is on (stretches are the roads between
   // tunnels, numbered from 0 at the start, up ahead and down behind) and, inside a tunnel,
   // how far through it the sample is, 0 → 1 in index order: the land changes there.
@@ -376,7 +379,7 @@ function makePath(seed, style = 'coast') {
       return i >= 0 ? fwd[i] : bwd[-i - 1];
     },
     range: () => [-bwd.length, fwd.length - 1],
-    tunnels, bridges, laybys, regionOf, cityOf,
+    tunnels, bridges, laybys, regionOf, cityOf, oldOf,
   };
 }
 
@@ -949,6 +952,20 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     g2.font = '900 30px serif'; g2.fillText('展望駐車場', w / 2, h * 0.4);
     g2.font = '700 12px sans-serif'; g2.fillText('SCENIC PARKING', w / 2, h * 0.78);
   }, 192, 64);
+  // The expressway's name board on its fascia: white on green, a route shield, an arrow.
+  const xwaySign = plateMat('xway', (g2, w, h) => {
+    g2.fillStyle = '#1f6b3a'; g2.fillRect(0, 0, w, h);
+    g2.strokeStyle = '#ffffff'; g2.lineWidth = 4; g2.strokeRect(5, 5, w - 10, h - 10);
+    g2.fillStyle = '#ffffff'; g2.beginPath();
+    for (let q = 0; q < 6; q++) { const a = Math.PI / 6 + (q * Math.PI) / 3; g2.lineTo(52 + Math.cos(a) * 30, h / 2 + Math.sin(a) * 30); }
+    g2.fill();
+    g2.fillStyle = '#1f6b3a'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+    g2.font = '900 30px sans-serif'; g2.fillText('K7', 52, h / 2 + 2);
+    g2.fillStyle = '#ffffff'; g2.font = '900 34px sans-serif'; g2.fillText('海岸線', 160, h * 0.38);
+    g2.font = '700 15px sans-serif'; g2.fillText('COAST ROUTE', 160, h * 0.74);
+    g2.beginPath(); g2.moveTo(228, h / 2 - 14); g2.lineTo(248, h / 2); g2.lineTo(228, h / 2 + 14); g2.fill();
+    g2.fillRect(212, h / 2 - 5, 18, 10);
+  }, 256, 96);
   const toiletSign = plateMat('wc', (g2, w, h) => {
     g2.fillStyle = '#ffffff'; g2.fillRect(0, 0, w, h);
     g2.fillStyle = '#1b1b1b'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
@@ -1278,6 +1295,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     sign: new THREE.PlaneGeometry(1, 1),
     mirrorDisc: new THREE.CircleGeometry(0.36, 12),
     hipRoof: new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4), // square pyramid, half-side 1/√2
+    frustum: new THREE.CylinderGeometry(0.85, 1, 1, 4, 1).rotateY(Math.PI / 4), // a castle's stone base: half-side 1/√2 at the foot
+    keiWheel: new THREE.CylinderGeometry(0.28, 0.28, 0.18, 10).rotateZ(Math.PI / 2),
   };
   // Lay-by vending machines: [body, brand band]; the drinks in their windows.
   const VEND = [[0xf4f4f2, 0xd6402f], [0xd6402f, 0xf4f4f2], [0x2f62b0, 0xf4f4f2], [0xf0c020, 0x2a2d33], [0x2fae5a, 0xf4f4f2]];
@@ -1842,7 +1861,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // expressway crosses over the road on piers; the plots either side are left open.
   const overpassAt = (k) => {
     const b = k * TOWN_GRID;
-    return hash(ch('ovp'), k) < 0.3 && path.cityOf(S(b).st) && regionW(b - 12, 'town') > 0.99 && regionW(b + 12, 'town') > 0.99 && absK(b, 6) < 1 / 200 && !tunnelNear(b, 12);
+    return hash(ch('ovp'), k) < 0.3 && path.cityOf(S(b).st) && !path.oldOf(S(b).st) && regionW(b - 12, 'town') > 0.99 && regionW(b + 12, 'town') > 0.99 && absK(b, 6) < 1 / 200 && !tunnelNear(b, 12);
   };
   // Now and then an end of the expressway goes on into a ramp that winds down around a
   // tower to the street, passing under its own upper turn (where the land out there is
@@ -1902,6 +1921,31 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     }
     return true;
   }
+  // An old capital's landmark, a pagoda or a castle keep, one a side every 600 m: at the first
+  // of four fixed samples, the first of 90, 110, 130, 75 m out where the land is and no road comes near (the
+  // fill-in stops short of 65 m). Everything else in the city behind keeps clear of it.
+  const lmCache = new Map();
+  function oldLandmark(K, side) {
+    const key = K * 2 + (side > 0 ? 1 : 0);
+    if (lmCache.has(key)) return lmCache.get(key);
+    let lm = null;
+    const sk = side > 0 ? 1 : 0, w = 17, R = Math.hypot(w, w) / 2;
+    for (let n = 0; n < 4 && !lm; n++) {
+      const j = K * 300 + 2 * Math.floor(hash(ch('oldLm'), K * 4 + n, sk) * 150);
+      if (!path.oldOf(S(j).st) || regionW(j, 'town') < 0.99) continue;
+      for (const off of [90, 110, 130, 75]) {
+      if (lm) break;
+      const [x, , z] = landPt(j, side, off, 0), yaw = Math.atan2(-side * Math.cos(S(j).h), side * Math.sin(S(j).h));
+      const ys = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].map(([a, c]) => landHeightXZ(x + Math.cos(yaw) * a * w / 2 + Math.sin(yaw) * c * w / 2, z - Math.sin(yaw) * a * w / 2 + Math.cos(yaw) * c * w / 2, side, j));
+      let ok = Math.min(...ys) >= -2.5;
+      for (let q = j - 120; q <= j + 120 && ok; q += 2) if (Math.hypot(S(q).x - x, S(q).z - z) < TOWN_WALL + 12 + R) ok = false;
+      if (ok) lm = { j, x, z, w, R, yaw, lo: Math.min(...ys), hi: Math.max(...ys), kind: hash(ch('oldLmK'), K, sk) < 0.5 ? 'pagoda' : 'castle' };
+      }
+    }
+    if (lmCache.size > 400) lmCache.clear();
+    lmCache.set(key, lm);
+    return lm;
+  }
   function townSite(k, side) {
     const key = k * 2 + (side > 0 ? 1 : 0);
     if (townCache.has(key)) return townCache.get(key);
@@ -1939,7 +1983,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       if (ok) {
         const r = random(Math.floor(hash(ch(`town${side}`), k) * 4294967296) | 0);
         const u = r();
-        let type = path.cityOf(S(i).st) ? (u < 0.1 ? 'konbini' : u < 0.16 ? 'lot' : 'tower') : u < 0.13 ? 'konbini' : u < 0.24 ? 'lot' : 'house';
+        let type = path.oldOf(S(i).st) ? (u < 0.1 ? 'lot' : 'tower') : path.cityOf(S(i).st) ? (u < 0.1 ? 'konbini' : u < 0.16 ? 'lot' : 'tower') : u < 0.13 ? 'konbini' : u < 0.24 ? 'lot' : 'house';
         if (type === 'konbini' && wMin < 12) type = 'house'; // (too pinched on a curve's inside)
         if (type === 'house' && wMin < 9.2) type = 'lot';
         site = {
@@ -2645,6 +2689,10 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         if (Math.hypot(x - ax - ex * u, z - az - ez * u) < r + 1.6) return true;
       }
       if (inTown(ni) && (path.cityOf(S(ni).st) || Math.abs(nearest(x, z, treeHint).d) < TOWN_WALL + 24)) return true; // (a town's plots: no trees; a city: none at all)
+      for (let K = Math.round(ni / 300) - 1; K <= Math.round(ni / 300) + 1; K++) for (const sd of [VAL, MTN]) { // (nor on an old capital's pagoda or castle, out past the city's end)
+        const l = oldLandmark(K, sd);
+        if (l && Math.hypot(l.x - x, l.z - z) < l.R + r + 2) return true;
+      }
       for (const side of [VAL, MTN]) for (const h of plotsNear(ni, side)) {
         const [lx, lz] = h.frame.local(x, z);
         if (h.town) { if (Math.abs(lx) < h.w / 2 + r && Math.abs(lz) < h.d / 2 + r) return true; continue; }
@@ -2826,21 +2874,47 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const b = k * TOWN_GRID;
       if (b >= i0 && b < i1 && overpassAt(k)) {
         // The deck 8 m up, square across the road and 80 m out each side (in pieces, so it
-        // follows the land's rise; on past the edge of view), its parapets, a green sign over the lanes, the piers.
-        const DY = 7.6;
+        // follows the land's rise; on past the edge of view): steel girders under it, a
+        // blue-grey fascia, parapets with sound-barrier panels on top, lamps along it, the
+        // route board on its fascia both ways, hammerhead piers with their drainpipes.
+        const DY = 7.6, DECK = 0x9c9a94, PARA = 0xb9b6ae, FASCIA = 0x5c7a8a, GIRDER = 0x6d6f72, PANEL = 0xa9c1cf, POST = 0x6d7075;
         const oLo = -(helixAt(k, -1)?.o ?? 80), oHi = helixAt(k, 1)?.o ?? 80; // (it stops where a ramp takes over)
         for (let o = oLo; o < oHi; o += 10) {
           const o1 = Math.min(o + 10, oHi), A = pt(b, o, DY), B = pt(b, o1, DY);
-          props.beam(A, B, 1.1, 9, 0x9c9a94);
-          for (const e of [-4.3, 4.3]) props.beam(ptF(b + e / DS, o, DY + 1.1), ptF(b + e / DS, o1, DY + 1.1), 0.9, 0.3, 0xb9b6ae);
+          props.beam(A, B, 1.1, 9, DECK);
+          for (const e of [-2.6, 0, 2.6]) props.beam(ptF(b + e / DS, o, DY - 0.75), ptF(b + e / DS, o1, DY - 0.75), 0.75, 0.45, GIRDER);
+          for (const e of [-4.3, 4.3]) {
+            props.beam(ptF(b + e / DS, o, DY + 1.1), ptF(b + e / DS, o1, DY + 1.1), 0.9, 0.3, PARA);
+            props.beam(ptF(b + (e * 1.06) / DS, o, DY + 0.15), ptF(b + (e * 1.06) / DS, o1, DY + 0.15), 0.8, 0.1, FASCIA);
+            props.beam(ptF(b + e / DS, o, DY + 2.0), ptF(b + e / DS, o1, DY + 2.0), 1.5, 0.08, PANEL);
+            const [qx, , qz] = ptF(b + e / DS, o, 0);
+            props.add(new THREE.BoxGeometry(0.16, 1.7, 0.16), POST, qx, DY + 2.85, qz, yawAt(b));        // a panel post
+            props.add(new THREE.BoxGeometry(0.2, 0.1, 0.2), POST, qx, DY + 3.55, qz, yawAt(b));
+          }
+          if (Math.round(o / 10) % 2 === 0) for (const e of [-3.9, 3.9]) {                               // lamps, every 20 m
+            const [lx, , lz] = ptF(b + e / DS, o + 5, 0), [hx, , hz] = ptF(b + (e * 0.8) / DS, o + 5, 0);
+            props.add(new THREE.CylinderGeometry(0.07, 0.1, 4.2, 6), POST, lx, DY + 1.1 + 2.1, lz);
+            props.add(new THREE.BoxGeometry(0.3, 0.14, 0.9), 0x4a4e53, hx, DY + 5.3, hz, yawAt(b));
+            props.add(new THREE.BoxGeometry(0.24, 0.03, 0.7), 0xf2eedc, hx, DY + 5.22, hz, yawAt(b));
+          }
         }
-        const [sx, , sz] = pt(b, 0, 0);
-        props.add(new THREE.BoxGeometry(6, 1.3, 0.12), 0x1f6b3a, sx, DY + 2.3, sz, yawAt(b) + Math.PI);
+        {
+          const [tx, tz] = tangent(b), y = yawAt(b);
+          for (const s of [-1, 1]) {                                                    // the route board, facing each way
+            const [x, , z] = ptF(b + (s * 4.62) / DS, 0, 0);
+            props.add(new THREE.BoxGeometry(6.2, 2.4, 0.1), 0x3a3d42, x, DY + 0.5, z, y);
+            addSign(xwaySign, 6, 2.25, x + tx * s * 0.07, DY + 0.5, z + tz * s * 0.07, s > 0 ? y : y + Math.PI);
+          }
+        }
         for (const o of [-72, -50, -28, -(TOWN_WALL + 1.4), TOWN_WALL + 1.4, 28, 50, 72]) {
           const [px, , pz] = pt(b, o, 0);
           if (o < oLo || o > oHi) continue; // (past where a ramp takes over)
           if (Math.abs(nearest(px, pz, { i: b }).d) < HALF + 1.5) continue; // (not in the road where it bends back under)
-          props.add(new THREE.BoxGeometry(1.6, DY + 6, 3.2), 0xa8a59e, px, (DY - 6) / 2, pz, yawAt(b));
+          const [tx, tz] = tangent(b);
+          props.add(new THREE.BoxGeometry(1.6, DY + 4.8, 1.9), 0xa8a59e, px, (DY - 7.2) / 2, pz, yawAt(b));       // the column
+          props.add(new THREE.BoxGeometry(2.0, 1.2, 9.4), DECK, px, DY - 0.6 - 0.75, pz, yawAt(b));             // its hammerhead
+          props.add(new THREE.BoxGeometry(2.1, 0.18, 1.0), GIRDER, px, DY - 1.4 - 0.6, pz, yawAt(b));           // (its top step)
+          props.add(new THREE.CylinderGeometry(0.08, 0.08, DY + 4, 6), POST, px + tx * 1.05, (DY - 4) / 2 - 1.2, pz + tz * 1.05); // a drainpipe
         }
         // the winding ramps off its ends: deck, parapets and piers around a tower
         for (const sd of [VAL, MTN]) {
@@ -2853,7 +2927,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
             const f0 = (q / N) * PHI, f1 = ((q + 1) / N) * PHI, y0 = yOf(f0), y1 = yOf(f1);
             const [x0, z0] = at(f0, HR), [x1, z1] = at(f1, HR);
             props.beam([x0, y0, z0], [x1, y1, z1], 1.1, 9, 0x9c9a94);
-            for (const e of [-4.3, 4.3]) { const [a0, b0] = at(f0, HR + e), [a1, b1] = at(f1, HR + e); props.beam([a0, y0 + 1.1, b0], [a1, y1 + 1.1, b1], 0.9, 0.3, 0xb9b6ae); }
+            for (const e of [-4.3, 4.3]) { const [a0, b0] = at(f0, HR + e), [a1, b1] = at(f1, HR + e), [c0, d0] = at(f0, HR + e * 1.06), [c1, d1] = at(f1, HR + e * 1.06); props.beam([a0, y0 + 1.1, b0], [a1, y1 + 1.1, b1], 0.9, 0.3, PARA); props.beam([c0, y0 + 0.15, d0], [c1, y1 + 0.15, d1], 0.8, 0.1, FASCIA); }
             if (q % 10 === 5 && y0 > 2.5) props.add(new THREE.BoxGeometry(1.6, y0 + 6, 3.2), 0xa8a59e, x0, (y0 - 6) / 2, z0, Math.atan2(x1 - x0, z1 - z0));
           }
           // and out onto the street at the foot
@@ -2890,6 +2964,12 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         const lo = Math.min(...ys), hi = Math.max(...ys);
         if (lo < -2.5 || hi - lo > 2.5) continue; // (not off the edge of the land, nor up a bank)
         placed.push([x, z, R]);
+        if (path.oldOf(S(j).st)) { // (an old capital: townhouses and halls, on a stone footing where the land slopes)
+          props.add(new THREE.BoxGeometry(w, hi - lo + 0.5, d), 0x9d978c, x, (lo - 0.5 + hi) / 2, z, yaw);
+          if (small || fr() < 0.5) oldBuilding('machiya', at, yaw, w, d, hi, fr);
+          else oldBuilding('hall', at, yaw, w - 3.6, Math.min(d - 3.6, (w - 3.6) / 1.3), hi, fr);
+          continue;
+        }
         const floors = small ? 2 + Math.floor(fr() * 4) : fr() < 0.4 ? 2 + Math.floor(fr() * 3) : 5 + Math.floor(fr() * 10), FH = 3.1, H = floors * FH;
         const body = tone([0xb9b4aa, 0x9a9890, 0xd8d2c4, 0x7d8288, 0xc4b59a, 0x8f7f6c, 0xa9b4bc][Math.floor(fr() * 7)], 0.06).getHex();
         const bx = (bw, bh, bd, col, lx, y, lz) => { const [px, pz] = at(lx, lz); props.add(new THREE.BoxGeometry(bw, bh, bd), col, px, y, pz, yaw); };
@@ -2917,11 +2997,24 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const placedB = [];
       for (let j = i0; j < i1; j += 2) {
         if (regionW(j, 'town') < 0.99 || !path.cityOf(S(j).st)) continue;
+        // (an old capital: its landmarks near here, everything else clear of them; each drawn
+        // by the chunk its sample's in)
+        const old = path.oldOf(S(j).st), lms = [];
+        if (old) for (let K = Math.floor(j / 300) - 1; K <= Math.floor(j / 300) + 1; K++) for (const sd of [VAL, MTN]) {
+          const l = oldLandmark(K, sd);
+          if (!l) continue;
+          lms.push(l);
+          if (l.j !== j) continue;
+          const at2 = (lx, lz) => [l.x + Math.cos(l.yaw) * lx + Math.sin(l.yaw) * lz, l.z - Math.sin(l.yaw) * lx + Math.cos(l.yaw) * lz];
+          props.add(new THREE.BoxGeometry(l.w, l.hi - l.lo + 0.5, l.w), 0x9d978c, l.x, (l.lo - 0.5 + l.hi) / 2, l.z, l.yaw);
+          oldBuilding(l.kind, at2, l.yaw, l.w, l.w, l.hi, random(Math.floor(hash(ch('oldLmR'), K, sd > 0 ? 1 : 0) * 4294967296) | 0));
+        }
         for (const side of [VAL, MTN]) for (let off = 30; off < 260; off += 10) {
           const br = random(Math.floor(hash(ch('cityB'), j * 2 + (side > 0 ? 1 : 0), off) * 4294967296) | 0);
           const w = 9 + br() * 9, d = 9 + br() * 9, R = Math.hypot(w, d) / 2;
           const [x, , z] = landPt(j, side, off + (br() - 0.5) * 8, 0);
-          let ok = [...placed, ...placedB].every((q) => Math.hypot(q[0] - x, q[1] - z) > q[2] + R + 0.8) && !underDeck(x, z, Math.round(j / TOWN_GRID), 4.5 + R + 1);
+          let ok = [...placed, ...placedB].every((q) => Math.hypot(q[0] - x, q[1] - z) > q[2] + R + 0.8) && !underDeck(x, z, Math.round(j / TOWN_GRID), 4.5 + R + 1)
+            && lms.every((l) => Math.hypot(l.x - x, l.z - z) > l.R + R + 1);
           for (let q = j - 120; q <= j + 120 && ok; q += 2) if (Math.hypot(S(q).x - x, S(q).z - z) < TOWN_WALL + 12 + R) ok = false;
           for (let kk = Math.round(j / TOWN_GRID) - 6; kk <= Math.round(j / TOWN_GRID) + 6 && ok; kk++) for (const sd of [VAL, MTN]) {
             const t = townSite(kk, sd);
@@ -2935,6 +3028,13 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
           const lo = Math.min(...ys), hi = Math.max(...ys);
           if (lo < -2.5) continue; // (the shore: no further)
           placedB.push([x, z, R]);
+          if (old) {
+            const at2 = (lx, lz) => [x + Math.cos(yaw) * lx + Math.sin(yaw) * lz, z - Math.sin(yaw) * lx + Math.cos(yaw) * lz];
+            props.add(new THREE.BoxGeometry(w, hi - lo + 0.5, d), 0x9d978c, x, (lo - 0.5 + hi) / 2, z, yaw);
+            if (br() < 0.45) oldBuilding('hall', at2, yaw, w - 3.6, Math.min(d - 3.6, (w - 3.6) / 1.3), hi, br, off > 90);
+            else oldBuilding('machiya', at2, yaw, w, d, hi, br, off > 90);
+            continue;
+          }
           // now and then a little park instead: a lawn behind a low kerb and a few sakura
           if (off < 130 && hash(ch('park'), Math.floor(j / 24), side > 0 ? 1 : 0) < 0.25) {
             props.add(new THREE.BoxGeometry(w + 1, 0.4, d + 1), 0x8f8b84, x, hi + 0.2, z, yaw);
@@ -3056,6 +3156,131 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       adSign(billboardMat[Math.floor(rr() * billboardMat.length)], w, h, at, yaw, lx, y + 1.2 + h / 2, lz);
     }
     yield;
+    // The old capital (古都, design/zones/oldcap.md): a building in a local frame (at: local →
+    // world [x, z], its +z toward the road) on ground y0, w across and d deep.
+    //   machiya: a wooden townhouse, lattice below, a low ochre floor above, tiled roofs
+    //   hall:    a palace hall on a stone platform, columns, a hip-and-gable roof, gold ridge ends
+    //   pagoda:  five storeys of dark wood under near-equal roofs, a bronze spire
+    //   castle:  a white keep of four storeys on its sloping stone base
+    // far: the silhouette and its colours only (out behind the street). Returns the top.
+    function oldBuilding(kind, at, yaw, w, d, y0, rr, far = false) {
+      const box = (bw, bh, bd, col, lx, y, lz, tilt = 0) => { const [x, z] = at(lx, lz); props.add(new THREE.BoxGeometry(bw, bh, bd), col, x, y, z, yaw, null, tilt); };
+      const roof = (fn, rw, rd, o, rh, col, y, lz = 0, ry = 0) => { const [x, z] = at(0, lz); props.add(fn(rw, rd, o, rh), col, x, y, z, yaw + ry); };
+      const lit = (bw, bh, lx, y, lz) => { const gg = new THREE.BoxGeometry(bw, bh, 0.05); gg.rotateY(yaw); const [x, z] = at(lx, lz); gg.translate(x, y, z); windows.push(gg); };
+      const post = (r, h, c, lx, y, lz) => { const [x, z] = at(lx, lz); props.add(new THREE.CylinderGeometry(r, r, h, 8), c, x, y, z); };
+      const PLASTER = 0xf1ece0, OCHRE = 0xd9c79a, DARK = 0x2b2119, VERM = COL.torii, GOLD = 0xd4a52a, STONE = 0x9d978c;
+      const tiles = tone([0x7c8288, 0x3e4858, 0x568a94][Math.floor(rr() * 3)], 0.05).getHex(), ridgeC = new THREE.Color(tiles).multiplyScalar(0.6).getHex();
+      // A hip-and-gable roof (irimoya): the hip, a gable riding on it, the ridge, its end tiles.
+      const irimoya = (rw, rd, o, rh, y, col = tiles, gold = false) => {
+        roof(hipRoof, rw, rd, o, rh, col, y);
+        const gw = rw * 0.55, gd = Math.max(1, 0.72 * (rd / 2 + o) - 0.5), top = y + rh * 0.64 + rh * 0.75;
+        roof(gableRoof, gw, gd, 0.25, rh * 0.75, col, y + rh * 0.64);
+        box(gw + 0.7, 0.3, 0.35, new THREE.Color(col).multiplyScalar(0.6).getHex(), 0, top, 0);
+        for (const s of [-1, 1]) box(0.3, gold ? 0.8 : 0.45, 0.3, gold ? GOLD : DARK, s * (gw / 2 + 0.3), top + (gold ? 0.5 : 0.3), 0);
+        return top + 0.6;
+      };
+      if (kind === 'machiya') {
+        const H1 = 3.0, H2 = 2.4, f0 = y0 + 0.3, wood = tone(0x4a3626, 0.08).getHex();
+        box(w, 0.3, d, STONE, 0, y0 + 0.15, 0);
+        box(w, H1, d, wood, 0, f0 + H1 / 2, 0);
+        box(w - 0.1, H2, d - 0.6, rr() < 0.7 ? OCHRE : PLASTER, 0, f0 + H1 + H2 / 2, -0.3);
+        roof(gableRoof, w, d, 0.45, 1.5, tiles, f0 + H1 + H2);
+        box(w + 1, 0.2, 0.3, ridgeC, 0, f0 + H1 + H2 + 1.55, 0);
+        box(w + 0.1, 0.08, 1.05, tiles, 0, f0 + H1 + 0.15, d / 2 + 0.3, 0.3);             // the hisashi between the floors
+        if (far) return f0 + H1 + H2 + 1.6;
+        const door = (rr() - 0.5) * Math.max(0, w - 2.6);
+        for (let x = -w / 2 + 0.2; x < w / 2 - 0.15; x += 0.13) if (Math.abs(x - door) > 0.75) box(0.045, H1 - 0.7, 0.05, DARK, x, f0 + 0.2 + (H1 - 0.7) / 2, d / 2 + 0.04); // the lattice (koshi)
+        box(w, 0.12, 0.08, DARK, 0, f0 + H1 - 0.45, d / 2 + 0.05);
+        lit(1.3, 2.0, door, f0 + 1.0, d / 2 + 0.02);                                         // the doorway, lit
+        box(1.4, 0.75, 0.03, [0x1e2c4a, 0x6a1f1f, 0x2f4a2a, 0xe8e2d4][Math.floor(rr() * 4)], door, f0 + 1.95, d / 2 + 0.07); // its noren
+        for (let q = 0, n = Math.max(1, Math.round(w / 3)); q < n; q++) {                 // slot windows upstairs (mushiko-mado)
+          const x = -w / 2 + (w * (q + 0.5)) / n;
+          box(1.4, 0.6, 0.05, DARK, x, f0 + H1 + 1.25, d / 2 - 0.58);
+          for (let b = -2; b <= 2; b++) box(0.09, 0.6, 0.07, OCHRE, x + b * 0.26, f0 + H1 + 1.25, d / 2 - 0.56);
+        }
+        for (const s of [-1, 1]) {                                                          // the curved bamboo fence at its foot (inuyarai)
+          const ex = s < 0 ? -w / 2 + 0.2 : w / 2 - 0.2, sx = door + s * 0.9, len = Math.abs(ex - sx);
+          if (len > 0.6) box(len, 0.5, 0.25, 0x8a6a3e, (ex + sx) / 2, y0 + 0.5, d / 2 + 0.2, -0.35);
+        }
+        if (rr() < 0.45) {                                                                  // a paper lantern by the door
+          const ln = new THREE.CylinderGeometry(0.2, 0.2, 0.5, 10); ln.rotateY(yaw); const [x, z] = at(door + 0.85, d / 2 + 0.35); ln.translate(x, f0 + 2.3, z); windows.push(ln);
+          box(0.3, 0.05, 0.3, DARK, door + 0.85, f0 + 2.57, d / 2 + 0.35);
+        }
+        return f0 + H1 + H2 + 1.6;
+      }
+      if (kind === 'hall') {
+        const red = rr() < 0.5, P = 1.0, HC = 4.2, f0 = y0 + P;               // vermilion with a copper roof, or dark wood with white panels
+        const frame = red ? VERM : 0x3f2c20, roofC = red ? tone(0x568a94, 0.05).getHex() : tone(0x4a4f55, 0.05).getHex();
+        box(w + 1.8, P, d + 1.8, STONE, 0, y0 + P / 2, 0);
+        box(3.4, P / 2, 1.3, STONE, 0, y0 + P / 4, d / 2 + 1.55);                // its steps
+        box(w, HC, d, PLASTER, 0, f0 + HC / 2, 0);
+        box(w + 0.3, 0.4, d + 0.3, frame, 0, f0 + HC - 0.2, 0);                 // the head beam
+        box(w + 1.0, 0.55, d + 1.0, DARK, 0, f0 + HC + 0.27, 0);                // the bracket band
+        const top = irimoya(w, d, 1.7, 2.4, f0 + HC + 0.55, roofC, true);
+        if (far) return top;
+        const bays = Math.max(3, Math.round(w / 2.6)), sides = Math.max(2, Math.round(d / 2.6));
+        for (let t = 0; t <= bays; t++) for (const s of [-1, 1]) post(0.24, HC, frame, -w / 2 + (w * t) / bays, f0 + HC / 2, s * (d / 2 + 0.1));
+        for (let q = 1; q < sides; q++) for (const s of [-1, 1]) post(0.24, HC, frame, s * (w / 2 + 0.1), f0 + HC / 2, -d / 2 + (d * q) / sides);
+        for (let t = 0; t < bays; t++) {
+          const x = -w / 2 + (w * (t + 0.5)) / bays, bw = (w / bays) * 0.78;
+          if (rr() < 0.45) lit(bw, HC * 0.62, x, f0 + HC * 0.38, d / 2 + 0.04);
+          else box(bw, HC * 0.62, 0.06, red ? 0x8f2a1c : DARK, x, f0 + HC * 0.38, d / 2 + 0.04);
+          box(bw, 0.06, 0.08, frame, x, f0 + HC * 0.72, d / 2 + 0.06);
+        }
+        box(w + 0.3, 0.12, 0.1, GOLD, 0, f0 + HC - 0.42, d / 2 + 0.17);         // a gilt band along the front
+        return top;
+      }
+      if (kind === 'pagoda') {
+        const s = Math.min(w, d) * 0.6, WOOD = 0x3f2c20, roofC = tone(0x4a4f55, 0.05).getHex();
+        box(s + 2.6, 0.9, s + 2.6, STONE, 0, y0 + 0.45, 0);
+        let y = y0 + 0.9;
+        for (let t = 0; t < 5; t++) {
+          const bs = s * (1 - t * 0.07), h = t === 0 ? 3.6 : 3.0;
+          box(bs, h, bs, WOOD, 0, y + h / 2, 0);
+          if (!far) {
+            box(bs + 0.06, 0.5, bs + 0.06, DARK, 0, y + h - 0.25, 0);          // the bracket band
+            if (t === 0) { lit(1.4, 2.0, 0, y + 1.1, bs / 2 + 0.02); box(1.6, 2.2, 0.06, 0x5a3d28, 0, y + 1.1, bs / 2 + 0.01); }
+            if (t > 0) for (const [rw, rd, rz] of [[bs + 0.5, 0.06, bs / 2 + 0.22], [bs + 0.5, 0.06, -bs / 2 - 0.22]]) box(rw, 0.45, rd, DARK, 0, y + 0.25, rz); // the railing over the roof below
+          }
+          roof(hipRoof, bs, bs, 1.6, 1.1, roofC, y + h);
+          y += h + (t < 4 ? 0.55 : 1.1);
+        }
+        post(0.13, 7, GOLD, 0, y + 3.5, 0);                                     // the spire (sōrin), its rings
+        for (let q = 0; q < 9; q++) post(0.42 - q * 0.015, 0.14, GOLD, 0, y + 0.6 + q * 0.5, 0);
+        return y + 7;
+      }
+      // castle
+      const BH = 6, STONE_C = 0xb5a88c, roofC = tone(0x8a9096, 0.04).getHex();
+      let tw = w * 0.8, td = tw / 1.35;
+      { const [x, z] = at(0, 0); props.add(GEO.frustum, STONE_C, x, y0 + BH / 2, z, yaw, new THREE.Vector3((tw + 2) * Math.SQRT1_2, BH, (td + 2) * Math.SQRT1_2)); }
+      let y = y0 + BH, top = y;
+      for (let t = 0; t < 4; t++) {
+        const th = 3.0;
+        box(tw, th, td, PLASTER, 0, y + th / 2, 0);
+        if (!far) for (let q = 0, n = Math.max(2, Math.round(tw / 2.4)); q < n; q++) box(0.7, 0.55, 0.06, DARK, -tw / 2 + (tw * (q + 0.5)) / n, y + th * 0.55, td / 2 + 0.02);
+        if (t < 3) {
+          roof(hipRoof, tw, td, 0.9, 1.1, roofC, y + th);
+          if (t === 1 || (t === 0 && !far)) {                                   // a gable on the front face (chidori-hafu)
+            const gd = Math.min(3.2, tw * 0.4);
+            roof(gableRoof, 2.6, gd, 0.2, 1.3, roofC, y + th + 0.05, td / 2 - 0.5, Math.PI / 2);
+            box(gd * 0.6, 0.5, 0.05, PLASTER, 0, y + th + 0.4, td / 2 + 1.03);    // (its white face)
+          }
+          y += th + 0.75;
+          tw *= 0.8; td *= 0.8;
+        } else top = irimoya(tw, td, 0.9, 1.6, y + th, roofC, true);
+      }
+      return top;
+    }
+    // A stone lantern (tōrō) at a world point, lit inside.
+    function stoneLantern(x, y0, z, yaw) {
+      props.add(new THREE.CylinderGeometry(0.4, 0.46, 0.22, 6), 0x8f8b83, x, y0 + 0.11, z);
+      props.add(new THREE.CylinderGeometry(0.13, 0.17, 0.9, 8), 0xa7a39a, x, y0 + 0.67, z);
+      props.add(new THREE.CylinderGeometry(0.36, 0.24, 0.2, 6), 0xa7a39a, x, y0 + 1.22, z);
+      props.add(new THREE.BoxGeometry(0.46, 0.46, 0.46), 0xa7a39a, x, y0 + 1.55, z, yaw);
+      const gg = new THREE.BoxGeometry(0.48, 0.18, 0.22); gg.rotateY(yaw); gg.translate(x, y0 + 1.57, z); windows.push(gg);
+      props.add(new THREE.ConeGeometry(0.6, 0.34, 6), 0x8f8b83, x, y0 + 1.95, z);
+      props.add(new THREE.SphereGeometry(0.1, 8, 6), 0xa7a39a, x, y0 + 2.19, z);
+    }
     // A town plot (townSite): its frame's +z toward the road, the front (wall line) at
     // lz = d / 2, its sides the lines t.eL / t.eR (not square on a curve): everything is
     // sized and placed to fit between them, clear of the neighbours' walls.
@@ -3067,7 +3292,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const front = D / 2;
       // The block wall (burokku-bei): grey concrete blocks, a row of patterned blocks along
       // it, a darker cap. Between two points of the frame, at any angle.
-      const BLOCK = tone(0xaaa69d, 0.05).getHex(), CAP = 0x83807a, PATTERN = 0x6f6c66;
+      const old = path.oldOf(S(t.i).st); // (an old capital's walls: white plaster under a tiled cap)
+      const BLOCK = old ? 0xf1ece0 : tone(0xaaa69d, 0.05).getHex(), CAP = old ? 0x3e4858 : 0x83807a, PATTERN = old ? 0xd8cfb8 : 0x6f6c66;
       const wallRun = ([ax, az], [bx, bz], ht, pattern = true) => {
         const len = Math.hypot(bx - ax, bz - az);
         if (len < 0.3) return;
@@ -3100,36 +3326,77 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         if (tr() < 0.6) box(0.32, 0.4, 0.2, tone(0xb53a2a, 0.1).getHex(), gx + 1.4, y0 + 1.15, fz - 0.42); // a postbox, inside the post
       }
       if (t.type === 'house') {
+        // Three kinds of house: the classic two-storey (a tiled roof, solar panels and a TV
+        // aerial now and then), the single-storey bungalow (hiraya: glazed sliding doors on to
+        // a wooden deck under a porch roof) and the modern flat-roofed box (a wood-slat panel,
+        // a long window strip, a glass balcony).
         const hd = 6 + tr() * 1.6, floors = tr() < 0.8 ? 2 : 1, H = floors * 2.75;
+        const style = floors === 1 ? 'bungalow' : tr() < 0.3 ? 'modern' : 'classic';
         const lzc = front - 2.8 - hd / 2, hz = lzc + hd / 2;
         // Room for the house and its eaves (0.55) between the side walls, a path's width spare.
         const [lo0, hi0] = span(lzc - hd / 2 - 0.6, hz + 0.6), lo = lo0 + 0.75, hi = hi0 - 0.75;
         const hw = Math.min(7 + tr() * 2.4, hi - lo);
         const lx = lo + hw / 2 + tr() * Math.max(0, hi - lo - hw);
-        const siding = tone([0xe8e0cf, 0xd9d2c3, 0xc9c3b6, 0xb8a58a, 0xe2ddd2, 0x9fa3a6][Math.floor(tr() * 6)], 0.05).getHex();
+        const siding = style === 'modern'
+          ? tone([0xf0efea, 0x4a4d52, 0xd8d4cc, 0x8a8478][Math.floor(tr() * 4)], 0.04).getHex()
+          : tone([0xe8e0cf, 0xd9d2c3, 0xc9c3b6, 0xb8a58a, 0xe2ddd2, 0x9fa3a6][Math.floor(tr() * 6)], 0.05).getHex();
+        const trim = style === 'modern' ? 0x2a2c30 : [0xf1f0ea, 0x5a4a3a, 0x3a3d42][Math.floor(tr() * 3)];
         const base = y0 + 0.35;
         box(hw + 0.1, 0.5, hd + 0.1, 0x8e887c, lx, y0 + 0.1, lzc);
         box(hw, H, hd, siding, lx, base + H / 2, lzc);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.14, H, 0.14, trim, lx + sx * hw / 2, base + H / 2, lzc + sz * hd / 2); // corner boards
+        if (floors === 2) box(hw + 0.08, 0.12, hd + 0.08, trim, lx, base + 2.75, lzc);                               // the band between the floors
+        // A carport down the wider side when there's room: aluminium posts, a clear roof,
+        // most often a kei car under it.
+        const gapR = hi0 - 0.12 - (lx + hw / 2), gapL = lx - hw / 2 - (lo0 + 0.12);
+        const carSide = Math.max(gapR, gapL) >= 2.6 ? (gapR >= gapL ? 1 : -1) : 0;
+        const dx = lx + hw / 2 - hw / (hw > 8 ? 6 : 4);
         for (let f = 0; f < floors; f++) {
           const wy = base + 1.35 + f * 2.75, n = hw > 8 ? 3 : 2;
+          if (style === 'modern' && f === 1) {                                     // the long window strip
+            const sw = hw - 1.7, sx = lx - hw / 2 + 0.4 + sw / 2;
+            box(sw + 0.16, 1.06, 0.06, 0x2a2c30, sx, wy, hz + 0.02);
+            if (tr() < 0.6) glassAt(windows, sw, 0.9, sx, wy, hz + 0.06); else box(sw, 0.9, 0.06, 0x2c323a, sx, wy, hz + 0.05);
+            for (let q = 1; q < 4; q++) box(0.05, 0.9, 0.05, 0x2a2c30, sx - sw / 2 + (sw * q) / 4, wy, hz + 0.09);
+            continue;
+          }
           for (let q = 0; q < n; q++) {
             const wx = lx - hw / 2 + (hw * (q + 0.5)) / n;
             if (f === 0 && q === n - 1) continue; // (the door's there)
-            box(1.3, 1.15, 0.06, 0xf1f0ea, wx, wy, hz + 0.02);
+            if (style === 'bungalow') {                                            // glazed sliding doors, floor to head
+              box(1.75, 2.05, 0.06, 0xdcdad4, wx, base + 1.03, hz + 0.02);
+              if (tr() < 0.6) glassAt(windows, 1.6, 1.9, wx, base + 1.0, hz + 0.06); else box(1.6, 1.9, 0.06, 0x2c323a, wx, base + 1.0, hz + 0.05);
+              box(0.05, 1.9, 0.05, 0xdcdad4, wx, base + 1.0, hz + 0.09);
+              continue;
+            }
+            box(1.3, 1.15, 0.06, style === 'modern' ? 0x2a2c30 : 0xf1f0ea, wx, wy, hz + 0.02);
             if (tr() < 0.55) glassAt(windows, 1.12, 0.98, wx, wy, hz + 0.06); else box(1.12, 0.98, 0.06, 0x2c323a, wx, wy, hz + 0.05);
             box(0.04, 0.98, 0.04, 0xdcdad4, wx, wy, hz + 0.09);                       // the sliding sashes' meeting rail
             box(1.46, 0.07, 0.2, 0xcfcac0, wx, wy - 0.62, hz + 0.1);                   // the sill
-            if (tr() < 0.45) box(1.5, 0.26, 0.22, 0x8d8f92, wx, wy + 0.72, hz + 0.11); // a storm-shutter box over it
+            if (style === 'classic' && tr() < 0.45) box(1.5, 0.26, 0.22, 0x8d8f92, wx, wy + 0.72, hz + 0.11); // a storm-shutter box over it
           }
-          for (const sx of [-1, 1]) if (tr() < 0.6) {
-            box(0.06, 1.0, 1.1, 0xf1f0ea, lx + sx * (hw / 2 + 0.02), wy, lzc);
-            box(0.06, 0.85, 0.95, 0x2c323a, lx + sx * (hw / 2 + 0.05), wy, lzc);
+          for (const sx of [-1, 1]) for (const sz of [-1, 1]) if (tr() < 0.65) {  // windows down the sides
+            box(0.06, 1.0, 1.1, style === 'modern' ? 0x2a2c30 : 0xf1f0ea, lx + sx * (hw / 2 + 0.02), wy, lzc + sz * hd / 4);
+            box(0.06, 0.85, 0.95, 0x2c323a, lx + sx * (hw / 2 + 0.05), wy, lzc + sz * hd / 4);
           }
         }
-        const dx = lx + hw / 2 - hw / (hw > 8 ? 6 : 4);
         box(0.95, 2.0, 0.08, 0x5b3d27, dx, base + 1.0, hz + 0.04);                  // the door
-        box(1.5, 0.1, 1.0, 0x6d6a64, dx, base + 2.25, hz + 0.5);                    // its canopy
-        if (floors === 2 && tr() < 0.65) {                                         // a balcony
+        if (style !== 'bungalow') box(1.5, 0.1, 1.0, style === 'modern' ? 0x2a2c30 : 0x6d6a64, dx, base + 2.25, hz + 0.5); // its canopy
+        if (style === 'modern') {                                                    // the wood-slat panel up one end
+          const x0 = lx + hw / 2 - 1.1;
+          for (let q = 0; q <= 8; q++) box(0.05, H - 0.2, 0.06, 0x7a5236, x0 + q * 0.12, base + H / 2, hz + 0.06);
+        }
+        if (style === 'bungalow') {                                                  // the deck and its porch roof
+          const d0 = lx - hw / 2 + 0.2, d1 = dx - 0.65, dw = d1 - d0, dc = (d0 + d1) / 2;
+          if (dw > 1.5) {
+            box(dw, 0.12, 1.1, 0x8b6a4a, dc, base - 0.1, hz + 0.55);
+            for (let q = 1; q < Math.round(dw / 0.5); q++) box(0.02, 0.125, 1.1, 0x6e5238, d0 + q * 0.5, base - 0.1, hz + 0.55); // board lines
+            for (const px of [d0 + 0.1, d1 - 0.1]) box(0.12, 2.45, 0.12, 0x5a4232, px, base + 1.17, hz + 1.05);
+            const [x, z] = at(dc, hz + 0.65);
+            props.add(new THREE.BoxGeometry(dw + 0.3, 0.08, 1.4), 0x4a5566, x, base + 2.5, z, yaw, null, 0.12);
+          }
+        }
+        if (style === 'classic' && tr() < 0.65) {                                  // a balcony
           const bw = hw * 0.55, bx = lx - hw / 2 + bw / 2 + 0.3;
           box(bw, 0.12, 0.95, 0xcfcbc3, bx, base + 2.75, hz + 0.48);
           box(bw, 0.95, 0.06, 0xdedcd6, bx, base + 3.25, hz + 0.93);
@@ -3138,36 +3405,112 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
           for (const sx of [-1, 1]) box(0.04, 0.9, 0.04, 0xb8bcc0, bx + sx * (bw / 2 - 0.2), base + 4.15, hz + 0.75);
           if (tr() < 0.55) for (let q = 0; q < 4; q++) if (tr() < 0.7) box(0.45, 0.6, 0.03, tone([0xf2f0ea, 0x6d8fbf, 0xe0b04a, 0xd77a7a, 0x9fc28f][Math.floor(tr() * 5)], 0.05).getHex(), bx - bw / 2 + 0.6 + q * (bw - 1) / 3, base + 4.2, hz + 0.75);
         }
-        const tiles = tone([0x3e4858, 0x34383f, 0x6a4636, 0x45573e, 0x2f3a52][Math.floor(tr() * 5)], 0.08).getHex();
-        const roofH = 1.25 + tr() * 0.4, gable = tr() < 0.4, ridgeY = base + H + roofH;
-        props.add((gable ? gableRoof : hipRoof)(hw, hd, 0.55, roofH), tiles, ...((p) => [p[0], base + H, p[1]])(at(lx, lzc)), yaw);
-        const darkT = new THREE.Color(tiles).multiplyScalar(0.6).getHex();
-        box(gable ? hw + 1.14 : Math.max(0.3, hw - hd) + 0.3, 0.14, 0.26, darkT, lx, ridgeY + 0.02, lzc);        // the ridge cap
-        if (gable) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {                     // barge boards up the gable's edges
-          const [ax, az] = at(lx + sx * (hw / 2 + 0.57), lzc + sz * (hd / 2 + 0.55)), [bx, bz] = at(lx + sx * (hw / 2 + 0.57), lzc);
-          props.beam([ax, base + H - 0.08, az], [bx, ridgeY - 0.08, bz], 0.16, 0.07, 0x50483f);
+        if (style === 'modern' && tr() < 0.6) {                                    // a glass balcony, cantilevered
+          const bw = hw * 0.45, bx = lx - hw / 2 + bw / 2 + 0.3;
+          box(bw, 0.14, 1.0, 0x2a2c30, bx, base + 2.75, hz + 0.5);
+          box(bw, 0.9, 0.04, 0x9fb8c4, bx, base + 3.27, hz + 0.98);
+          box(bw + 0.04, 0.05, 0.06, 0x2a2c30, bx, base + 3.74, hz + 0.98);
         }
-        // gutters along the eaves, a downpipe at a front corner
-        for (const sz of [-1, 1]) box(hw + 1.1, 0.1, 0.12, 0x9ea2a6, lx, base + H - 0.04, lzc + sz * (hd / 2 + 0.6));
-        const pxs = tr() < 0.5 ? -1 : 1;
+        if (style === 'modern') {
+          box(hw + 0.1, 0.35, hd + 0.1, trim, lx, base + H + 0.17, lzc);           // the parapet
+          box(1.4, 0.7, 1.2, 0xc9c9c4, lx - hw / 4, base + H + 0.6, lzc - hd / 4); // a plant box on the roof
+        } else {
+          const tiles = tone([0x3e4858, 0x34383f, 0x6a4636, 0x45573e, 0x2f3a52][Math.floor(tr() * 5)], 0.08).getHex();
+          const roofH = style === 'bungalow' ? 1.0 + tr() * 0.3 : 1.25 + tr() * 0.4, gable = tr() < 0.4, ridgeY = base + H + roofH;
+          props.add((gable ? gableRoof : hipRoof)(hw, hd, 0.55, roofH), tiles, ...((p) => [p[0], base + H, p[1]])(at(lx, lzc)), yaw);
+          const darkT = new THREE.Color(tiles).multiplyScalar(0.6).getHex();
+          box(gable ? hw + 1.14 : Math.max(0.3, hw - hd) + 0.3, 0.14, 0.26, darkT, lx, ridgeY + 0.02, lzc);        // the ridge cap
+          if (gable) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {                     // barge boards up the gable's edges
+            const [ax, az] = at(lx + sx * (hw / 2 + 0.57), lzc + sz * (hd / 2 + 0.55)), [bx, bz] = at(lx + sx * (hw / 2 + 0.57), lzc);
+            props.beam([ax, base + H - 0.08, az], [bx, ridgeY - 0.08, bz], 0.16, 0.07, 0x50483f);
+          }
+          // gutters along the eaves
+          for (const sz of [-1, 1]) box(hw + 1.1, 0.1, 0.12, 0x9ea2a6, lx, base + H - 0.04, lzc + sz * (hd / 2 + 0.6));
+          const run = hd / 2 + 0.55, slope = Math.atan2(roofH, run);
+          if (style === 'classic' && tr() < 0.35) {                                // solar panels on the front slope
+            const pw = Math.min(3.0, hw * 0.4), f = 0.45, [x, z] = at(lx, hz + 0.55 - f * run);
+            props.add(new THREE.BoxGeometry(pw, 0.06, 1.6), 0x1f2a44, x, base + H + f * roofH + 0.09, z, yaw, null, slope);
+            for (let q = 1; q < 4; q++) { const [x2, z2] = at(lx - pw / 2 + (pw * q) / 4, hz + 0.55 - f * run); props.add(new THREE.BoxGeometry(0.03, 0.07, 1.6), 0x9aa4b0, x2, base + H + f * roofH + 0.1, z2, yaw, null, slope); }
+          }
+          if (tr() < 0.45) {                                                       // a TV aerial on the ridge
+            const ax = lx + (gable ? hw / 4 : 0);
+            box(0.05, 1.7, 0.05, 0xb8bcc0, ax, ridgeY + 0.85, lzc);
+            for (const [y, l] of [[1.2, 1.0], [1.45, 0.8], [1.65, 0.6]]) box(l, 0.03, 0.03, 0xb8bcc0, ax, ridgeY + y, lzc);
+            box(0.03, 0.03, 1.3, 0xb8bcc0, ax, ridgeY + 1.45, lzc);
+          }
+        }
+        // a downpipe at a front corner (the carport's side: the water heater goes on the other)
+        const pxs = carSide || (tr() < 0.5 ? -1 : 1);
         box(0.08, H + 0.3, 0.08, 0x9ea2a6, lx + pxs * (hw / 2 + 0.06), base + H / 2 - 0.15, hz + 0.08);
-        // the entrance: two steps up to the door, a little lamp beside it
+        // the entrance: two steps up to the door, a little lamp beside it, potted plants
         box(1.4, 0.16, 0.5, 0x9a958c, dx, base - 0.27, hz + 0.32);
         box(1.2, 0.16, 0.35, 0xa29d94, dx, base - 0.11, hz + 0.2);
         glassAt(windows, 0.16, 0.22, dx - 0.72, base + 1.85, hz + 0.08);
         box(0.22, 0.3, 0.06, 0x2c2c2c, dx - 0.72, base + 1.85, hz + 0.04);
-        // the meter box and the water heater down one side
+        for (const sx of [-0.95, 0.95]) if (tr() < 0.6) {
+          const [x, z] = at(dx + sx, hz + 0.35);
+          props.add(new THREE.CylinderGeometry(0.17, 0.13, 0.32, 8), 0xb5653e, x, y0 + 0.16, z);
+          props.add(GEO.blossom, tone(0x3e6a35, 0.12).getHex(), x, y0 + 0.5, z, tr() * 6, new THREE.Vector3(0.2, 0.18, 0.2));
+        }
+        // the meter box and the water heater down the side away from the carport, the air-con unit
         box(0.06, 0.5, 0.4, 0xd6d4ce, lx - pxs * (hw / 2 + 0.03), base + 1.0, lzc + hd / 4);
         if (tr() < 0.6) box(0.45, 1.2, 0.5, 0xe9e7e2, lx - pxs * (hw / 2 + 0.3), y0 + 0.6, lzc - hd / 4);
-        if (lx + hw / 2 + 0.95 < hi0 - 0.12) box(0.8, 0.55, 0.32, 0xe6e4de, lx + hw / 2 + 0.5, y0 + 0.3, lzc); // the air-con unit
-        // a clipped shrub in the yard, on the far side from the house
-        const sz = front - 1.3, sx = lx < (fl + fr) / 2 ? t.lineX(t.eR, sz) - 1.1 : t.lineX(t.eL, sz) + 1.1;
-        props.add(GEO.blossom, tone(0x3e6a35, 0.12).getHex(), ...((p) => [p[0], y0 + 0.6, p[1]])(at(sx, sz)), tr() * 6, new THREE.Vector3(0.55, 0.5, 0.55));
-        // a clipped garden pine (niwaki) in the yard's other front corner now and then
-        if (tr() < 0.5) {
-          const qx = lx < (fl + fr) / 2 ? t.lineX(t.eL, sz) + 1.2 : t.lineX(t.eR, sz) - 1.2;
-          box(0.16, 1.6, 0.16, 0x5a4232, qx, y0 + 0.8, sz);
-          for (const [dy, r2] of [[1.35, 0.6], [1.95, 0.45], [2.4, 0.3]]) props.add(GEO.blossom, tone(0x2f5a32, 0.1).getHex(), ...((p) => [p[0], y0 + dy, p[1]])(at(qx + (tr() - 0.5) * 0.3, sz)), tr() * 6, new THREE.Vector3(r2, r2 * 0.45, r2));
+        if (carSide !== 1 && lx + hw / 2 + 0.95 < hi0 - 0.12) box(0.8, 0.55, 0.32, 0xe6e4de, lx + hw / 2 + 0.5, y0 + 0.3, lzc); // the air-con unit
+        if (carSide) {
+          const gap = carSide > 0 ? gapR : gapL, cw = Math.min(gap - 0.3, 3.0);
+          const cx = lx + carSide * (hw / 2 + 0.15 + cw / 2), czc = hz - 1.6, cd = 5.0, ALU = 0xcfcfca;
+          const ox = cx + carSide * (cw / 2 - 0.06);
+          for (const pz of [-cd / 2 + 0.2, 0, cd / 2 - 0.2]) box(0.1, 2.3, 0.1, ALU, ox, y0 + 1.15, czc + pz);
+          box(0.1, 0.14, cd, ALU, ox, y0 + 2.33, czc);
+          box(cw + 0.2, 0.05, cd + 0.1, 0x9fb8c4, cx, y0 + 2.42, czc);
+          box(cw, 0.03, cd - 0.3, 0x5a5d62, cx, y0 + 0.015, czc);                  // its concrete
+          if (tr() < 0.75) {                                                       // a kei car, nose to the road
+            const col = [0xf2f2ee, 0xc0c4c8, 0x2a2d33, 0xd8c9a0, 0x7fa7c9, 0xb83a32][Math.floor(tr() * 6)];
+            box(1.45, 0.72, 3.3, col, cx, y0 + 0.62, czc + 0.2);
+            box(1.33, 0.55, 1.9, 0x2c323a, cx, y0 + 1.24, czc);
+            box(1.37, 0.1, 1.7, col, cx, y0 + 1.55, czc - 0.05);
+            box(1.0, 0.1, 0.05, 0xf2f2ee, cx, y0 + 0.7, czc + 1.86);               // its plate and grille line
+            for (const wx of [-0.66, 0.66]) for (const wz of [-1.0, 1.15]) { const [x, z] = at(cx + wx, czc + wz); props.add(GEO.keiWheel, 0x1d1f24, x, y0 + 0.28, z, yaw); }
+          }
+        } else {
+          // a clipped shrub in the yard, on the far side from the house
+          const sz = front - 1.3, sx = lx < (fl + fr) / 2 ? t.lineX(t.eR, sz) - 1.1 : t.lineX(t.eL, sz) + 1.1;
+          props.add(GEO.blossom, tone(0x3e6a35, 0.12).getHex(), ...((p) => [p[0], y0 + 0.6, p[1]])(at(sx, sz)), tr() * 6, new THREE.Vector3(0.55, 0.5, 0.55));
+          // a clipped garden pine (niwaki) in the yard's other front corner now and then
+          if (tr() < 0.5) {
+            const qx = lx < (fl + fr) / 2 ? t.lineX(t.eL, sz) + 1.2 : t.lineX(t.eR, sz) - 1.2;
+            box(0.16, 1.6, 0.16, 0x5a4232, qx, y0 + 0.8, sz);
+            for (const [dy, r2] of [[1.35, 0.6], [1.95, 0.45], [2.4, 0.3]]) props.add(GEO.blossom, tone(0x2f5a32, 0.1).getHex(), ...((p) => [p[0], y0 + dy, p[1]])(at(qx + (tr() - 0.5) * 0.3, sz)), tr() * 6, new THREE.Vector3(r2, r2 * 0.45, r2));
+          }
+        }
+      } else if (t.type === 'tower' && old) {
+        // An old capital's street front: a row of machiya on the pavement line, or on a wide
+        // plot a palace hall set back behind its white wall (tsuiji-bei), a gate and lanterns.
+        const hd0 = Math.min(D - 1.5, 9 + tr() * 4);
+        const [lo, hi] = span(front - 0.4 - hd0, front - 0.4), hw = hi - lo - 0.3, lx = (lo + hi) / 2;
+        if (hw > 13 && tr() < 0.45) {
+          const fz = front - 0.45, WALLH = 2.0, tiles = 0x4a4f55;
+          for (const [a, b] of [[lo + 0.15, lx - 1.8], [lx + 1.8, hi - 0.15]]) if (b - a > 0.3) {
+            box(b - a, 0.4, 0.56, 0x9d978c, (a + b) / 2, y0 + 0.2, fz);
+            box(b - a, WALLH - 0.4, 0.5, 0xd9c79a, (a + b) / 2, y0 + 0.4 + (WALLH - 0.4) / 2, fz);
+            for (let q = 0; q < 3; q++) box(b - a, 0.05, 0.52, 0xf1ece0, (a + b) / 2, y0 + 1.1 + q * 0.22, fz);   // its white lines (sujibei)
+            box(b - a + 0.2, 0.3, 0.95, tiles, (a + b) / 2, y0 + WALLH + 0.15, fz);                              // its tiled cap
+          }
+          for (const s of [-1, 1]) box(0.36, 3.2, 0.36, 0x3f2c20, lx + s * 1.6, y0 + 1.6, fz);                  // the gate
+          box(4.0, 0.3, 0.45, 0x3f2c20, lx, y0 + 3.0, fz);
+          box(3.0, 0.08, 0.06, 0xd4a52a, lx, y0 + 2.8, fz + 0.24);
+          { const [x, z] = at(lx, fz); props.add(gableRoof(4.0, 1.4, 0.4, 0.9), tiles, x, y0 + 3.15, z, yaw); }
+          const hwB = Math.min(hw - 4, 18), hdB = Math.min(8, hwB / 1.3), lzB = -D / 2 + 1.9 + hdB / 2;
+          box(hw, 0.04, fz - 0.3 - (lzB + hdB / 2 + 2.2), 0xddd6c6, lx, y0 + 0.02, (fz - 0.3 + lzB + hdB / 2 + 2.2) / 2); // the gravel court
+          oldBuilding('hall', (a, b) => at(lx + a, lzB + b), yaw, hwB, hdB, y0, tr);
+          for (const s of [-1, 1]) { const [x, z] = at(lx + s * 2.6, fz - 1.6); stoneLantern(x, y0, z, yaw); }
+        } else {
+          let x = lo + 0.15;
+          while (hi - 0.15 - x >= 4.5) {
+            const rem = hi - 0.15 - x, mw = rem < 9 ? rem : rem < 13 ? rem / 2 : 5 + tr() * 2.5, mx = x + mw / 2;
+            oldBuilding('machiya', (a, b) => at(mx + a, front - 0.4 - hd0 / 2 + b), yaw, mw - 0.1, hd0, y0, tr);
+            x += mw;
+          }
         }
       } else if (t.type === 'tower') {
         // A city building right on the pavement, low-rise or tall at random: a lit shop
@@ -3888,6 +4231,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     get chunks() { return { terrain: terrain.size, detail: detail.size }; },
     get laybys() { return path.laybys.map((i) => ({ m: (i + 16) * DS, parking: hash(ch('parking'), i) < 0.5 })); }, // (dev)
     get bamboo() { const o = []; for (let i = -2000; i < 2000; i += 10) if (noise('bamboo', i, 45) > 0.15 && !isCliff(i, MTN) && !regionW(i, 'town') && !regionW(i, 'village') && !tunnelNear(i, 10)) o.push(i * DS); return o; }, // (dev)
+    landmarks(k0 = -20, k1 = 60) { const out = []; for (let K = k0; K < k1; K++) for (const sd of [VAL, MTN]) { const l = oldLandmark(K, sd); if (l) out.push({ m: l.j * DS, side: sd, kind: l.kind, x: l.x, z: l.z, y: l.lo }); } return out; }, // (dev)
     get shrines() { const out = []; for (let k = -30; k <= 30; k++) { const t = shrineSite(k); if (t) out.push(t.i * DS); } return out; }, // (dev)
     // The town or village at `metres` along the road, if any: { kind, name }.
     regionAt(metres) {
@@ -3895,8 +4239,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       if (p.tun >= 0 || p.br >= 0) return null;
       const kind = path.regionOf(p.st);
       if (!kind) return null;
-      const city = path.cityOf(p.st), names = city ? CITY_NAMES : kind === 'town' ? TOWN_NAMES : kind === 'harbour' ? HARBOUR_NAMES : kind === 'port' ? PORT_NAMES : VILLAGE_NAMES;
-      return { kind, city, name: names[((p.st * 7 + seed) % names.length + names.length) % names.length], stretch: p.st };
+      const city = path.cityOf(p.st), old = path.oldOf(p.st), names = old ? OLD_NAMES : city ? CITY_NAMES : kind === 'town' ? TOWN_NAMES : kind === 'harbour' ? HARBOUR_NAMES : kind === 'port' ? PORT_NAMES : VILLAGE_NAMES;
+      return { kind, city, old, name: names[((p.st * 7 + seed) % names.length + names.length) % names.length], stretch: p.st };
     },
     // Dev: where the regions are: [{ kind, from, to }] in metres, over samples a … b.
     regions(a = -2000, b = 6000) {
