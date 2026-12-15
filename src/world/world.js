@@ -3285,10 +3285,12 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const P = s.P, yaw = Math.atan2(s.nx, s.nz);
       const R = (off, y, t = 0) => [s.x + s.nx * off + s.tx * t, y, s.z + s.nz * off + s.tz * t];
       const BALLAST = 0x8b867d, SLEEPER = 0x9c9890, STEEL = 0x5f5c58, CONC = 0xa7a49c, DARK = 0x3b3e41;
+      // (in 3 m pieces: lift raises only a piece's ends, so one long beam would hang off the road's dips and crests)
+      const line = (o0, o1, y, t, h, w, col) => { const n = Math.ceil(Math.abs(o1 - o0) / 3); for (let q = 0; q < n; q++) props.beam(R(o0 + (o1 - o0) * q / n, y, t), R(o0 + (o1 - o0) * (q + 1) / n, y, t), h, w, col); };
       for (const sd of [VAL, MTN]) {
-        // the ballast bank out from the road's edge to the tunnel, sleepers and the rails on it
-        props.beam(R(sd * (HALF + 0.4), -0.85), R(sd * (P + 10), -0.85), 0.72, 3.2, BALLAST);
-        for (let o = HALF + 0.6; o < P + 10; o += 0.62) props.add(new THREE.BoxGeometry(2.0, 0.14, 0.22), SLEEPER, ...R(sd * o, -0.07), yaw);
+        // the ballast bank (its top just under the sleepers) out from the road's edge to the tunnel, sleepers and the rails on it
+        line(sd * HALF, sd * (P + 10), -1.1, 0, 0.98, 3.2, BALLAST);
+        for (let o = HALF + 0.3; o < P + 10; o += 0.62) props.add(new THREE.BoxGeometry(2.0, 0.14, 0.22), SLEEPER, ...R(sd * o, -0.07), yaw);
         // the portal: two piers and a lintel round the opening, the concrete tube behind it
         // (dark inside, a black end wall the train runs on through), and the hill over all of it
         const at = (off, y, t = 0) => R(sd * off, y, t);
@@ -3312,9 +3314,17 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       }
       // the rails, right through (flush with the road across it), and the crossing's
       // panels between them, with a stop line before it in each direction
-      for (const t of [-0.535, 0.535]) props.beam(R(-(P + 10), -0.02, t), R(P + 10, -0.02, t), 0.09, 0.07, STEEL);
-      props.add(new THREE.BoxGeometry(2.3, 0.04, 2 * HALF + 0.8), 0x56544f, ...R(0, -0.005), yaw);
-      for (const sd of [VAL, MTN]) props.add(new THREE.BoxGeometry(0.45, 0.02, HALF - 0.5), 0xf2f0ea, ...R(sd * HALF / 2, 0.012, -sd * 6.5), yaw);
+      for (const t of [-0.535, 0.535]) line(-(P + 10), P + 10, -0.02, t, 0.09, 0.07, STEEL);
+      // (flat planes just over the asphalt at 0.02 and its paint at 0.028: any lower and they flicker through it)
+      // (each corner goes with the ground under it, as a beam's do: added whole, a 9 m panel stays level
+      // where the road tilts across it, half sunk in the asphalt and half standing out of it)
+      const flat = (w, d, col, off, y, t = 0) => {
+        props.add(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), col, ...R(off, y, t), yaw);
+        const g = props.list.at(-1), p = g.attributes.position, an = g.attributes.anchor;
+        for (let q = 0; q < p.count; q++) an.setXY(q, p.getX(q), p.getZ(q));
+      };
+      flat(2.3, 2 * HALF, 0x5d5b56, 0, 0.034);
+      for (const sd of [VAL, MTN]) flat(0.45, HALF - 0.5, 0xf2f0ea, sd * HALF / 2, 0.032, -sd * 6.5);
     }
     // ---- an industrial bay: the boundary walls, a pipe rack, and the plants behind ----
     const CONC = 0xa9a7a0, STEEL = 0x9da3a8, RAIL = 0xd8b23a;
