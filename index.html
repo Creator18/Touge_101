@@ -1237,7 +1237,7 @@
     }
     let going = false;
     // Driver names that start the drive in a zone.
-    const WARPS = { SAKANA: 'harbour', KONTENA: 'port', ZOSEN: 'shipyard', TOKYO: 'city', MACHI: 'town', MURA: 'village' };
+    const WARPS = { SAKANA: 'harbour', KONTENA: 'port', ZOSEN: 'shipyard', TOKYO: 'city', MACHI: 'town', MURA: 'village', MIYAKO: 'oldcap', UMI: 'causeway', MORI: 'forest' };
     async function driveSelected() {
       if (going || !selected?.userData.tuning) return;
       going = true;
@@ -1588,7 +1588,7 @@
           // Into a town or a village: its name called out.
           const reg = course.regionAt?.(metresNow());
           const regKey = reg ? reg.kind + reg.stretch : null;
-          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.old ? 'OLD CAPITAL' : reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT' })[reg.kind]}`); lastRegion = regKey; }
+          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.old ? 'OLD CAPITAL' : reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT', causeway: 'SEA ROAD', forest: 'FOREST TRACK' })[reg.kind]}`); lastRegion = regKey; }
           const lamps = Math.min(1, cv.night * 1.1 + (1 - cv.sunVisible) * 0.35 + (course.shade ?? 0) * 0.5);
           if (headlight) headlight.intensity = 70 * lamps;
           otherLights?.update([...(window.__otherCars ?? []), ...(traffic?.cars ?? [])], lamps, driveCar.position);
@@ -1631,7 +1631,7 @@
         // Drift angle: between where the car points and where it's actually going.
         // 0° = going where it points, 90° = fully sideways, 180° = going backwards.
         const angle = Math.atan2(Math.abs(driver.state.slip), driver.state.speed) * 180 / Math.PI;
-        const off = ds.surfaces.filter((n) => n !== 'asphalt');
+        const off = ds.surfaces.filter((n) => n !== 'asphalt' && n !== 'dirt'); // (a forest track's dirt is still the road)
         speedoDrift.textContent = auto?.label ? auto.label : ds.hit > 0 ? 'CONTACT' : off.length >= 2 ? off[0].toUpperCase() : kmh > 15 && angle > 7 ? `DRIFT ${Math.round(angle)}°` : '';
         showWeight(driver.state);
         roamT += dt;
@@ -1733,7 +1733,7 @@
       const DS = 2, BLOCK = 5000; // samples per scan step (10 km), up to 200 km ahead
       for (let a = 0; a < 100000; a += BLOCK) {
         for (const r of course.regions(a, a + BLOCK)) {
-          const k = r.kind === 'town' && r.city ? 'city' : r.kind;
+          const k = r.kind === 'town' && r.old ? 'oldcap' : r.kind === 'town' && r.city ? 'city' : r.kind;
           if (kind === 'shipyard' && k === 'port') {
             const berth = course.footprints(r.from / DS, r.to / DS).find((f) => f.kind === 'berth');
             if (berth) return course.metresAt(berth.x, berth.z) - 120; // the yard just ahead

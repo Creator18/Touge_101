@@ -33,6 +33,7 @@ export const SURFACES = {
   shoulder: { name: 'shoulder', grip: 0.82, rolling: 0.01, drag: 0.01 },
   gutter: { name: 'gutter', grip: 0.7, rolling: 0.04, drag: 0.08 },
   grass: { name: 'grass', grip: 0.55, rolling: 0.03, drag: 0.04 },
+  dirt: { name: 'dirt', grip: 0.68, rolling: 0.015, drag: 0.015 }, // (a forest track: packed earth and grit)
 };
 
 export const COL = {

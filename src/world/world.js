@@ -221,6 +221,8 @@ export const TOWN_NAMES = ['HINOKI-MACHI', 'KAWABE-MACHI', 'TAKASE-MACHI', 'ISHI
 export const CITY_NAMES = ['AKARI-CHO', 'HOSHINO-KU', 'YOZORA-CHO', 'KANDA-BASHI', 'SAKURADA-KU', 'TSUKI-MACHI'];
 export const OLD_NAMES = ['MIYAKO-ZAKA', 'SHIRAKABE-CHO', 'KOGANE-MACHI', 'HANAZONO-KYO', 'AKANE-KYO'];
 export const HARBOUR_NAMES = ['ISOBE-KO', 'URASHIMA-KO', 'KAMOME-KO', 'SHIOYA-KO', 'AJIRO-KO', 'NAGIHAMA-KO'];
+export const CAUSEWAY_NAMES = ['SHIOKAZE-MICHI', 'NAGISA-DORI', 'AONAMI-KAIDO', 'UMIBE-MICHI', 'SHIONO-DORI'];
+export const FOREST_NAMES = ['SUGI-RINDO', 'KOKE-RINDO', 'MOMI-RINDO', 'KASHI-RINDO', 'SHIDA-RINDO'];
 export const PORT_NAMES = ['HIGASHI-FUTO', 'MINATO-FUTO', 'KAIUN-FUTO', 'OKINO-FUTO', 'SEIRYU-FUTO'];
 export const VILLAGE_NAMES = ['TANAKA-MURA', 'ODA-MURA', 'KITANO-MURA', 'MIZUHO-MURA', 'SASABE-MURA', 'NOGI-MURA', 'HATANO-MURA'];
 function makePath(seed, style = 'coast') {
@@ -230,7 +232,7 @@ function makePath(seed, style = 'coast') {
   // down to the water there (elevation's dip), so never right next to the start.
   const pick = (st) => {
     const u = mix((seed * 7919 + st * 104729 + 31) | 0);
-    return u < 0.2 ? 'town' : u < 0.38 ? 'village' : Math.abs(st) < 2 ? null : u < 0.47 ? 'harbour' : u < 0.54 ? 'port' : null;
+    return u < 0.2 ? 'town' : u < 0.38 ? 'village' : Math.abs(st) < 2 ? null : u < 0.47 ? 'harbour' : u < 0.54 ? 'port' : u < 0.6 ? 'causeway' : u < 0.68 ? 'forest' : null;
   };
   // (never two in a row: the road between is the mountains again)
   const regionOf = (st) => (st === 0 || drift || pick(st - 1) ? null : pick(st));
@@ -276,7 +278,8 @@ function makePath(seed, style = 'coast') {
     };
     let tunnel = null, bridge = null, lay = false;
     const reg = regionOf(g.st); // (a town or a village: gentler, and over in a km or so)
-    const low = reg === 'harbour' || reg === 'port'; // (down by the water: long, nearly straight, no bridges)
+    const tame = reg === 'forest' ? null : reg; // (a forest track winds like the mountain road)
+    const low = reg === 'harbour' || reg === 'port' || reg === 'causeway'; // (down by the water: long, nearly straight, no bridges)
     if (g.first) { g.first = false; straight(d > 0 ? 40 : 30); }
     else {
       const u = r();
@@ -339,10 +342,10 @@ function makePath(seed, style = 'coast') {
         straight(30 + Math.floor(r() * 40));
         const to = THREE.MathUtils.clamp((r() - 0.5) * 0.3 - (d * s.x) / 300, -0.2, 0.2);
         if (Math.abs(to - s.h) > 0.04) bend(to - s.h, 500 + r() * 400);
-      } else if (drift ? u < 0.36 : u < (reg === 'town' ? 0.8 : reg ? 0.7 : 0.55)) straight(drift ? 4 + Math.floor(r() * 9) : 5 + Math.floor(r() * (r() < 0.3 ? 50 : 22)));
+      } else if (drift ? u < 0.36 : u < (reg === 'town' ? 0.8 : tame ? 0.7 : 0.55)) straight(drift ? 4 + Math.floor(r() * 9) : 5 + Math.floor(r() * (r() < 0.3 ? 50 : 22)));
       else {
         const p = r();
-        const R = reg ? (reg === 'village' ? 120 + r() * 200 : 140 + r() * 220) : drift
+        const R = tame ? (reg === 'village' ? 120 + r() * 200 : 140 + r() * 220) : drift
           ? (p < 0.5 ? 12 + r() * 13 : p < 0.88 ? 25 + r() * 25 : 50 + r() * 40)
           : (p < 0.28 ? 14 + r() * 16 : p < 0.72 ? 30 + r() * 45 : 80 + r() * 140);
         // Toward a heading picked at random, pulled back toward the coast's line the
@@ -387,7 +390,42 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   const path = makePath(seed, style);
   const S = (i) => path.get(i);
   // How much sample i is in a town / a village (1 in one, 0 → 1 through the tunnel into it).
+  // A causeway's sea comes in only past the tunnel (its hill stays solid over the bore):
+  // the headland it leaves tapers away into the water over CAUSE_IN samples.
+  const CAUSE_IN = 40, causeCache = new Map();
+  function causeW(i) {
+    let w = causeCache.get(i);
+    if (w !== undefined) return w;
+    const p = S(i);
+    w = 0;
+    if (path.regionOf(p.st) === 'causeway' && p.tun < 0 && !(p.bl > 0)) {
+      let d = CAUSE_IN;
+      for (let j = 1; j < CAUSE_IN; j++) if (S(i - j).tun >= 0 || S(i + j).tun >= 0) { d = j; break; }
+      w = smooth(d / CAUSE_IN);
+    }
+    if (causeCache.size > 50000) causeCache.clear();
+    causeCache.set(i, w);
+    return w;
+  }
+  // How much the road at sample i is a forest track's dirt: none in a tunnel or on a
+  // bridge, the asphalt giving way to it from DIRT_IN[0] to DIRT_IN[1] samples past them.
+  const DIRT_IN = [15, 60], dirtCache = new Map();
+  function dirtW(i) {
+    let w = dirtCache.get(i);
+    if (w !== undefined) return w;
+    const p = S(i);
+    w = 0;
+    if (path.regionOf(p.st) === 'forest' && p.tun < 0 && p.br < 0 && !(p.bl > 0)) {
+      let d = DIRT_IN[1];
+      for (let j = 1; j < DIRT_IN[1]; j++) { const a = S(i - j), b = S(i + j); if (a.tun >= 0 || a.br >= 0 || b.tun >= 0 || b.br >= 0) { d = j; break; } }
+      w = smooth(THREE.MathUtils.clamp((d - DIRT_IN[0]) / (DIRT_IN[1] - DIRT_IN[0]), 0, 1));
+    }
+    if (dirtCache.size > 50000) dirtCache.clear();
+    dirtCache.set(i, w);
+    return w;
+  }
   const regionW = (i, kind) => {
+    if (kind === 'causeway') return causeW(i);
     const p = S(i), a = path.regionOf(p.st) === kind ? 1 : 0;
     if (!(p.bl > 0)) return a;
     const b = path.regionOf(p.st + 1) === kind ? 1 : 0;
@@ -396,9 +434,10 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   const inTown = (i) => regionW(i, 'town') > 0.5, inVillage = (i) => regionW(i, 'village') > 0.5;
   // The mountain side has an open gutter (mizo) under a wooded bank — except where it's a
   // town's, a village's or a port's (their own edges: no gutter, so no grates, no gutter grip).
-  const woodedBank = (i) => !inTown(i) && !inVillage(i) && regionW(i, 'port') <= 0.5;
-  // How much of this side is a quay (a harbour's sea side, either side of a port): no trees, no houses.
-  const quayW = (i, side) => regionW(i, 'port') + (side === VAL ? regionW(i, 'harbour') : 0);
+  const woodedBank = (i) => !inTown(i) && !inVillage(i) && regionW(i, 'port') <= 0.5 && regionW(i, 'causeway') <= 0.5 && regionW(i, 'forest') <= 0.5;
+  // How much of this side is a quay (a harbour's sea side, either side of a port) or a
+  // causeway's rock bank: no trees, no houses.
+  const quayW = (i, side) => regionW(i, 'port') + regionW(i, 'causeway') + (side === VAL ? regionW(i, 'harbour') : 0);
   const TOWN_WALL = HALF + 2.35; // the block walls along a town's road, from the centre line
   const group = new THREE.Group();
   group.name = 'world';
@@ -461,7 +500,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   const BRIDGE_RAIL = HALF + 0.75; // the bridge's parapet rail, from the centre line
   // Barriers, measured from the centre line: guardrail on the valley side (out past a
   // lay-by), the foot of the cliff on the mountain side, walls in a tunnel.
-  const limit = (i, side) => { const p = S(i); return p.tun >= 0 ? TUNNEL_W : p.br >= 0 ? BRIDGE_RAIL : inTown(i) ? TOWN_WALL - 0.15 : (isCliff(i, side) ? HALF + 1.05 : HALF + 0.85) + (side === VAL ? p.lay : 0); };
+  const limit = (i, side) => { const p = S(i); return p.tun >= 0 ? TUNNEL_W : p.br >= 0 ? BRIDGE_RAIL : inTown(i) ? TOWN_WALL - 0.15 : regionW(i, 'forest') > 0.5 && !isCliff(i, side) ? HALF + 1.3 : (isCliff(i, side) ? HALF + 1.05 : HALF + 0.85) + (side === VAL ? p.lay : 0); };
 
   // ---- what's where: found by walking along the centre line from the last answer ----
   function scan(x, z) {
@@ -504,13 +543,29 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     }
     return hit;
   }
+  // The road part asphalt, part dirt (where a forest track begins): grip and drag between
+  // the two, in steps (the tyres ask 360 times a second: no new object each time).
+  const mixCache = new Map();
+  function dirtMix(T, w) {
+    if (w > 0.97) return T.dirt;
+    const k = Math.round(w * 10), a = T.asphalt, b = T.dirt, key = `${k}|${a.grip}|${b.grip}`;
+    let m = mixCache.get(key);
+    if (!m) {
+      const f = k / 10, lerp = (q) => a[q] + (b[q] - a[q]) * f;
+      m = { name: f < 0.5 ? 'asphalt' : 'dirt', grip: lerp('grip'), rolling: lerp('rolling'), drag: lerp('drag') };
+      if (mixCache.size > 200) mixCache.clear();
+      mixCache.set(key, m);
+    }
+    return m;
+  }
   function surface(x, z, hint) {
     const h = nearest(x, z, hint);
     const a = Math.abs(h.d);
     const p = S(h.i);
     const T = p.tun >= 0 ? SURFACES : WET; // (dry in a tunnel)
-    if (a <= HALF) return T === WET ? puddleSurface(T.asphalt, puddleAt(x, z)) : T.asphalt;
+    if (a <= HALF) { const w = dirtW(h.i); return w > 0 ? dirtMix(T, w) : T === WET ? puddleSurface(T.asphalt, puddleAt(x, z)) : T.asphalt; }
     const side = Math.sign(h.d);
+    if (regionW(h.i, 'forest') > 0.5 && p.tun < 0 && p.br < 0) return a <= HALF + 0.95 ? T.dirt : T.grass;
     if (side === VAL && a <= HALF + p.lay) return T === WET ? puddleSurface(T.asphalt, puddleAt(x, z)) : T.asphalt;
     if (a > HALF + 30) return T.grass;
     if (p.tun >= 0) return T.shoulder;
@@ -544,6 +599,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   const REGION_LAYOUT = {
     town: { name: 'town', val: 'town', mtn: 'town' }, village: { name: 'village', val: 'village', mtn: 'village' },
     harbour: { name: 'harbour', val: 'harbour', mtn: 'wood' }, port: { name: 'port', val: 'port', mtn: 'port' },
+    causeway: { name: 'causeway', val: 'causeway', mtn: 'causeway' },
+    forest: { name: 'forest', val: 'forest', mtn: 'forest' },
   };
   const layoutOf = (st) => {
     if (st === 0) return LAYOUTS[0];
@@ -594,6 +651,15 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   const HARB_V = [[0.1, 0.015, 'shoulder', 0], [0.9, 0, 'verge', 0], [2.4, 0.05, 'quay', 0], [QUAY_H, 0.12, 'quay', 0], [QUAY_H + 0.05, -44.5, 'quay', 0], [QUAY_H + 0.06, -44.5, 'sea', 0], [170, -44.5, 'sea', 0]];
   const PORT_V = [[0.1, 0.015, 'shoulder', 0], [0.9, 0, 'verge', 0], [2.4, 0.05, 'quay', 0], [QUAY_P, 0.12, 'quay', 0], [QUAY_P + 0.05, -44.5, 'quay', 0], [QUAY_P + 0.06, -44.5, 'sea', 0], [170, -44.5, 'sea', 0]];
   const PORT_M = [[0.1, 0.015, 'shoulder', 0], [0.9, 0, 'verge', 0], [2.4, 0.05, 'quay', 0], [20, 0.1, 'quay', 0]];
+  // A causeway (海中道路): the road on a low bank out across the sea, rock armour down
+  // into the water both sides. (The road is ~2.6 m above the sea there, and the land
+  // between is squashed ~17× by the lift: -10 here is ~2 m above the water, -30 under 1.)
+  const CAUSE = [[0.1, 0.015, 'shoulder', 0], [0.9, 0, 'verge', 0], [1.15, -0.3, 'rock', 0], [2.4, -10, 'rock', 0], [4.2, -30, 'rock', 0], [5.6, -44.5, 'sea', 0], [170, -44.5, 'sea', 0]];
+  // A forest track (林道): a dirt verge, then the wood close in, up the mountain side
+  // and down toward the sea on the other.
+  const FOREST_M = [[0.1, 0.01, 'dirt', 0], [0.9, 0.02, 'dirt', 0.02], [2.4, 0.4, 'woods', 0.2], [4.2, 1, 'woods', 0.4], [7.2, 2, 'woods', 0.8], [12, 4, 'forest', 1.4], [20, 8, 'forest', 2]];
+  const FOREST_V = [[0.1, 0.01, 'dirt', 0], [0.9, 0, 'dirt', 0.02], [2.4, -0.3, 'woods', 0.2], [6, -2, 'woods', 0.8], [14, -7, 'forest', 2], [28, -16, 'forest', 3],
+    [50, -28, 'forest', 4], [80, -38, 'forest', 3], [110, -43, 'beach', 1], [145, -44.5, 'sea', 0], [170, -44.5, 'sea', 0]];
   const OFFS = {
     // (5.6, 9.5, 15, 17: closer across the house plots, so a house's terrace has crisp edges)
     [MTN]: [0.1, 0.25, 0.75, 0.9, 1.15, 2.4, 4.2, 5.6, 7.2, 9.5, 12, 15, 17, 20],
@@ -608,8 +674,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     return prof[prof.length - 1];
   };
   const PROFILE = {
-    [MTN]: { cliff: OFFS[MTN].map((o) => sample(CLIFF, o)), other: OFFS[MTN].map((o) => sample(WOOD, o)), town: OFFS[MTN].map((o) => sample(TOWN_M, o)), village: OFFS[MTN].map((o) => sample(VILL_M, o)), harbour: OFFS[MTN].map((o) => sample(WOOD, o)), port: OFFS[MTN].map((o) => sample(PORT_M, o)) },
-    [VAL]: { cliff: OFFS[VAL].map((o) => sample([...CLIFF, ...HEADLAND], o)), other: OFFS[VAL].map((o) => sample(VALLEY, o)), town: OFFS[VAL].map((o) => sample(TOWN_V, o)), village: OFFS[VAL].map((o) => sample(VILL_V, o)), harbour: OFFS[VAL].map((o) => sample(HARB_V, o)), port: OFFS[VAL].map((o) => sample(PORT_V, o)) },
+    [MTN]: { cliff: OFFS[MTN].map((o) => sample(CLIFF, o)), other: OFFS[MTN].map((o) => sample(WOOD, o)), town: OFFS[MTN].map((o) => sample(TOWN_M, o)), village: OFFS[MTN].map((o) => sample(VILL_M, o)), harbour: OFFS[MTN].map((o) => sample(WOOD, o)), port: OFFS[MTN].map((o) => sample(PORT_M, o)), causeway: OFFS[MTN].map((o) => sample(CAUSE, o)), forest: OFFS[MTN].map((o) => sample(FOREST_M, o)) },
+    [VAL]: { cliff: OFFS[VAL].map((o) => sample([...CLIFF, ...HEADLAND], o)), other: OFFS[VAL].map((o) => sample(VALLEY, o)), town: OFFS[VAL].map((o) => sample(TOWN_V, o)), village: OFFS[VAL].map((o) => sample(VILL_V, o)), harbour: OFFS[VAL].map((o) => sample(HARB_V, o)), port: OFFS[VAL].map((o) => sample(PORT_V, o)), causeway: OFFS[VAL].map((o) => sample(CAUSE, o)), forest: OFFS[VAL].map((o) => sample(FOREST_V, o)) },
   };
   // The land as laid out (sectionRaw), and as built (section): the same, but cut and
   // filled level under each house, a terrace the house stands on.
@@ -639,7 +705,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     if (sec) return sec;
     const w = cliffness(i, side), P = PROFILE[side];
     const shift = side === VAL ? S(i).lay : 0;
-    const ws = ['town', 'village', 'harbour', 'port'].map((kind) => [kind, regionW(i, kind)]).filter(([, w]) => w > 0);
+    const ws = ['town', 'village', 'harbour', 'port', 'causeway', 'forest'].map((kind) => [kind, regionW(i, kind)]).filter(([, w]) => w > 0);
     const wsum = ws.reduce((a, [, w]) => a + w, 0);
     sec = OFFS[side].map((o, k) => {
       const c = P.cliff[k];
@@ -738,6 +804,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const wc = Math.max(path.cityOf(S(m * S_CAP).st) ? wt : 0, regionW(m * S_CAP, 'port')); // (a city or a port: flat ground far back, the hills only on the horizon)
     const uu = u * (1 - Math.max(wt * [0.8, 0.4, 0.12, 0, 0, 0][r], wc * [1, 1, 1, 1, 0.8, 0.35][r])) * (1 - wv * [1, 0.97, 0.85, 0.55, 0.3, 0.15][r]);
     let y = y0 + (ridge - y0) * uu + jh * 16 * (1 - uu * 0.5) * (1 - 0.9 * wv * (r < 3 ? 1 : 0)) * (1 - wc * (r < 4 ? 1 : 0));
+    y += (-44.5 - y) * regionW(m * S_CAP, 'causeway'); // (a causeway: open sea on that side too)
     // Behind a bridge the ravine runs on up into the mountain as a valley, climbing and
     // narrowing inland until it is gone by the ridge.
     let v = 0, kind = null;
@@ -1132,7 +1199,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // height (the quays a couple of metres above the sea), easing down over RAMP samples
   // before the tunnel into it and back up after. The swells flatten out on the way.
   const DIP = 42, RAMP = 420;
-  const lowSt = (st) => { const r = path.regionOf(st); return r === 'harbour' || r === 'port'; };
+  const lowSt = (st) => { const r = path.regionOf(st); return r === 'harbour' || r === 'port' || r === 'causeway'; };
   const lowAt = (i) => { const p = S(i); return lowSt(p.st) || (p.bl > 0 && lowSt(p.st + 1)); };
   const dipCache = new Map();
   function dipW(i) {
@@ -1325,6 +1392,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         case 'beach': return tone(COL.sand, 0.08);
         case 'pave': return tone(0x9b9993, 0.05);
         case 'yard': return tone(0x8f8778, 0.08);
+        case 'dirt': return tone(pick([0x8a6e4b, 0x7f6444, 0x927552]), 0.06);
         case 'quay': return tone(pick([0xc3beb2, 0xbdb8ac, 0xc9c4b8]), 0.04); // (sun-bleached harbour concrete)
         case 'paddy': return tone(pick([0x6f9b3d, 0x648f37, 0x7aa447, 0x5d8a3a]), 0.05);
         default: return tone(COL.sea, 0.05);
@@ -1357,12 +1425,13 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     // (every S_CAP), then ring to ring up over the ridge.
     for (let m = i0 / S_CAP; m < i1 / S_CAP; m++) {
       const c1 = ringPoint(m, 0);
-      const plain = inVillage(m * S_CAP);
+      const plain = inVillage(m * S_CAP), wet = regionW(m * S_CAP, 'causeway') > 0.5;
       cityNow = regionW(m * S_CAP, 'town') > 0.5 && path.cityOf(S(m * S_CAP).st);
-      for (let i = m * S_CAP; i < (m + 1) * S_CAP; i++) land.tri(cliffTop(i), cliffTop(i + 1), c1, colourOf(plain ? 'paddy' : 'forest', 0));
-      land.tri(cliffTop((m + 1) * S_CAP), ringPoint(m + 1, 0), c1, colourOf(plain ? 'paddy' : 'forest', 0));
+      const near = wet ? 'sea' : plain ? 'paddy' : 'forest';
+      for (let i = m * S_CAP; i < (m + 1) * S_CAP; i++) land.tri(cliffTop(i), cliffTop(i + 1), c1, colourOf(near, 0));
+      land.tri(cliffTop((m + 1) * S_CAP), ringPoint(m + 1, 0), c1, colourOf(near, 0));
       for (let r = 0; r < RING_D.length - 1; r++) {
-        const kind = cityNow && r < 4 ? 'yard' : plain && r < 2 ? 'paddy' : plain && r === 2 ? 'verge' : r === 0 || r === 4 ? 'forest' : r === 1 ? (hash(ch('mix'), m) < 0.6 ? 'forest' : 'moss') : 'rock';
+        const kind = wet ? 'sea' : cityNow && r < 4 ? 'yard' : plain && r < 2 ? 'paddy' : plain && r === 2 ? 'verge' : r === 0 || r === 4 ? 'forest' : r === 1 ? (hash(ch('mix'), m) < 0.6 ? 'forest' : 'moss') : 'rock';
         land.tri(ringPoint(m, r), ringPoint(m + 1, r), ringPoint(m + 1, r + 1), colourOf(kind, 0));
         land.tri(ringPoint(m, r), ringPoint(m + 1, r + 1), ringPoint(m, r + 1), colourOf(kind, 0));
       }
@@ -1376,9 +1445,16 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     for (let i = i0; i < i1; i++) {
       const j = i + 1;
       const road = S(i).tun >= 0 && S(j).tun >= 0 ? roadIn : roadOut; // (dry under the roof)
+      const dw = (dirtW(i) + dirtW(j)) / 2; // (a forest track: the asphalt crumbles away to dirt)
       for (let l = 0; l < 4; l++) {
-        road.quad(pt(i, lanes[l], 0.02), pt(i, lanes[l + 1], 0.02), pt(j, lanes[l + 1], 0.02), pt(j, lanes[l], 0.02), tone(rand() < 0.04 ? COL.patch : COL.asphalt, 0.06));
+        const tar = tone(rand() < 0.04 ? COL.patch : COL.asphalt, 0.06), mud = tone(0x86694a, 0.08);
+        road.quad(pt(i, lanes[l], 0.02), pt(i, lanes[l + 1], 0.02), pt(j, lanes[l + 1], 0.02), pt(j, lanes[l], 0.02), dw > 0 ? tar.lerp(mud, Math.min(1, dw * (0.8 + 0.4 * hash(ch('crumble'), i, l)))) : tar);
       }
+      if (dw > 0.5) for (const c of [-HALF * 0.75, -HALF * 0.25, HALF * 0.25, HALF * 0.75]) for (const e of [-0.75, 0.75]) { // the wheel ruts
+        const o = c + e;
+        road.quad(pt(i, o - 0.28, 0.024), pt(i, o + 0.28, 0.024), pt(j, o + 0.28, 0.024), pt(j, o - 0.28, 0.024), tone(0x6a5238, 0.08));
+      }
+      if (dw > 0.35) continue; // (no paint on dirt)
       const li = S(i).lay, lj = S(j).lay;
       if (li > 0 || lj > 0) road.quad(pt(i, VAL * HALF, 0.021), pt(i, VAL * (HALF + li), 0.021), pt(j, VAL * (HALF + lj), 0.021), pt(j, VAL * HALF, 0.021), tone(COL.asphalt, 0.05));
       for (const s of [1, -1]) road.quad(pt(i, s * (HALF - 0.32), 0.028), pt(i, s * (HALF - 0.17), 0.028), pt(j, s * (HALF - 0.17), 0.028), pt(j, s * (HALF - 0.32), 0.028), white);
@@ -2031,7 +2107,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const i = k * SHRINE_GRID + 20 + Math.floor(r() * (SHRINE_GRID - 40));
     if (Math.abs(i) > 60 && r() < 0.45 && style !== 'drift') {
       let ok = absK(i, 9) < 1 / 70 && !tunnelNear(i, 14) && !waterfallNear(i, 12);
-      for (let j = i - 9; j <= i + 9 && ok; j++) ok = !isCliff(j, MTN) && regionW(j, 'town') === 0 && regionW(j, 'village') === 0 && regionW(j, 'port') === 0;
+      for (let j = i - 9; j <= i + 9 && ok; j++) ok = !isCliff(j, MTN) && regionW(j, 'town') === 0 && regionW(j, 'village') === 0 && regionW(j, 'port') === 0 && regionW(j, 'causeway') === 0;
       if (ok) for (const h of plotsNear(i, MTN)) if (Math.abs(h.i - i) < 16) ok = false;
       if (ok) {
         const a = landPt(i, MTN, HALF + 2.3, 0), b = landPt(i, MTN, HALF + 14, 0);
@@ -2145,6 +2221,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       if (S(i).tun >= 0 || S(j).tun >= 0) continue;
       if (S(i).br >= 0 && S(j).br >= 0) continue; // a bridge has its own parapet
       if (inTown(i) || inTown(j)) continue; // (a town has its walls)
+      if (regionW(i, 'forest') > 0.5 || regionW(j, 'forest') > 0.5) continue; // (a forest track: the trees are its edge)
       if (S(i).br >= 0 || S(j).br >= 0) { // the last length, on to the bridge's railing
         const [k, kb] = S(i).br >= 0 ? [j, i] : [i, j];
         for (const side of [VAL, MTN]) {
@@ -2258,7 +2335,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     yield;
     // Utility poles on the valley side every 36 m, wires to the one before.
     const poleTops = (i) => {
-      if (tunnelNear(i, 6) || S(i).lay > 0) return null;
+      if (tunnelNear(i, 6) || S(i).lay > 0 || regionW(i, 'forest') > 0.5) return null; // (no power line out in the forest)
       const side = !isCliff(i, VAL) ? VAL : !isCliff(i, MTN) ? MTN : 0;
       if (!side) return null;
       const off = inTown(i) ? TOWN_WALL - 0.55 : limit(i, side) + 1.3; // (in a town: on the pavement, before the walls)
@@ -2412,6 +2489,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const townGeos = { lens: [], pool: [], cone: [] }; // (the sodium ones)
     const lampSegs = []; // pole foot → lamp head, for the trees to keep clear of
     for (let i = i0 + ((((7 - i0) % (LAMP_EVERY / 2)) + LAMP_EVERY / 2) % (LAMP_EVERY / 2)); i < i1; i += LAMP_EVERY / 2) {
+      if (regionW(i, 'forest') > 0.5) continue; // (no street lights on a forest track)
       const town = inTown(i) || regionW(i, 'harbour') > 0.5 || regionW(i, 'port') > 0.5; // (sodium by the water too)
       if (!town && ((i - 7) % LAMP_EVERY + LAMP_EVERY) % LAMP_EVERY !== 0) continue; // (twice as many in a town)
       // (kept off the chunk's ends: the next chunk's trees can't see it)
@@ -2669,6 +2747,19 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       }
     }
 
+    // A causeway's rock armour: four rough rows of boulders down each bank, the last at
+    // the water's edge, kept off the street lights' poles.
+    for (let i = i0; i < i1; i++) {
+      if (regionW(i, 'causeway') < 0.99 || tunnelNear(i, 3)) continue;
+      for (const side of [VAL, MTN]) for (let k = 0; k < 4; k++) {
+        const h = (n) => hash(ch('rip' + n), i, k * 2 + (side > 0 ? 1 : 0));
+        const off = HALF + 2.1 + k * 1.3 + (h(0) - 0.5) * 0.5, r = (k ? 0.6 : 0.5) + h(1) * (k ? 0.45 : 0.3);
+        const [x, , z] = landPt(i, side, off, 0);
+        if (lampSegs.some(([ax, az]) => Math.hypot(ax - x, az - z) < r + 0.5)) continue;
+        props.add(GEO.rock, tone(COL.rock[Math.floor(h(3) * COL.rock.length)], 0.16), x, heightAt(i, side, off) + r * 0.15, z, h(2) * 6, new THREE.Vector3(r * 1.25, r * 0.8, r), (h(4) - 0.5) * 0.6);
+      }
+    }
+
     yield;
     // Trees: a row of sakura lining the valley side of the road, more down the slope,
     // cedars lower down and across the mountain above the cliffs, a few sakura among them.
@@ -2786,7 +2877,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     for (const side of [VAL, MTN]) {
       const open = (i) => !isCliff(i, side) && !tunnelNear(i, 4) && !(side === VAL && S(i).lay > 0) && regionW(i, 'town') === 0 && regionW(i, 'village') === 0 && quayW(i, side) === 0;
       // Where the wood is thick (and at the road's edge), the trees close in overhead.
-      const thick = (i) => noise(`canopy${side}`, i, 30) > 0.05;
+      const thick = (i) => regionW(i, 'forest') > 0.5 || noise(`canopy${side}`, i, 30) > 0.05;
       for (let i = i0 + ((4 - (i0 % 4)) % 4); i < i1; i += 4) {
         if (!open(i) || onHousePlot(i, side, limit(i, side) + 3)) continue;
         if (bambooZone(i, side)) { // a bamboo grove comes down to the road
@@ -2797,7 +2888,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         if (thick(i)) {
           // A row of tall trees right by the rail, crowns reaching out over the road.
           for (const f of [0, 2]) {
-            const off = limit(i, side) + 1.6 + rand() * 1.4;
+            const off = limit(i, side) + (regionW(i, 'forest') > 0.5 ? 0.35 + rand() * 1.2 : 1.6 + rand() * 1.4); // (a forest track's: right at its edge)
             const [x, , z] = landPt(i + f, side, off, 0);
             const reach = 2.4 + rand() * 2.2, h = S(i + f).h;
             broadleaf(x, footY(i + f, side, off), z, -Math.cos(h) * side * reach, Math.sin(h) * side * reach);
@@ -2810,7 +2901,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         sakura(x, footY(i, side, off), z);
       }
       // Behind the first row: the wood itself.
-      for (let n = 0; n < (side === VAL ? 34 : 46); n++) {
+      for (let n = 0; n < (side === VAL ? 34 : 46) * (regionW(i0 + C / 2, 'forest') > 0.5 ? 2.5 : 1); n++) {
         const i = i0 + Math.floor(rand() * C);
         if (tunnelNear(i, 2) || isCliff(i, side) || regionW(i, 'village') > 0 || (regionW(i, 'town') > 0 && side === VAL) || quayW(i, side) > 0) continue;
         const off = Math.max(limit(i, side) + 3.5, HALF + (side === VAL ? S(i).lay : 0) + 5) + rand() * (side === VAL ? 36 : 16);
@@ -2848,6 +2939,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const [x, y, z] = capPoint(i, r, 0.08 + rand() * 0.84);
       if (path.bridges.some((b) => i > b.a - 3 * S_CAP && i < b.b + 3 * S_CAP)) continue; // not over a bridge's valley
       if ((regionW(i, 'village') > 0 || regionW(i, 'port') > 0) && r < 1) continue; // (the plain is fields; a port's, paved)
+      if (regionW(i, 'causeway') > 0) continue; // (the sea)
       if (rand() < 0.15) sakura(x, y - 0.9, z);
       else cedar(x, y - 0.9, z);
     }
@@ -4239,7 +4331,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       if (p.tun >= 0 || p.br >= 0) return null;
       const kind = path.regionOf(p.st);
       if (!kind) return null;
-      const city = path.cityOf(p.st), old = path.oldOf(p.st), names = old ? OLD_NAMES : city ? CITY_NAMES : kind === 'town' ? TOWN_NAMES : kind === 'harbour' ? HARBOUR_NAMES : kind === 'port' ? PORT_NAMES : VILLAGE_NAMES;
+      const city = path.cityOf(p.st), old = path.oldOf(p.st), names = old ? OLD_NAMES : city ? CITY_NAMES : kind === 'town' ? TOWN_NAMES : kind === 'harbour' ? HARBOUR_NAMES : kind === 'port' ? PORT_NAMES : kind === 'causeway' ? CAUSEWAY_NAMES : kind === 'forest' ? FOREST_NAMES : VILLAGE_NAMES;
       return { kind, city, old, name: names[((p.st * 7 + seed) % names.length + names.length) % names.length], stretch: p.st };
     },
     // Dev: where the regions are: [{ kind, from, to }] in metres, over samples a … b.
@@ -4247,7 +4339,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const out = [];
       for (let i = a; i <= b; i++) {
         const k = path.regionOf(S(i).st), last = out[out.length - 1];
-        if (k && S(i).tun < 0 && S(i).br < 0) { if (last && last.kind === k && last.to === (i - 1) * DS) last.to = i * DS; else out.push({ kind: k, city: path.cityOf(S(i).st), from: i * DS, to: i * DS }); }
+        if (k && S(i).tun < 0 && S(i).br < 0) { if (last && last.kind === k && last.to === (i - 1) * DS) last.to = i * DS; else out.push({ kind: k, city: path.cityOf(S(i).st), old: path.oldOf(S(i).st), from: i * DS, to: i * DS }); }
       }
       return out;
     },
@@ -4278,6 +4370,10 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         const [ax, az] = P(HALF + 2.75), [bx, bz] = P(HALF + 15.2);
         out.push({ src: 'shrine', kind: 'torii', x: fx, z: fz, yaw, hw: 2.2, hd: 0.2, y0: 0, y1: 3.7, margin: 0, side: MTN, i: s.i, group: `shrine${k}` });
         out.push({ src: 'shrine', kind: 'grounds', x: (ax + bx) / 2, z: (az + bz) / 2, yaw, hw: 2.95, hd: Math.hypot(bx - ax, bz - az) / 2, y0: 0, y1: 8, margin: 0, side: MTN, i: s.i, group: `shrine${k}` });
+      }
+      for (let K = Math.floor(a / 300); K <= Math.ceil(b / 300); K++) for (const side of [VAL, MTN]) { // an old capital's pagoda or castle, on its plinth
+        const l = oldLandmark(K, side);
+        if (l) out.push({ src: 'oldcap', kind: l.kind, x: l.x, z: l.z, yaw: l.yaw, hw: l.w / 2, hd: l.w / 2, y0: l.lo, y1: l.hi + 30, margin: 0, side, i: l.j });
       }
       out.push(...ports.footprints(a, b)); // (a harbour's or a port's: final heights)
       return out;
