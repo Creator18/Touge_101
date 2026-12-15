@@ -280,10 +280,11 @@ function makePath(seed, style = 'coast') {
     const reg = regionOf(g.st); // (a town or a village: gentler, and over in a km or so)
     const tame = reg === 'forest' ? null : reg; // (a forest track winds like the mountain road)
     const low = reg === 'harbour' || reg === 'port' || reg === 'causeway'; // (down by the water: long, nearly straight, no bridges)
+    const long = low || reg === 'forest'; // (and runs on for a couple of km: no bridge, the next tunnel far off)
     if (g.first) { g.first = false; straight(d > 0 ? 40 : 30); }
     else {
       const u = r();
-      if (low ? g.sinceTun > 1100 || (g.sinceTun > 800 && u < 0.2) : (g.sinceTun > (reg ? 260 : 320) && u < (reg ? 0.2 : 0.14) && Math.abs(s.h) < 0.55) || (reg && g.sinceTun > 520 && g.sinceBr > 60 && Math.abs(s.h) < 0.85)) {
+      if (long ? g.sinceTun > 1100 || (g.sinceTun > 800 && u < 0.2) : (g.sinceTun > (reg ? 260 : 320) && u < (reg ? 0.2 : 0.14) && Math.abs(s.h) < 0.55) || (reg && g.sinceTun > 520 && g.sinceBr > 60 && Math.abs(s.h) < 0.85)) {
         // Through a spur: a long, gentle stretch, straight before and after.
         straight(6);
         const n = 35 + Math.floor(r() * 40);
@@ -302,7 +303,7 @@ function makePath(seed, style = 'coast') {
         for (let j = 0; j < n; j++) seg.push([0, -1, 0, g.st, 0, bridges.length]);
         straight(6);
         g.sinceBr = 0;
-      } else if (!low && g.sinceBr > 300 && g.sinceTun > 80 && u >= 0.14 && u < 0.24 && Math.abs(s.h) < 0.6) {
+      } else if (!long && g.sinceBr > 300 && g.sinceTun > 80 && u >= 0.14 && u < 0.24 && Math.abs(s.h) < 0.6) {
         // Over a ravine: a bridge, a near-straight span with straights before and after.
         // Like a tunnel it is a transition: the land changes from one stretch's to the next
         // down in the ravine under it.
@@ -500,7 +501,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   const BRIDGE_RAIL = HALF + 0.75; // the bridge's parapet rail, from the centre line
   // Barriers, measured from the centre line: guardrail on the valley side (out past a
   // lay-by), the foot of the cliff on the mountain side, walls in a tunnel.
-  const limit = (i, side) => { const p = S(i); return p.tun >= 0 ? TUNNEL_W : p.br >= 0 ? BRIDGE_RAIL : inTown(i) ? TOWN_WALL - 0.15 : regionW(i, 'forest') > 0.5 && !isCliff(i, side) ? HALF + 1.3 : (isCliff(i, side) ? HALF + 1.05 : HALF + 0.85) + (side === VAL ? p.lay : 0); };
+  const limit = (i, side) => { const p = S(i); return p.tun >= 0 ? TUNNEL_W : p.br >= 0 ? BRIDGE_RAIL : inTown(i) ? TOWN_WALL - 0.15 : regionW(i, 'forest') > 0.5 && !isCliff(i, side) ? HALF + 0.4 : (isCliff(i, side) ? HALF + 1.05 : HALF + 0.85) + (side === VAL ? p.lay : 0); };
 
   // ---- what's where: found by walking along the centre line from the last answer ----
   function scan(x, z) {
@@ -655,10 +656,10 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // into the water both sides. (The road is ~2.6 m above the sea there, and the land
   // between is squashed ~17× by the lift: -10 here is ~2 m above the water, -30 under 1.)
   const CAUSE = [[0.1, 0.015, 'shoulder', 0], [0.9, 0, 'verge', 0], [1.15, -0.3, 'rock', 0], [2.4, -10, 'rock', 0], [4.2, -30, 'rock', 0], [5.6, -44.5, 'sea', 0], [170, -44.5, 'sea', 0]];
-  // A forest track (林道): a dirt verge, then the wood close in, up the mountain side
-  // and down toward the sea on the other.
-  const FOREST_M = [[0.1, 0.01, 'dirt', 0], [0.9, 0.02, 'dirt', 0.02], [2.4, 0.4, 'woods', 0.2], [4.2, 1, 'woods', 0.4], [7.2, 2, 'woods', 0.8], [12, 4, 'forest', 1.4], [20, 8, 'forest', 2]];
-  const FOREST_V = [[0.1, 0.01, 'dirt', 0], [0.9, 0, 'dirt', 0.02], [2.4, -0.3, 'woods', 0.2], [6, -2, 'woods', 0.8], [14, -7, 'forest', 2], [28, -16, 'forest', 3],
+  // A forest track (林道): a raised dirt mound along each edge (the earth graded off the
+  // track), then the wood close in, up the mountain side and down toward the sea on the other.
+  const FOREST_M = [[0.1, 0.02, 'dirt', 0], [0.25, 0.06, 'dirt', 0], [0.75, 0.32, 'dirt', 0.03], [0.9, 0.42, 'dirt', 0.04], [1.15, 0.52, 'dirt', 0.05], [2.4, 0.45, 'woods', 0.2], [4.2, 1, 'woods', 0.4], [7.2, 2, 'woods', 0.8], [12, 4, 'forest', 1.4], [20, 8, 'forest', 2]];
+  const FOREST_V = [[0.1, 0.02, 'dirt', 0], [0.25, 0.06, 'dirt', 0], [0.75, 0.3, 'dirt', 0.03], [0.9, 0.4, 'dirt', 0.04], [1.15, 0.48, 'dirt', 0.05], [2.4, 0.05, 'woods', 0.2], [6, -2, 'woods', 0.8], [14, -7, 'forest', 2], [28, -16, 'forest', 3],
     [50, -28, 'forest', 4], [80, -38, 'forest', 3], [110, -43, 'beach', 1], [145, -44.5, 'sea', 0], [170, -44.5, 'sea', 0]];
   const OFFS = {
     // (5.6, 9.5, 15, 17: closer across the house plots, so a house's terrace has crisp edges)
@@ -1411,7 +1412,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         const a = section(i, side), b = section(j, side);
         const edge = side === VAL ? HALF + S(i).lay : HALF, edgeJ = side === VAL ? HALF + S(j).lay : HALF;
         // (not on a bridge: its deck edge is there, the land far below)
-        if (!(ravine(i) > 0.01 || ravine(j) > 0.01)) land.quad(pt(i, side * edge, 0.015), landPt(i, side, a[0][0], a[0][1]), landPt(j, side, b[0][0], b[0][1]), pt(j, side * edgeJ, 0.015), tone(isCliff(i, side) ? COL.concrete : 0x6c6c68, 0.06));
+        if (!(ravine(i) > 0.01 || ravine(j) > 0.01)) land.quad(pt(i, side * edge, 0.015), landPt(i, side, a[0][0], a[0][1]), landPt(j, side, b[0][0], b[0][1]), pt(j, side * edgeJ, 0.015), tone(isCliff(i, side) ? COL.concrete : dirtW(i) > 0.5 ? 0x86694a : 0x6c6c68, 0.06));
         for (let k = 0; k < a.length - 1; k++) {
           land.quad(
             landPt(i, side, a[k][0], a[k][1]), landPt(i, side, a[k + 1][0], a[k + 1][1]),
@@ -2888,7 +2889,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         if (thick(i)) {
           // A row of tall trees right by the rail, crowns reaching out over the road.
           for (const f of [0, 2]) {
-            const off = limit(i, side) + (regionW(i, 'forest') > 0.5 ? 0.35 + rand() * 1.2 : 1.6 + rand() * 1.4); // (a forest track's: right at its edge)
+            const off = limit(i, side) + (regionW(i, 'forest') > 0.5 ? 1.2 + rand() * 1.2 : 1.6 + rand() * 1.4); // (a forest track's: just behind its mound)
             const [x, , z] = landPt(i + f, side, off, 0);
             const reach = 2.4 + rand() * 2.2, h = S(i + f).h;
             broadleaf(x, footY(i + f, side, off), z, -Math.cos(h) * side * reach, Math.sin(h) * side * reach);
