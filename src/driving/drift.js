@@ -3,8 +3,16 @@
 // The score only watches the car: a drift is the physics' own slide (the angle between
 // where the car points and where it's going), nothing here changes how the car moves.
 //
-//   Points    while sliding past START_DEG above MIN_KMH: angle × speed, times the
-//             multiplier, held as the drift's points until it ends; then banked.
+//   A drift   a slide past START_DEG above MIN_KMH. It scores only while it is a drift as
+//             drivers and judges mean it: oversteer (the rear tyres' slip angle past the
+//             fronts'), held on the power (the engine spinning the driven rear tyres past
+//             their grip), and countersteered (the front wheels not turned into the slide).
+//             The first ENTRY s of a slide need only the power: turning in, the fronts
+//             still lead. A handbrake or lift-off entry keeps the slide alive into a scoring
+//             drift, but a slide on the handbrake, coasting, or pulled by the front wheels
+//             (FWD) scores nothing: the rears aren't driven.
+//   Points    while it scores: angle × speed, times the multiplier, held as the drift's
+//             points until it ends; then banked.
 //   Multiplier  builds a step for every BUILD s held in a drift, and a step for linking
 //             a new drift within CHAIN s of the last. Out of a drift past CHAIN s, it
 //             drops a step, and another every CHAIN s after, back to ×1.
@@ -21,24 +29,39 @@ import { ransom } from '../ui/menu.js';
 const MIN_KMH = 25, START_DEG = 12, END_DEG = 7, END_GRACE = 0.45, SPIN_DEG = 110;
 const CHAIN = 2.5, BUILD = 2, MAX_MULT = 9;
 const CRASH_PEN = 0.015; // m pushed out of a barrier that counts as a crash (not a brush of the paint)
+const ENTRY = 0.5, COUNTER_TOL = 0.035, POWER_THR = 0.1; // s; rad of steer into the slide still let pass; throttle that's driving
+
+// The physics' own read of the slide (drive.js state): oversteer, power-held, countersteered.
+// (Driven needs the engine pushing too: a driven wheel spinning back up after a handbrake
+// lock reads past its grip for a moment on momentum alone.)
+export function driftQuality(s) {
+  return {
+    oversteer: s.rearAlpha > s.frontAlpha,
+    driven: s.rearDrive > 1 && (s.input?.throttle ?? 0) > POWER_THR && !s.input?.handbrake,
+    counter: s.steer * Math.sign(s.slip) < COUNTER_TOL,
+  };
+}
 
 export function createDriftScore() {
   let total = 0, live = 0, mult = 1, drifting = false, holdT = 0, buildT = 0, chainT = 0, angle = 0, kmh = 0, peak = 0;
+  let inT = 0, linkDue = false, chainKept = 0;
   const S = {
     get total() { return total; }, get live() { return live; }, get mult() { return mult; }, get drifting() { return drifting; },
-    reset() { total = live = 0; mult = 1; drifting = false; holdT = buildT = chainT = 0; },
+    reset() { total = live = 0; mult = 1; drifting = linkDue = false; holdT = buildT = chainT = 0; },
     // Lose the drift in progress (crashed, or the car put back on the road by hand).
     lose(type = 'crash') {
       if (!drifting) return null;
       const e = { type, lost: Math.round(live) };
-      live = 0; drifting = false; mult = 1; chainT = 0; buildT = 0;
+      live = 0; drifting = linkDue = false; mult = 1; chainT = 0; buildT = 0;
       return e;
     },
     // Bank the drift in progress (at the flag it counts).
     bank() {
       if (!drifting) return null;
       const e = { type: 'bank', points: Math.round(live), mult, peak: Math.round(peak) };
-      total += Math.round(live); live = 0; drifting = false; chainT = CHAIN;
+      // (a slide that never scored isn't a drift: the chain runs on as if it never happened)
+      chainT = live > 0 ? CHAIN : chainKept;
+      total += Math.round(live); live = 0; drifting = false;
       return e;
     },
     update(dt, s, { contact = 0 } = {}) {
@@ -52,15 +75,21 @@ export function createDriftScore() {
       const sliding = kmh > MIN_KMH && angle > (drifting ? END_DEG : START_DEG) && angle < SPIN_DEG && !crashed;
       if (sliding) {
         if (!drifting) {
-          drifting = true; live = 0; peak = 0; buildT = 0;
-          if (chainT > 0) { mult = Math.min(MAX_MULT, mult + 1); ev.push({ type: 'link', mult }); }
-          else mult = 1;
+          drifting = true; live = 0; peak = 0; buildT = 0; inT = 0;
+          linkDue = chainT > 0; chainKept = chainT; // (linked once it scores)
+          if (!linkDue) mult = 1;
           chainT = 0;
         }
         holdT = 0;
         peak = Math.max(peak, angle);
-        live += Math.min(angle, 60) * (kmh / 20) * mult * dt;
-        if ((buildT += dt) >= BUILD && mult < MAX_MULT) { buildT = 0; mult++; ev.push({ type: 'mult', mult }); }
+        const q = driftQuality(s);
+        inT += dt;
+        const scoring = q.driven && (inT <= ENTRY || (q.oversteer && q.counter));
+        if (scoring) {
+          if (linkDue) { linkDue = false; mult = Math.min(MAX_MULT, mult + 1); ev.push({ type: 'link', mult }); }
+          live += Math.min(angle, 60) * (kmh / 20) * mult * dt;
+          if ((buildT += dt) >= BUILD && mult < MAX_MULT) { buildT = 0; mult++; ev.push({ type: 'mult', mult }); }
+        }
       } else if (drifting) {
         if ((holdT += dt) > END_GRACE) ev.push(S.bank());
       } else if (chainT > 0 && (chainT -= dt) <= 0) {

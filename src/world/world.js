@@ -2421,7 +2421,12 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     // In a town they come every 18 m and carry more: a second, lower arm with the
     // low-voltage and phone lines sagging between, a transformer drum on some.
     const isPole = (j) => ((j % 18) + 18) % 18 === 0 || (inTown(j) && ((j % 9) + 9) % 9 === 0);
-    const sag = (a, b, dip, w, col) => { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - dip, (a[2] + b[2]) / 2]; props.beam(a, m, w, w, col); props.beam(m, b, w, w, col); };
+    // (a wire goes with its poles, `pa` and `pb`, so it always meets their arms; its middle with
+    // the first, never the ground under it, which off a causeway is the sea bed and kinks it up)
+    const sag = (a, b, dip, w, col, pa, pb) => {
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - dip, (a[2] + b[2]) / 2];
+      props.beam(a, m, w, w, col, [pa, pa]); props.beam(m, b, w, w, col, [pa, pb]);
+    };
     for (let i = i0 + ((9 - (i0 % 9)) % 9); i < i1; i += 9) {
       if (!isPole(i)) continue;
       const p = poleTops(i);
@@ -2429,7 +2434,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       props.add(GEO.pole, 0xb2aea6, p.x, p.y0 + 4.5, p.z);
       props.add(GEO.crossArm, 0x6e6a63, p.x, p.y0 + 8.4, p.z, p.yaw);
       const pj = isPole(i - 9) ? i - 9 : i - 18, prev = poleTops(pj);
-      if (prev) p.tops.forEach((t, k) => props.beam([prev.tops[k][0], prev.tops[k][1] - 0.15, prev.tops[k][2]], [t[0], t[1] - 0.15, t[2]], 0.03, 0.03, 0x2a2a2a));
+      const pa = prev && [prev.x, prev.z], pb = [p.x, p.z];
+      if (prev) p.tops.forEach((t, k) => props.beam([prev.tops[k][0], prev.tops[k][1] - 0.15, prev.tops[k][2]], [t[0], t[1] - 0.15, t[2]], 0.03, 0.03, 0x2a2a2a, [pa, pb]));
       if (!inTown(i)) continue;
       const sx = Math.sin(p.yaw), sz = Math.cos(p.yaw);
       props.add(GEO.crossArm, 0x6e6a63, p.x, p.y0 + 7.0, p.z, p.yaw, new THREE.Vector3(0.7, 1, 1));
@@ -2438,8 +2444,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         props.add(new THREE.CylinderGeometry(0.33, 0.33, 0.06, 8), 0x6e7277, p.x - sx * 0.45, p.y0 + 6.55, p.z - sz * 0.45);
       }
       if (prev && inTown(pj)) {
-        for (const f of [-0.5, 0.5]) sag([prev.x + Math.sin(prev.yaw) * f, prev.y0 + 6.95, prev.z + Math.cos(prev.yaw) * f], [p.x + sx * f, p.y0 + 6.95, p.z + sz * f], 0.35, 0.025, 0x2a2a2a);
-        sag([prev.x, prev.y0 + 5.6, prev.z], [p.x, p.y0 + 5.6, p.z], 0.5, 0.06, 0x1d1d1d); // the phone cable, thick and black
+        for (const f of [-0.5, 0.5]) sag([prev.x + Math.sin(prev.yaw) * f, prev.y0 + 6.95, prev.z + Math.cos(prev.yaw) * f], [p.x + sx * f, p.y0 + 6.95, p.z + sz * f], 0.35, 0.025, 0x2a2a2a, pa, pb);
+        sag([prev.x, prev.y0 + 5.6, prev.z], [p.x, p.y0 + 5.6, p.z], 0.5, 0.06, 0x1d1d1d, pa, pb); // the phone cable, thick and black
       }
     }
 

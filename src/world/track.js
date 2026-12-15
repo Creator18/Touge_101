@@ -112,7 +112,8 @@ export class Props {
     g.setAttribute('anchor', new THREE.BufferAttribute(an, 2));
     this.list.push(g);
   }
-  beam(a, b, h, w, color) { // a, b: [x, y, z] at the bottom of the beam
+  // anchors: optional [[x, z], [x, z]] for a's end and b's (a wire: the poles it hangs from)
+  beam(a, b, h, w, color, anchors = null) { // a, b: [x, y, z] at the bottom of the beam
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
     const len = Math.hypot(dx, dy, dz);
     if (len < 1e-3) return;
@@ -122,10 +123,15 @@ export class Props {
     this.add(g, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + h / 2, (a[2] + b[2]) / 2, yaw, null, pitch);
     // A beam on its own (a rail, a rib, a deck) runs along the ground: each end goes with
     // the ground under it, so a run of them follows a slope instead of stepping. (On a
-    // house or the like, anchor set, it moves with the rest of that, whole.)
+    // house or the like, anchor set, it moves with the rest of that, whole.) All of an end's
+    // corners share one spot: each sampling its own, an end at a bank's edge tears apart.
     if (!this.anchor) {
+      const [A, B] = anchors ?? [[a[0], a[2]], [b[0], b[2]]];
       const p = this.list.at(-1).attributes.position, an = this.list.at(-1).attributes.anchor;
-      for (let i = 0; i < p.count; i++) an.setXY(i, p.getX(i), p.getZ(i));
+      for (let i = 0; i < p.count; i++) {
+        const nearA = (p.getX(i) - a[0]) ** 2 + (p.getZ(i) - a[2]) ** 2 < (p.getX(i) - b[0]) ** 2 + (p.getZ(i) - b[2]) ** 2;
+        an.setXY(i, ...(nearA ? A : B));
+      }
     }
   }
   mesh(material) {
