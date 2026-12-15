@@ -1237,7 +1237,7 @@
     }
     let going = false;
     // Driver names that start the drive in a zone.
-    const WARPS = { SAKANA: 'harbour', KONTENA: 'port', ZOSEN: 'shipyard', TOKYO: 'city', MACHI: 'town', MURA: 'village', MIYAKO: 'oldcap', UMI: 'causeway', MORI: 'forest' };
+    const WARPS = { SAKANA: 'harbour', KONTENA: 'port', ZOSEN: 'shipyard', TOKYO: 'city', MACHI: 'town', MURA: 'village', MIYAKO: 'oldcap', UMI: 'causeway', MORI: 'forest', KOJO: 'industry', CHA: 'tea' };
     async function driveSelected() {
       if (going || !selected?.userData.tuning) return;
       going = true;
@@ -1588,7 +1588,7 @@
           // Into a town or a village: its name called out.
           const reg = course.regionAt?.(metresNow());
           const regKey = reg ? reg.kind + reg.stretch : null;
-          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.old ? 'OLD CAPITAL' : reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT', causeway: 'SEA ROAD', forest: 'FOREST TRACK' })[reg.kind]}`); lastRegion = regKey; }
+          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.old ? 'OLD CAPITAL' : reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT', causeway: 'SEA ROAD', forest: 'FOREST TRACK', industry: 'INDUSTRIAL BAY', tea: 'TEA TERRACES' })[reg.kind]}`); lastRegion = regKey; }
           const lamps = Math.min(1, cv.night * 1.1 + (1 - cv.sunVisible) * 0.35 + (course.shade ?? 0) * 0.5);
           if (headlight) headlight.intensity = 70 * lamps;
           otherLights?.update([...(window.__otherCars ?? []), ...(traffic?.cars ?? [])], lamps, driveCar.position);
