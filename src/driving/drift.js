@@ -3,14 +3,15 @@
 // The score only watches the car: a drift is the physics' own slide (the angle between
 // where the car points and where it's going), nothing here changes how the car moves.
 //
-//   A drift   a slide past START_DEG above MIN_KMH. It scores only while it is a drift as
-//             drivers and judges mean it: oversteer (the rear tyres' slip angle past the
-//             fronts'), held on the power (the engine spinning the driven rear tyres past
-//             their grip), and countersteered (the front wheels not turned into the slide).
-//             The first ENTRY s of a slide need only the power: turning in, the fronts
-//             still lead. A handbrake or lift-off entry keeps the slide alive into a scoring
-//             drift, but a slide on the handbrake, coasting, or pulled by the front wheels
-//             (FWD) scores nothing: the rears aren't driven.
+//   A drift   a slide past START_DEG above MIN_KMH. It scores while it is a drift as
+//             drivers and judges mean it: the rear tyres past their grip (spun, sliding
+//             sideways, or both), the rear sliding at least about as much as the front
+//             (oversteer, or a four-wheel drift; not a front-end plough), and the wheel at
+//             or past straight (countersteered, not turned into the slide). Any entry and
+//             any way of holding it counts: power, feint, braking, lift-off, clutch kick,
+//             momentum. The first ENTRY s need only the rears past grip: turning in, the
+//             fronts still lead. A slide with the handbrake held, or in a car whose rear
+//             wheels aren't driven (FWD), scores at LESSER of the rate.
 //   Points    while it scores: angle × speed, times the multiplier, held as the drift's
 //             points until it ends; then banked.
 //   Multiplier  builds a step for every BUILD s held in a drift, and a step for linking
@@ -29,16 +30,16 @@ import { ransom } from '../ui/menu.js';
 const MIN_KMH = 25, START_DEG = 12, END_DEG = 7, END_GRACE = 0.45, SPIN_DEG = 110;
 const CHAIN = 2.5, BUILD = 2, MAX_MULT = 9;
 const CRASH_PEN = 0.015; // m pushed out of a barrier that counts as a crash (not a brush of the paint)
-const ENTRY = 0.5, COUNTER_TOL = 0.035, POWER_THR = 0.1; // s; rad of steer into the slide still let pass; throttle that's driving
+const ENTRY = 0.5, COUNTER_TOL = 0.035, NEUTRAL = 0.8, LESSER = 0.5; // s; rad of steer into the slide still let pass; front slip share a four-wheel drift may have over the rear; points rate on the handbrake or FWD
 
-// The physics' own read of the slide (drive.js state): oversteer, power-held, countersteered.
-// (Driven needs the engine pushing too: a driven wheel spinning back up after a handbrake
-// lock reads past its grip for a moment on momentum alone.)
+// The physics' own read of the slide (drive.js state). Countersteer is the wheel turned the
+// way the car is sliding (steer and sideways speed share a sign: + is left for both).
 export function driftQuality(s) {
   return {
-    oversteer: s.rearAlpha > s.frontAlpha,
-    driven: s.rearDrive > 1 && (s.input?.throttle ?? 0) > POWER_THR && !s.input?.handbrake,
-    counter: s.steer * Math.sign(s.slip) < COUNTER_TOL,
+    rearOut: s.rearWork > 1,
+    oversteer: s.rearAlpha >= NEUTRAL * s.frontAlpha,
+    counter: s.steer * Math.sign(s.slip) > -COUNTER_TOL,
+    lesser: !!s.input?.handbrake || !s.rearDriven,
   };
 }
 
@@ -84,10 +85,10 @@ export function createDriftScore() {
         peak = Math.max(peak, angle);
         const q = driftQuality(s);
         inT += dt;
-        const scoring = q.driven && (inT <= ENTRY || (q.oversteer && q.counter));
+        const scoring = q.rearOut && (inT <= ENTRY || (q.oversteer && q.counter));
         if (scoring) {
           if (linkDue) { linkDue = false; mult = Math.min(MAX_MULT, mult + 1); ev.push({ type: 'link', mult }); }
-          live += Math.min(angle, 60) * (kmh / 20) * mult * dt;
+          live += Math.min(angle, 60) * (kmh / 20) * mult * (q.lesser ? LESSER : 1) * dt;
           if ((buildT += dt) >= BUILD && mult < MAX_MULT) { buildT = 0; mult++; ev.push({ type: 'mult', mult }); }
         }
       } else if (drifting) {

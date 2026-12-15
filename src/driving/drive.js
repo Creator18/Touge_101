@@ -361,7 +361,8 @@ export function createDriver(car, pose = {}) {
     understeer: 0,
     // Read-only, for scoring (drift.js); nothing in the physics reads them back:
     frontAlpha: 0, rearAlpha: 0, // each axle's mean tyre slip angle, rad (rear > front: oversteer)
-    rearDrive: 0,   // the driven rear tyres' drive slip / its peak (> 1: spun past their grip), 0 with no driven rears
+    frontWork: 0, rearWork: 0, // each axle's mean combined slip / its peak (> 1: past grip, sideways and along together)
+    rearDriven: rears.some((t) => t.driven), // the engine turns the rear wheels (RWD, AWD)
     input: {},
     wheelbase,
     redline: SPEC.engine.redline,
@@ -757,7 +758,8 @@ export function createDriver(car, pose = {}) {
     s.understeer = under;
     s.frontAlpha = fronts.reduce((a, t) => a + Math.abs(t.alpha), 0) / fronts.length;
     s.rearAlpha = rears.reduce((a, t) => a + Math.abs(t.alpha), 0) / rears.length;
-    s.rearDrive = rears.reduce((a, t) => (t.driven ? Math.max(a, t.kn) : a), 0);
+    s.frontWork = fronts.reduce((a, t) => a + t.work, 0) / fronts.length;
+    s.rearWork = rears.reduce((a, t) => a + t.work, 0) / rears.length;
   }
 
   // Long frames (a low frame-rate cap, a slow machine) are split into steps of at most

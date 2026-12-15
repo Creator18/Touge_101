@@ -37,7 +37,7 @@ async function carFor(id) {
 // Keyboard: the same pedal maths as the game loop (index.html pedal block, FOOT).
 // slip: the driver's frontSlip (0 rolling .. 1 locked) the held-S foot eases off on.
 export const FOOT = { feel: 0.12, ease: 0.12, settle: 0.06, off: 0.15, back: 0.15, drop: 0.7 }; // mutable for sweeps
-function KEYS(abs, slip = () => 0) {
+export function KEYS(abs, slip = () => 0) {
   let thr = 0, bp = 0, held = 0, up = 9, stamp = false, felt = 0, edge = 0, easing = false, waited = 0;
   return (w, s, dt = DT) => {
     thr = w ? Math.min(1, thr + dt / (s ? 0.08 : 0.5)) : Math.max(0, thr - dt / 0.12);
@@ -61,7 +61,7 @@ function KEYS(abs, slip = () => 0) {
   };
 }
 
-async function rig(id, o = {}) {
+export async function rig(id, o = {}) {
   const car = await carFor(id);
   applyConfig(car, { ...defaultConfigFor(id), ...(o.parts ?? {}) });
   const d = createDriver(car, { x: 0, z: 0, heading: 0 });
