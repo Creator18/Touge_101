@@ -54,6 +54,7 @@ export function createPoints() {
 
   return {
     get run() { return run; }, get total() { return total; },
+    get drifting() { return drift.drifting; },
     end,
     // A bonus from outside (railway.js: beating a train over a crossing), times the multiplier.
     award(label, pts, big = false) { const p = Math.round(pts * mult()); add(p); return { type: 'bonus', label, pts: p, big }; },

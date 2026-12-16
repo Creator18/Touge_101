@@ -30,7 +30,7 @@ const grade = (radius) => GRADES.find((g) => radius < g.r);
 
 export function createMinimap(root) {
   const canvas = document.createElement('canvas');
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(4, (window.devicePixelRatio || 1) * 2); // (sharp when the UI zooms up on a big screen)
   canvas.width = W * dpr; canvas.height = H * dpr;
   canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
   root.appendChild(canvas);

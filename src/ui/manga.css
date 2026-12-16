@@ -14,7 +14,7 @@
   --k: 0.12;                               /* the page's one slanted cut: x per y */
 }
 /* inked outline for a clip-path shape: put it on the shape's wrapper */
-#carmenu-bg, #carmenu .cm-card, #speedo, #weight, #trafficwarn, #mphud .mh-pen {
+#carmenu-bg, #carmenu .cm-card, #speedo, #weight, #steer, #trafficwarn, #mphud .mh-pen {
   filter: drop-shadow(3px 0 0 var(--ink)) drop-shadow(-3px 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink)) drop-shadow(0 -3px 0 var(--ink));
 }
 .mg-letter { font-family: var(--display); font-weight: 400; }
@@ -310,7 +310,7 @@ body.menu #garage > b:first-child { box-shadow: none; }
 .ps-foot > span { padding: 5px 16px; border: 2.5px solid var(--ink); border-radius: 50%; background: var(--paper); }
 .ps-foot kbd { background: var(--ink); color: var(--paper); box-shadow: none; transform: none; border-radius: 3px; font: 400 10px var(--display); }
 .ps-foot .ps-narr { margin-left: auto; padding: 4px 12px; background: var(--paper); border: 2px solid var(--ink); font: italic 800 12px var(--narr); letter-spacing: 0; }
-body.paused #speedo, body.paused #weight, body.paused #minimap { opacity: .4; }
+body.paused #speedo, body.paused #weight, body.paused #steer, body.paused #minimap { opacity: .4; }
 
 /* ================= driving HUD ================= */
 /* minimap: the next corner in a narration caption under the panel */
@@ -319,56 +319,133 @@ body.paused #speedo, body.paused #weight, body.paused #minimap { opacity: .4; }
 #minimap .mm-call b { font: 400 13px var(--display); background: var(--paper); color: var(--ink); padding: 3px 10px; border: 2px solid var(--ink); border-left: 0; }
 #minimap .mm-red { background: var(--paper); color: var(--ink); padding: 0 5px; }
 
-/* tachometer: the mock-up's speedo panel. A slanted paper panel with speed lines, an ink arc
-   filled to the revs, the redline hatched, km/h hand-lettered, the gear a round stamp. */
-#speedo { left: auto; right: 16px; bottom: 16px; transform: none; text-align: left; text-shadow: none; }
+/* tachometer: a centred panel, both sides cut so it sits on the bottom edge like a dashboard;
+   the rev arc and km/h in the middle, pedals on the left wing, gear and grip on the right */
+#speedo { left: 50%; right: auto; bottom: 16px; transform: translateX(-50%); text-align: left; text-shadow: none; }
 #speedo::before { display: none; }
-.mtach { position: relative; width: 330px; height: 200px; background: var(--paper); clip-path: polygon(9% 0, 100% 0, 100% 100%, 0 100%); color: var(--ink); }
-.mtach .m-speed { position: absolute; inset: 0; opacity: .25;
+.mtach { position: relative; width: 560px; height: 200px; background: var(--paper); clip-path: polygon(7% 0, 93% 0, 100% 100%, 0 100%); color: var(--ink); }
+.mtach .m-speed { position: absolute; inset: 0; opacity: .22;
   background: repeating-linear-gradient(180deg, transparent 0 7px, var(--ink) 7px 8px, transparent 8px 13px, var(--ink) 13px 15px, transparent 15px 29px);
-  -webkit-mask: linear-gradient(270deg, #000, transparent 70%); mask: linear-gradient(270deg, #000, transparent 70%); }
-.mtach .tach-svg { position: absolute; left: 30px; top: 8px; width: 270px; height: 170px; overflow: visible; filter: none; }
+  -webkit-mask: radial-gradient(ellipse 34% 90% at 50% 62%, transparent 70%, #000 100%); mask: radial-gradient(ellipse 34% 90% at 50% 62%, transparent 70%, #000 100%); }
+.mtach .tach-svg { position: absolute; left: 145px; top: 8px; width: 270px; height: 170px; overflow: visible; filter: none; }
 .m-arc { stroke: var(--ink); stroke-width: 3; }
 .m-band { stroke: url(#m-hat); stroke-width: 16; }
 .m-fill { stroke: var(--ink); stroke-width: 10; }
 .m-label text { fill: var(--ink); font: 400 13px var(--display); text-anchor: middle; }
 .m-peak { stroke: var(--ink); stroke-width: 3; }
 .m-cap { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 3 2; }
-.m-kmh { position: absolute; left: 80px; top: 70px; width: 170px; text-align: center; }
-.m-kmh b { display: block; font: 400 70px/.9 var(--display); letter-spacing: -.04em; }
+/* centre: the speed is the loudest thing, then the revs, then the gear stamp */
+.m-kmh { position: absolute; left: 195px; top: 56px; width: 170px; text-align: center; }
+.m-kmh b { display: block; font: 400 72px/.9 var(--display); letter-spacing: -.04em; }
 .m-kmh small { font: 800 12px var(--narr); letter-spacing: .3em; }
-.m-rpm { position: absolute; left: 44px; bottom: 14px; font: 900 11px var(--body); letter-spacing: .14em; }
-.m-aids { position: absolute; right: 86px; bottom: 18px; display: flex; gap: 4px; }
-.m-aids span { border: 2px solid var(--ink); font: 900 10px var(--body); padding: 1px 5px; letter-spacing: .1em; }
-.m-aids span.off { text-decoration: line-through; opacity: .5; }
-.m-gear { position: absolute; right: 18px; bottom: 16px; width: 54px; height: 54px; border-radius: 50%; background: var(--ink); color: var(--paper);
-  display: grid; place-items: center; font: 400 30px var(--display); transform: rotate(-8deg); box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
-.m-shift { position: absolute; right: 16px; bottom: 76px; font: 400 15px var(--display); transform: rotate(-8deg); visibility: hidden; }
-.mtach.shift .m-shift { visibility: visible; }
+.m-shift { display: none; margin: 2px auto 0; width: max-content; padding: 1px 8px; background: var(--ink); color: var(--paper); font: 400 13px var(--display); transform: rotate(-4deg); }
+.mtach.shift .m-kmh small { display: none; }
+.mtach.shift .m-shift { display: block; animation: wt-jit .12s steps(2) infinite; }
+.m-foot { position: absolute; left: 175px; width: 210px; bottom: 8px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 10px; }
+.m-rpm { justify-self: end; font: 900 10px var(--body); letter-spacing: .12em; white-space: nowrap; }
+.m-gear { width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: var(--paper);
+  display: grid; place-items: center; font: 400 26px var(--display); transform: rotate(-8deg); box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
 .mtach.shift .m-gear { background: var(--paper); color: var(--ink); box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px var(--paper), 0 0 0 7px var(--ink); }
+.m-aids { position: static; justify-self: start; display: flex; gap: 3px; }
+.m-aids span { border: 2px solid var(--ink); font: 900 9px var(--body); padding: 1px 4px; letter-spacing: .1em; }
+.m-aids span.off { text-decoration: line-through; opacity: .5; }
+/* the wings: three sideways meters each, mirrored about the gauge, bars growing outward */
+.m-wing { position: absolute; top: 30px; bottom: 16px; width: 118px; display: flex; flex-direction: column; justify-content: space-between; }
+.m-left { left: 46px; }
+.m-right { right: 46px; }
+.m-wt { font: 900 8px var(--body); letter-spacing: .22em; padding-bottom: 3px; border-bottom: 2px solid var(--ink); }
+.m-wt b { font: 400 11px var(--display); letter-spacing: .05em; margin-right: 5px; }
+.m-right .m-wt { text-align: right; }
+.m-rt { display: flex; align-items: baseline; gap: 3px; }
+.m-rl { font: 900 8px var(--body); letter-spacing: .16em; margin-right: auto; }  /* label outside, number on the gauge side */
+.m-right .m-rl { order: 3; margin: 0 0 0 auto; }
+.m-rt b { font: 400 17px/1 var(--display); font-variant-numeric: tabular-nums; }
+.m-rt small { font: 800 9px var(--narr); }
+.m-rbar { position: relative; height: 10px; margin-top: 2px; border: 2px solid var(--ink); overflow: hidden;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(17,17,17,.5) calc(25% - 1px) 25%), radial-gradient(var(--ink) 18%, transparent 21%) 0 0 / 4px 4px, var(--paper); }
+.m-rf { position: absolute; inset: 0; background: var(--ink); transform: scaleX(0); transform-origin: 0 50%; }
+.m-left .m-rf { transform-origin: 100% 50%; }
+.m-rd.hatch .m-rf { background: repeating-linear-gradient(-45deg, var(--ink) 0 3px, var(--paper) 3px 5px); }
+.m-rd.flag .m-rbar { height: 6px; }
+.m-rd.flag b { font-size: 12px; opacity: .5; }
+.m-rd.flag.on b { opacity: 1; background: var(--ink); color: var(--paper); padding: 1px 4px; }
+.m-win { position: absolute; top: -2px; bottom: -2px; left: 46%; width: 39%; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); z-index: 1; }
+.m-rd.low b { background: var(--ink); color: var(--paper); padding: 0 3px; }
 
-/* weight on the wheels: a small paper panel, the car from above in ink */
-#weight { left: 16px; bottom: 16px; width: 220px; height: 150px; color: var(--ink); }
-#weight::before { inset: 0; background: var(--paper); clip-path: polygon(0 0, 92% 0, 100% 100%, 0 100%); }
-#weight::after, #weight .w-edge { display: none; }
-#weight .w-tag { left: 0; top: 0; padding: 2px 8px; background: var(--ink); color: var(--paper); transform: none; box-shadow: none; font: 400 11px var(--display); }
-#weight .w-tag::before { content: '荷重 '; }
-#weight .w-car { left: 18px; top: 26px; width: 64px; height: 108px; }
-#weight .w-body { fill: var(--paper); stroke: var(--ink); stroke-width: 2.6; }
-#weight .w-glass { fill: var(--ink); stroke: var(--ink); }
-#weight .w-axle { stroke: rgba(17,17,17,.45); }
-#weight .tyre { outline: 2px solid var(--ink); outline-offset: -2px; }
-#weight .tyre.slide { background: repeating-linear-gradient(-45deg, var(--ink) 0 2px, var(--paper) 2px 4px) !important; }
-#weight .tyre.slide::after { border-color: var(--ink); }
-#weight .cg { background: var(--ink); }
-#weight .cg::after { background: var(--paper); }
-#weight .w-read { left: 96px; top: 40px; right: 18px; gap: 10px; }
-#weight .w-read b { font: 400 24px/.9 var(--display); color: var(--ink); }
-#weight .w-read .wf, #weight .w-read .wl { color: var(--ink); -webkit-text-stroke: 0; }
-#weight .w-read small { font: 800 11px var(--narr); color: var(--ink); }
-#weight .w-read i { color: var(--ink); font-size: 18px; }
-#weight .w-lr { border-top: 2px solid var(--ink); }
-#weight .w-lr b { font-size: 20px; }
+/* weight on the wheels: a paper panel, the car from above in ink with each tyre a load gauge,
+   the centre of mass in crosshairs, front/rear and left/right as split bars */
+#weight { left: 16px; bottom: 16px; width: 290px; height: 170px; color: var(--ink); font-family: var(--body); }
+#weight::before { inset: 0; background: var(--paper); clip-path: polygon(0 0, 100% 0, 91% 100%, 0 100%); }
+#weight::after { display: none; }
+.wt-tag { position: absolute; left: 0; top: 0; padding: 3px 9px 2px; background: var(--ink); color: var(--paper); font: 900 10px var(--body); letter-spacing: .2em; }
+.wt-tag b { font: 400 12px var(--display); letter-spacing: .05em; margin-right: 6px; }
+.wt-car { position: absolute; left: 22px; top: 34px; width: 80px; height: 120px; }
+.wt-car svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wt-body { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
+.wt-glass { fill: var(--ink); }
+.wt-axle { stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.wt-hx, .wt-hy { position: absolute; left: -10px; top: 0; border-top: 1px dashed rgba(17,17,17,.55); width: 100px; }
+.wt-hy { left: 0; top: -8px; border-top: 0; border-left: 1px dashed rgba(17,17,17,.55); width: 0; height: 136px; }
+.wt-cg { position: absolute; left: 0; top: 0; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--paper);
+  border: 3px solid var(--ink); box-shadow: 0 0 0 2px var(--paper); z-index: 2; }
+.wt-cg::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--ink); }
+.wt-tyre { position: absolute; width: 14px; height: 28px; border: 2.5px solid var(--ink); background: var(--paper); overflow: hidden; z-index: 1; box-sizing: border-box; }
+.wt-tyre i { position: absolute; inset: 0; background: var(--ink); transform-origin: 50% 100%; transform: scaleY(.5); }
+.wt-tyre.light { border-style: dashed; }
+.wt-tyre.slide i { background: repeating-linear-gradient(-45deg, var(--ink) 0 2px, var(--paper) 2px 4px); transform: none !important; }
+.wt-tyre.slide { animation: wt-jit .1s steps(2) infinite; }
+@keyframes wt-jit { 50% { translate: 1px -1px; } }
+.wt-read { position: absolute; left: 122px; right: 34px; top: 38px; display: grid; gap: 16px; }
+.wt-nums { display: flex; align-items: baseline; gap: 6px; }
+.wt-nums small { font: 800 11px var(--narr); white-space: nowrap; }
+.wt-nums b { font: 400 24px/1 var(--display); font-variant-numeric: tabular-nums; }
+#weight .wt-nums b:first-of-type { margin-right: auto; }
+.wt-bar { position: relative; height: 12px; margin-top: 4px; border: 2.5px solid var(--ink); background: radial-gradient(var(--ink) 22%, transparent 25%) 0 0 / 4px 4px, var(--paper); }
+.wt-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; background: var(--ink); transition: width .15s linear; }
+.wt-bar::after { content: ''; position: absolute; left: 50%; top: -6px; bottom: -6px; border-left: 2px solid var(--ink); }
+
+/* steering: a sports wheel in ink turning with the front wheels, the axle from above beside it */
+#steer { position: fixed; right: 16px; bottom: 16px; pointer-events: none; z-index: 5; color: var(--ink); font-family: var(--body); }
+#steer[hidden] { display: none; }
+.st-pn { position: relative; width: 310px; height: 200px; background: var(--paper); clip-path: polygon(9% 0, 100% 0, 100% 100%, 0 100%); }
+.st-tone { position: absolute; inset: 0; background: radial-gradient(var(--ink) 20%, transparent 23%) 0 0 / 5px 5px; opacity: .35;
+  -webkit-mask: radial-gradient(circle at 34% 54%, transparent 30%, #000 62%); mask: radial-gradient(circle at 34% 54%, transparent 30%, #000 62%); }
+.st-tag { position: absolute; right: 0; top: 0; padding: 3px 9px 2px; background: var(--ink); color: var(--paper); font: 900 10px var(--body); letter-spacing: .2em; z-index: 1; }
+.st-tag b { font: 400 12px var(--display); letter-spacing: .05em; margin-right: 6px; }
+.st-wheel-svg { position: absolute; left: 22px; top: 18px; width: 170px; height: 170px; overflow: visible; }
+.st-lock { fill: none; stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 4; opacity: .6; }
+.st-blur { fill: none; stroke: var(--ink); stroke-linecap: round; }
+.st-blur.b1 { stroke-width: 3.5; } .st-blur.b2 { stroke-width: 2.2; opacity: .7; } .st-blur.b3 { stroke-width: 1.4; opacity: .45; }
+.st-spoke { fill: var(--ink); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.st-hole { fill: var(--paper); }
+.st-rim { fill: none; stroke: var(--ink); stroke-width: 13; stroke-linejoin: round; }
+.st-grip { fill: none; stroke: var(--ink); stroke-width: 19; stroke-linecap: round; }
+.st-perf { fill: none; stroke: url(#st-perf); stroke-width: 15; }
+.st-stitch { fill: none; stroke: var(--paper); stroke-width: 1.2; stroke-dasharray: 2.5 2.5; }
+.st-shine { fill: none; stroke: var(--paper); stroke-width: 1.6; stroke-dasharray: 9 5; }
+.st-mark { fill: var(--paper); stroke: var(--ink); stroke-width: 2.5; }
+.st-hub { fill: var(--paper); stroke: var(--ink); stroke-width: 3.5; }
+.st-hub-in { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.st-emb { fill: var(--ink); font: 400 17px var(--display); text-anchor: middle; }
+.st-side { position: absolute; left: 200px; right: 12px; top: 30px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-start; }
+.st-axle { width: 96px; height: 62px; overflow: visible; }
+.st-nose { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 4 3; }
+.st-ax { stroke: var(--ink); stroke-width: 3; }
+.st-tyre rect { fill: var(--ink); }
+.st-tyre line { stroke: var(--paper); stroke-width: 1.4; }
+.st-cap { font: 800 9px var(--narr); letter-spacing: .04em; margin-top: 4px; white-space: nowrap; }
+.st-deg { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; }
+.st-deg b { font: 400 34px/1 var(--display); letter-spacing: -.03em; }
+.st-deg i { font: 400 12px var(--display); font-style: normal; background: var(--ink); color: var(--paper); padding: 1px 5px; transform: rotate(-6deg); }
+.st-deg i:empty { display: none; }
+.st-keys { margin-top: auto; display: flex; align-items: center; gap: 4px; }
+.st-keys span { width: 24px; height: 20px; display: grid; place-items: center; border: 2px solid var(--ink); background: var(--paper); font-size: 10px; }
+.st-keys span.on { background: var(--ink); color: var(--paper); }
+.st-keys small { font: 900 8px var(--body); letter-spacing: .2em; margin-left: 2px; }
+.st-counter { position: absolute; left: 107px; top: 104px; transform: translate(-50%, -50%) rotate(-10deg); padding: 4px 12px 3px; background: var(--paper); border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink); font: 400 20px/1 var(--display); text-align: center; visibility: hidden; z-index: 2; }
+.st-counter small { display: block; font: 900 9px var(--body); letter-spacing: .3em; margin-top: 2px; }
+.st-pn.counter .st-counter { visibility: visible; animation: wt-jit .16s steps(2) infinite; }
 
 /* top right: a chapter card — big stroked lettering, a vertical strip, captions */
 #freeroam { padding-right: 46px; transform: none; font-family: var(--display); color: var(--ink); text-align: right; }

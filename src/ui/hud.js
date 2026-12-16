@@ -22,7 +22,7 @@ const div = (cls, parent, text) => {
   return e;
 };
 
-// Tach geometry (the manga speedo panel): an arc of radius R over SPAN radians around
+// Tach geometry (the manga speedo panel, centred at the bottom with a wing each side): an arc of radius R over SPAN radians around
 // (CX, CY), from the lower left (0 %) over the top to the lower right (100 %).
 const CX = 135, CY = 150 - Math.sqrt(100 * 100 - 95 * 95), R = 100;
 const A0 = Math.PI + Math.atan2(150 - CY, 95), SPAN = 2 * A0 - Math.PI;
@@ -64,8 +64,27 @@ function createTach(root) {
   const abs = document.createElement('span'); abs.textContent = 'ABS';
   const tc = document.createElement('span'); tc.textContent = 'TC';
   aids.append(abs, tc);
-  const shift = div('m-shift', wrap, 'SHIFT!!');
-  const gear = div('m-gear', wrap, 'N');
+  // The bottom of the arc: RPM, the gear stamp, the aids. SHIFT!! takes the unit's place.
+  const foot = div('m-foot', wrap);
+  foot.append(rpmText);
+  const gear = div('m-gear', foot, 'N');
+  foot.append(aids);
+  const shift = div('m-shift', mid, 'SHIFT!!');
+  // The wings: three sideways meters each, mirrored, every bar growing outward from the gauge.
+  const wing = (cls, jp, en) => { const w = div(`m-wing ${cls}`, wrap); div('m-wt', w).innerHTML = `<b>${jp}</b>${en}`; return w; };
+  const meter = (w, label, unit, kind = '') => {
+    const r = div(`m-rd ${kind}`, w);
+    const top = div('m-rt', r);
+    div('m-rl', top, label);
+    const b = document.createElement('b'); top.append(b);
+    if (unit) { const u = document.createElement('small'); u.textContent = unit; b.after(u); }
+    const bar = div('m-rbar', r);
+    return { r, b, f: div('m-rf', bar), bar };
+  };
+  const lw = wing('m-left', 'ペダル', 'PEDALS'), rw = wing('m-right', 'タイヤ', 'TYRES');
+  const thr = meter(lw, 'THROTTLE', '%'), brk = meter(lw, 'BRAKE', '%', 'hatch'), hb = meter(lw, 'HANDBRAKE', '', 'flag');
+  const gripR = meter(rw, 'GRIP', '%'), tyreR = meter(rw, 'TYRE', '°C', 'temp'), slipR = meter(rw, 'SLIP', '°');
+  div('m-win', tyreR.bar); // the working window, 60–110 °C
 
   let scale = 0, shown = 0, peakV = 0, held = 0, fallFrom = 0, fallT = -1, fillV = -1;
   function setScale(redline) {
@@ -80,7 +99,10 @@ function createTach(root) {
     }
   }
 
-  return function update(dt, { kmh: v, rpm, redline, rpmCap, gear: g, abs: absOn, tc: tcOn }) {
+  let wingT = 0;
+  const setNum = (r, v) => { const t = String(Math.round(v)); if (r.b.textContent !== t) r.b.textContent = t; };
+  const setRow = (r, v, max) => { const t = String(Math.round(v)); if (r.b.textContent !== t) r.b.textContent = t; r.f.style.transform = `scaleX(${Math.max(0, Math.min(1, v / max)).toFixed(3)})`; };
+  return function update(dt, { kmh: v, rpm, redline, rpmCap, gear: g, abs: absOn, tc: tcOn, throttle = 0, brake = 0, handbrake = 0, grip = 1, tyreC = 0, slip = 0 }) {
     setScale(redline);
     const target = Math.max(0, Math.min(100, (rpm / scale) * 100));
     // Quick, no overshoot: an arc that swings past would show revs that aren't there.
@@ -109,6 +131,18 @@ function createTach(root) {
     abs.classList.toggle('off', absOn === false);
     tc.classList.toggle('off', tcOn === false);
     wrap.classList.toggle('shift', rpm > redline * 0.92);
+    thr.f.style.transform = `scaleX(${Math.max(0, Math.min(1, throttle)).toFixed(3)})`;
+    brk.f.style.transform = `scaleX(${Math.max(0, Math.min(1, brake)).toFixed(3)})`;
+    hb.f.style.transform = `scaleX(${handbrake > 0.1 ? 1 : 0})`;
+    hb.r.classList.toggle('on', handbrake > 0.1);
+    if ((wingT += dt) > 0.1) { // the numbers ten times a second: readable, not flickering
+      wingT = 0;
+      setNum(thr, throttle * 100); setNum(brk, brake * 100); hb.b.textContent = handbrake > 0.1 ? 'ON' : 'OFF';
+      setRow(gripR, grip * 100, 100); setRow(tyreR, tyreC, 130); setRow(slipR, slip, 60);
+      gripR.r.classList.toggle('low', grip < 0.6);
+      tyreR.r.classList.toggle('low', tyreC < 60 || tyreC > 110);
+      slipR.r.classList.toggle('low', slip > 35);
+    }
   };
 }
 
