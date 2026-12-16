@@ -516,6 +516,9 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     get lastHit() { return lastHit; }, // (this frame's touch with you, m/s closing: points.js)
     get density() { return density; },
     set density(d) { density = DENSITIES.includes(d) ? d : 'off'; if (LEVELS[density].max < live.length) while (live.length > LEVELS[density].max) drop(live[live.length - 1]); },
+    // For the auto driver (driving/autodrive.js): each car on the road as m along it, lat
+    // across (+ = left), vm its speed along +metres (coming at you: negative), wreck.
+    get agents() { return net?.role === 'guest' ? [] : live.map((e) => ({ m: e.m, lat: e.lat ?? e.off, vm: e.wreck ? 0 : e.v * e.lane, wreck: e.wreck })); },
     // Dev: what's on the road.
     get live() { return live; },
   };

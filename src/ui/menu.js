@@ -78,8 +78,13 @@ export function createCarMenu({ cars, onPick, onDrive, onGarage }) {
         <header class="cm-ask-title"><b>誰が走る?</b>WHO'S DRIVING?</header>
         <label class="cm-ask-label">DRIVER NAME · 名前</label>
         <input class="cm-ask-input" maxlength="14" autocomplete="off" spellcheck="false" placeholder="YOUR NAME" />
+        <div class="cm-ask-acct" hidden>
+          <label class="cm-ask-label">PASSWORD · 合言葉 <small>empty = guest, saved in this browser only</small></label>
+          <input class="cm-ask-pass" type="password" maxlength="64" autocomplete="current-password" placeholder="••••••" />
+        </div>
+        <p class="cm-ask-who" hidden><span></span><button class="cm-ask-out">LOG OUT</button></p>
         <p class="cm-ask-err"></p>
-        <div class="cm-ask-keys"><button class="cm-ask-go"><kbd>ENTER</kbd>LET'S GO!</button><button class="cm-ask-back"><kbd>ESC</kbd>BACK</button></div>
+        <div class="cm-ask-keys"><button class="cm-ask-go"><kbd>ENTER</kbd>LET'S GO!</button><button class="cm-ask-reg" hidden>REGISTER</button><button class="cm-ask-back"><kbd>ESC</kbd>BACK</button></div>
       </div>
     </div>
     <div class="cm-wipe"><div class="w1"></div><div class="w2"><div class="cm-focus"></div></div><div class="w3"><span>出発!!<small>LET'S GO!</small></span></div></div>`;
@@ -137,27 +142,48 @@ export function createCarMenu({ cars, onPick, onDrive, onGarage }) {
   }, { passive: true });
 
   // Ask who's driving (pre-filled with `name`): resolves with the name, or null on Esc.
-  function askName(name = '') {
-    const box = $('.cm-ask'), inp = $('.cm-ask-input'), err = $('.cm-ask-err');
+  // acct (optional, src/net/account.js): with it, a password logs in, REGISTER claims the name,
+  // and no password plays as a guest. Resolves with { name, synced } (synced: the save was replaced), or null.
+  function askName(name = '', acct = null) {
+    const box = $('.cm-ask'), inp = $('.cm-ask-input'), err = $('.cm-ask-err'), pass = $('.cm-ask-pass');
+    const on = !!acct?.enabled;
+    let user;
+    const paint = () => {
+      user = on ? acct.user : null;
+      inp.value = user ?? name; inp.readOnly = !!user; pass.value = ''; err.textContent = '';
+      $('.cm-ask-acct').hidden = $('.cm-ask-reg').hidden = !on || !!user;
+      $('.cm-ask-who').hidden = !user;
+      if (user) $('.cm-ask-who span').textContent = `SAVED TO ACCOUNT ${user.toUpperCase()}`;
+    };
+    paint();
     box.hidden = false;
     box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
-    inp.value = name; err.textContent = '';
     setTimeout(() => { inp.focus(); inp.select(); }, 30);
     return new Promise((resolve) => {
-      const done = (v) => { box.hidden = true; inp.onkeydown = inp.oninput = null; $('.cm-ask-go').onclick = $('.cm-ask-back').onclick = null; resolve(v); };
-      const go = () => {
+      let busy = false;
+      const done = (v) => { box.hidden = true; inp.onkeydown = inp.oninput = pass.onkeydown = null; resolve(v); };
+      const run = async (fn, v) => {
+        busy = true; err.textContent = '…';
+        try { await fn(v, pass.value); done({ name: v, synced: true }); }
+        catch (e) { err.textContent = e.message; busy = false; }
+      };
+      const go = (reg) => {
+        if (busy) return;
         const v = inp.value.replace(/\s+/g, ' ').trim();
         if (!v) { err.textContent = 'TYPE A NAME FIRST'; inp.focus(); return; }
-        done(v);
+        if (on && !user && (reg || pass.value)) run(reg ? acct.register : acct.login, v);
+        else done({ name: v, synced: false });
       };
       inp.oninput = () => { inp.value = inp.value.replace(/[<>&"]/g, ''); err.textContent = ''; };
-      inp.onkeydown = (e) => {
+      inp.onkeydown = pass.onkeydown = (e) => {
         e.stopPropagation(); // (the page's keys don't see what's typed here)
-        if (e.key === 'Enter') { e.preventDefault(); go(); }
-        else if (e.key === 'Escape') { e.preventDefault(); done(null); }
+        if (e.key === 'Enter') { e.preventDefault(); go(false); }
+        else if (e.key === 'Escape') { e.preventDefault(); if (!busy) done(null); }
       };
-      $('.cm-ask-go').onclick = go;
-      $('.cm-ask-back').onclick = () => done(null);
+      $('.cm-ask-go').onclick = () => go(false);
+      $('.cm-ask-reg').onclick = () => go(true);
+      $('.cm-ask-back').onclick = () => { if (!busy) done(null); };
+      $('.cm-ask-out').onclick = async () => { if (busy) return; busy = true; await acct.logout().catch(() => {}); busy = false; paint(); inp.focus(); };
     });
   }
   function confirm() {

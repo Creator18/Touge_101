@@ -176,6 +176,7 @@ const WET_FRAG = /* glsl */ `
         vec2 rip = vec2(sin(vWetP.x * 3.1 + vWetP.y * 1.7), sin(vWetP.y * 2.9 - vWetP.x * 1.3)) * 0.004 * (1.0 - 0.7 * puddle);
         vec2 ruv = vReflP.xy / vReflP.w + rip;
         vec3 refl = texture2D(uReflTex, ruv).rgb;
+        // (140 m: reflect.js FADE culls by it)
         float fade = (1.0 - smoothstep(0.4, 2.0, abs(vWorldY - uReflY))) * (1.0 - smoothstep(60.0, 140.0, length(vViewPosition)));
         fade *= step(0.0, ruv.x) * step(ruv.x, 1.0) * step(0.0, ruv.y) * step(ruv.y, 1.0);
         float k = uReflOn * wetG * fade * (0.1 + 0.22 * fres + 0.18 * puddle);
@@ -1197,7 +1198,34 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     geo.setAttribute('strength', new THREE.Float32BufferAttribute(new Array(6).fill(k), 1));
     return geo;
   }
-  const shared = [splashMat, splashGeo, riverTex, fallTex, riverMat, fallMat, windowGlowMat, storeGlowMat, ...konbiniSignMat, ...konbiniSignMat.map((m) => m.userData.tex), ...billboardMat, ...kanbanMat, ...[...billboardMat, ...kanbanMat].map((m) => m.userData.tex), groundMat, roadMat, roadDryMat, propMat, farMat, facadeTex, walkTex, facadeMat, walkMat, towerTex, towerGlow, towerMat, lampMat, glowMat, mirrorMat, plaqueBlue, bannerRed, sunShaftMat, lampConeMat, poolMat, streetLensMat, streetPoolMat, streetConeMat, townLensMat, townPoolMat, townConeMat, lanternGlowMat, stallLightMat, steamGeo, steamMat, netTex, netMat, ...Object.values(signTex), ...Object.values(signMat)];
+  // A small upright sign: centre c, along the road (t = [tx, tz]), w x h m, facing the
+  // point `to` (level with it); uv 0..1 reading left to right as seen from there.
+  function plateGeometry(c, [tx, tz], to, w, h) {
+    let ax = tx * w / 2, az = tz * w / 2;
+    const nx = to[0] - c[0], nz = to[2] - c[2];
+    if (ax * nz - az * nx < 0) { ax = -ax; az = -az; } // (along x up must face `to`)
+    const p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [c[0] + ax * a, c[1] + (h / 2) * b, c[2] + az * a]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([...p[0], ...p[1], ...p[2], ...p[0], ...p[2], ...p[3]], 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2));
+    return geo;
+  }
+  // The tunnels' fittings' signs, lit: 消火器 (fire extinguisher) and 非常電話 (emergency phone).
+  const fittingSign = (txt, bg) => {
+    const tex = canvasSign((g2, w, h) => {
+      g2.fillStyle = bg; g2.fillRect(0, 0, w, h);
+      g2.strokeStyle = '#ffffff'; g2.lineWidth = 3; g2.strokeRect(3, 3, w - 6, h - 6);
+      g2.fillStyle = '#ffffff'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+      g2.font = `900 ${Math.round(h * 0.56)}px "Yu Gothic", "Meiryo", sans-serif`;
+      g2.fillText(txt, w / 2, h * 0.54);
+    }, 128, 48);
+    const m = new THREE.MeshBasicMaterial({ map: tex });
+    m.userData.outlineParameters = { visible: false };
+    m.userData.tex = tex;
+    return m;
+  };
+  const fireSignMat = fittingSign('消火器', '#c8302a'), sosSignMat = fittingSign('非常電話', '#1f8a55');
+  const shared = [fireSignMat, sosSignMat, fireSignMat.userData.tex, sosSignMat.userData.tex, splashMat, splashGeo, riverTex, fallTex, riverMat, fallMat, windowGlowMat, storeGlowMat, ...konbiniSignMat, ...konbiniSignMat.map((m) => m.userData.tex), ...billboardMat, ...kanbanMat, ...[...billboardMat, ...kanbanMat].map((m) => m.userData.tex), groundMat, roadMat, roadDryMat, propMat, farMat, facadeTex, walkTex, facadeMat, walkMat, towerTex, towerGlow, towerMat, lampMat, glowMat, mirrorMat, plaqueBlue, bannerRed, sunShaftMat, lampConeMat, poolMat, streetLensMat, streetPoolMat, streetConeMat, townLensMat, townPoolMat, townConeMat, lanternGlowMat, stallLightMat, steamGeo, steamMat, netTex, netMat, ...Object.values(signTex), ...Object.values(signMat)];
 
   // ---- the road rises and falls ----
   // The height of the road is a smooth function of z (the road always heads along +z, so
@@ -1416,7 +1444,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const g = new THREE.Group();
     const own = [];
     const land = new Tris(), road = new Tris(), roadIn = new Tris(), bore = new Tris(), lamps = new Tris();
-    const glow = [], pools = [];
+    const glow = [], pools = [], fireSigns = [], sosSigns = [];
     const props = new Props(), far = new Props();
 
     for (let i = i0; i < i1; i++) {
@@ -1453,7 +1481,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     }
 
     // The road: four lane strips, the lay-by, white edge lines; down the middle a yellow
-    // line through the bends (no overtaking), white dashes on the straights.
+    // line through the bends and the tunnels (no overtaking), white dashes on the straights.
     const lanes = [-HALF, -HALF / 2, 0, HALF / 2, HALF];
     const white = new THREE.Color(COL.white), yellow = new THREE.Color(COL.yellow);
     const roadOut = road;
@@ -1473,7 +1501,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const li = S(i).lay, lj = S(j).lay;
       if (li > 0 || lj > 0) road.quad(pt(i, VAL * HALF, 0.021), pt(i, VAL * (HALF + li), 0.021), pt(j, VAL * (HALF + lj), 0.021), pt(j, VAL * HALF, 0.021), tone(COL.asphalt, 0.05));
       for (const s of [1, -1]) road.quad(pt(i, s * (HALF - 0.32), 0.028), pt(i, s * (HALF - 0.17), 0.028), pt(j, s * (HALF - 0.17), 0.028), pt(j, s * (HALF - 0.32), 0.028), white);
-      if (absK(i, 12) > 1 / 110) road.quad(pt(i, -0.08, 0.028), pt(i, 0.08, 0.028), pt(j, 0.08, 0.028), pt(j, -0.08, 0.028), yellow);
+      if (absK(i, 12) > 1 / 110 || S(i).tun >= 0) road.quad(pt(i, -0.08, 0.028), pt(i, 0.08, 0.028), pt(j, 0.08, 0.028), pt(j, -0.08, 0.028), yellow);
       else if (((i % 5) + 5) % 5 < 2) road.quad(pt(i, -0.07, 0.028), pt(i, 0.07, 0.028), pt(j, 0.07, 0.028), pt(j, -0.07, 0.028), white);
     }
 
@@ -1530,27 +1558,73 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         ];
       };
       const W = (i, o, y) => pt(i, o * VAL, y);
+      // A point `d` m out along the road from sample i (dir: ±1, the way out at a portal).
+      const Wd = (i, o, y, d, dir) => { const [tx, tz] = tangent(i), p = W(i, o, y); return [p[0] + tx * dir * d, y, p[2] + tz * dir * d]; };
+      const TW = TUNNEL_W;
+      // The lining from the panel top up over the vault and down to the other side's,
+      // pushed out `d` m (each 10 m pour of the lining sits a little in or out of the last,
+      // so its joints show as fine steps: inked rings down the tunnel).
+      const vault = [[-TW, 2.9], ...inner.slice(1, -1), [TW, 2.9]];
+      const outward = (p, d) => {
+        if (p[1] <= 4.1 + 1e-6) return [p[0] + Math.sign(p[0]) * d, p[1]];
+        const l = Math.hypot(p[0], p[1] - 3);
+        return [p[0] + (p[0] / l) * d, p[1] + ((p[1] - 3) / l) * d];
+      };
+      const POUR = 0.035, ringD = (s) => (Math.floor(s / 5) % 2) * POUR;
+      // Each wall, floor up: the kerb of the inspection walk (with the gutter at its foot),
+      // a panelled dado, light so the walls read (grimy where the spray hits), then bare lining.
+      const dado = (g) => [[g * (TW - 0.35), 0.015], [g * (TW - 0.35), 0.17], [g * (TW - 0.04), 0.17], [g * (TW - 0.04), 0.55], [g * (TW - 0.04), 2.9]];
+      const DADO_COL = [0xbdb9ae, 0xa29e94, 0x878174, 0xd2cbb5];
+      const joint = (i, dFrom, dTo, fwd) => { // the step at a pour joint, facing the side it is seen from
+        if (dFrom === dTo) return;
+        const [tx, tz] = tangent(i), ref = [S(i).x + tx * fwd, 3.2, S(i).z + tz * fwd];
+        for (let k = 0; k < vault.length - 1; k++) bore.quad(W(i, ...outward(vault[k], dFrom)), W(i, ...outward(vault[k + 1], dFrom)), W(i, ...outward(vault[k + 1], dTo)), W(i, ...outward(vault[k], dTo)), tone(0x4a4843, 0.04), ref, 1);
+      };
+      const lamp = (i, g, d = 0) => { // a luminaire on the wall's haunch: its dark housing and lens
+        const [tx, tz] = tangent(i), [x, , z] = W(i, g * (TW - 0.06), 0), yaw = Math.atan2(tx, tz);
+        props.add(new THREE.BoxGeometry(0.2, 0.44, 1.6), 0x3b3d40, x, 3.68, z, yaw);
+        const [lx, , lz] = W(i, g * (TW - 0.165), 0);
+        const a = [lx - tx * 0.68, 3.52, lz - tz * 0.68], b = [lx + tx * 0.68, 3.52, lz + tz * 0.68];
+        lamps.quad(a, b, [b[0], 3.84, b[2]], [a[0], 3.84, a[2]], new THREE.Color(d ? 0xffe2a8 : 0xffd890), [S(i).x, 3.6, S(i).z], 1);
+      };
+      const plateAt = (list, i, g, y, w, h, inset) => list.push(plateGeometry(W(i, g * (TW - inset), y), tangent(i), W(i, 0, y), w, h));
       for (let s = 0; s < len; s++) {
         const i = tun.a + s, j = i + 1;
         const mid = [S(i).x, 3.2, S(i).z];
-        for (let k = 0; k < inner.length - 1; k++) {
-          // Grimy concrete: dark in there, lit by its lamps.
-          const col = k === 0 || k === inner.length - 2 ? tone(0x77746c, 0.05) : tone(0x5a5752, 0.06);
-          bore.quad(W(i, ...inner[k]), W(i, ...inner[k + 1]), W(j, ...inner[k + 1]), W(j, ...inner[k]), col, mid, 1);
+        const d = ringD(s), dark = d ? 0.93 : 1;
+        for (const g of [-1, 1]) {
+          const dd = dado(g);
+          for (let k = 0; k < dd.length - 1; k++) bore.quad(W(i, ...dd[k]), W(i, ...dd[k + 1]), W(j, ...dd[k + 1]), W(j, ...dd[k]), tone(DADO_COL[k], 0.04), mid, 1);
+          const top = outward([g * TW, 2.9], d);
+          bore.quad(W(i, ...dd[4]), W(i, ...top), W(j, ...top), W(j, ...dd[4]), tone(0x6a6760, 0.04), mid, 1);
+          // the gutter's covers along the kerb's foot
+          bore.quad(W(i, g * (TW - 0.62), 0.03), W(i, g * (TW - 0.36), 0.03), W(j, g * (TW - 0.36), 0.03), W(j, g * (TW - 0.62), 0.03), tone(0x4d4b46, 0.05));
         }
+        for (let k = 0; k < vault.length - 1; k++) {
+          // Grimy concrete: dark in there, lit by its lamps.
+          const col = (k === 0 || k === vault.length - 2 ? tone(0x77746c, 0.04) : tone(0x5a5752, 0.05)).multiplyScalar(dark);
+          const a = outward(vault[k], d), b = outward(vault[k + 1], d);
+          bore.quad(W(i, ...a), W(i, ...b), W(j, ...b), W(j, ...a), col, mid, 1);
+        }
+        if (s % 5 === 0 && s > 0) joint(i, ringD(s - 1), d, d > ringD(s - 1) ? 1 : -1);
+        if (s === len - 1) joint(j, d, 0, -1); // (the last pour back to the portal's)
         const oa = outerAt(i), ob = outerAt(j);
         for (let k = 0; k < oa.length - 1; k++) {
           land.quad(W(i, ...oa[k]), W(i, ...oa[k + 1]), W(j, ...ob[k + 1]), W(j, ...ob[k]), colourOf(oa[k + 1][1] > 8 ? 'forest' : 'rock', 0), mid, -1);
         }
+        // Delineators: little reflectors on the kerb every 10 m, a string of dots into the dark.
+        if (s % 5 === 0) for (const g of [-1, 1]) {
+          const [tx, tz] = tangent(i), [x, , z] = W(i, g * (TW - 0.356), 0);
+          lamps.quad([x - tx * 0.07, 0.07, z - tz * 0.07], [x + tx * 0.07, 0.07, z + tz * 0.07], [x + tx * 0.07, 0.13, z + tz * 0.07], [x - tx * 0.07, 0.13, z - tz * 0.07], new THREE.Color(0xfff0d0), mid, 1);
+        }
         // Sodium lamps along both walls, each throwing a cone of light down onto the road
-        // and a pool of light on the road and the wall round it.
+        // and a pool of light on the road and the wall round it; near the portals more of
+        // them (the entrance lighting, for eyes coming in out of the day).
         if (s % 5 === 2) {
           const [tx, tz] = tangent(i);
           for (const o of [-TUNNEL_W + 0.06, TUNNEL_W - 0.06]) {
             const sg = Math.sign(o);
-            const [x, , z] = W(i, o, 0);
-            const a = [x - tx * 0.6, 3.55, z - tz * 0.6], b = [x + tx * 0.6, 3.55, z + tz * 0.6];
-            lamps.quad(a, b, [b[0], 3.8, b[2]], [a[0], 3.8, a[2]], new THREE.Color(0xffd890), [S(i).x, 3.6, S(i).z], 1);
+            lamp(i, sg);
             const k = 0.75 + rand() * 0.35;
             glow.push(beamGeometry(W(i, sg * (TUNNEL_W - 2.4), 0.03), W(i, sg * (TUNNEL_W - 0.3), 3.5), 1.9, 0.14, k));
             const across = W(i, sg * 1, 0), c0 = W(i, 0, 0);
@@ -1558,25 +1632,74 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
             pools.push(poolGeometry(W(i, sg * (TUNNEL_W - 2), 0.035), [tx * 3, 0, tz * 3], [n[0] * 2.4, 0, n[2] * 2.4], 0.28 * k));
             pools.push(poolGeometry(W(i, sg * (TUNNEL_W - 0.04), 2.9), [tx * 2.6, 0, tz * 2.6], [0, 1.9, 0], 0.22 * k));
           }
+        } else if (s % 5 === 0 && (s < 16 || s >= len - 16) && s > 0 && s < len - 1) for (const g of [-1, 1]) lamp(i, g, 1);
+        // Every 50 m a fire extinguisher cabinet (its red lamp over it), sides in turn; every
+        // 100 m an emergency phone on the mountain side, its sign lit.
+        if (s % 25 === 9 && s < len - 3) {
+          const g = (s - 9) % 50 ? 1 : -1, [tx, tz] = tangent(i), [x, , z] = W(i, g * (TW - 0.08), 0);
+          props.add(new THREE.BoxGeometry(0.08, 0.95, 0.75), 0xe4dfd0, x, 1.2, z, Math.atan2(tx, tz));
+          plateAt(fireSigns, i, g, 1.48, 0.62, 0.26, 0.125);
+          const [rx, , rz] = W(i, g * (TW - 0.06), 0);
+          lamps.quad([rx - tx * 0.1, 1.82, rz - tz * 0.1], [rx + tx * 0.1, 1.82, rz + tz * 0.1], [rx + tx * 0.1, 2.02, rz + tz * 0.1], [rx - tx * 0.1, 2.02, rz - tz * 0.1], new THREE.Color(0xff3a24), mid, 1);
+        }
+        if (s % 50 === 24 && s < len - 3) {
+          const [tx, tz] = tangent(i), [x, , z] = W(i, -(TW - 0.09), 0);
+          props.add(new THREE.BoxGeometry(0.1, 1.1, 0.8), 0xe9e6dc, x, 1.25, z, Math.atan2(tx, tz));
+          plateAt(sosSigns, i, -1, 1.6, 0.68, 0.24, 0.145);
         }
       }
-      // Portals: concrete faces between the bore and the hillside, a header, a plaque.
+      // Jet fans hung in pairs from the crown: one pair mid-way in a shorter tunnel, every
+      // 100 m in a long one (none within 40 m of a portal).
+      const fanAt = len < 40 ? [] : len < 90 ? [Math.round(len / 2)] : Array.from({ length: Math.floor((len - 40) / 50) + 1 }, (_, n) => 20 + n * 50).filter((s) => s <= len - 20);
+      for (const s of fanAt) {
+        const i = tun.a + s, [tx, tz] = tangent(i), yaw = Math.atan2(tx, tz);
+        for (const g of [-1.25, 1.25]) {
+          const [x, , z] = W(i, g, 0);
+          props.anchor = [x, z];
+          props.add(new THREE.CylinderGeometry(0.55, 0.55, 3, 10), 0xc9cdd0, x, 5.75, z, yaw, null, Math.PI / 2);
+          props.add(new THREE.CylinderGeometry(0.47, 0.47, 3.08, 10), 0x2b2d30, x, 5.75, z, yaw, null, Math.PI / 2); // (the dark intakes)
+          for (const e of [-1.42, 1.42]) props.add(new THREE.CylinderGeometry(0.62, 0.62, 0.2, 10), 0x8d9296, x + tx * e, 5.75, z + tz * e, yaw, null, Math.PI / 2);
+          for (const e of [-0.9, 0.9]) props.add(new THREE.BoxGeometry(0.1, 0.8, 0.1), 0x6b6e72, x + tx * e, 6.6, z + tz * e, yaw);
+          props.anchor = null;
+        }
+      }
+      // Portals: a concrete headwall standing out from the hillside, a ring round the bore
+      // standing out of that, the name plaque over it.
+      const RING_W = 0.8, HW_D = 0.5, RING_D = 0.85;
+      const ring = inner.map((p) => outward(p, RING_W));
       for (const [s, dir] of [[0, -1], [len, 1]]) {
         const i = tun.a + s;
         const oa = outerAt(i);
         const [tx, tz] = tangent(i);
+        const P = (p, d) => Wd(i, p[0], p[1], d, dir);
         const out = [S(i).x + tx * dir * 5, 3, S(i).z + tz * dir * 5];
-        const concrete = tone(0xcfccc3, 0.04);
+        const axis = (d) => Wd(i, 0, 3, d, dir);
         const shellFor = (k) => oa[Math.min(oa.length - 1, Math.round((k / (inner.length - 1)) * (oa.length - 1)))];
-        for (let k = 0; k < inner.length - 1; k++) land.quad(W(i, ...inner[k]), W(i, ...inner[k + 1]), W(i, ...shellFor(k + 1)), W(i, ...shellFor(k)), concrete, out, 1);
+        for (let k = 0; k < inner.length - 1; k++) {
+          const a = inner[k], b = inner[k + 1], ra = ring[k], rb = ring[k + 1], sa = shellFor(k), sb = shellFor(k + 1);
+          land.quad(P(a, 0), P(b, 0), P(sb, 0), P(sa, 0), tone(0xcfccc3, 0.04), out, 1);                      // (behind it all)
+          land.quad(P(a, 0), P(b, 0), P(b, RING_D), P(a, RING_D), tone(0xb8b4a9, 0.04), axis(RING_D / 2), 1);  // the ring: inside,
+          land.quad(P(a, RING_D), P(b, RING_D), P(rb, RING_D), P(ra, RING_D), tone(0xdedad0, 0.03), out, 1);   // its face,
+          land.quad(P(ra, HW_D), P(rb, HW_D), P(rb, RING_D), P(ra, RING_D), tone(0xa6a297, 0.04), axis(RING_D / 2), -1); // its rim
+          land.quad(P(ra, HW_D), P(rb, HW_D), P(sb, HW_D), P(sa, HW_D), tone(0xc4c0b5, 0.04), out, 1);       // the headwall's face
+          land.quad(P(sa, 0), P(sb, 0), P(sb, HW_D), P(sa, HW_D), tone(0x9d998f, 0.04), axis(HW_D / 2), -1);   // and its edge
+        }
+        for (const k of [0, inner.length - 1]) { // the headwall's foot, each side
+          const r = ring[k], sh = shellFor(k);
+          land.quad(P(r, 0), P(sh, 0), P(sh, HW_D), P(r, HW_D), tone(0x8f8b82, 0.04), P([r[0], 6], HW_D / 2), -1);
+        }
+        // the kerb's and the dado's ends
+        for (const g of [-1, 1]) {
+          land.quad(P([g * (TW - 0.35), 0.015], 0), P([g * TW, 0.015], 0), P([g * TW, 0.17], 0), P([g * (TW - 0.35), 0.17], 0), tone(0xa29e94, 0.04), out, 1);
+          land.quad(P([g * (TW - 0.04), 0.17], 0), P([g * TW, 0.17], 0), P([g * TW, 2.9], 0), P([g * (TW - 0.04), 2.9], 0), tone(0xa29e94, 0.04), out, 1);
+        }
         const [hx, , hz] = W(i, 0, 0);
         const yaw = Math.atan2(tx, tz);
-        props.add(new THREE.BoxGeometry(TUNNEL_W * 2 + 2.4, 1.1, 0.9), 0xd8d5cc, hx + tx * dir * 0.4, 7.4, hz + tz * dir * 0.4, yaw);
         const tex = canvasSign((gg) => plaque(gg, tun.name), 256, 64);
         const face = toon({ map: tex });
         own.push(tex, face);
         const m = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.85, 0.08), [plaqueBlue, plaqueBlue, plaqueBlue, plaqueBlue, face, face]);
-        m.position.set(hx + tx * dir * 0.9, 7.4, hz + tz * dir * 0.9);
+        m.position.set(hx + tx * dir * (HW_D + 0.045), 8.15, hz + tz * dir * (HW_D + 0.045));
         m.rotation.y = yaw;
         g.add(m);
       }
@@ -1849,6 +1972,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       m.renderOrder = 4;
       g.add(m);
     }
+    for (const [list, mat] of [[fireSigns, fireSignMat], [sosSigns, sosSignMat]]) if (list.length) g.add(new THREE.Mesh(mergeGeometries(list), mat));
     if (props.list.length) g.add(props.mesh(propMat));
     if (water.p.length) { const m = new THREE.Mesh(water.geometry(), riverMat); m.receiveShadow = true; g.add(m); }
     if (falls.p.length) { const m = new THREE.Mesh(falls.geometry(), fallMat); m.renderOrder = 2; g.add(m); }
@@ -2265,6 +2389,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     // samples, the left lane; -1: the other way).
     const decals = new Map(); // material → geometries
     function decal(mat, f, len, off, w, dir) {
+      for (let j = Math.floor(f); j <= Math.ceil(f + len / DS); j++) if (dirtW(j) > 0.35) return; // (no paint on dirt, as the lines)
       const n = Math.max(2, Math.ceil(len / DS) + 1), pos = [], uv = [];
       for (let k = 0; k < n; k++) {
         const t = k / (n - 1), ff = f + (t * len) / DS;
@@ -4320,7 +4445,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   const ahead = (kind) => Math.min(AHEAD[kind], Math.ceil(reach / DS) + (kind === 'terrain' ? 2 : 1) * C);
   const tmp = new THREE.Vector3();
   const pending = new Map(); // chunks part-made (make), by kind + index
-  let missing = 0, budget = 6; // chunks wanted near the camera and not yet made (last stream); ms a frame to make them
+  let missing = 0, left = 0, budget = 6; // chunks wanted near the camera and not yet made (last stream), and anywhere in reach; ms a frame to make them
   // Streams the road round one or more viewpoints ([sample index, direction] each: a
   // split screen has one per view); chunks near any of them stay.
   function stream(centres, budgetMs) {
@@ -4366,6 +4491,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       chunks.add(r.value.group);
     }
     missing = want.filter((w) => w.d <= 2.5 && !w.map.has(w.k)).length; // (the next ~250 m either way)
+    left = want.filter((w) => !w.map.has(w.k)).length;
     return want.length;
   }
   stream([[0, 1]], Infinity); // everything round the start, before the first frame
@@ -4563,7 +4689,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     // Chunks still to make close round the camera (0: the next ~250 m is all built; further
     // out streams in as you drive), and the ms a frame spent making them (more while the
     // car is held at the start: index.html).
-    building: () => missing, setBudget: (ms) => { budget = ms; },
+    building: () => missing, streaming: () => left, setBudget: (ms) => { budget = ms; },
     // The same road for one more car (driver.setWorld): its own lookups, same answers.
     forCar() {
       const hint = { i: 0 };

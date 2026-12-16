@@ -781,10 +781,12 @@ export function createDriver(car, pose = {}) {
     if (still && s.gear >= 0 && input.brake > 0 && !input.throttle) shiftTo(-1);
     else if (still && s.gear <= 0 && input.throttle > 0 && !input.brake) shiftTo(1);
     else if (s.auto && s.gear > 0 && s.shifting <= 0) {
-      // The automatic shifts on the car's own speed (along its heading), as a gearbox
-      // controller does from its speed estimate: wheelspin can't fool it into a higher
-      // gear, and wheels locked under braking can't fool it into dropping to 1st at speed.
-      const road = (g) => ((Math.max(0, vf) / radius) * ratio(g)) * RPM;
+      // The automatic shifts on the car's own ground speed, as a gearbox controller does
+      // from its wheel-speed sensors (the undriven wheels roll at road speed even sideways):
+      // wheelspin can't fool it into a higher gear, wheels locked under braking can't drop
+      // it to 1st at speed, and nor can a drift (the speed along the nose falls to cos β of
+      // it: on that it went 5 → 1 in 0.6 s mid-slide at 80 km/h). Rolling back: no speed.
+      const road = (g) => (((vf > 0 ? s.vel.length() : 0) / radius) * ratio(g)) * RPM;
       const up = s.rpmCap > 0 ? Math.min(SPEC.upshiftRpm, s.rpmCap - 120) : SPEC.upshiftRpm;
       // Heel-toe with the automatic: on the brakes, a fresh blip of the throttle asks
       // for a downshift right then (if the lower gear won't over-rev), and the blip
@@ -794,6 +796,9 @@ export function createDriver(car, pose = {}) {
       if (blip && s.gear > 1 && !s.sync && road(s.gear - 1) < SPEC.upshiftRpm - 300) { shiftTo(s.gear - 1); s.blipArmed = false; }
       else if (blip) s.blipArmed = false;
       else if (input.brake > 0.15 && input.throttle > 0.05) { /* holding the blip: no other shifts */ }
+      // Kickdown: floored, it drops a gear while the lower one keeps the revs under 75 % of
+      // the redline (into the power band), one gear per shift, as an automatic does.
+      else if (input.throttle > 0.9 && s.gear > 1 && road(s.gear - 1) < 0.75 * Math.min(up, SPEC.engine.redline)) shiftTo(s.gear - 1);
       // With a rev cap set it shifts up at the cap rather than sitting on it.
       else if (s.rpm > up && road(s.gear) > up - 600 && s.gear < SPEC.gears.length) shiftTo(s.gear + 1);
       else {

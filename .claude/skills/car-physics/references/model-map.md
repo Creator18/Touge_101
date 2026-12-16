@@ -19,6 +19,7 @@ Line numbers as of 2026-12-12; grep the names if they moved.
 | Diff / AWD | ~l.663 | Coulomb clutch: preload + accel/decel × torque; AWD centre coupling opens on handbrake |
 | TC | ~l.687 | throttle cut when driven κ > 1.4 × peak |
 | Drivetrain | ~l.410 | clutch slip on pull-away, shift clutch re-engage (`clutchIn` 0.25 s), rev-match aid, rev caps |
+| Automatic box | `update()` ~l.783 | shifts on ground speed `|vel|` (0 when rolling back), not speed along the nose: a drift no longer drops it 5 → 1 mid-slide (2026-12-16; matrix unchanged). Up at `upshiftRpm`, down below `downshiftRpm` 2200, heel-toe blip asks for one down; kickdown: throttle > 0.9 drops a gear while the lower one stays under 75 % of the redline (floored at 90 km/h in 5th → 3rd); matrix unchanged |
 | Steering | ~l.481 | feel: key asks front slip `feelSlip` 0.13 over `feelRamp` 0.3 s, winds on after 0.8 s to 0.24; countersteer asks `counterSlip` 0.03 past the front's rolling direction; `steerOut` 1.6, `steerIn` 3.5, return 4/s ≤ 1.5 rad/s, lock 0.6 rad; direct below 3–13 m/s or in direct mode |
 | Body | ~l.690 | planar 2D + heave/pitch/roll; slope gravity; hop |
 | Step | `update()` ~l.747, `tick()` | frame ≤ 1/15 s → ≤ 1/60 s ticks → 360 Hz steps |

@@ -159,6 +159,15 @@ body.menu #garage { zoom: 1; left: calc(98px + 58vw + 14px - var(--k) * (100vh -
 .cm-ask-keys button:hover { background: var(--ink); color: var(--paper); }
 .cm-ask-keys .cm-ask-go:hover { background: var(--paper); color: var(--ink); }
 .cm-ask-keys kbd { background: var(--paper); color: var(--ink); box-shadow: none; border: 2px solid var(--ink); border-radius: 3px; font: 400 11px var(--display); }
+.cm-ask-acct[hidden], .cm-ask-who[hidden], .cm-ask-reg[hidden] { display: none; }
+.cm-ask-acct .cm-ask-label { margin-top: 14px; }
+.cm-ask-label small { display: block; margin-top: 2px; font: 700 11px var(--body); letter-spacing: .08em; color: var(--tone); }
+.cm-ask-pass { width: 100%; box-sizing: border-box; padding: 6px 14px; border: 3px solid var(--ink); outline: 0; background: var(--paper); color: var(--ink); font: 400 26px var(--display); letter-spacing: .2em; }
+.cm-ask-pass::placeholder { color: var(--tone); }
+.cm-ask-input[readonly] { background: repeating-linear-gradient(-45deg, var(--paper) 0 6px, #e9e5da 6px 8px); }
+.cm-ask-who { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 0; font: 900 12px var(--body); letter-spacing: .14em; }
+.cm-ask-out { padding: 4px 12px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); color: var(--ink); font: 400 13px var(--display); cursor: pointer; }
+.cm-ask-out:hover { background: var(--ink); color: var(--paper); }
 
 /* ================= garage, components, help: paper panels ================= */
 .panel { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); scrollbar-color: var(--ink) var(--paper); }
@@ -586,3 +595,12 @@ body.paused #speedo, body.paused #weight, body.paused #steer, body.paused #minim
 .mh-pen.theirs .mp-why { color: var(--paper); }
 
 @media (prefers-reduced-motion: reduce) { .cm-sfx, .cm-key.go, .dh-core.drifting { animation: none !important; } }
+
+/* ================= auto drive: cinema ================= */
+/* Letterbox bars slide in; the driving HUD goes (the car's own effects stay). */
+#cinebars { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+#cinebars i { position: absolute; left: 0; right: 0; height: 11.5vh; background: #000; transition: transform .9s cubic-bezier(.6,0,.2,1); }
+#cinebars i:first-child { top: 0; transform: translateY(-101%); }
+#cinebars i:last-child { bottom: 0; transform: translateY(101%); }
+body.cine #cinebars i { transform: none; }
+body.cine :is(#speedo, #meters, #minimap, #freeroam, #forces, #weight, #steer, #drifthud, #points, #trafficwarn, #radio, #mphud, #live, .nametag) { visibility: hidden !important; }

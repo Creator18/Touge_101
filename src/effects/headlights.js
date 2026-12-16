@@ -1,6 +1,6 @@
 // Headlights on the other cars (traffic, the online rivals, a race's other car), up
-// when yours are. Each headlamp throws a soft beam (an additive cone, cheap); the few
-// nearest cars also get a real spotlight on the road, from between their lamps. The
+// when yours are. Each headlamp throws a soft beam (an additive cone, cheap); the two
+// nearest cars also get real spotlights on the road, one from each outer lamp. The
 // spotlights are a fixed set, handed round each frame, so the number of lights in the
 // scene never changes (no shader rebuilds).
 import * as THREE from 'three';
@@ -18,7 +18,7 @@ function beamGeometry() {
   return g;
 }
 
-export function createHeadlights(scene, count = 3) {
+export function createHeadlights(scene, count = 2) {
   const mat = new THREE.MeshBasicMaterial({
     color: 0xfff0d8, vertexColors: true, transparent: true, opacity: 0, side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending, depthWrite: false,
@@ -38,7 +38,7 @@ export function createHeadlights(scene, count = 3) {
   const geo = beamGeometry();
   const rigs = new WeakMap(); // car -> { beams, key, mid }
   const spots = [];
-  for (let k = 0; k < count; k++) {
+  for (let k = 0; k < count * 2; k++) {
     const s = new THREE.SpotLight(0xfff0d8, 0, 80, 0.46, 0.55, 1.15);
     scene.add(s, s.target);
     spots.push(s);
@@ -59,7 +59,8 @@ export function createHeadlights(scene, count = 3) {
       car.add(b);
       return b;
     });
-    r = { beams, key, mid: pts.reduce((m, p) => m.add(p), new THREE.Vector3()).divideScalar(pts.length) };
+    const xs = pts.map((p) => p.x);
+    r = { beams, key, pair: [pts[xs.indexOf(Math.min(...xs))].clone(), pts[xs.indexOf(Math.max(...xs))].clone()] };
     rigs.set(car, r);
     return r;
   }
@@ -76,14 +77,14 @@ export function createHeadlights(scene, count = 3) {
     }
     near.sort((a, b) => a[0] - b[0]);
     spots.forEach((s, k) => {
-      const n = near[k];
+      const n = near[k >> 1];
       if (!n || n[0] > 160 * 160) { s.intensity = 0; return; }
-      const [d2, car, r] = n;
+      const [d2, car, r] = n, lamp = r.pair[k & 1];
       car.updateWorldMatrix(true, false);
-      s.position.copy(car.localToWorld(v.copy(r.mid)));
-      s.target.position.copy(car.localToWorld(v.set(r.mid.x, -0.6, r.mid.z + 22)));
+      s.position.copy(car.localToWorld(v.copy(lamp)));
+      s.target.position.copy(car.localToWorld(v.set(lamp.x, -0.6, lamp.z + 22)));
       s.target.updateMatrixWorld();
-      s.intensity = 70 * level * Math.min(1, (160 - Math.sqrt(d2)) / 40);
+      s.intensity = 35 * level * Math.min(1, (160 - Math.sqrt(d2)) / 40);
     });
   }
   return { update };

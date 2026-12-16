@@ -380,8 +380,15 @@ const DONORS = new Map();
 let donorsLoading = null;
 
 export function ensureDonors() {
-  donorsLoading ??= Promise.all(MODELS.filter((m) => !DONORS.has(m.id)).map((m) => loadCar(m.id)));
+  donorsLoading ??= Promise.all(MODELS.filter((m) => !DONORS.has(m.id)).map((m) => loadDonor(m.id)));
   return donorsLoading;
+}
+// One model's stock pieces, loaded once (applyConfig asks for a section's donor that
+// isn't loaded yet, so a car can borrow without every model being loaded first).
+const donorLoads = new Map();
+function loadDonor(id) {
+  if (!donorLoads.has(id)) donorLoads.set(id, loadCar(id));
+  return donorLoads.get(id);
 }
 
 const BODY_ROLES = ['body', 'window', 'lamp', 'mirror', 'mirrorWindow'];
@@ -581,10 +588,14 @@ export function applyConfig(car, config) {
   const cel = c.shading === 'cel';
 
   // --- Body sections (front / cabin / rear, each from any loaded model) ---
+  const lacking = [];
   const picks = Object.fromEntries(SECTIONS.map((s) => {
     const want = c[`${s}From`];
+    if (want && want !== 'own' && !DONORS.has(want) && MODELS.some((m) => m.id === want)) lacking.push(want);
     return [s, (want && want !== 'own' && DONORS.get(want)) || t.donor];
   }));
+  // A section from a model not loaded yet: its own for now, the borrowed one once it's in.
+  if (lacking.length) Promise.all(lacking.map(loadDonor)).then(() => applyConfig(car, car.userData.config), () => {});
   const hybridKey = SECTIONS.map((s) => picks[s].id).join('|');
   if (hybridKey !== t.hybridKey) {
     const geos = assembleBody(t.donor.layout, picks);
@@ -804,7 +815,7 @@ export function headLamps(car) {
       if (!m?.emissive || m.emissiveMap || !o.visible || (m.emissiveIntensity ?? 0) < 0.5) return;
       const e = m.emissive;
       if (e.r < 0.6 || e.g < 0.6 || e.b < 0.4) return;
-      const ctr = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+      const bx = new THREE.Box3().setFromObject(o), ctr = bx.getCenter(new THREE.Vector3()).setZ(bx.max.z); // lens face
       if (ctr.z > 0) found.push(ctr);
     });
     if (found.some((p) => p.x < 0) && found.some((p) => p.x > 0)) pts = found;
@@ -821,7 +832,7 @@ export function headLamps(car) {
   return pts;
 }
 // Lamps out of lit triangles: the pieces that touch (a shared corner, to the cm) are one
-// lamp; its centre, area-weighted. Of the lamps at least a third the size of a side's
+// lamp; its centre, area-weighted, brought forward to its lens face. Of the lamps at least a third the size of a side's
 // biggest, the highest is the headlamp; one more level with it is kept too (twin round
 // lamps). Bumper lamps, indicators and stray texels are left out. Null unless
 // there's a lamp each side.
@@ -836,14 +847,15 @@ function lampsOf(tris) {
   const lamps = new Map();
   tris.forEach((tr, i) => {
     const r = find(i);
-    if (!lamps.has(r)) lamps.set(r, { c: new THREE.Vector3(), area: 0 });
+    if (!lamps.has(r)) lamps.set(r, { c: new THREE.Vector3(), area: 0, front: -Infinity });
     const l = lamps.get(r);
     l.c.addScaledVector(tr.ctr, tr.area);
     l.area += tr.area;
+    l.front = Math.max(l.front, ...tr.p.map((p) => p.z));
   });
   const pts = [];
   for (const side of [-1, 1]) {
-    const list = [...lamps.values()].map((l) => ({ area: l.area, c: l.c.clone().divideScalar(l.area) })).filter((l) => l.c.x * side > 0.1).sort((a, b) => b.area - a.area);
+    const list = [...lamps.values()].map((l) => ({ area: l.area, c: l.c.clone().divideScalar(l.area).setZ(l.front) })).filter((l) => l.c.x * side > 0.1).sort((a, b) => b.area - a.area);
     if (!list.length) return null;
     const big = list.filter((l) => l.area >= list[0].area * 0.35), top = big.reduce((m, l) => (l.c.y > m.c.y ? l : m));
     pts.push(...big.filter((l) => Math.abs(l.c.y - top.c.y) < 0.12).slice(0, 2).map((l) => l.c));

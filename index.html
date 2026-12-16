@@ -195,6 +195,8 @@
     import { createDriver, createChaseCamera } from './src/driving/drive.js';
     import { createSkidMarks } from './src/effects/skids.js';
     import { createAfterimages } from './src/effects/afterimage.js';
+    import { createAutoDrive } from './src/driving/autodrive.js';
+    import { createCineCam } from './src/render/cinecam.js';
     import { createTyreSmoke } from './src/effects/smoke.js';
     import { createWake } from './src/effects/wake.js';
     import { createBlob } from './src/effects/blob.js';
@@ -209,9 +211,11 @@
     import { createSteer } from './src/ui/steer.js';
     import { createMinimap } from './src/ui/minimap.js';
     import { createCarMenu } from './src/ui/menu.js';
+    import { account } from './src/net/account.js';
     import { createMultiplayer } from './src/net/multiplayer.js';
     import { createDriftHud } from './src/driving/drift.js';
     import { createPoints, createPointsHud } from './src/driving/points.js';
+    import { createDriveLog } from './src/dev/drivelog.js';
     import { createNameTags } from './src/ui/nametags.js';
     import { createPauseMenu, createMpHud } from './src/ui/pause.js';
     import { carContact } from './src/race/race.js';
@@ -482,12 +486,16 @@
     const climate = driveCar ? createClimate({ scene, sun, hemi, audio }) : null;
     window.__climate = climate; // (dev)
     // Headlights: a beam down the road ahead, up as it gets dark (and in a storm).
-    const headlight = driveCar ? new THREE.SpotLight(0xfff0d8, 0, 95, 0.46, 0.55, 1.15) : null;
+    // One spotlight per headlamp (the outermost pair), not one from between them.
+    const headlight = driveCar ? [0, 1].map(() => new THREE.SpotLight(0xfff0d8, 0, 95, 0.46, 0.55, 1.15)) : null;
     if (headlight) {
-      const lamps = headLamps(driveCar), mid = lamps.reduce((m, q) => m.add(q), new THREE.Vector3()).divideScalar(lamps.length); // from between the lamps
-      headlight.position.copy(mid);
-      headlight.target.position.set(mid.x, -0.6, mid.z + 22);
-      driveCar.add(headlight, headlight.target);
+      const lamps = headLamps(driveCar), xs = lamps.map((q) => q.x);
+      const pair = [lamps[xs.indexOf(Math.min(...xs))], lamps[xs.indexOf(Math.max(...xs))]];
+      headlight.forEach((l, k) => {
+        l.position.copy(pair[k]);
+        l.target.position.set(pair[k].x, -0.6, pair[k].z + 22);
+        driveCar.add(l, l.target);
+      });
     }
     const otherLights = driveCar ? createHeadlights(scene) : null; // the other cars' headlights, with yours
     if (traffic) {
@@ -709,13 +717,16 @@
       for (const c of want) {
         if (!blobs.has(c)) blobs.set(c, createBlob(scene, c));
         blobs.get(c).update(ground);
-        // and its underside shaded dark (kit/materials.js), on every material it wears
-        // (the garage can swap them, so checked each frame)
-        c.traverse((o) => {
-          if (!o.isMesh || /^Wheel_/.test(o.name) || /^Wheel_/.test(o.parent?.name ?? '')) return; // (wheels: centred on their hubs, and dark anyway)
-          for (const m of [].concat(o.material)) if (m.defines?.CAR_UNDERSIDE === undefined && (m.isMeshStandardMaterial || m.isMeshToonMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) /* lit ones only */ { m.defines = { ...m.defines, CAR_UNDERSIDE: '' }; m.needsUpdate = true; }
-        });
+        shadeUnderside(c);
       }
+    }
+    // A car's underside shaded dark (kit/materials.js), on every material it wears (the
+    // garage can swap them, so checked each frame).
+    function shadeUnderside(c) {
+      c.traverse((o) => {
+        if (!o.isMesh || /^Wheel_/.test(o.name) || /^Wheel_/.test(o.parent?.name ?? '')) return; // (wheels: centred on their hubs, and dark anyway)
+        for (const m of [].concat(o.material)) if (m.defines?.CAR_UNDERSIDE === undefined && (m.isMeshStandardMaterial || m.isMeshToonMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) /* lit ones only */ { m.defines = { ...m.defines, CAR_UNDERSIDE: '' }; m.needsUpdate = true; }
+      });
     }
     function updateWakes(dt) {
       layWake(driveCar, driver.state, wake);
@@ -983,6 +994,7 @@
     const driftHud = createDriftHud();
     // Points (points.js): the run and the all-time total, scored any time you drive.
     const points = driveCar ? createPoints() : null, pointsHud = driveCar ? createPointsHud() : null;
+    const driveLog = driveCar ? createDriveLog({ carId: driveCar.name }) : null; // (localhost only: logs/)
     const pointsReset = () => pointsHud?.event(points?.end('reset'));
     const nameTags = driveCar ? createNameTags() : null;
     let mpBadge = null;
@@ -1023,13 +1035,38 @@
     let paused = false, lastRoam = true;
     // Penalties in a solo race (race/race.js): the same pop-up.
     addEventListener('touge:penalty', (e) => mpHud.penalty({ ...e.detail, mine: true }));
+    // Auto drive (pause menu, free roam): the race AI drives (driving/autodrive.js), the HUD
+    // goes, letterbox bars come in and the camera cuts between cinematic shots
+    // (render/cinecam.js). Any drive key, or the menu again, hands the car back.
+    let autoOn = null;
+    const cineBars = document.createElement('div');
+    cineBars.id = 'cinebars'; cineBars.innerHTML = '<i></i><i></i>';
+    document.body.appendChild(cineBars);
+    function setAuto(on) {
+      if (on && driveCar && course && !autoOn) {
+        const ad = createAutoDrive({ course, car: driveCar, driver, traffic });
+        autoOn = { fn: (dt) => ad.step(dt), cam: createCineCam(camera, driveCar, course, [course.group, ...(traffic ? [traffic.group] : [])]) };
+        window.__autopilot = autoOn.fn;
+        driver.setAuto(true); // (the AI doesn't change gear itself)
+      } else if (!on && autoOn) {
+        if (window.__autopilot === autoOn.fn) window.__autopilot = null;
+        autoOn = null;
+        driver.setAuto(assists.auto);
+        chase.reset();
+      }
+      document.body.classList.toggle('cine', !!autoOn);
+    }
     const pause = driveCar ? createPauseMenu({
       mp,
       actions: {
         resetCar: () => { mp?.carReset(); pointsReset(); placeAt(metresNow(), 1.8); },
+        autoDrive: () => !!autoOn,
+        toggleAuto: () => setAuto(!autoOn),
         driftRun: (min) => mp?.soloDrift(min),
         restart: () => { pointsReset(); driver.reset(); chase.reset(); skids.breakAll(); smoke.clear(); wake.clear(); },
         soundOn: () => audio.on,
+        account: () => account.user,
+        logout: () => account.logout().catch(() => {}),
         toggleSound: () => audio.toggle(),
         climate: climate && {
           lock: () => climate.lock, set: (k, v) => climate.setLock(k, v),
@@ -1112,8 +1149,10 @@
       }
     }
     // Body sections can come from any model: load the others in the background, then
-    // re-apply each car's setup so borrowed sections appear.
-    ensureDonors().then(() => {
+    // re-apply each car's setup so borrowed sections appear. (Only for the car select's
+    // garage: driving, a car loads just the models it borrows from, applyConfig, so the
+    // start isn't held up building every car.)
+    if (!state.driving) ensureDonors().then(() => {
       for (const car of cars) if (car.userData.tuning) applyConfig(car, configs[car.name]);
     });
 
@@ -1280,9 +1319,12 @@
       going = true;
       // Who's driving: asked each time, the last name filled in (multiplayer shows it).
       if (menu) {
-        const name = await menu.askName(localStorage.getItem('touge101-driver') ?? '');
-        if (name == null) { going = false; return; }
-        localStorage.setItem('touge101-driver', name);
+        // Logged in: the account name is the driver, no prompt. Guests are asked each time (and can log in there).
+        await account.ready;
+        const ask = account.user ? { name: account.user, synced: false } : await menu.askName(localStorage.getItem('touge101-driver') ?? '', account);
+        if (ask == null) { going = false; return; }
+        localStorage.setItem('touge101-driver', ask.name);
+        if (ask.synced) { location.reload(); return; } // the account's save replaced this browser's: start over from car select with it
       }
       audio.music(MENU_MUSIC, false);
       await menu?.confirm();
@@ -1448,7 +1490,7 @@
     // and the picture is drawn in in pencil and coloured close behind, out from the car
     // (sketch 0..1, lens.js). It waits short of done till the road's all there; control
     // comes when it's coloured in.
-    const intro = { on: false, t: 0, p: 1, calm: 0 };
+    const intro = { on: false, t: 0, p: 1, calm: 0, ready: false, warm: false, cars: false };
     const sunV = new THREE.Vector3();
     // Split screen (race/race.js sets window.__split = { cameras, cars }): one view per
     // car side by side, each with the sun's shadow box moved over its own car. Drawn
@@ -1478,7 +1520,7 @@
       if (window.__split) return renderSplit(window.__split);
       const want = THREE.MathUtils.smoothstep(kmh, 40, 200);
       lensAmount += (want - lensAmount) * Math.min(1, dt * 2.5);
-      const fov = BASE_FOV + 14 * lensAmount;
+      const fov = autoOn ? autoOn.cam.fov : BASE_FOV + 14 * lensAmount;
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
       v.copy(driveCar.position).setY(driveCar.position.y + 0.6).project(camera);
       const cx = v.x * 0.5 + 0.5, cy = v.y * 0.5 + 0.5;
@@ -1499,7 +1541,22 @@
       // The mirror first (it fades in with the wet, out under a tunnel's roof).
       const wetNow = climate && course ? (climate.view().wet ?? 0) * (1 - (course.shade ?? 0)) : 0;
       mirror.render(camera, driveCar.position.y, THREE.MathUtils.smoothstep(wetNow, 0.05, 0.5));
-      lens.render(() => outline.render(scene, camera), { amount: lensAmount, cx, cy, sunX, sunY, sunOn, sketch: intro.p, camera });
+      const draw = () => lens.render(() => outline.render(scene, camera), { amount: lensAmount, cx, cy, sunX, sunY, sunOn, sketch: intro.p, camera });
+      if (intro.on && intro.ready && !intro.warm) { intro.warm = true; warmUp(draw); } else draw();
+    }
+    // Once at the start, when the road round the car's built and the traffic's loaded (the
+    // page still blank paper): everything drawn once, in view or not (the traffic waiting
+    // off the road too), into the lens and straight to the screen as well (as it's drawn
+    // once the sketch is done and you're slow), so the shaders compile now and not in the
+    // reveal or the first seconds of driving. The lens draws over it.
+    function warmUp(draw) {
+      const shown = [], culled = [];
+      for (const c of scene.getObjectByName('traffic')?.children ?? []) if (!c.visible) { c.visible = true; shown.push(c); shadeUnderside(c); } // (as they'll be on the road)
+      scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+      outline.render(scene, camera);
+      draw();
+      for (const c of shown) c.visible = false;
+      for (const o of culled) o.frustumCulled = true;
     }
     // Speed lines close in on the car where it is on screen, leaving it clear: the radius
     // kept clear is about the car's size on screen at that distance.
@@ -1566,6 +1623,7 @@
         // Dev/demo hook: a test driver (window.__autopilot) can take the wheel. Any drive
         // key hands control straight back.
         if (window.__autopilot && ['KeyW', 'KeyS', 'KeyA', 'KeyD', ...DRIVE_KEYS].some((c) => keys[c])) window.__autopilot = null;
+        if (autoOn && window.__autopilot !== autoOn.fn) setAuto(false);
         // A race (race/race.js) drives the car itself; keys don't take it over.
         const auto = window.__raceInput?.(dt) ?? mp?.input() ?? (paused || intro.on ? holdStill() : null) ?? window.__autopilot?.(dt, driver.state, driveCar, course);
         driver.update(dt, auto ?? {
@@ -1574,6 +1632,7 @@
           steer: k('KeyA', 'ArrowLeft') - k('KeyD', 'ArrowRight'),
           handbrake: k('ShiftLeft', 'ShiftRight', 'Space'),
         });
+        driveLog?.step(dt, { s: driver.state, input: driver.state.input, who: autoOn ? 'auto' : auto ? 'other' : 'you', course, pos: driveCar.position, points });
         setBrakeLights(driveCar, Math.max(driver.state.braking, points?.drifting ? 1 : 0), dt); // (lit through a drift too: the afterimages carry the glow)
         // Sound: left speaker in a split screen (this car has the left half).
         carVoice?.update(dt, driver.state, { pan: window.__split ? -0.55 : 0 });
@@ -1581,7 +1640,7 @@
         wasHit = driver.state.hit > 0.005;
         soundHint.style.display = audio.needsGesture && audio.on ? '' : 'none';
         const p = driveCar.position;
-        chase.update(dt, driver.state.vel.length());
+        if (autoOn) autoOn.cam.update(dt, driver.state.vel.length()); else chase.update(dt, driver.state.vel.length());
         // Ink effects (fx.js): the car's lines boil harder the faster it goes, and whatever
         // comes between the camera and the car is cut away.
         FX.time.value += dt;
@@ -1597,7 +1656,7 @@
         }
         FX.cutA.value.copy(camera.position);
         FX.cutB.value.set(p.x, p.y + 0.9, p.z);
-        FX.cutOn.value = 1;
+        FX.cutOn.value = autoOn ? 0 : 1; // (auto drive: no cutaway; its camera keeps a clear view instead)
         // Dev/demo hook: anything else that moves each frame (race/race.js: a second car).
         window.__frameHook?.(dt);
         mp?.update(dt);
@@ -1632,19 +1691,20 @@
           const regKey = reg ? reg.kind + reg.stretch : null;
           if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.old ? 'OLD CAPITAL' : reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT', causeway: 'SEA ROAD', forest: 'FOREST TRACK', industry: 'INDUSTRIAL BAY', tea: 'TEA TERRACES' })[reg.kind]}`); lastRegion = regKey; }
           const lamps = Math.min(1, cv.night * 1.1 + (1 - cv.sunVisible) * 0.35 + (course.shade ?? 0) * 0.5);
-          if (headlight) headlight.intensity = 70 * lamps;
+          headlight?.forEach((l) => { l.intensity = 35 * lamps; });
           otherLights?.update([...(window.__otherCars ?? []), ...(traffic?.cars ?? [])], lamps, driveCar.position);
         } else hemi.intensity = 0.6 * (1 - 0.8 * (course?.shade ?? 0));
         course?.update(dt, camera, window.__split?.cameras ?? []);
         if (intro.on) {
           intro.t += dt;
-          // Begun once the black's faded off and the first heavy frames (shaders, the
-          // nearest road) are past: ten smooth frames in a row. Each frame moves it on by
+          // Begun once the black's faded off, the road in reach is built, the traffic's
+          // loaded and the shaders are compiled (warmUp), then ten smooth frames in a row
+          // (so none of that lands in the reveal). Each frame moves it on by
           // at most a 30th of a second, so a slow one pauses it rather than making it jump.
           // (At most 10 s held, whatever's left then streams in as usual.)
           intro.calm = dt < 0.05 ? intro.calm + 1 : 0;
-          const ready = !course?.building?.() || intro.t > 10;
-          if (intro.p > 0 || (intro.t > 0.7 && (intro.calm >= 10 && ready || intro.t > 4))) intro.p = Math.min(ready ? 1 : 0.72, intro.p + Math.min(dt, 1 / 30) / 2.4);
+          const ready = intro.ready = (!course?.building?.() && !course?.streaming?.() && intro.cars) || intro.t > 10;
+          if (intro.p > 0 || (intro.t > 0.7 && (intro.calm >= 10 && ready && intro.warm || intro.t > 4))) intro.p = Math.min(ready ? 1 : 0.72, intro.p + Math.min(dt, 1 / 30) / 2.4);
           if (intro.p >= 1) { intro.on = false; course?.setBudget?.(6); }
         }
         sun.target.position.set(p.x, p.y, p.z);
@@ -1773,8 +1833,9 @@
 
     if (state.driving) setDriving(true);
     if (state.driving && course && !window.__split) {
-      Object.assign(intro, { on: true, t: 0, p: 0, calm: 0 });
-      course.setBudget?.(12); // (the car's held: more than when driving, still a smooth ~60 fps)
+      Object.assign(intro, { on: true, t: 0, p: 0, calm: 0, ready: false, warm: false, cars: !traffic });
+      course.setBudget?.(24); // (the car's held and the page blank till it's all built: more than when driving)
+      traffic?.prepare().then(() => { intro.cars = true; }, () => { intro.cars = true; });
     }
     // Special driver names start the drive in a zone (the first one ahead on this road).
     if (state.driving && state.warp && course) {

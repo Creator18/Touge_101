@@ -16,6 +16,7 @@ import * as THREE from 'three';
 // whatever the screen (it's blurred and faint anyway), 8-bit, drawn only to 300 m, and
 // redrawn every other frame (the road shader keeps sampling the last one with its matrix).
 const MAX_H = 360;
+const FADE = 140; // m: where world.js WET_FRAG has faded the mirror out (keep the two together)
 export function createRoadMirror(renderer, scene, U, { scale = 0.35 } = {}) {
   let k = scale, frame = 0;
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
@@ -26,7 +27,7 @@ export function createRoadMirror(renderer, scene, U, { scale = 0.35 } = {}) {
   const cam = new THREE.PerspectiveCamera();
   const normal = new THREE.Vector3(0, 1, 0), point = new THREE.Vector3(), camPos = new THREE.Vector3(), view = new THREE.Vector3();
   const hidden = [];
-  const rot = new THREE.Matrix4(), lookAt = new THREE.Vector3(), tgt = new THREE.Vector3(), plane = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4();
+  const sph = new THREE.Sphere(), rot = new THREE.Matrix4(), lookAt = new THREE.Vector3(), tgt = new THREE.Vector3(), plane = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4();
 
   function resize() {
     renderer.getDrawingBufferSize(size);
@@ -72,8 +73,20 @@ export function createRoadMirror(renderer, scene, U, { scale = 0.35 } = {}) {
       U.on.value = 0; U.tex.value = blank; // (the road drawn into its own mirror: no mirror, and not reading the target it draws to)
       renderer.setRenderTarget(target);
       renderer.clear();
-      // (no ink lines in the mirror: a third of its draw calls, and lost in its blur)
-      scene.traverseVisible((o) => { if (o.isLine) hidden.push(o); });
+      // Left out: ink lines (a third of its draw calls, lost in its blur) and whatever can't
+      // show: a thing at horizontal distance D whose top is H over the plane meets the road
+      // in the mirror no nearer than D·h/(h+H) (h: the camera's height), and the road
+      // shader has faded the mirror out by FADE (far cars and props; tall hills stay).
+      const h = camPos.y - planeY;
+      scene.traverseVisible((o) => {
+        if (o.isLine) { hidden.push(o); return; }
+        if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.frustumCulled) return;
+        const g = o.geometry;
+        if (!g.boundingSphere) g.computeBoundingSphere();
+        sph.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+        const top = sph.center.y + sph.radius - planeY, d = Math.hypot(sph.center.x - camPos.x, sph.center.z - camPos.z) - sph.radius;
+        if (top <= 0 || (d > 0 && (d * h) / (h + top) > FADE)) hidden.push(o);
+      });
       for (const o of hidden) o.visible = false;
       renderer.render(scene, cam);
       for (const o of hidden) o.visible = true;

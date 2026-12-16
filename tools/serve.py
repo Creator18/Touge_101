@@ -7,6 +7,7 @@ import http.server
 import os
 import socket
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # (the repo: this lives in tools/)
 WATCH = ('.html', '.js', '.css')
@@ -44,6 +45,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
         super().do_GET()
+
+    def do_POST(self):
+        # /__log: the drive log (src/dev/drivelog.js) appends its rows to logs/drive-<date>.jsonl
+        if self.path != '/__log':
+            self.send_error(404)
+            return
+        body = self.rfile.read(min(int(self.headers.get('Content-Length') or 0), 4 << 20))
+        os.makedirs(os.path.join(ROOT, 'logs'), exist_ok=True)
+        with open(os.path.join(ROOT, 'logs', time.strftime('drive-%Y-%m-%d.jsonl')), 'ab') as f:
+            f.write(body)
+        self.send_response(204)
+        self.end_headers()
 
     def log_message(self, *args):
         pass

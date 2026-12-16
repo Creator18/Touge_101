@@ -61,11 +61,13 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
     !mp.connected && { id: 'restart', label: 'RESTART', sub: 'from the start of the road' },
     mp.connected && roam() && { id: 'catch', label: `CATCH UP TO P${mp.rivalNo}`, sub: 'rolling start beside them' },
     !mp.linking && { id: 'drift', label: 'DRIFT RUN', sub: 'solo · stack drift points', lock: !roam() },
+    !mp.connected && { id: 'auto', label: 'AUTO DRIVE', sub: actions.autoDrive() ? 'any drive key takes it back' : 'sit back · cinematic cameras', tag: actions.autoDrive() ? 'ON' : '', lock: !roam() },
     { id: 'mp', label: 'MULTIPLAYER', sub: 'up to six cars', tag: mp.connected ? 'ONLINE' : mp.linking ? '…' : '', lock: !roam() },
     { id: 'assists', label: 'ASSISTS', sub: 'ABS · TC · rev match', lock: !roam() },
     { id: 'controls', label: 'CONTROLS', sub: 'keys and pads' },
     { id: 'settings', label: 'SETTINGS', sub: 'sound · sky · quality', tag: actions.soundOn() ? '' : 'MUTED' },
     { id: 'select', label: 'CAR SELECT', sub: mp.connected || mp.linking ? 'leaves the room' : 'back to the garage' },
+    actions.account?.() && { id: 'logout', label: 'LOG OUT', sub: `account ${actions.account().toUpperCase()} · to car select` },
   ].filter(Boolean);
   let items = [];
   function renderList() {
@@ -104,10 +106,12 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
       case 'mp': showPanel(panel === 'mp' ? null : 'mp'); break;
       case 'catch': if (mp.catchUp()) close(); else nope(sel); break;
       case 'drift': showPanel(panel === 'drift' ? null : 'drift'); break;
+      case 'auto': actions.toggleAuto(); close(); break;
       case 'assists': showPanel(panel === 'assists' ? null : 'assists'); break;
       case 'controls': showPanel(panel === 'controls' ? null : 'controls'); break;
       case 'settings': showPanel(panel === 'settings' ? null : 'settings'); break;
       case 'select': mp.leave(); actions.carSelect(); break;
+      case 'logout': mp.leave(); actions.logout().then(actions.carSelect); break;
     }
   }
 
