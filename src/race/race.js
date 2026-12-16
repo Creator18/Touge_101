@@ -277,36 +277,36 @@ function panel() {
   const el = document.createElement('div');
   el.id = 'race';
   el.innerHTML = `<style>
-    #race{position:fixed;top:0;right:0;z-index:30;font:600 12px/1.25 system-ui,sans-serif;color:#111;pointer-events:none}
+    #race{position:fixed;top:0;right:0;z-index:30;font:700 12px/1.25 'Zen Kaku Gothic New',system-ui,sans-serif;color:#111;pointer-events:none}
     #race .box{display:none}
     #race.board .box{display:block}
-    #race .hint{position:fixed;top:168px;right:22px;font:400 11px Anton,Impact,sans-serif;letter-spacing:.14em;color:#fbf7f0;background:#0d0b0b;padding:2px 8px 1px;transform:rotate(-4deg) skewX(-12deg)}
-    #race .hint b{font-weight:400;background:#fbf7f0;color:#0d0b0b;padding:0 4px;margin-right:5px}
+    #race .hint{position:fixed;top:168px;right:22px;font:900 11px 'Zen Kaku Gothic New',sans-serif;letter-spacing:.14em;color:#111;background:#f7f4ec;border:2px solid #111;border-radius:50%;padding:4px 14px}
+    #race .hint b{font:400 10px 'Dela Gothic One',sans-serif;background:#111;color:#f7f4ec;padding:1px 5px;margin-right:6px;border-radius:3px}
     body.split #race .hint{display:none}
     #race.board .hint{display:none}
-    #race .box{background:#fbf6ea;border:3px solid #111;box-shadow:5px 5px 0 #111;margin:10px 12px;padding:8px 10px;min-width:330px;transform:rotate(1.2deg)}
-    #race .clock{font:900 26px/1 system-ui;letter-spacing:1px}
-    #race .clock small{font-size:11px;font-weight:700;letter-spacing:2px;margin-left:6px}
+    #race .box{background:#f7f4ec;border:3px solid #111;box-shadow:6px 6px 0 #111;margin:10px 12px;padding:8px 10px;min-width:330px;transform:rotate(1.2deg)}
+    #race .clock{font:400 26px/1 'Dela Gothic One',system-ui;letter-spacing:1px}
+    #race .clock small{font:800 11px 'Shippori Mincho B1',serif;letter-spacing:2px;margin-left:6px}
     #race table{border-collapse:collapse;width:100%;margin-top:6px}
     #race td,#race th{padding:2px 5px;text-align:right;white-space:nowrap}
     #race th{text-align:left;font-weight:900}
-    #race tr.lead th::before{content:'▶ ';color:#d4301c}
+    #race tr.lead th::before{content:'▶ ';color:#111}
     #race thead td{font-size:10px;letter-spacing:1px;color:#555;border-bottom:2px solid #111}
     #race .swatch{display:inline-block;width:10px;height:10px;border:2px solid #111;margin-right:4px;vertical-align:-1px}
     #race .result{margin-top:8px;border-top:3px solid #111;padding-top:6px}
-    #race .result b{color:#d4301c}
-    #race .call{font:900 13px system-ui;margin-top:4px}
+    #race .result b{background:#111;color:#f7f4ec;padding:0 4px}
+    #race .call{font:800 13px 'Shippori Mincho B1',serif;margin-top:4px}
     body.split .speedlines, body.split #speedo, body.split #minimap{display:none!important}
     body.split #race{left:0;right:0}
     body.split #race .box{width:max-content;margin:10px auto} /* centred over the divider (no transform on #race: its fixed plates must stay on the screen) */
     #race .divider{display:none}
-    body.split #race .divider{display:block;position:fixed;top:0;bottom:0;left:50%;width:6px;margin-left:-3px;background:#111;box-shadow:0 0 0 2px #fbf6ea;z-index:-1}
+    body.split #race .divider{display:block;position:fixed;top:0;bottom:0;left:50%;width:6px;margin-left:-3px;background:#111;box-shadow:0 0 0 2px #f7f4ec;z-index:-1}
     #race .plate{display:none}
-    body.split #race .plate{display:block;position:fixed;bottom:18px;background:#fbf6ea;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:5px 10px;font:900 14px system-ui;transform:rotate(-1.5deg)}
-    #race .plate .v{font-size:24px;margin-left:8px}
-    #race .plate .tag{font-size:10px;letter-spacing:2px;margin-left:8px;color:#d4301c}
-    /* position + elapsed time: a red cut-out rank over a black time strip, per car */
-    #race .pos{position:fixed;top:16px;right:18px;text-align:right;transform-origin:right top;font-family:Anton,Impact,'Arial Black',sans-serif;font-weight:400;color:#fbf7f0;transform:rotate(-4deg);transform-origin:left top}
+    body.split #race .plate{display:block;position:fixed;bottom:18px;background:#f7f4ec;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:5px 10px;font:900 14px 'Zen Kaku Gothic New',system-ui;transform:rotate(-1.5deg)}
+    #race .plate .v{font:400 24px 'Dela Gothic One',sans-serif;margin-left:8px}
+    #race .plate .tag{font-size:10px;letter-spacing:2px;margin-left:8px;background:#111;color:#f7f4ec;padding:1px 5px}
+    /* position + elapsed time, per car: the rank in big lettering, the time in a caption box */
+    #race .pos{position:fixed;top:16px;right:18px;text-align:right;transform-origin:right top;font-family:'Dela Gothic One',sans-serif;font-weight:400;color:#111;transform:rotate(-2deg);transform-origin:left top}
     body.split #race .pos{left:16px;right:auto;text-align:left;transform-origin:left top}
     body.split #race .pos.b{left:auto;right:18px;text-align:right;transform-origin:right top} /* (the race board covers the inner corners) */
 
@@ -315,14 +315,14 @@ function panel() {
     body.split #race .pos.a .p-time{margin:-6px 0 0 18px} body.split #race .pos.a .p-who{margin:6px 0 0 24px}
     body:not(.split) #race .box{margin-top:156px} /* one view: under the rank and time */
     body.split #race .pos.b{display:block}
-    #race .p-rank{position:relative;display:inline-flex;align-items:flex-start;padding:2px 22px 4px 14px;background:#e0141f;clip-path:polygon(0 6%,100% 0,94% 100%,3% 92%);filter:drop-shadow(0 0 0 #000)}
-    #race .p-rank b{font-weight:400;font-size:64px;line-height:1;-webkit-text-stroke:3px #0d0b0b;paint-order:stroke fill;text-shadow:4px 4px 0 #0d0b0b}
-    #race .p-rank sup{font-size:26px;line-height:1;margin:6px 0 0 2px;-webkit-text-stroke:2px #0d0b0b;paint-order:stroke fill}
-    #race .p-rank i{font-style:normal;font-size:20px;align-self:flex-end;margin:0 0 6px 6px;color:#0d0b0b}
-    #race .p-time{display:block;width:max-content;margin:-6px 0 0 18px;padding:3px 14px 2px 10px;background:#0d0b0b;font-size:26px;letter-spacing:.04em;transform:skewX(-12deg);box-shadow:4px 4px 0 #fbf7f0;font-variant-numeric:tabular-nums}
-    #race .p-time small{font-size:13px;letter-spacing:.18em;color:#e0141f;margin-right:8px}
-    #race .p-who{display:inline-block;margin:6px 0 0 24px;padding:1px 10px 0;background:#fbf7f0;color:#0d0b0b;font-size:14px;letter-spacing:.1em;transform:skewX(-12deg)}
-    #race .p-who i{display:inline-block;width:9px;height:9px;margin-right:6px;border:2px solid #0d0b0b}
+    #race .p-rank{position:relative;display:inline-flex;align-items:flex-start;padding:0 4px}
+    #race .p-rank b{font-weight:400;font-size:64px;line-height:1;color:#f7f4ec;-webkit-text-stroke:8px #111;paint-order:stroke fill;text-shadow:5px 5px 0 #111}
+    #race .p-rank sup{font-size:26px;line-height:1;margin:6px 0 0 2px;color:#f7f4ec;-webkit-text-stroke:6px #111;paint-order:stroke fill}
+    #race .p-rank i{font-style:normal;font-size:18px;align-self:flex-end;margin:0 0 8px 8px;color:#f7f4ec;background:#111;padding:0 6px}
+    #race .p-time{display:block;width:max-content;margin:2px 0 0 18px;padding:3px 12px 1px;background:#f7f4ec;border:2px solid #111;font-size:24px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+    #race .p-time small{font:800 11px 'Shippori Mincho B1',serif;letter-spacing:.18em;margin-right:8px}
+    #race .p-who{display:inline-block;margin:6px 0 0 24px;padding:2px 10px;background:#111;color:#f7f4ec;font:900 12px 'Zen Kaku Gothic New',sans-serif;letter-spacing:.12em}
+    #race .p-who i{display:inline-block;width:9px;height:9px;margin-right:6px;border:2px solid #f7f4ec}
     #race .pos.up .p-rank{animation:p-up .5s cubic-bezier(.2,1.8,.4,1)}
     @keyframes p-up{0%{transform:scale(1.6) rotate(-6deg)}100%{transform:none}}
   </style><div class="pos a"></div><div class="pos b"></div><div class="hint"><b>TAB</b>STANDINGS</div><div class="divider"></div><div class="plate" style="left:18px"></div><div class="plate" style="left:calc(50% + 18px)"></div><div class="box"><div class="clock"></div><table><thead><tr><td style="text-align:left">DRIVER</td><td>KM</td><td>KM/H</td><td>TOP</td><td>LED</td><td>PEN</td></tr></thead><tbody></tbody></table><div class="call"></div><div class="result"></div></div>`;
@@ -621,7 +621,7 @@ export async function startRace(V, urlA, urlB, { minutes = 10, split = true, car
       chaseSB.update(dt, B.driver.state.vel.length());
       [A, B].forEach((e, n) => {
         const k = n ? 'B' : 'A';
-        plates[n].innerHTML = `<span class="swatch" style="background:${e.colour}"></span>${e.name}<span class="v">${Math.round(e.driver.state.vel.length() * 3.6)}</span> km/h${!R.rolling && R.leader === k ? '<span class="tag">LEADER</span>' : !R.rolling && R.leader ? `<span class="tag">−${Math.abs(gap).toFixed(0)} m</span>` : ''}${e.driver.state.draft > 0.25 ? `<span class="tag" style="color:#1f6fd1">SLIPSTREAM ${Math.round(e.driver.state.draft * 40)}%</span>` : ''}${R.contactFlash > 0 ? '<span class="tag">CONTACT!</span>' : ''}`;
+        plates[n].innerHTML = `<span class="swatch" style="background:${e.colour}"></span>${e.name}<span class="v">${Math.round(e.driver.state.vel.length() * 3.6)}</span> km/h${!R.rolling && R.leader === k ? '<span class="tag">LEADER</span>' : !R.rolling && R.leader ? `<span class="tag">−${Math.abs(gap).toFixed(0)} m</span>` : ''}${e.driver.state.draft > 0.25 ? `<span class="tag">SLIPSTREAM ${Math.round(e.driver.state.draft * 40)}%</span>` : ''}${R.contactFlash > 0 ? '<span class="tag">CONTACT!</span>' : ''}`;
       });
     } else {
       camHold -= dt;
@@ -734,9 +734,9 @@ export async function engineeredRace(V, { minutes = 10, split = true, driver = '
     #pitwall .eng{background:#fbf6ea;border:3px solid #111;box-shadow:6px 6px 0 #111;padding:10px 12px;width:340px;max-height:70vh;overflow:hidden}
     #pitwall h3{margin:0 0 4px;font:900 16px system-ui;letter-spacing:1px}
     #pitwall .sw{display:inline-block;width:12px;height:12px;border:2px solid #111;margin-right:6px;vertical-align:-1px}
-    #pitwall .st{font-size:10px;letter-spacing:2px;color:#d4301c;margin-bottom:6px}
+    #pitwall .st{font-size:10px;letter-spacing:2px;color:#111;margin-bottom:6px}
     #pitwall .ln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    #pitwall .ln.pick{font-weight:900;color:#d4301c;white-space:normal}
+    #pitwall .ln.pick{font-weight:900;color:#111;white-space:normal}
   </style>`;
   document.body.appendChild(wall);
   const teams = [];

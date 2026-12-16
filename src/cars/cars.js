@@ -277,9 +277,10 @@ export const MODELS = [
   },
   {
     // Nissan Fairlady Z (S30, 1978; an OBJ conversion, 230 k triangles, cabin and cage
-    // dropped), its own wheels kept. 2.47 m wheelbase, 1.57 m track.
+    // dropped). 2.47 m wheelbase, 1.57 m track.
     id: 'nissan-fairlady-z-s30', name: "Akatsuki Hime '78",
-    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/nissan-fairlady-z-s30/s30_lp.glb'),
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/nissan-fairlady-z-s30/s30_lp.glb',
+      { wheel: { radius: 0.315, rimRadius: 0.178, width: 0.195 } }), // clean built wheels (its fine cross-spoke rims crumple when simplified): 195/70 R14
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: null,
     config: { paint: '#8e1414', rims: '#b8babd' }, // the model's dark red, chrome-ish wheels

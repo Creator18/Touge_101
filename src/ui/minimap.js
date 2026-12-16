@@ -1,13 +1,9 @@
-// Short-range minimap, drawn as a manga panel cut into the top-left corner of the screen:
-// it bleeds off the top and left edges and ends in two hard slanted cuts (no box), inked
-// along those cuts with a white gutter outside, as panels on a manga page. Cream paper
-// with a halftone screentone inside; the road
-// inked black-and-white from a little behind the car to ~330 m ahead, turned so "up" is
-// where the camera looks. How tight each stretch bends is drawn the manga way: hatch
-// marks across the road, denser the tighter, and the one spot colour (red) for hairpins.
-// Tunnels are solid black. Dashed range arcs every 100 m and ticks along the road give
-// distances; a caption box hanging off the panel calls the next corner: which way, how
-// tight, how far — enough to set up the braking.
+// Short-range minimap, the mock-up's manga panel in the top-left corner: a slanted panel
+// inked all round with a paper gutter outside, an even dot screentone inside, dashed range
+// rings every 100 m, and the road inked as a black casing with paper inside and a dashed
+// centre line, from a little behind the car to ~330 m ahead, turned so "up" is where the
+// camera looks. Hairpins fill grey, tunnels solid ink. The car is an ink arrowhead. A
+// caption under the panel calls the next corner: which way, how tight, how far.
 //
 //   const map = createMinimap(document.getElementById('minimap'));
 //   map.update(course, carPosition, camera);   // every frame while driving
@@ -16,20 +12,19 @@ import * as THREE from 'three';
 
 const AHEAD = 330, BEHIND = 40, STEP = 4;   // m
 const W = 290, H = 236;                     // css px (the canvas; the panel inside it)
-// The panel: the screen's corner, along the top, a slanted cut down to the left, a
-// second slanted cut back to the left edge. Only the two cuts are inked.
-const PANEL = [[0, 0], [276, 0], [214, 204], [0, 226]];
+// The panel: inset from the screen's corner, its right side cut on a slant.
+const PANEL = [[16, 16], [266, 16], [238, 206], [16, 206]];
 const CX = 104, CY = 172;                   // the car on the panel
 const PX = (CY - 14) / AHEAD;               // px per m: the far end just fits
 const DS = 2;                               // the world's metres per centre-line sample
-const INK = '#0d0b0b', PAPER = '#fbf7f0', RED = '#e0141f'; // the car select's red, black and white
+const INK = '#111111', PAPER = '#f7f4ec', RED = '#9b978e'; // ink, paper and a mid screentone grey (hairpins)
 
-// Bend radius → how hard: hatch spacing (px between marks, 0 = none) and the word.
+// Bend radius → the word (hairpins fill grey).
 const GRADES = [
-  { r: 55, hatch: 3, word: 'HAIRPIN', red: true },
-  { r: 95, hatch: 4.5, word: 'TIGHT' },
-  { r: 170, hatch: 8, word: 'MEDIUM' },
-  { r: Infinity, hatch: 0, word: 'EASY' },
+  { r: 55, word: 'HAIRPIN', red: true },
+  { r: 95, word: 'TIGHT' },
+  { r: 170, word: 'MEDIUM' },
+  { r: Infinity, word: 'EASY' },
 ];
 const grade = (radius) => GRADES.find((g) => radius < g.r);
 
@@ -50,21 +45,11 @@ export function createMinimap(root) {
   {
     const p = paper.getContext('2d');
     p.scale(dpr, dpr);
-    p.fillStyle = INK;
+    p.fillStyle = PAPER;
     p.fillRect(0, 0, W, H);
-    // Red halftone, the dots swelling toward the top (the panel's "sky").
-    p.fillStyle = 'rgba(224,20,31,.55)';
-    for (let y = 0; y < H; y += 5) for (let x = (y / 5) % 2 ? 2.5 : 0; x < W; x += 5) {
-      const r = 0.3 + 1.25 * Math.max(0, 1 - y / (H * 0.8)) ** 1.5;
-      p.beginPath(); p.arc(x, y, r, 0, Math.PI * 2); p.fill();
-    }
-    // A few speed-line strokes fanning out of the top edge.
-    p.strokeStyle = 'rgba(251,247,240,.13)';
-    p.lineWidth = 1;
-    for (let k = 0; k < 14; k++) {
-      const x = 10 + k * 13 + (k % 3) * 3;
-      p.beginPath(); p.moveTo(x, 0); p.lineTo(W / 2 + (x - W / 2) * 0.55, 26 + (k % 4) * 6); p.stroke();
-    }
+    // An even dot screentone (half strength, as in the mock-up).
+    p.fillStyle = 'rgba(17,17,17,.5)';
+    for (let y = 3; y < H; y += 6) for (let x = 3; x < W; x += 6) { p.beginPath(); p.arc(x, y, 1.1, 0, Math.PI * 2); p.fill(); }
   }
 
   const pts = [];
@@ -111,19 +96,19 @@ export function createMinimap(root) {
       panelPath(ctx);
       ctx.clip();
       ctx.drawImage(paper, 0, 0, W, H);
-      // Dashed range arcs every 100 m, with hand-lettered distances.
-      ctx.strokeStyle = 'rgba(251,247,240,.35)';
-      ctx.lineWidth = 0.9;
-      ctx.setLineDash([3, 3]);
-      ctx.font = "10px Anton, Impact, 'Arial Black', sans-serif";
-      ctx.fillStyle = 'rgba(251,247,240,.7)';
+      // Dashed range rings every 100 m, with hand-lettered distances.
+      ctx.strokeStyle = 'rgba(17,17,17,.6)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 5]);
+      ctx.font = "800 10px 'Shippori Mincho B1', serif";
+      ctx.fillStyle = INK;
       for (const r of [100, 200, 300]) {
-        ctx.beginPath(); ctx.arc(cx, cy, r * PX, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
-        ctx.fillText(`${r}`, cx + r * PX * Math.cos(-0.3 * Math.PI) + 3, cy + r * PX * Math.sin(-0.3 * Math.PI));
+        ctx.beginPath(); ctx.arc(cx, cy, r * PX, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillText(`${r} m`, cx + r * PX * Math.cos(-0.27 * Math.PI) + 4, cy + r * PX * Math.sin(-0.27 * Math.PI));
       }
       ctx.setLineDash([]);
       // The road: a heavy ink casing, paper inside it (tunnels solid ink, behind the car
-      // greyed), then hatching across the bends.
+      // greyed), then the centre line.
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       const stroke = (w, style, from, to, alpha = 1) => {
         ctx.strokeStyle = style; ctx.lineWidth = w; ctx.globalAlpha = alpha;
@@ -132,62 +117,34 @@ export function createMinimap(root) {
         ctx.stroke(); ctx.globalAlpha = 1;
       };
       const iNow = pts.findIndex((p) => p.d >= 0);
-      stroke(13, RED, 0, mp.length - 1);
-      for (let i = iNow + 1; i < mp.length; i++) { // hairpins and tunnels get a white edge
+      stroke(16, INK, 0, mp.length - 1);
+      for (let i = iNow + 1; i < mp.length; i++) { // hairpins and tunnels get a heavier casing
         const p = pts[i];
         if (!(p.tun || grade(radius(p)).red)) continue;
-        ctx.strokeStyle = PAPER; ctx.lineWidth = 13;
+        ctx.strokeStyle = INK; ctx.lineWidth = 20;
         ctx.beginPath(); ctx.moveTo(...mp[i - 1]); ctx.lineTo(...mp[i]); ctx.stroke();
       }
-      stroke(7, PAPER, 0, iNow, 0.45);
+      stroke(9, PAPER, 0, iNow, 0.45);
       for (let i = iNow + 1; i < mp.length; i++) {
         const p = pts[i];
         const g = grade(radius(p));
         ctx.strokeStyle = p.tun ? INK : g.red ? RED : PAPER;
-        ctx.lineWidth = 7;
+        ctx.lineWidth = 9;
         ctx.beginPath(); ctx.moveTo(...mp[i - 1]); ctx.lineTo(...mp[i]); ctx.stroke();
       }
-      // Hatching: short ink strokes across the road, spaced by how tight the bend is.
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.1;
-      let run = 0;
-      for (let i = Math.max(1, iNow); i < mp.length; i++) {
-        const [x0, y0] = mp[i - 1], [x1, y1] = mp[i];
-        const seg = Math.hypot(x1 - x0, y1 - y0);
-        const g = grade(radius(pts[i]));
-        if (!g.hatch || pts[i].tun) { run = 0; continue; }
-        const nx = -(y1 - y0) / (seg || 1), ny = (x1 - x0) / (seg || 1);
-        for (run += seg; run >= g.hatch; run -= g.hatch) {
-          const t = 1 - (run - g.hatch) / (seg || 1), x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
-          ctx.beginPath(); ctx.moveTo(x - nx * 3.2 + ny, y - ny * 3.2 - nx); ctx.lineTo(x + nx * 3.2 - ny, y + ny * 3.2 + nx); ctx.stroke();
-        }
-      }
-      // Ticks across the road every 100 m.
-      ctx.strokeStyle = PAPER;
-      ctx.lineWidth = 2;
-      for (let i = iNow; i < pts.length - 1; i++) {
-        if (pts[i].d <= 0 || pts[i].d % 100 !== 0) continue;
-        const [x, y] = mp[i], [x1, y1] = mp[i + 1], a = Math.atan2(y1 - y, x1 - x) + Math.PI / 2;
-        ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * 8, y - Math.sin(a) * 8); ctx.lineTo(x + Math.cos(a) * 8, y + Math.sin(a) * 8); ctx.stroke();
-      }
-      // The car: a white arrowhead, inked and with a red offset, motion streaks behind.
-      const arrow = (ox, oy) => { ctx.beginPath(); ctx.moveTo(cx + ox, cy - 10 + oy); ctx.lineTo(cx + 7 + ox, cy + 7 + oy); ctx.lineTo(cx + ox, cy + 3 + oy); ctx.lineTo(cx - 7 + ox, cy + 7 + oy); ctx.closePath(); };
-      ctx.fillStyle = RED; arrow(2.5, 2.5); ctx.fill();
-      ctx.fillStyle = PAPER; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.lineJoin = 'miter'; arrow(0, 0); ctx.stroke(); ctx.fill();
-      ctx.strokeStyle = PAPER; ctx.lineWidth = 1.2;
-      for (const sx of [-3, 0, 3]) { ctx.beginPath(); ctx.moveTo(cx + sx, cy + 9); ctx.lineTo(cx + sx * 1.3, cy + 17 + Math.abs(sx)); ctx.stroke(); }
+      // The dashed centre line.
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.lineCap = 'butt'; ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      for (let i = 0; i < mp.length; i++) (i ? ctx.lineTo : ctx.moveTo).call(ctx, ...mp[i]);
+      ctx.stroke(); ctx.setLineDash([]);
+      // The car: an ink arrowhead edged in paper.
+      ctx.beginPath(); ctx.moveTo(cx, cy - 12); ctx.lineTo(cx + 8, cy + 6); ctx.lineTo(cx, cy + 1); ctx.lineTo(cx - 8, cy + 6); ctx.closePath();
+      ctx.fillStyle = INK; ctx.strokeStyle = PAPER; ctx.lineWidth = 2; ctx.lineJoin = 'miter'; ctx.fill(); ctx.stroke();
       ctx.restore();
-      // The cuts: a white gutter outside, a heavy ink rule on the edge, a fine rule inside.
-      const cut = (width, style, off) => {
-        ctx.strokeStyle = style; ctx.lineWidth = width; ctx.lineJoin = 'miter';
-        ctx.beginPath();
-        const [a, b, c, d] = PANEL;
-        ctx.moveTo(b[0] + off, b[1] - 10); ctx.lineTo(c[0] + off * 0.75, c[1] + off * 0.75); ctx.lineTo(d[0] - 10, d[1] + off);
-        ctx.stroke();
-      };
-      cut(12, RED, 6);
-      cut(5, PAPER, 0);
-      cut(1.2, PAPER, -6);
+      // The frame: a paper gutter outside, a heavy ink rule on the edge.
+      ctx.lineJoin = 'miter';
+      panelPath(ctx); ctx.strokeStyle = PAPER; ctx.lineWidth = 12; ctx.stroke();
+      panelPath(ctx); ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.stroke();
 
       // The caption: the next corner worth braking for — not the one the car is in.
       let call = '';
@@ -202,10 +159,10 @@ export function createMinimap(root) {
         }
         const g = grade(1 / kMax);
         const left = sign > 0; // the world's heading grows turning toward +x: the driver's left
-        call = `<span class="mm-arrow">${left ? '◀' : '▶'}</span><span class="${g.red ? 'mm-red' : ''}">${g.word}</span> ${left ? 'LEFT' : 'RIGHT'} <b>${Math.round(pts[i].d / 10) * 10}m</b>${g.red ? '!' : ''}`;
+        call = `<span class="mm-dir">${left ? '左 ◀' : '右 ▶'} <span class="${g.red ? 'mm-red' : ''}">${g.word}</span> ${left ? 'LEFT' : 'RIGHT'}${g.red ? '!' : ''}</span><b>${Math.round(pts[i].d / 10) * 10} m</b>`;
         break;
       }
-      if (!call) call = 'CLEAR AHEAD';
+      if (!call) call = '<span class="mm-dir">CLEAR AHEAD</span>';
       if (call !== lastCall) { callout.innerHTML = call; lastCall = call; }
     },
   };
@@ -219,14 +176,9 @@ function inTunnel(course, m) {
   for (const r of t) if (i >= r.a && i <= r.b) return true;
   return false;
 }
-// The panel's outline (bleeding past the screen's edges on the top and left).
+// The panel's outline.
 function panelPath(ctx) {
   ctx.beginPath();
-  ctx.moveTo(-10, -10);
-  ctx.lineTo(PANEL[1][0], -10);
-  ctx.lineTo(PANEL[1][0], PANEL[1][1]);
-  ctx.lineTo(...PANEL[2]);
-  ctx.lineTo(...PANEL[3]);
-  ctx.lineTo(-10, PANEL[3][1]);
+  PANEL.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
   ctx.closePath();
 }

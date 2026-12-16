@@ -686,6 +686,9 @@ const CARS = {
     retag(b, [x, y, z]) {
       if (b === 'lamp') return z < -1.6 ? 'tail' : z > 1.6 ? 'amber' : 'amber';
       if (b === 'metal' && z > 1.75 && y > 0.5 && y < 0.8 && Math.abs(x) > 0.45) return 'head'; // the headlamp buckets
+      // The headlamp buckets' walls are paint: as paint they simplify flat across the lamp.
+      // Their own block leaves a locked edge round the mouth (lamp at |x| 0.707, y 0.571, r 0.1).
+      if (b === 'paint' && z > 1.7 && z < 2.1 && Math.hypot(Math.abs(x) - 0.707, y - 0.571) < 0.112) return 'metal';
       return b;
     },
   },

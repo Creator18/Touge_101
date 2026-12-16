@@ -117,7 +117,7 @@ export function createDriftHud() {
   root.innerHTML = `
     <div class="dh-core">
       <div class="dh-mult"><b>×1</b><i class="dh-chain"><i></i></i></div>
-      <div class="dh-live"><small>${ransom('DRIFT', 3)}</small><b>0</b><span class="dh-ang"></span></div>
+      <div class="dh-live"><small>${ransom('ドリフト!!')}</small><b>0</b><span class="dh-ang"></span></div>
     </div>
     <div class="dh-pops"></div>`;
   document.body.appendChild(root);

@@ -11,7 +11,7 @@
 
 import { runSketch } from './splash-gl.js';
 
-const RED = '#e0141f', INK = '#0d0b0b', PAPER = '#fbf7f0', SHEET = '#f3eee2'; // (SHEET: lens.js's paper)
+const INK = '#111111', PAPER = '#f7f4ec', SHEET = '#f3eee2'; // (SHEET: lens.js's paper)
 
 const root = document.getElementById('loading');
 const canvas = root?.querySelector('canvas.splash');
@@ -27,14 +27,14 @@ function drawLogo(k) {
   g.translate(128, 60); g.rotate(-4 * Math.PI / 180); g.translate(-128, -60);
   const poly = (pts, fill) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fillStyle = fill; g.fill(); };
   const anton = (size) => `${size}px Anton, Impact, 'Arial Black', sans-serif`;
-  poly([[24, 22], [230, 16], [218, 76], [31, 72]], RED);
+  poly([[24, 22], [230, 16], [218, 76], [31, 72]], INK); // ink on paper, as the menus
   g.lineJoin = 'round';
   g.font = anton(50); g.lineWidth = 3; g.strokeStyle = INK;
   g.fillStyle = INK; g.strokeText('TOUGE', 44, 71); g.fillText('TOUGE', 44, 71);       // (the hard shadow)
   g.strokeText('TOUGE', 40, 67); g.fillStyle = PAPER; g.fillText('TOUGE', 40, 67);
-  g.font = anton(32); g.fillStyle = INK; g.fillText('101', 162, 67);
+  g.font = anton(32); g.fillStyle = PAPER; g.fillText('101', 162, 67);
   poly([[64, 82], [212, 82], [207, 103], [59, 103]], INK);
-  g.font = "900 12px 'Noto Sans JP', 'Yu Gothic', sans-serif"; g.fillStyle = RED; g.fillText('峠', 73, 98);
+  g.font = "900 12px 'Noto Sans JP', 'Yu Gothic', sans-serif"; g.fillStyle = PAPER; g.fillText('峠', 73, 98);
   g.font = anton(14.5); g.letterSpacing = '1.2px'; g.fillStyle = PAPER; g.fillText('MOUNTAIN PASS', 92, 98.5);
   return c;
 }

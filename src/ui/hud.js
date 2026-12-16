@@ -1,5 +1,5 @@
-// Driving HUD: a tachometer (a half circle of ticks lit as the revs climb, the redline
-// zone tinted before you get there, a peak-hold marker, km/h in the middle) and a stack
+// Driving HUD: a tachometer (the manga speedo panel: an ink arc filled as the revs climb,
+// the redline hatched, a peak-hold tick, km/h hand-lettered in the middle, the gear a stamp) and a stack
 // of segmented meters (throttle, brake, grip, tyre temperature, slip), each in a little
 // card with scanlines and corner brackets. Plain DOM + SVG; updated every frame, but it
 // only writes what changed (lit ticks flip a data attribute, CSS does the fading).
@@ -22,76 +22,65 @@ const div = (cls, parent, text) => {
   return e;
 };
 
-// Tach geometry in viewBox units: a half circle centred on (CX, CY), 0 → 100 % left to right.
-const CX = 100, CY = 100, R = 84;
-const TICKS = 41;                  // one every 2.5 %
-const TICK_IN = R - 8, TICK_OUT = R + 8;
-const PEAK_IN = R - 13, PEAK_OUT = R + 13;
+// Tach geometry (the manga speedo panel): an arc of radius R over SPAN radians around
+// (CX, CY), from the lower left (0 %) over the top to the lower right (100 %).
+const CX = 135, CY = 150 - Math.sqrt(100 * 100 - 95 * 95), R = 100;
+const A0 = Math.PI + Math.atan2(150 - CY, 95), SPAN = 2 * A0 - Math.PI;
 const PEAK_HOLD = 0.9;             // s the peak waits after a drop
 const PEAK_FALL = 0.45;            // s it then takes to fall (eased in: let go, it drops)
 const pointAt = (pct, r) => {
-  const a = Math.PI * (1 - pct / 100);
+  const a = A0 - (SPAN * pct) / 100;
   return [CX + r * Math.cos(a), CY - r * Math.sin(a)];
 };
 const arcPath = (r, from = 0, to = 100) => {
   const [x0, y0] = pointAt(from, r), [x1, y1] = pointAt(to, r);
-  return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  const large = (SPAN * (to - from)) / 100 > Math.PI ? 1 : 0;
+  return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+};
+const setLine = (l, pct, r0, r1) => {
+  const [a, b] = pointAt(pct, r0), [c, d] = pointAt(pct, r1);
+  l.setAttribute('x1', a); l.setAttribute('y1', b); l.setAttribute('x2', c); l.setAttribute('y2', d);
 };
 
 function createTach(root) {
-  const wrap = div('tach2', root);
-  const svg = el('svg', { viewBox: '0 -6 200 122', class: 'tach-svg', fill: 'none' }, wrap);
-  // Detail: thin guide arcs inside and outside the ticks, the redline band, minor ticks.
-  el('path', { d: arcPath(R - 12), class: 't-guide' }, svg);
-  el('path', { d: arcPath(R + 12), class: 't-guide dashed' }, svg);
-  const band = el('path', { class: 't-band' }, svg);
-  const minor = el('g', { class: 't-minor' }, svg);
-  const major = el('g', { class: 't-major' }, svg);
-  const labels = el('g', { class: 't-label' }, svg);
-  const ticks = [];
-  for (let i = 0; i < TICKS; i++) {
-    const p = (i / (TICKS - 1)) * 100;
-    const [x1, y1] = pointAt(p, TICK_IN), [x2, y2] = pointAt(p, TICK_OUT);
-    ticks.push(el('line', { x1, y1, x2, y2, 'data-lit': 'false', class: 't-tick' }, svg));
-  }
-  const capMark = el('line', { class: 't-cap' }, svg);
-  const peak = el('line', { class: 't-peak' }, svg);
-  // The read-out in the middle.
-  const mid = div('t-mid', wrap);
-  const kmh = div('t-kmh', mid, '0');
-  div('t-unit', mid, 'KM/H');
-  const row = div('t-row', wrap);
-  const gear = div('t-gear', row, 'N');
-  const rpmText = div('t-rpm', row, '0 RPM');
-  const shift = div('t-shift', row);
-  div('dot', shift);
-  shift.append('SHIFT');
+  const wrap = div('mtach', root);
+  div('m-speed', wrap);
+  const svg = el('svg', { viewBox: '0 0 270 170', width: 270, height: 170, class: 'tach-svg', fill: 'none' }, wrap);
+  const defs = el('defs', {}, svg);
+  const hat = el('pattern', { id: 'm-hat', width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
+  el('rect', { width: 2, height: 5, fill: '#111' }, hat);
+  el('path', { d: arcPath(R), class: 'm-arc' }, svg);
+  const band = el('path', { class: 'm-band' }, svg);
+  // The revs: one thick ink stroke drawn along the arc up to the needle.
+  const fill = el('path', { d: arcPath(R), pathLength: 100, class: 'm-fill', 'stroke-dasharray': '0 100' }, svg);
+  const labels = el('g', { class: 'm-label' }, svg);
+  const capMark = el('line', { class: 'm-cap' }, svg);
+  const peak = el('line', { class: 'm-peak' }, svg);
+  const mid = div('m-kmh', wrap);
+  const kb = document.createElement('b'); kb.textContent = '0'; mid.append(kb);
+  const unit = document.createElement('small'); unit.textContent = 'km/h'; mid.append(unit);
+  const rpmText = div('m-rpm', wrap, '0 RPM');
+  const aids = div('m-aids', wrap);
+  const abs = document.createElement('span'); abs.textContent = 'ABS';
+  const tc = document.createElement('span'); tc.textContent = 'TC';
+  aids.append(abs, tc);
+  const shift = div('m-shift', wrap, 'SHIFT!!');
+  const gear = div('m-gear', wrap, 'N');
 
-  let scale = 0, shown = 0, peakV = 0, held = 0, fallFrom = 0, fallT = -1, lit = 0, danger = 100;
+  let scale = 0, shown = 0, peakV = 0, held = 0, fallFrom = 0, fallT = -1, fillV = -1;
   function setScale(redline) {
     const s = Math.ceil((redline + 600) / 1000) * 1000;
     if (s === scale) return;
     scale = s;
-    danger = (redline / scale) * 100;
-    band.setAttribute('d', arcPath(R + 12, danger, 100));
-    minor.replaceChildren(); major.replaceChildren(); labels.replaceChildren();
-    for (let r = 0; r <= scale; r += 250) {
-      const p = (r / scale) * 100, big = r % 1000 === 0;
-      if (!big) {
-        const [a, b] = pointAt(p, R - 12), [c, d] = pointAt(p, R - 15);
-        el('line', { x1: a, y1: b, x2: c, y2: d }, minor);
-        continue;
-      }
-      const [a, b] = pointAt(p, R - 12), [c, d] = pointAt(p, R - 19);
-      el('line', { x1: a, y1: b, x2: c, y2: d, class: p > danger ? 'hot' : '' }, major);
-      const [lx, ly] = pointAt(p, R - 26);
-      const t = el('text', { x: lx, y: ly + 2.6, class: p > danger ? 'hot' : '' }, labels);
-      t.textContent = r / 1000;
+    band.setAttribute('d', arcPath(R, (redline / scale) * 100, 100));
+    labels.replaceChildren();
+    for (let r = 0; r <= scale; r += 1000) {
+      const [lx, ly] = pointAt((r / scale) * 100, R - 17);
+      el('text', { x: lx.toFixed(1), y: (ly + 4.5).toFixed(1) }, labels).textContent = r / 1000;
     }
-    ticks.forEach((t, i) => t.classList.toggle('danger', (i / (TICKS - 1)) * 100 > danger));
   }
 
-  return function update(dt, { kmh: v, rpm, redline, rpmCap, gear: g }) {
+  return function update(dt, { kmh: v, rpm, redline, rpmCap, gear: g, abs: absOn, tc: tcOn }) {
     setScale(redline);
     const target = Math.max(0, Math.min(100, (rpm / scale) * 100));
     // Quick, no overshoot: an arc that swings past would show revs that aren't there.
@@ -105,26 +94,21 @@ function createTach(root) {
       peakV = fallFrom + (shown - fallFrom) * e;
       if (fallT >= 1) { peakV = shown; fallT = -1; held = 0; }
     }
-    const count = shown < 0.5 ? 0 : Math.floor((shown + 0.5) / (100 / (TICKS - 1))) + 1;
-    if (count !== lit) {
-      for (let i = Math.min(count, lit); i < Math.max(count, lit); i++) ticks[i].setAttribute('data-lit', String(i < count));
-      lit = count;
-    }
-    const [p1x, p1y] = pointAt(peakV, PEAK_IN), [p2x, p2y] = pointAt(peakV, PEAK_OUT);
-    peak.setAttribute('x1', p1x); peak.setAttribute('y1', p1y); peak.setAttribute('x2', p2x); peak.setAttribute('y2', p2y);
+    const f = Math.round(shown * 4) / 4;
+    if (f !== fillV) { fill.setAttribute('stroke-dasharray', `${f} 100`); fillV = f; }
+    setLine(peak, peakV, R - 9, R + 9);
     peak.style.opacity = Math.max(0, Math.min(1, (peakV - shown - 1) / 3));
-    if (rpmCap > 0) {
-      const p = (rpmCap / scale) * 100, [a, b] = pointAt(p, R - 14), [c, d] = pointAt(p, R + 14);
-      capMark.setAttribute('x1', a); capMark.setAttribute('y1', b); capMark.setAttribute('x2', c); capMark.setAttribute('y2', d);
-      capMark.style.display = '';
-    } else capMark.style.display = 'none';
+    if (rpmCap > 0) { setLine(capMark, (rpmCap / scale) * 100, R - 12, R + 12); capMark.style.display = ''; }
+    else capMark.style.display = 'none';
     const kv = String(Math.round(v));
-    if (kmh.textContent !== kv) kmh.textContent = kv;
+    if (kb.textContent !== kv) kb.textContent = kv;
     const gv = g < 0 ? 'R' : g === 0 ? 'N' : String(g);
     if (gear.textContent !== gv) gear.textContent = gv;
-    const rv = `${Math.round(rpm / 100) * 100} RPM`;
+    const rv = `${(Math.round(rpm / 100) * 100).toLocaleString('en-US')} RPM`;
     if (rpmText.textContent !== rv) rpmText.textContent = rv;
-    shift.classList.toggle('on', rpm > redline * 0.92);
+    abs.classList.toggle('off', absOn === false);
+    tc.classList.toggle('off', tcOn === false);
+    wrap.classList.toggle('shift', rpm > redline * 0.92);
   };
 }
 

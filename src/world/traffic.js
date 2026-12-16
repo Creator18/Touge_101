@@ -542,7 +542,7 @@ export function createTrafficHud() {
         el.classList.toggle('oncoming', w.kind === 'oncoming');
         void el.offsetWidth; // (restart the slam-in)
         el.classList.add('on');
-        head.textContent = w.kind === 'oncoming' ? 'ONCOMING!' : 'TRAFFIC AHEAD';
+        head.innerHTML = w.kind === 'oncoming' ? '<b>対向車!!</b>ONCOMING' : '<b>前方車両</b>TRAFFIC AHEAD';
         lane.textContent = `${w.side} LANE${w.kind === 'oncoming' ? ' · COMING AT YOU' : ' · YOUR WAY'}`;
       }
       dist.textContent = `${Math.round(w.dist / 5) * 5} M`;

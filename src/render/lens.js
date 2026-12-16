@@ -19,7 +19,9 @@ import * as THREE from 'three';
 //     amount 0..1 the speed warp, (cx, cy) the car on screen, (sunX, sunY) the sun on
 //     screen (0..1 uv, may be off screen), sunOn 0..1 how strongly the rays show
 //     sketch 0..1: the start (index.html) — the picture drawn in in pencil on paper, stroke
-//     by stroke from the car outward, the colour washed in close behind; camera: for depth
+//     by stroke from the car outward, the colour washed in close behind (run backwards:
+//     rubbed out); camera: for depth; clear: the canvas is see-through (the car select),
+//     so what's empty stays empty and the pencil goes on it alone
 //   lens.setSize();                                    // on resize
 
 export function createSpeedLens(renderer, { samples = 2 } = {}) {
@@ -38,6 +40,7 @@ export function createSpeedLens(renderer, { samples = 2 } = {}) {
       centre: { value: new THREE.Vector2(0.5, 0.5) },
       aspect: { value: size.x / size.y },
       sketch: { value: 1 },
+      clear: { value: 0 },
       near: { value: 0.1 },
       far: { value: 1000 },
       texel: { value: new THREE.Vector2(1 / size.x, 1 / size.y) },
@@ -50,7 +53,7 @@ export function createSpeedLens(renderer, { samples = 2 } = {}) {
     fragmentShader: /* glsl */ `
       #include <packing>
       uniform sampler2D tex, depth;
-      uniform float amount, aspect, sunOn, sketch, near, far, px;
+      uniform float amount, aspect, sunOn, sketch, near, far, px, clear;
       uniform vec2 centre, sun, texel;
       uniform vec3 rayColor;
       // Open sky at q? (nothing drawn there: depth still at the far plane; off screen: no)
@@ -165,7 +168,12 @@ export function createSpeedLens(renderer, { samples = 2 } = {}) {
           float blot = 0.62 * r + 0.38 * vnoise(vUv * vec2(aspect, 1.0) * 4.0 + 3.0);
           float wash = smoothstep(-0.06, 0.06, P - 0.4 - blot);
           float keep = 1.0 - smoothstep(0.85, 1.0, sketch);
-          o.rgb = mix(pencil, o.rgb * (1.0 - 0.6 * ink * drawn * keep), wash);
+          vec3 coloured = o.rgb * (1.0 - 0.6 * ink * drawn * keep);
+          if (clear > 0.5) {
+            // see-through: graphite alone over nothing, the scene's own cover once washed (premultiplied)
+            float a0 = min(1.0, texture2D(tex, vUv).a), pa = ink * drawn;
+            o = vec4(mix(vec3(0.22, 0.21, 0.23) * pa, coloured * a0, wash), mix(pa, a0, wash));
+          } else o.rgb = mix(pencil, coloured, wash);
         }
         gl_FragColor = o;
       }
@@ -180,11 +188,12 @@ export function createSpeedLens(renderer, { samples = 2 } = {}) {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   return {
-    render(draw, { amount = 0, cx = 0.5, cy = 0.5, sunX = 0.5, sunY = 0.8, sunOn = 0, sketch = 1, camera } = {}) {
+    render(draw, { amount = 0, cx = 0.5, cy = 0.5, sunX = 0.5, sunY = 0.8, sunOn = 0, sketch = 1, camera, clear = false } = {}) {
       // Slow, no sun in view, no sketch: straight to the screen.
       if (amount < 0.003 && sunOn < 0.001 && sketch >= 0.999) { draw(); return; }
       const u = material.uniforms;
       u.sketch.value = camera ? sketch : 1;
+      u.clear.value = clear ? 1 : 0;
       if (camera) { u.near.value = camera.near; u.far.value = camera.far; }
       u.amount.value = amount;
       u.centre.value.set(cx, cy);

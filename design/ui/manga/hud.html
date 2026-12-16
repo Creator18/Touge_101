@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Manga UI · driving HUD</title>
+<link rel="stylesheet" href="/design/ui/manga/manga.css" />
+<style id="mhud-style">
+  /* The HUD is four inked panels in the corners and one shout balloon; the road stays clear.
+     (Standalone it sits on a placeholder; injected into the game it sits on the real view.) */
+  #mhud { position: fixed; inset: 0; pointer-events: none; z-index: 50; font-family: var(--body); color: var(--ink); }
+  #mhud .ink { position: absolute; }
+
+  /* minimap: a slanted panel, ink road on paper */
+  #mhud .w-map { left: 16px; top: 16px; width: 250px; height: 190px; }
+  #mhud .p-map { inset: 0; clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%); }
+  #mhud .p-map svg { position: absolute; inset: 0; }
+  #mhud .cap-turn { position: absolute; left: 30px; top: 214px; display: flex; gap: 0; font-size: 13px; }
+  #mhud .cap-turn .narr { font-family: var(--title); font-weight: 400; padding: 3px 10px; }
+  #mhud .cap-turn .narr + .narr { border-left: 0; }
+
+  /* chapter card, top right */
+  #mhud .card { position: absolute; right: 16px; top: 16px; display: grid; grid-template-columns: auto auto; gap: 0 8px; justify-items: end; align-items: start; }
+  #mhud .card .tate { grid-row: 1 / span 5; grid-column: 2; background: var(--ink); color: var(--paper); font-family: var(--title); font-size: 20px; padding: 10px 6px; }
+  #mhud .card .ttl { font-family: var(--title); font-size: 40px; line-height: 0.95; letter-spacing: -0.02em; color: var(--paper);
+    -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+  #mhud .card .time { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
+  #mhud .card .time small { font-family: var(--narr); font-weight: 800; font-size: 11px; }
+  #mhud .card .time b { font-family: var(--title); font-weight: 400; font-size: 26px; }
+  #mhud .card .sky { margin-top: 6px; font-size: 12px; font-style: italic; }
+  #mhud .card .run { margin-top: 6px; display: flex; align-items: center; gap: 8px; font-family: var(--title); }
+  #mhud .card .run .mg-lb { font-family: var(--body); font-weight: 900; font-size: 10px; letter-spacing: 0.2em; }
+  #mhud .card .run b { font-weight: 400; font-size: 26px; }
+  #mhud .card .run i { font-style: normal; background: var(--ink); color: var(--paper); padding: 2px 7px; font-size: 15px; transform: rotate(-4deg); }
+
+  /* drift: a shout balloon up top, popping SFX around it */
+  #mhud .drift { position: absolute; left: 50%; top: 9%; transform: translateX(-50%) rotate(-3deg); text-align: center; }
+  #mhud .drift .shout { padding: 30px 64px; animation: jitter 0.16s steps(2) infinite; --r: 0deg; }
+  #mhud .drift .word { font-family: var(--title); font-size: 30px; display: block; line-height: 1; }
+  #mhud .drift .pts { font-family: var(--title); font-size: 46px; display: block; line-height: 1; }
+  #mhud .drift .meta { display: flex; justify-content: center; gap: 8px; margin-top: 2px; font-weight: 900; font-size: 12px; letter-spacing: 0.12em; }
+  #mhud .drift .meta span { background: var(--ink); color: var(--paper); padding: 1px 7px; }
+  #mhud .pop1 { position: absolute; left: calc(50% + 170px); top: 7%; font-size: 26px; transform: rotate(12deg); }
+  #mhud .pop2 { position: absolute; left: calc(50% - 250px); top: 20%; font-size: 20px; transform: rotate(-14deg); }
+
+  #mhud .card .run { background: var(--paper); border: 2px solid var(--ink); padding: 0 8px; }
+  /* traffic warning: an ink shout from the side the car comes from */
+  #mhud .warn { position: absolute; left: 16px; top: 40%; display: flex; align-items: center; gap: 0; transform: rotate(-2deg); animation: jitter 0.2s steps(2) infinite; --r: -2deg; }
+  #mhud .warn .shout { padding: 22px 34px; }
+  #mhud .warn .shout b { font-family: var(--title); font-weight: 400; font-size: 34px; line-height: 1; display: block; }
+  #mhud .warn .shout small { font-weight: 900; font-size: 11px; letter-spacing: 0.2em; display: block; text-align: center; }
+  #mhud .warn .narr { margin-left: -14px; font-family: var(--title); font-weight: 400; font-size: 20px; transform: rotate(3deg); }
+
+  /* speedo: big hand-lettered number, an ink tach arc, gear as a stamp */
+  #mhud .w-spd { right: 16px; bottom: 16px; width: 330px; height: 200px; }
+  #mhud .p-spd { inset: 0; clip-path: polygon(9% 0, 100% 0, 100% 100%, 0 100%); }
+  #mhud .p-spd .speed { -webkit-mask: linear-gradient(270deg, #000, transparent 70%); mask: linear-gradient(270deg, #000, transparent 70%); opacity: 0.25; }
+  #mhud .p-spd svg { position: absolute; left: 30px; top: 8px; }
+  #mhud .p-spd .kmh { position: absolute; left: 80px; top: 70px; width: 170px; text-align: center; }
+  #mhud .p-spd .kmh b { display: block; font-family: var(--title); font-weight: 400; font-size: 70px; line-height: 0.9; letter-spacing: -0.04em; }
+  #mhud .p-spd .kmh small { font-family: var(--narr); font-weight: 800; font-size: 12px; letter-spacing: 0.3em; }
+  #mhud .p-spd .gear { position: absolute; right: 18px; bottom: 16px; width: 54px; height: 54px; border-radius: 50%; background: var(--ink); color: var(--paper);
+    display: grid; place-items: center; font-family: var(--title); font-size: 30px; transform: rotate(-8deg); box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
+  #mhud .p-spd .rpm { position: absolute; left: 44px; bottom: 14px; font-weight: 900; font-size: 11px; letter-spacing: 0.14em; }
+  #mhud .p-spd .aids { position: absolute; right: 86px; bottom: 18px; display: flex; gap: 4px; }
+  #mhud .p-spd .aids span { border: 2px solid var(--ink); font-weight: 900; font-size: 10px; padding: 1px 5px; letter-spacing: 0.1em; }
+  #mhud .p-spd .aids span.off { text-decoration: line-through; opacity: 0.5; }
+  #mhud .radio { position: absolute; right: 40px; bottom: 236px; font-size: 11px; padding: 5px 14px; }
+
+  /* weight transfer: a small panel, the car from above */
+  #mhud .w-wt { left: 16px; bottom: 16px; width: 200px; height: 118px; }
+  #mhud .p-wt { inset: 0; clip-path: polygon(0 0, 92% 0, 100% 100%, 0 100%); display: flex; align-items: center; gap: 14px; padding: 16px 16px 0; }
+  #mhud .p-wt .hd { position: absolute; left: 0; top: 0; background: var(--ink); color: var(--paper); font-family: var(--title); font-size: 11px; padding: 2px 8px; }
+  #mhud .p-wt .num { font-family: var(--title); font-size: 22px; line-height: 1.2; }
+  #mhud .p-wt .num small { font-family: var(--narr); font-weight: 800; font-size: 11px; margin: 0 3px; }
+</style>
+<style>
+  /* placeholder backdrop for the standalone page only */
+  body { background: linear-gradient(#cfd8e0 0 46%, #8d9a7c 46% 60%, #555a60 60%); }
+  body::after { content: 'GAME VIEW'; position: fixed; left: 50%; top: 52%; transform: translateX(-50%); font: 900 14px var(--body); letter-spacing: 0.4em; opacity: 0.3; }
+</style>
+</head>
+<body>
+<div id="mhud">
+  <div class="ink w-map"><div class="pn p-map">
+    <svg viewBox="0 0 250 190" width="250" height="190">
+      <defs><pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.1" fill="#111" /></pattern></defs>
+      <rect width="250" height="190" fill="url(#dots)" opacity="0.5" />
+      <g fill="none" stroke="#111" stroke-dasharray="3 5" opacity="0.6"><circle cx="110" cy="168" r="60" /><circle cx="110" cy="168" r="120" /></g>
+      <path d="M110 190 C112 150 108 128 96 104 S70 60 94 34 S150 6 168 -10" fill="none" stroke="#111" stroke-width="16" stroke-linecap="round" />
+      <path d="M110 190 C112 150 108 128 96 104 S70 60 94 34 S150 6 168 -10" fill="none" stroke="#f7f4ec" stroke-width="9" stroke-linecap="round" />
+      <path d="M110 190 C112 150 108 128 96 104 S70 60 94 34 S150 6 168 -10" fill="none" stroke="#111" stroke-width="1.5" stroke-dasharray="6 6" />
+      <path d="M110 150 l-8 18 l8 -5 l8 5 z" fill="#111" stroke="#f7f4ec" stroke-width="2" />
+      <text x="172" y="112" font-family="Shippori Mincho B1" font-weight="800" font-size="10">100 m</text>
+      <text x="196" y="56" font-family="Shippori Mincho B1" font-weight="800" font-size="10">200 m</text>
+    </svg>
+  </div></div>
+  <div class="cap-turn"><span class="narr inv">右 ▶ MEDIUM RIGHT</span><span class="narr">170 m</span></div>
+
+  <div class="card">
+    <div class="tate">自由走行</div>
+    <div class="ttl">FREE ROAM</div>
+    <div class="time narr"><small>TIME</small><b>0:05.4</b></div>
+    <div class="sky narr">Evening · Spring · Clear — grip 100%</div>
+    <div class="run"><span class="mg-lb">RUN</span><b>1,240</b><i>×3</i></div>
+    <div class="run"><span class="mg-lb">TOTAL</span><span class="mg-lb" style="font-size:13px">8,410</span></div>
+  </div>
+
+  <div class="drift">
+    <span class="shout"><span><span class="word">ドリフト!!</span><span class="pts">+1,240</span>
+      <span class="meta"><span>34°</span><span>CHAIN ×3</span></span></span></span>
+  </div>
+  <div class="sfx pop1">ギャギャッ</div>
+  <div class="sfx black pop2">+120 NEAR!</div>
+
+  <div class="warn"><span class="shout inv"><span><b>対向車!!</b><small>ONCOMING · RIGHT LANE</small></span></span><span class="narr">220 m</span></div>
+
+  <span class="bubble radio">♪ RADIO <span class="key">Y</span></span>
+  <div class="ink w-spd"><div class="pn p-spd">
+    <div class="speed"></div>
+    <svg width="270" height="170" viewBox="0 0 270 170">
+      <!-- tach: 0..8 k over 220°, ink strokes, redline hatched -->
+      <defs><pattern id="hat" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="5" fill="#111" /></pattern></defs>
+      <path id="arc" d="M 40 150 A 100 100 0 1 1 230 150" fill="none" stroke="#111" stroke-width="3" />
+      <path d="M 211 92 A 100 100 0 0 1 230 150" fill="none" stroke="url(#hat)" stroke-width="16" />
+      <path d="M 40 150 A 100 100 0 0 1 120 53" fill="none" stroke="#111" stroke-width="10" />
+      <g font-family="Dela Gothic One" font-size="13" text-anchor="middle" fill="#111">
+        <text x="52" y="152">0</text><text x="40" y="112">1</text><text x="52" y="74">2</text><text x="82" y="46">3</text><text x="122" y="32">4</text>
+        <text x="163" y="36">5</text><text x="199" y="56">6</text><text x="222" y="90">7</text><text x="228" y="132">8</text>
+      </g>
+    </svg>
+    <div class="kmh"><b>112</b><small>km/h</small></div>
+    <div class="rpm">3,900 RPM</div>
+    <div class="aids"><span>ABS</span><span class="off">TC</span></div>
+    <div class="gear">3</div>
+  </div></div>
+
+  <div class="ink w-wt"><div class="pn p-wt">
+    <span class="hd">荷重 WEIGHT</span>
+    <svg width="44" height="80" viewBox="0 0 44 80"><rect x="4" y="2" width="36" height="76" rx="12" fill="#f7f4ec" stroke="#111" stroke-width="3" />
+      <rect x="9" y="16" width="26" height="14" rx="3" fill="#111" /><rect x="9" y="52" width="26" height="10" rx="3" fill="#111" opacity="0.5" />
+      <g fill="#111"><rect x="0" y="12" width="6" height="14" /><rect x="38" y="12" width="6" height="14" /><rect x="0" y="54" width="6" height="14" /><rect x="38" y="54" width="6" height="14" /></g></svg>
+    <div class="num"><small>F</small>53/47<small>R</small><br /><small>L</small>50|50<small>R</small></div>
+  </div></div>
+</div>
+</body>
+</html>

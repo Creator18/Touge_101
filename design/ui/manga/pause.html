@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Manga UI · pause</title>
+<link rel="stylesheet" href="/design/ui/manga/manga.css" />
+<style id="mpause-style">
+  /* Pause is a manga page laid over the frozen game: a tall title panel, the menu as a stack of
+     panels (the chosen one inked solid with speed lines), a narration line for the hint. */
+  #mpause { position: fixed; inset: 0; z-index: 60; font-family: var(--body); color: var(--ink);
+    background: rgba(17, 17, 17, 0.35); display: grid; place-items: center; }
+  #mpause .page { position: relative; width: min(1060px, 92vw); height: min(620px, 88vh); background: var(--paper); box-shadow: 10px 10px 0 var(--ink);
+    border: var(--line) solid var(--ink); padding: 14px; transform: rotate(-0.6deg); }
+  #mpause .ink { position: absolute; }
+  #mpause .w-ttl { left: 14px; top: 14px; bottom: 14px; width: 210px; }
+  #mpause .p-ttl { inset: 0; background: var(--ink); color: var(--paper); clip-path: polygon(0 0, 100% 0, 84% 100%, 0 100%); }
+  #mpause .p-ttl .focus { --fx: 40%; --fy: 38%; --fr: 10%; background: repeating-conic-gradient(from 0deg at 40% 38%, var(--paper) 0deg 0.6deg, transparent 0.6deg 4deg); opacity: 0.35; }
+  #mpause .p-ttl .jp { position: absolute; left: 34px; top: 26px; font-family: var(--title); font-size: 64px; line-height: 1.02; }
+  #mpause .p-ttl .en { position: absolute; left: 116px; top: 30px; font-family: var(--title); font-size: 20px; letter-spacing: 0.3em; writing-mode: vertical-rl; }
+  #mpause .p-ttl .sfx { position: absolute; left: 22px; bottom: 26px; font-size: 40px; color: var(--ink); -webkit-text-stroke: 3px var(--paper); text-shadow: 3px 3px 0 var(--paper); transform: rotate(-8deg); }
+
+  #mpause .menu { position: absolute; left: 228px; right: 14px; top: 14px; bottom: 64px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 14px; }
+  #mpause .it { position: relative; border: var(--line) solid var(--ink); background: var(--paper); padding: 10px 16px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; overflow: hidden; }
+  #mpause .it:nth-child(even) { transform: translateY(6px); }
+  #mpause .it .lb { font-family: var(--title); font-size: 24px; line-height: 1; letter-spacing: -0.01em; }
+  #mpause .it .sub { font-family: var(--narr); font-weight: 800; font-size: 12px; margin-top: 4px; }
+  #mpause .it .no { position: absolute; right: 12px; top: 8px; font-family: var(--narr); font-weight: 800; font-size: 11px; opacity: 0.6; }
+  #mpause .it .tg { position: absolute; right: 12px; bottom: 10px; background: var(--ink); color: var(--paper); font-weight: 900; font-size: 10px; letter-spacing: 0.18em; padding: 2px 8px; transform: rotate(-4deg); }
+  #mpause .it:last-child { grid-column: span 2; }
+  #mpause .it.on { background: var(--ink); color: var(--paper); }
+  #mpause .it.on .speed { background: repeating-linear-gradient(180deg, transparent 0 9px, var(--paper) 9px 10px, transparent 10px 17px, var(--paper) 17px 19px, transparent 19px 33px); opacity: 0.4;
+    -webkit-mask: linear-gradient(270deg, #000, transparent 60%); mask: linear-gradient(270deg, #000, transparent 60%); }
+  #mpause .it.on .lb { font-size: 30px; }
+  #mpause .it.on::before { content: '▶'; position: absolute; left: -2px; top: 50%; transform: translateY(-50%); font-size: 14px; }
+  #mpause .it.lock { color: #555; }
+  #mpause .it.lock::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(#111 22%, transparent 25%); background-size: 5px 5px; opacity: 0.35; }
+  #mpause .it.lock .stamp { position: absolute; right: 14px; top: 50%; transform: translateY(-50%) rotate(-10deg); border: 2.5px solid var(--ink); color: var(--ink); padding: 2px 8px;
+    font-weight: 900; font-size: 11px; letter-spacing: 0.15em; background: var(--paper); z-index: 1; }
+  #mpause .foot { position: absolute; left: 214px; right: 14px; bottom: 14px; height: 38px; display: flex; align-items: center; gap: 18px; }
+  #mpause .foot .narr { font-size: 12px; margin-left: auto; }
+  #mpause .bubble { font-size: 12px; padding: 5px 16px; }
+  #mpause .bubble::after { display: none; }
+</style>
+<style>body { background: linear-gradient(#cfd8e0 0 46%, #8d9a7c 46% 60%, #555a60 60%); }</style>
+</head>
+<body>
+<div id="mpause"><div class="page">
+  <div class="ink w-ttl"><div class="pn p-ttl"><div class="focus"></div>
+    <div class="jp tate">一時停止</div><div class="en">PAUSE</div><div class="sfx">シーン…</div>
+  </div></div>
+  <div class="menu">
+    <div class="it on"><div class="speed"></div><span class="no">01</span><span class="lb">RESUME</span><span class="sub">back to the road</span></div>
+    <div class="it"><span class="no">02</span><span class="lb">RESET CAR</span><span class="sub">back on the road where you are</span></div>
+    <div class="it"><span class="no">03</span><span class="lb">RESTART</span><span class="sub">from the start of the road</span></div>
+    <div class="it"><span class="no">04</span><span class="lb">DRIFT RUN</span><span class="sub">solo · stack drift points</span></div>
+    <div class="it"><span class="no">05</span><span class="lb">MULTIPLAYER</span><span class="sub">up to six cars</span><span class="tg">ONLINE</span></div>
+    <div class="it lock"><span class="no">06</span><span class="lb">ASSISTS</span><span class="sub">ABS · TC · rev match</span><span class="stamp">FREE ROAM ONLY</span></div>
+    <div class="it"><span class="no">07</span><span class="lb">CONTROLS</span><span class="sub">keys and pads</span></div>
+    <div class="it"><span class="no">08</span><span class="lb">SETTINGS</span><span class="sub">sound · sky · quality</span><span class="tg">MUTED</span></div>
+    <div class="it"><span class="no">09</span><span class="lb">CAR SELECT</span><span class="sub">back to the garage</span></div>
+  </div>
+  <div class="foot">
+    <span class="bubble"><span class="key">▲</span><span class="key">▼</span> CHOOSE</span>
+    <span class="bubble"><span class="key">ENTER</span> OK</span>
+    <span class="bubble"><span class="key">ESC</span> BACK</span>
+    <span class="narr">— the road waits.</span>
+  </div>
+</div></div>
+</body>
+</html>

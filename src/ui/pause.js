@@ -1,5 +1,6 @@
-// Pause menu (Esc while driving), in the car select's red / black / white style: a
-// slanted list down the left, a panel on the right for multiplayer and the controls.
+// Pause menu (Esc while driving), a manga page like the car select: a vertical title
+// strip, the items as a two-column grid of panels, an open sub-page (multiplayer, controls...)
+// laid over the grid as one big panel.
 // Also the multiplayer bits on the road: toasts, the race countdown, the result card.
 //
 //   const pause = createPauseMenu({ items, mp, onOpen, onClose });
@@ -13,8 +14,9 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
   root.id = 'pause';
   root.hidden = true;
   root.innerHTML = `
-    <div class="ps-shade"></div><div class="ps-slab"></div>
-    <header class="ps-title">${ransom('PAUSE', 11)}</header>
+    <div class="ps-shade"></div><div class="ps-page"></div>
+    <aside class="ps-strip"><div class="ps-strip-jp">一時停止</div><header class="ps-title">PAUSE</header><div class="ps-strip-sfx">シーン…</div></aside>
+    <div class="ps-idle"><div class="ps-idle-sfx">シーン…</div><p class="ps-idle-narr">— the road waits.</p></div>
     <nav class="ps-list"></nav>
     <section class="ps-panel" data-p="mp">
       <h2><span>MULTIPLAYER</span></h2>
@@ -40,7 +42,7 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
         <dt>N</dt><dd>New road (solo)</dd><dt>Tab</dt><dd>Race standings</dd><dt>U</dt><dd>Mute</dd><dt>Esc</dt><dd>Pause</dd>
       </dl>
     </section>
-    <footer class="ps-foot"><span><kbd>▲</kbd><kbd>▼</kbd>SELECT</span><span><kbd>ENTER</kbd>OK</span><span><kbd>ESC</kbd>BACK</span></footer>`;
+    <footer class="ps-foot"><span><kbd>▲</kbd><kbd>▼</kbd>CHOOSE</span><span><kbd>ENTER</kbd>OK</span><span><kbd>ESC</kbd>BACK</span><em class="ps-narr">— the road waits.</em></footer>`;
   document.body.appendChild(root);
   const list = root.querySelector('.ps-list');
   const mpBody = root.querySelector('[data-p="mp"] .ps-body');
@@ -54,23 +56,23 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
 
   // The items, rebuilt each time the menu opens (some depend on being online).
   const ITEMS = () => [
-    { id: 'resume', label: 'RESUME' },
+    { id: 'resume', label: 'RESUME', sub: 'back to the road' },
     { id: 'reset', label: 'RESET CAR', sub: 'back on the road where you are' },
     !mp.connected && { id: 'restart', label: 'RESTART', sub: 'from the start of the road' },
     mp.connected && roam() && { id: 'catch', label: `CATCH UP TO P${mp.rivalNo}`, sub: 'rolling start beside them' },
     !mp.linking && { id: 'drift', label: 'DRIFT RUN', sub: 'solo · stack drift points', lock: !roam() },
-    { id: 'mp', label: 'MULTIPLAYER', tag: mp.connected ? 'ONLINE' : mp.linking ? '…' : '', lock: !roam() },
-    { id: 'assists', label: 'ASSISTS', lock: !roam() },
-    { id: 'controls', label: 'CONTROLS' },
-    { id: 'settings', label: 'SETTINGS', tag: actions.soundOn() ? '' : 'MUTED' },
-    { id: 'select', label: 'CAR SELECT', sub: mp.connected || mp.linking ? 'leaves the room' : '' },
+    { id: 'mp', label: 'MULTIPLAYER', sub: 'up to six cars', tag: mp.connected ? 'ONLINE' : mp.linking ? '…' : '', lock: !roam() },
+    { id: 'assists', label: 'ASSISTS', sub: 'ABS · TC · rev match', lock: !roam() },
+    { id: 'controls', label: 'CONTROLS', sub: 'keys and pads' },
+    { id: 'settings', label: 'SETTINGS', sub: 'sound · sky · quality', tag: actions.soundOn() ? '' : 'MUTED' },
+    { id: 'select', label: 'CAR SELECT', sub: mp.connected || mp.linking ? 'leaves the room' : 'back to the garage' },
   ].filter(Boolean);
   let items = [];
   function renderList() {
     items = ITEMS();
     sel = Math.min(sel, items.length - 1);
     list.innerHTML = items.map((it, i) => `<button class="ps-item${i === sel ? ' on' : ''}${it.lock ? ' lock' : ''}" data-i="${i}" style="--k:${i}">
-      <span class="ps-label">${it.label}</span>${it.tag ? `<span class="ps-tag">${it.tag}</span>` : ''}${it.lock ? '<span class="ps-sub">free roam only</span>' : it.sub ? `<span class="ps-sub">${it.sub}</span>` : ''}</button>`).join('');
+      <i class="ps-speed"></i><span class="ps-no">${String(i + 1).padStart(2, '0')}</span><span class="ps-label">${it.label}</span>${it.sub ? `<span class="ps-sub">${it.sub}</span>` : ''}${it.tag ? `<span class="ps-tag">${it.tag}</span>` : ''}${it.lock ? '<span class="ps-stamp">FREE ROAM ONLY</span>' : ''}</button>`).join('');
     list.querySelectorAll('.ps-item').forEach((b) => {
       b.addEventListener('mouseenter', () => { sel = +b.dataset.i; mark(); });
       b.addEventListener('click', () => { sel = +b.dataset.i; activate(); });
@@ -317,7 +319,7 @@ export function createMpHud() {
     penalty(p) {
       const cost = `−${Math.round(p.metres)} M${p.seconds ? ` · −${p.seconds} S` : ''}`;
       penEl.innerHTML = `<div class="mp-burst"></div>
-        <div class="mp-head">${ransom('PENALTY', 7 + (p.n || 0))}</div>
+        <div class="mp-head">${ransom('反則!! PENALTY')}</div>
         <div class="mp-who"><small>${p.mine && p.who === 'YOU' ? 'ON' : 'TO'}</small>${escH(String(p.who).toUpperCase())}${p.n > 1 ? `<em>×${p.n}</em>` : ''}</div>
         <div class="mp-cost">${cost}</div>
         <div class="mp-why">${escH(String(p.how || 'contact').toUpperCase())} · OVERTAKING CONTACT</div>`;

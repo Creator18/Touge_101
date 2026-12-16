@@ -1,0 +1,67 @@
+/* Manga UI mock-up: shared language. Screens are manga pages: paper, black ink, panels with
+   white gutters, screentone greys, speed and focus lines, narration captions, speech and
+   shout balloons, katakana sound effects, vertical (tategaki) titles. The only colour on
+   screen is the world itself (the car, the road); the UI is ink on paper. */
+@import url('https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap');
+
+:root {
+  --ink: #111;
+  --paper: #f7f4ec;
+  --tone: #b9b6ae;          /* mid screentone, as a flat grey where dots would be too fine */
+  --line: 3px;              /* panel border */
+  --gut: 10px;              /* gutter between panels */
+  --title: 'Dela Gothic One', 'Zen Kaku Gothic New', sans-serif;
+  --body: 'Zen Kaku Gothic New', sans-serif;
+  --narr: 'Shippori Mincho B1', serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body { background: var(--paper); color: var(--ink); font-family: var(--body); }
+
+/* ---- panels: a shape (clip-path) inked by four hard drop-shadows on its wrapper ---- */
+.ink { filter: drop-shadow(var(--line) 0 0 var(--ink)) drop-shadow(calc(-1 * var(--line)) 0 0 var(--ink))
+               drop-shadow(0 var(--line) 0 var(--ink)) drop-shadow(0 calc(-1 * var(--line)) 0 var(--ink)); }
+.pn { position: absolute; overflow: hidden; background: var(--paper); }
+
+/* ---- screentone and lines ---- */
+.tone   { background-image: radial-gradient(var(--ink) 28%, transparent 31%); background-size: 6px 6px; }
+.tone-l { background-image: radial-gradient(var(--ink) 18%, transparent 21%); background-size: 6px 6px; }
+.tone-d { background-image: radial-gradient(var(--ink) 42%, transparent 45%); background-size: 6px 6px; }
+.hatch  { background-image: repeating-linear-gradient(-45deg, var(--ink) 0 2px, transparent 2px 6px); }
+/* focus lines: thin ink wedges radiating from a point, clear in the middle */
+.focus { position: absolute; inset: -20%;
+  background: repeating-conic-gradient(from 0deg at var(--fx, 50%) var(--fy, 50%), var(--ink) 0deg 0.7deg, transparent 0.7deg 3.1deg, var(--ink) 3.1deg 3.4deg, transparent 3.4deg 7deg);
+  -webkit-mask: radial-gradient(circle at var(--fx, 50%) var(--fy, 50%), transparent 0 var(--fr, 28%), #000 calc(var(--fr, 28%) + 18%));
+          mask: radial-gradient(circle at var(--fx, 50%) var(--fy, 50%), transparent 0 var(--fr, 28%), #000 calc(var(--fr, 28%) + 18%)); }
+/* speed lines: horizontal streaks */
+.speed { position: absolute; inset: 0;
+  background: repeating-linear-gradient(180deg, transparent 0 7px, var(--ink) 7px 8px, transparent 8px 13px, var(--ink) 13px 15px, transparent 15px 29px);
+  -webkit-mask: linear-gradient(90deg, #000, transparent 55%); mask: linear-gradient(90deg, #000, transparent 55%); }
+
+/* ---- lettering ---- */
+.narr { font-family: var(--narr); font-weight: 800; background: var(--paper); border: 2px solid var(--ink); padding: 4px 10px; letter-spacing: 0.02em; }
+.narr.inv { background: var(--ink); color: var(--paper); }
+.tate { writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 0.08em; }
+.sfx { font-family: var(--title); color: var(--paper); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill;
+  text-shadow: 4px 4px 0 var(--ink); letter-spacing: -0.04em; line-height: 0.9; }
+.sfx.black { color: var(--ink); -webkit-text-stroke: 0; text-shadow: 3px 3px 0 var(--paper), -2px -2px 0 var(--paper); }
+
+/* ---- balloons ---- */
+.bubble { position: relative; display: inline-flex; align-items: center; gap: 8px; background: var(--paper);
+  border: 2.5px solid var(--ink); border-radius: 50%; padding: 8px 22px; font-weight: 900; font-size: 13px; letter-spacing: 0.04em; }
+.bubble::after { content: ''; position: absolute; left: 30%; bottom: -12px; width: 14px; height: 14px; background: var(--paper);
+  border-right: 2.5px solid var(--ink); border-bottom: 2.5px solid var(--ink); transform: skewX(25deg) rotate(30deg); }
+.key { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; background: var(--ink); color: var(--paper);
+  font-family: var(--title); font-size: 11px; border-radius: 3px; }
+/* shout balloon: a jagged burst */
+.shout { position: relative; display: inline-grid; place-items: center; padding: 26px 44px; }
+.shout::before, .shout::after { content: ''; position: absolute; inset: 0; background: var(--ink);
+  clip-path: polygon(50% 0, 58% 18%, 74% 4%, 74% 24%, 96% 14%, 86% 36%, 100% 50%, 86% 62%, 96% 86%, 74% 76%, 72% 98%, 58% 82%, 50% 100%, 42% 82%, 26% 96%, 26% 76%, 4% 86%, 14% 62%, 0 50%, 14% 36%, 4% 14%, 26% 24%, 26% 4%, 42% 18%); }
+.shout::after { inset: 4px; background: var(--paper); }
+.shout > * { position: relative; z-index: 1; }
+.shout.inv::after { background: var(--ink); }
+.shout.inv { color: var(--paper); }
+
+@keyframes pop { from { transform: scale(0.6) rotate(-6deg); } to { transform: none; } }
+@keyframes jitter { 0%, 100% { transform: translate(0, 0) rotate(var(--r, 0deg)); } 50% { transform: translate(1px, -1px) rotate(var(--r, 0deg)); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

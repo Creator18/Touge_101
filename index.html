@@ -6,7 +6,7 @@
   <title>Racing – Car Viewer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Narrow:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Narrow:wght@500;600;700&family=Dela+Gothic+One&family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@900&text=%E5%B3%A0&display=swap" rel="stylesheet" /><!-- (just 峠, for the splash) -->
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1116; font-family: system-ui, sans-serif; }
@@ -151,9 +151,10 @@
     .tag.selected { color: #fff; border-color: #ffb400; background: rgba(40,30,0,0.75); }
     /* UI scales down with the window (--ui is set from the window size below); designed at 1280x720. */
     .panel, #speedo, #meters, #minimap, #freeroam, #forces, #race, #pitwall, #drifthud, #points, #trafficwarn,
-    #weight, #radio, #soundPanel, #carmenu, #pause, #mphud { zoom: var(--ui, 1); }
+    #weight, #radio, #soundPanel, #pause, #mphud { zoom: var(--ui, 1); }
   </style>
   <link rel="stylesheet" href="./src/ui/menu.css" />
+  <link rel="stylesheet" href="./src/ui/manga.css" /><!-- the manga-page look, over menu.css's layout -->
   <script type="importmap">
     { "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -340,11 +341,11 @@
         const a = (i / cars.length) * Math.PI * 2;
         spot.position.set(Math.sin(a) * RING_R, 0, Math.cos(a) * RING_R);
         spot.rotation.y = a;
-        // the turntable: a black disc with a red rim and a white inner ring, the car on it
+        // the turntable: a black disc with an ink rim and a paper inner ring, the car on it
         const tt = new THREE.Group();
         const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 2.85, 0.16, 48), new THREE.MeshToonMaterial({ color: 0x141112 }));
         disc.position.y = -0.08;
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.09, 6, 64), new THREE.MeshBasicMaterial({ color: 0xe0141f }));
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.09, 6, 64), new THREE.MeshBasicMaterial({ color: 0x111111 }));
         rim.rotation.x = Math.PI / 2;
         rim.position.y = 0.0;
         const inner = new THREE.Mesh(new THREE.RingGeometry(2.38, 2.46, 64), new THREE.MeshBasicMaterial({ color: 0xfbf7f0 }));
@@ -425,7 +426,7 @@
         return { el, front: w.position.z > 0, left: w.position.x > 0 };
       });
     }
-    const PAPER_RGB = [251, 247, 240], RED_RGB = [224, 20, 31];
+    const PAPER_RGB = [247, 244, 236], RED_RGB = [17, 17, 17]; // paper → ink with the load
     let weightFrame = 0;
     function showWeight(d) {
       if (!weightDot) return;
@@ -1119,17 +1120,27 @@
       controls.update();
     }
     if (!state.cam && !carousel) frameRow();
-    // The car select's fixed view: the front turntable, a little low, the car right of
-    // centre (the list is on the left); the backdrop shows through behind it.
-    const MENU_CAM = new THREE.Vector3(0.2, 1.7, 8.2), MENU_LOOK = new THREE.Vector3(-0.7, -0.05, 0);
+    // The car select's fixed view: the front turntable, a little low, the car left of
+    // centre (in the menu's big panel; the column of panels is on the right).
+    const MENU_CAM = new THREE.Vector3(0.2, 1.7, 8.2), MENU_LOOK = new THREE.Vector3(0, 0.55, 0);
+    // The front car is looked at square on, then the picture is shifted so it lands in the
+    // middle of the menu's car panel (manga.css: left 98px, 58vw wide, 14px to 92px from the
+    // top and bottom, the right side cut at a slope of 0.12), whatever the window's shape.
+    function menuFrame() {
+      const W = innerWidth, H = innerHeight;
+      if (!W || !H) return;
+      const cx = 98 + (0.58 * W - 0.06 * (H - 106)) / 2, cy = 14 + (H - 106) * 0.56;
+      camera.setViewOffset(W, H, W / 2 - cx, H / 2 - cy, W, H);
+    }
     if (carousel) {
       scene.background = null;
       renderer.setClearColor(0x000000, 0);
-      scene.fog = new THREE.Fog(0x0d0b0b, 9, 15.5); // the cars round the back fade to ink
+      scene.fog = new THREE.Fog(0xf7f4ec, 9, 15.5); // the cars round the back fade into the paper
       ground.visible = grid.visible = false;
       controls.enabled = false;
       camera.position.copy(MENU_CAM);
       camera.lookAt(MENU_LOOK);
+      menuFrame();
     }
 
     let selected = cars.find((c) => c.name === state.selected) || cars[0];
@@ -1207,14 +1218,19 @@
     }
     // ---- the car select menu (showroom) ----
     const MAKERS = { Tsubame: 'JP', Kitsune: 'JP', Akatsuki: 'JP', Shirasagi: 'JP', Kogarashi: 'JP', Vespertino: 'IT', Brisant: 'FR', Ashcombe: 'GB', Falkner: 'DE', Ironside: 'US', Halvorsen: 'US', Norrsken: 'SE' }; // (made-up makers)
-    let menu = null, ringAngle = 0, ringIndex = -1, ringVel = 0;
+    // Picking a car: the one on show is sketched out (rubbed back to pencil, then to paper),
+    // the next one is put on the turntable and sketched in (lens.js's pencil-and-wash).
+    let menu = null, shown = -1, showNext = -1, menuSketch = 0;
+    function showCar(i) {
+      shown = i;
+      ring.rotation.y = -i * ((Math.PI * 2) / cars.length); // its spot to the front
+      spots.forEach((sp, k) => (sp.visible = k === i));
+      cars[i].rotation.y = 0.7;
+    }
     function spinTo(i) {
       if (!menu) return;
-      // the shortest way round to car i
-      const step = (Math.PI * 2) / cars.length;
-      if (ringIndex < 0) ring.rotation.y = ringAngle = -i * step;
-      else { let d = (i - ringIndex) % cars.length; if (d > cars.length / 2) d -= cars.length; if (d < -cars.length / 2) d += cars.length; ringAngle -= d * step; }
-      ringIndex = i;
+      showNext = i;
+      if (shown < 0) showCar(i);
       menu.set(i);
     }
     // The car select's music: your own loop (assets/sounds/music), from the first key or click
@@ -1632,7 +1648,7 @@
           const grip = (ds.tempGrip.reduce((a, b) => a + b, 0) / n) * (1 - Math.min(1, Math.max(0, ...ds.marks)));
           const slipDeg = Math.atan2(Math.abs(ds.slip), Math.max(0.1, ds.speed)) * 180 / Math.PI;
           gauges.update(dt, {
-            kmh, rpm: ds.rpm, redline: ds.redline, rpmCap: ds.rpmCap, gear: ds.gear,
+            kmh, rpm: ds.rpm, redline: ds.redline, rpmCap: ds.rpmCap, gear: ds.gear, abs: ds.abs, tc: ds.tc,
             throttle: inp.throttle ?? 0, brake: inp.brake ?? 0, grip,
             tyreC: ds.temps.reduce((a, b) => a + b, 0) / n, slip: kmh > 5 ? slipDeg : 0,
           });
@@ -1669,16 +1685,11 @@
       steer += (target * 0.5 - steer) * Math.min(1, dt * 8);
 
       if (carousel) {
-        // the ring swings round (a little overshoot), the front car turns on its table
-        const k = Math.min(1, dt * 7);
-        ringVel += ((ringAngle - ring.rotation.y) * 60 - ringVel * 11) * dt;
-        ring.rotation.y += ringVel * dt;
-        if (Math.abs(ringAngle - ring.rotation.y) < 1e-4 && Math.abs(ringVel) < 1e-3) ring.rotation.y = ringAngle;
-        cars.forEach((car, i) => {
-          const front = car === selected;
-          car.rotation.y += front ? dt * 0.55 : ((0.7 - car.rotation.y % (Math.PI * 2)) * k * 0.3);
-          turntables[i].rotation.y = car.rotation.y;
-        });
+        // sketch out quickly, swap, sketch in (once the loading paper has gone)
+        if (showNext !== shown) { menuSketch = Math.max(0, menuSketch - dt / 0.3); if (menuSketch === 0) showCar(showNext); }
+        else if (!document.getElementById('loading')) menuSketch = Math.min(1, menuSketch + dt / 1.1);
+        // the car on show turns on its table
+        if (shown >= 0) { cars[shown].rotation.y += dt * 0.55; turntables[shown].rotation.y = cars[shown].rotation.y; }
         camera.position.copy(MENU_CAM);
         camera.lookAt(MENU_LOOK);
       }
@@ -1693,7 +1704,12 @@
 
       if (!carousel) controls.update();
       if (camera.fov !== BASE_FOV) { camera.fov = BASE_FOV; camera.updateProjectionMatrix(); lensAmount = 0; }
-      outline.render(scene, camera);
+      if (carousel) {
+        // drawn from the middle of the menu's car panel outward, on the see-through canvas
+        const W = innerWidth || 1, H = innerHeight || 1;
+        lens.render(() => outline.render(scene, camera), { sketch: menuSketch, camera, clear: true,
+          cx: (98 + (0.58 * W - 0.06 * (H - 106)) / 2) / W, cy: 1 - (14 + (H - 106) * 0.56) / H });
+      } else outline.render(scene, camera);
       drawSpeedLines(dt, 0); // out of the car: what's left fades away
 
       cars.forEach((car, i) => {
@@ -1712,6 +1728,7 @@
     addEventListener('resize', () => {
       if (!innerWidth || !innerHeight) return; // hidden pane: keep the last good size
       uiScale();
+      if (carousel) menuFrame();
       camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(innerWidth, innerHeight);

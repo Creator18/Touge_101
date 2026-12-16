@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Manga UI · car select</title>
+<base href="/" /><!-- the car files use ./assets paths -->
+<link rel="stylesheet" href="/design/ui/manga/manga.css" />
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+                 "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<style>
+  /* page layout: a vertical title strip, the big car panel, a column of three panels, a strip of balloons */
+  .strip { position: absolute; left: var(--gut); top: var(--gut); bottom: var(--gut); width: 74px; background: var(--ink); color: var(--paper);
+    display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 14px; }
+  .strip .jp { font-family: var(--title); font-size: 40px; line-height: 1; }
+  .strip .en { writing-mode: vertical-rl; transform: rotate(180deg); font-family: var(--title); font-size: 13px; letter-spacing: 0.3em; opacity: 0.8; }
+  .strip .page { margin-top: auto; font-family: var(--narr); font-weight: 800; text-align: center; line-height: 1; }
+  .strip .page b { display: block; font-family: var(--title); font-size: 30px; }
+  .strip .page small { font-size: 11px; opacity: 0.7; }
+
+  /* one slanted cut runs down the page: the car panel's right edge, the column's left edges (slope --k) */
+  body { --k: 0.12; --cr: calc(98px + 58vw); --H: calc(100vh - 106px); }
+  .w-car { position: absolute; left: 98px; top: 14px; width: 58vw; bottom: 92px; }
+  .p-car { inset: 0; clip-path: polygon(0 0, 100% 0, calc(100% - var(--k) * var(--H)) 100%, 0 100%); }
+  .p-car .floor { position: absolute; left: 0; right: 0; bottom: 0; height: 42%;
+    -webkit-mask: linear-gradient(transparent, #000 60%); mask: linear-gradient(transparent, #000 60%); }
+  .p-car .focus { --fx: 46%; --fy: 60%; --fr: 30%; opacity: 0.5; }
+  .p-car canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .p-car .chap { position: absolute; left: 18px; top: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .p-car .chap .narr.inv { font-size: 13px; }
+  .p-car .chap .narr:not(.inv) { font-size: 22px; font-family: var(--title); font-weight: 400; }
+  .p-car .sfx.vroom { position: absolute; right: 13%; top: 9%; font-size: 76px; --r: 8deg; transform: rotate(8deg); animation: jitter 0.12s steps(2) infinite; }
+  .p-car .sfx.small { position: absolute; left: 7%; bottom: 13%; font-size: 30px; transform: rotate(-10deg); }
+  .arrow { position: absolute; top: 52%; width: 46px; height: 58px; background: var(--ink); cursor: pointer; }
+  .arrow.l { left: 14px; clip-path: polygon(100% 0, 0 50%, 100% 100%, 72% 50%); }
+  .arrow.r { right: calc(0.52 * var(--k) * var(--H) + 16px); clip-path: polygon(0 0, 100% 50%, 0 100%, 28% 50%); }
+
+  .col { position: absolute; right: 14px; }
+  .col .pn { inset: 0; }
+  .w-name { top: 14px; height: 36vh; left: calc(var(--cr) + 14px - var(--k) * 36vh); }
+  .w-name .pn { clip-path: polygon(calc(var(--k) * 36vh) 0, 100% 0, 100% 100%, 0 100%); }
+  .w-stat { top: calc(36vh + 34px); height: 24vh; left: calc(var(--cr) + 14px - var(--k) * (60vh + 20px)); }
+  .w-stat .pn { clip-path: polygon(calc(var(--k) * 24vh) 0, 100% 0, 100% 100%, 0 100%); padding-left: calc(18px + var(--k) * 24vh); }
+  .w-list { top: calc(60vh + 54px); bottom: 92px; left: calc(var(--cr) + 14px - var(--k) * var(--H)); }
+  .w-list .pn { clip-path: polygon(calc(var(--k) * (40vh - 146px)) 0, 100% 0, 100% 100%, 0 100%); padding-left: calc(var(--k) * (40vh - 146px) * 0.5); }
+  .p-name { padding: 18px 70px 16px calc(22px + var(--k) * 36vh * 0.6); display: flex; flex-direction: column; }
+  .p-name .tate { position: absolute; right: 0; top: 0; bottom: 0; width: 56px; background: var(--ink); color: var(--paper);
+    font-family: var(--title); font-size: 24px; display: flex; align-items: center; justify-content: center; }
+  .p-name .maker { display: flex; gap: 8px; align-items: center; font-weight: 900; font-size: 13px; letter-spacing: 0.18em; }
+  .p-name .maker .narr { font-size: 12px; padding: 2px 8px; }
+  .p-name h1 { font-family: var(--title); font-weight: 400; font-size: clamp(54px, 7.6vw, 104px); line-height: 0.9; margin-top: 8px; letter-spacing: -0.03em; animation: pop 0.25s ease-out; }
+  .p-name .kana { font-family: var(--narr); font-weight: 800; font-size: 15px; letter-spacing: 0.3em; }
+  .p-name .paint { margin-top: auto; display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 900; letter-spacing: 0.2em; }
+  .p-name .paint i { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+
+  .p-stat { padding: 14px 18px; display: grid; grid-template-columns: auto 1fr auto; gap: 8px 12px; align-content: center; }
+  .p-stat .hd { grid-column: 1 / -1; font-family: var(--narr); font-weight: 800; font-size: 13px; border-bottom: 2px solid var(--ink); padding-bottom: 4px; display: flex; justify-content: space-between; }
+  .p-stat span { font-weight: 900; font-size: 12px; letter-spacing: 0.14em; align-self: center; }
+  .p-stat .bar { height: 14px; border: 2px solid var(--ink); align-self: center; position: relative; }
+  .p-stat .bar i { position: absolute; left: 0; top: 0; bottom: 0; transition: width 0.3s; }
+  .p-stat b { font-family: var(--title); font-weight: 400; font-size: 15px; text-align: right; min-width: 64px; }
+  .p-stat b small { font-family: var(--body); font-size: 10px; margin-left: 2px; }
+
+  .p-list { padding: 8px 0; display: flex; flex-direction: column; justify-content: center; }
+  .p-list .row { display: flex; align-items: baseline; gap: 12px; padding: 2px 18px; font-weight: 900; font-size: 14px; cursor: pointer; }
+  .p-list .row em { font-style: normal; font-family: var(--narr); font-size: 11px; width: 20px; opacity: 0.6; }
+  .p-list .row.far { opacity: 0.45; font-size: 12px; }
+  .p-list .row.on { background: var(--ink); color: var(--paper); font-family: var(--title); font-weight: 400; font-size: 19px; padding: 7px 18px; margin: 3px 0;
+    clip-path: polygon(0 0, 100% 0, 97% 100%, 0 100%); }
+  .p-list .row.on em { opacity: 1; }
+  .p-list .row.on::after { content: '◀'; margin-left: auto; font-size: 12px; }
+
+  .keys { position: absolute; left: calc(74px + 2 * var(--gut) + 10px); right: var(--gut); bottom: 12px; height: 70px; display: flex; align-items: center; gap: 22px; }
+  .keys .shout { margin-left: auto; font-family: var(--title); font-size: 26px; padding: 18px 46px; animation: jitter 0.5s steps(2) infinite; --r: -3deg; }
+  .keys .shout small { font-family: var(--body); font-weight: 900; font-size: 11px; letter-spacing: 0.2em; display: block; text-align: center; }
+  .keys .bubble small { font-family: var(--narr); font-size: 11px; opacity: 0.7; }
+</style>
+</head>
+<body>
+  <aside class="strip">
+    <div class="jp tate">愛車選択</div>
+    <div class="en">CHOOSE YOUR RIDE</div>
+    <div class="page"><small>No.</small><b class="n">01</b><small class="of">/ 31</small></div>
+  </aside>
+
+  <div class="w-car ink"><section class="pn p-car">
+    <div class="floor tone"></div>
+    <div class="focus"></div>
+    <canvas></canvas>
+    <div class="chap"><span class="narr inv">第 <b class="n">01</b> 話 · CHAPTER</span><span class="narr cname">Tsubame Ryu</span></div>
+    <div class="sfx vroom">ブォン!!</div>
+    <div class="sfx small black">ギュッ</div>
+    <div class="arrow l" data-d="-1"></div><div class="arrow r" data-d="1"></div>
+  </section></div>
+
+  <div class="col w-name ink"><section class="pn p-name">
+    <div class="maker"><span class="narr inv country">JAPAN</span><span class="makern">TSUBAME</span></div>
+    <h1 class="model">RYU</h1>
+    <div class="kana">ツバメ・リュウ</div>
+    <div class="paint"><i></i>FACTORY COLOUR</div>
+    <div class="tate kanjiland">日本</div>
+  </section></div>
+
+  <div class="col w-stat ink"><section class="pn p-stat">
+    <div class="hd"><span>諸元 · SPEC SHEET</span><span>m</span></div>
+  </section></div>
+
+  <div class="col w-list ink"><section class="pn p-list"></section></div>
+
+  <footer class="keys">
+    <span class="bubble"><span class="key">◀</span><span class="key">▶</span> SELECT <small>えらぶ</small></span>
+    <span class="bubble"><span class="key">G</span> TUNE <small>チューン</small></span>
+    <span class="bubble"><span class="key">ESC</span> PAUSE</span>
+    <span class="shout"><span><small>ENTER</small>出発!! DRIVE</span></span>
+  </footer>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { OutlineEffect } from '/src/render/outline-effect.js';
+import { MODELS, loadCar, defaultConfigFor, setGlassEnvironment } from '/src/cars/cars.js';
+
+const KANA = { Tsubame: 'ツバメ', Kitsune: 'キツネ', Akatsuki: 'アカツキ', Shirasagi: 'シラサギ', Kogarashi: 'コガラシ', Vespertino: 'ヴェスペルティーノ',
+  Brisant: 'ブリザン', Ashcombe: 'アシュコム', Falkner: 'ファルクナー', Ironside: 'アイアンサイド', Halvorsen: 'ハルヴォルセン', Norrsken: 'ノルシェン' };
+const LAND = { Tsubame: ['JAPAN', '日本'], Kitsune: ['JAPAN', '日本'], Akatsuki: ['JAPAN', '日本'], Shirasagi: ['JAPAN', '日本'], Kogarashi: ['JAPAN', '日本'],
+  Vespertino: ['ITALY', '伊太利'], Brisant: ['FRANCE', '仏蘭西'], Ashcombe: ['BRITAIN', '英国'], Falkner: ['GERMANY', '独逸'], Ironside: ['U.S.A.', '米国'],
+  Halvorsen: ['U.S.A.', '米国'], Norrsken: ['SWEDEN', '瑞典'] };
+const SFX = ['ブォン!!', 'ギャン!!', 'ドドド…', 'ヴォォン!', 'キュイーン'];
+const $ = (s) => document.querySelector(s);
+const canvas = $('.p-car canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x404040, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(4, 10, 6); scene.add(sun);
+const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const outline = new OutlineEffect(renderer, { defaultThickness: 0.007, defaultColor: [0, 0, 0] });
+const turn = new THREE.Group(); scene.add(turn);
+
+let idx = 0, car = null, token = 0;
+const N = MODELS.length;
+$('.strip .of').textContent = '/ ' + String(N).padStart(2, '0');
+
+function list() {
+  const rows = [];
+  for (let d = -2; d <= 2; d++) {
+    const i = (idx + d + N) % N;
+    rows.push(`<div class="row${d === 0 ? ' on' : Math.abs(d) === 2 ? ' far' : ''}" data-i="${i}"><em>${String(i + 1).padStart(2, '0')}</em>${MODELS[i].name}</div>`);
+  }
+  $('.p-list').innerHTML = rows.join('');
+  document.querySelectorAll('.p-list .row').forEach((r) => (r.onclick = () => pick(+r.dataset.i)));
+}
+
+async function pick(i) {
+  idx = (i + N) % N;
+  const m = MODELS[idx], first = m.name.split(' ')[0], model = m.name.slice(first.length + 1) || first;
+  document.querySelectorAll('.n').forEach((e) => (e.textContent = String(idx + 1).padStart(2, '0')));
+  $('.cname').textContent = m.name;
+  $('.makern').textContent = first.toUpperCase();
+  const land = LAND[first] ?? ['—', '—'];
+  $('.country').textContent = land[0]; $('.kanjiland').textContent = land[1];
+  const h1 = $('.model'); h1.textContent = model.toUpperCase(); h1.style.animation = 'none'; h1.offsetWidth; h1.style.animation = '';
+  $('.kana').textContent = (KANA[first] ?? first) + '・' + model;
+  $('.sfx.vroom').textContent = SFX[idx % SFX.length];
+  const cfg = defaultConfigFor(m.id);
+  $('.paint i').style.background = cfg.paint ?? '#fff';
+  list();
+  const my = ++token;
+  const c = await loadCar(m.id, cfg);
+  if (my !== token) return;
+  if (car) turn.remove(car);
+  car = c; setGlassEnvironment?.(car, env); turn.add(car);
+  const box = new THREE.Box3().setFromObject(car), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+  car.position.x -= mid.x; car.position.z -= mid.z; car.position.y -= box.min.y;
+  const KEYS = [['LENGTH', size.z, 3.4, 5.0], ['WIDTH', size.x, 1.4, 2.1], ['HEIGHT', size.y, 1.1, 1.6]];
+  $('.p-stat').innerHTML = `<div class="hd"><span>諸元 · SPEC SHEET</span><span>m</span></div>` + KEYS.map(([k, v, lo, hi], j) =>
+    `<span>${k}</span><span class="bar"><i class="${['hatch', 'tone-d', 'tone'][j]}" style="width:${Math.max(8, Math.min(100, ((v - lo) / (hi - lo)) * 100)).toFixed(0)}%"></i></span><b>${v.toFixed(2)}<small>m</small></b>`).join('');
+  const r = Math.max(size.z, 4.2);
+  camera.position.set(r * 1.5, r * 0.5, r * 1.9); camera.lookAt(0.35, size.y * 0.85, 0);
+}
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') pick(idx - 1); if (e.key === 'ArrowRight') pick(idx + 1); });
+document.querySelectorAll('.arrow').forEach((a) => (a.onclick = () => pick(idx + +a.dataset.d)));
+renderer.setAnimationLoop((t) => { turn.rotation.y = -0.75 + Math.sin(t / 2600) * 0.3; outline.render(scene, camera); });
+pick(+(new URLSearchParams(location.search).get('car') ?? 0));
+</script>
+</body>
+</html>
