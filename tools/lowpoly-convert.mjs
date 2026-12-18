@@ -1,6 +1,6 @@
 // Boils a detailed car model down to the game's low-poly style, offline:
 //
-//   node tools/lowpoly-convert.mjs <car>        (car: gt86 | sp3 | alpine | rx7 | lotus | cayman | idx | gtr | viper | evo | ae86 | supra | carry84 | carryvan | mustang67 | hoonicorn | r8 | c7 | jesko | f488gt3 | amggt3 | gr86 | gr86wb | p996 | nsxr | focusrs | s30, see CARS below)
+//   node tools/lowpoly-convert.mjs <car>        (car: gt86 | sp3 | alpine | rx7 | lotus | cayman | idx | gtr | viper | evo | ae86 | supra | carry84 | carryvan | mustang67 | hoonicorn | r8 | c7 | jesko | f488gt3 | amggt3 | gr86 | gr86wb | p996 | nsxr | focusrs | s30 | alfa4c | s2000 | brz | mcl765, see CARS below)
 //
 // Needs @gltf-transform/core, @gltf-transform/extensions and meshoptimizer: npm i them in a
 // scratch folder and run a copy of this script from there (the game itself has no npm).
@@ -690,6 +690,109 @@ const CARS = {
       // Their own block leaves a locked edge round the mouth (lamp at |x| 0.707, y 0.571, r 0.1).
       if (b === 'paint' && z > 1.7 && z < 2.1 && Math.hypot(Math.abs(x) - 0.707, y - 0.571) < 0.112) return 'metal';
       return b;
+    },
+  },
+  // Alfa Romeo 4C (Type 960, 2018; a game rip, 78 k triangles, 1/100 units, nose +z). Parts
+  // are told apart by material (exterior paint, carbon, chassis, lamps...) and node name
+  // (the calipers share the misc material); the cabin (c_int:) and brake rotors go.
+  alfa4c: {
+    lockBorder: ['paint', 'glass', 'head'], outerOnly: ['paint', 'trim', 'metal', 'head', 'tail'], weld: 0.002, errorCap: 0.004,
+    src: 'assets/source/2018_alfa_romeo_4c.glb', out: 'assets/models/alfa-romeo-4c/alfa4c_lp.glb',
+    tyreDiameter: 0.63, // 205/45 R17 front, 235/40 R18 rear: one size here
+    wheelBudget: { tyre: 200, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2200, caliper: 160, tail: 300, head: 300, paint: 2400 },
+    block(m, node, parent) {
+      const n = m.getName(), part = node + ' ' + parent;
+      if (/c_int:/.test(part)) return null; // the cabin
+      if (/BRAKE_CALIPER/.test(part)) return 'caliper';
+      return {
+        cVehicle_Exterior_mm_ext1: 'paint', cVehicle_Exterior_mm_badges1: 'paint', // (badges: decals on the paint, kept as paint so no holes)
+        Carbon: 'trim', cVehicle_Exterior_mm_chassis1: 'trim', cVehicle_Exterior_mm_misc1: 'trim', glass_surr: 'trim', cVehicle_Exterior_mm_cab1: 'trim',
+        cVehicle_Exterior_mm_windows1: 'glass',
+        cVehicle_Exterior_mm_lights1: 'lamp', Light_glass: 'lamp', Emiss: 'tail',
+        cVehicle_Exterior_mm_wheel1: 'rim', cVehicle_Exterior_mm_tyre1: 'tyre',
+      }[n] ?? null; // (rotors: the dark wheel backing instead)
+    },
+    retag: (b, [, , z]) => (b !== 'lamp' ? b : z > 0 ? 'head' : 'tail'),
+  },
+  // Honda S2000 (AP1, 2001, on TNR 18" rims; a game rip, 217 k triangles, 1/100 units, nose
+  // +z). Parts are h:<Part>_Geo_lodA nodes (as the wide-body GR86); the cabin, engine,
+  // seat belts and the lamp covers' inside twins (WindowInside) go. Lamps by where they sit.
+  s2000: {
+    lockBorder: ['paint', 'glass', 'head'], outerOnly: ['paint', 'trim', 'metal', 'head', 'tail'], weld: 0.002, errorCap: 0.004,
+    src: 'assets/source/2001_honda_s2000.glb', out: 'assets/models/honda-s2000/s2000_lp.glb',
+    scale: 100,
+    wheelBudget: { tyre: 200, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2400, caliper: 240, tail: 400, head: 300, paint: 2400 },
+    block(m, node, parent) {
+      const n = m.getName().replace('hHonda_S2000TNR0_2001', ''), part = parent.replace(/^h:/, '').replace(/_Geo_lodA.*$/, '');
+      if (/^(Interior|Engine|SeatBelt|Kit0_WindowInside)/.test(part)) return null;
+      if (/TireBlur/.test(n)) return 'tyre';
+      if (/TNR_Rim/.test(n)) return 'rim';
+      if (/Calliper/.test(n)) return 'caliper';
+      if (/BrakeDisc/.test(n)) return null; // (dark backing behind the spokes instead)
+      return {
+        PaintTNR_Material1: 'paint', Coloured_Material1: 'trim', Base_Material1: 'trim', Carbon1_Material1: 'trim', glass_surr: 'trim',
+        Grille7A_Material1: 'trim', Grille8A_Material1: 'trim', Grille9A_Material1: 'trim',
+        BadgeA_Material1: 'metal', ManufacturerPlateA_Material1: 'metal', // (badges and plate fill cut-outs: kept)
+        Window_Material1: 'glass', LightA_Material1: 'lights', orange_glass: 'amber', red_glass: 'tail',
+      }[n] ?? null;
+    },
+    retag(b, [x, y, z]) {
+      if (b === 'glass' && z > 1.4 && y < 0.8) return 'head'; // the headlamp covers
+      if (b !== 'lights') return b;
+      return z > 1.4 ? 'head' : z < -1.6 ? 'tail' : 'amber';
+    },
+  },
+  // McLaren 765LT (2020; vecarz, 237 k triangles, units ~1.25 m, nose +z). Materials are
+  // mostly ext_black_N, told apart by colouring each on its own: _39 the paint, _39.001 /
+  // _39.002 the black trim, _0 the floor and arch liners, _23 / _43 / _44 the glass, _34 rims,
+  // _33 tyres, _36 calipers, _32 the discs (dropped). ext_black is the cabin tub and inner
+  // shell under the paint, black_p_2 the engine bay: dropped with the rest of the cabin.
+  mcl765: {
+    lockBorder: ['paint', 'glass', 'head'], outerOnly: ['paint', 'trim', 'metal', 'head', 'tail'], weld: 0.002, errorCap: 0.004,
+    src: 'assets/source/mclaren_765lt.glb', out: 'assets/models/mclaren-765lt/mcl765_lp.glb',
+    tyreDiameter: 0.7, // 305/30 R20 rear (0.691 m; fronts 245/35 R19): a touch over, as the model runs short
+    wheelBudget: { tyre: 200, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2400, caliper: 240, tail: 400, head: 300, paint: 2400 },
+    block(m) {
+      return {
+        ext_black_39: 'paint',
+        'ext_black_39.001': 'trim', 'ext_black_39.002': 'trim', ext_black_0: 'trim', ext_black_37: 'trim', ext_black_5: 'trim', ext_black_30: 'trim', ext_black_1: 'trim',
+        ext_black_38: 'trim', ext_black_45: 'trim', fengxi_black: 'trim', door_black: 'trim', rain_wap: 'trim', black_plastic: 'trim', black_hook: 'trim',
+        black_luosi: 'trim', paiqi_inside: 'trim', rear_light_black_shell: 'trim',
+        silver: 'metal', paiqi: 'metal', mirror: 'metal', logo: 'metal', ext_black_41: 'metal', // (exhaust tips, mirror glass, badge, plates)
+        ext_black_23: 'glass', ext_black_43: 'glass', ext_black_44: 'glass',
+        head_light_shell: 'head', glass_head_light_2: 'head', head_light_big_group: 'head', ext_black_8: 'head', head_light_small_group: 'amber',
+        glass_rear_light_01: 'tail', glass_rear_light_002: 'tail', material: 'tail', ext_black_42: 'tail', ext_black_9: 'red',
+        ext_black_34: 'rim', ext_black_33: 'tyre', ext_black_36: 'caliper',
+      }[m.getName()] ?? null; // the cabin, the engine bay, the discs, the clear (alpha 0) lamp cover, _24 (bits spread round the arches: as rim they blew the wheel backing up)
+    },
+    retag: (b, [, , z]) => (b !== 'red' ? b : z < -1.6 ? 'tail' : null), // (the red lenses: the tail lamps; the rest sit in the cabin)
+  },
+  // Subaru BRZ (2019) in the Artisan Spirits ARS GT kit, on Apex VS-5RS rims (a game rip,
+  // 236 k triangles, 1/100 units, nose +z): the GT86's twin, drawn for it. suba:<Part>_Geo_lodA
+  // nodes as the S2000; the rims are JANTES (+ ECROUS lug nuts, VIS_CENTRAL centre screws).
+  brz: {
+    lockBorder: ['paint', 'glass', 'head'], outerOnly: ['paint', 'trim', 'metal', 'head', 'tail'], weld: 0.002, errorCap: 0.004,
+    src: 'assets/source/2019_subaru_brz_artisan_spirits_ars_gt_body_kit.glb', out: 'assets/models/subaru-brz/brz_lp.glb',
+    scale: 100, straighten: true, // its wheels are modelled with stance camber
+    wheelBudget: { tyre: 200, rim: 900, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2400, caliper: 240, tail: 400, head: 300, paint: 2400 },
+    block(m, node, parent) {
+      const n = m.getName().replace(/^(suba|S)Subaru_BRZtSTNR[03]_2020/, ''), part = parent.replace(/^suba:/, '').replace(/_Geo_lodA.*$/, '');
+      if (/^(Interior|Kit3_Engine|SeatBelt|Kit3_WindowInside)/.test(part)) return null;
+      if (/TireBlur/.test(n)) return 'tyre';
+      if (/^ApexVS5RS/.test(n)) return 'rim';
+      if (/Calliper|^calipers_B$/.test(n)) return 'caliper';
+      if (/BrakeDisc|^phong7$/.test(n)) return null; // (dark backing behind the spokes instead)
+      return {
+        PaintTNR_Material1: 'paint', Coloured_Material1: 'trim', Base_Material1: 'trim', Carbon1_Material1: 'trim', Carbon1_Material_006: 'trim', glass_surr: 'trim',
+        Grille1D_Material1: 'trim', Grille5A_Material1: 'trim', Grille6A_Material1: 'trim', Grille7A_Material1: 'trim', Grille8A_Material1: 'trim', Grille9A_Material1: 'trim',
+        BadgeD_Material1: 'metal', Wing3b_Badge_Material1: 'metal', ManufacturerPlateD_Material1: 'metal',
+        Window_Material1: 'glass', LightD_Material1: 'lights', red_glass: 'tail',
+      }[n] ?? null;
+    },
+    retag(b, [x, y, z]) {
+      if (b === 'glass' && z > 1.4 && y < 0.8) return 'head'; // the headlamp covers
+      if (b !== 'lights') return b;
+      return z > 1.4 ? 'head' : z < -1.6 ? 'tail' : 'amber';
     },
   },
 };

@@ -142,6 +142,12 @@ Run `scripts/zone-audit.js` with `preview_eval` (instructions inside). It report
 Zero overlaps and zero intrusions are required. Floating items need a reason (a boat on
 water is fine).
 
+`zone-audit.js` only sees planner footprints. Also run **`scripts/clash-audit.js`**: it
+records every piece any system draws while chunks build (Props.add/beam) and reports clashing
+pairs of objects grouped by the code that drew them (file:line), plus ground-level pieces
+inside the barrier line. Judge every group: an intended contact (coping on a wall, a gate post
+in a wall's gap) or a defect (a wall through a barn, a crown in a facade, a bench in the road).
+
 ### 7. Look at it
 
 In the preview: driver's eye both directions, overhead (with `__frameHook` for the

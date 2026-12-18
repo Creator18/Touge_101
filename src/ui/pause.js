@@ -1,4 +1,4 @@
-// Pause menu (Esc while driving), a manga page like the car select: a vertical title
+// Pause menu (Backspace while driving), a manga page like the car select: a vertical title
 // strip, the items as a two-column grid of panels, an open sub-page (multiplayer, controls...)
 // laid over the grid as one big panel.
 // Also the multiplayer bits on the road: toasts, the race countdown, the result card.
@@ -38,11 +38,11 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
       <h2><span>CONTROLS</span></h2>
       <dl class="ps-keys">
         <dt>W / ↑</dt><dd>Throttle</dd><dt>S / ↓</dt><dd>Brake · reverse</dd><dt>A D / ← →</dt><dd>Steer</dd>
-        <dt>Shift / Space</dt><dd>Handbrake</dd><dt>Q / E</dt><dd>Shift down / up (manual box)</dd><dt>R</dt><dd>Rev cap (off → 3000 … 7000)</dd><dt>Backspace</dt><dd>Back to the start</dd>
-        <dt>N</dt><dd>New road (solo)</dd><dt>Tab</dt><dd>Race standings</dd><dt>U</dt><dd>Mute</dd><dt>Esc</dt><dd>Pause</dd>
+        <dt>Shift / Space</dt><dd>Handbrake</dd><dt>Q / E</dt><dd>Shift down / up (manual box)</dd><dt>R</dt><dd>Rev cap (off → 3000 … 7000)</dd><dt>Backspace</dt><dd>Pause menu (RESTART: back to the start)</dd>
+        <dt>N</dt><dd>New road (solo)</dd><dt>Tab</dt><dd>Race standings</dd><dt>U</dt><dd>Mute</dd>
       </dl>
     </section>
-    <footer class="ps-foot"><span><kbd>▲</kbd><kbd>▼</kbd>CHOOSE</span><span><kbd>ENTER</kbd>OK</span><span><kbd>ESC</kbd>BACK</span><em class="ps-narr">— the road waits.</em></footer>`;
+    <footer class="ps-foot"><span><kbd>▲</kbd><kbd>▼</kbd>CHOOSE</span><span><kbd>ENTER</kbd>OK</span><span><kbd>BKSP</kbd>BACK</span><em class="ps-narr">— the road waits.</em></footer>`;
   document.body.appendChild(root);
   const list = root.querySelector('.ps-list');
   const mpBody = root.querySelector('[data-p="mp"] .ps-body');
@@ -259,8 +259,8 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
     // Keys while open (index.html sends them here first).
     key(e) {
       if (root.hidden) return false;
-      if (e.code === 'Escape') { if (panel) showPanel(null); else close(); return true; }
       if (e.target instanceof HTMLInputElement) return true;
+      if (e.code === 'Backspace') { if (panel) showPanel(null); else close(); return true; } // (back a step; text boxes keep it)
       if (e.code === 'ArrowDown' || e.code === 'KeyS') { sel = (sel + 1) % items.length; mark(); }
       else if (e.code === 'ArrowUp' || e.code === 'KeyW') { sel = (sel - 1 + items.length) % items.length; mark(); }
       else if (e.code === 'Enter' || e.code === 'Space') activate();

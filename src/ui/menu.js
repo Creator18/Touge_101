@@ -16,7 +16,7 @@ const COUNTRY = { JP: 'JAPAN', IT: 'ITALY', DE: 'GERMANY', FR: 'FRANCE', GB: 'BR
 const LAND = { JP: '日本', IT: '伊太利', DE: '独逸', FR: '仏蘭西', GB: '英国', US: '米国', SE: '瑞典' };
 // The made-up makers in katakana.
 const KANA = { Tsubame: 'ツバメ', Kitsune: 'キツネ', Akatsuki: 'アカツキ', Shirasagi: 'シラサギ', Kogarashi: 'コガラシ', Vespertino: 'ヴェスペルティーノ',
-  Brisant: 'ブリザン', Ashcombe: 'アシュコム', Falkner: 'ファルクナー', Ironside: 'アイアンサイド', Halvorsen: 'ハルヴォルセン', Norrsken: 'ノルシェン' };
+  Brisant: 'ブリザン', Ashcombe: 'アシュコム', Falkner: 'ファルクナー', Ironside: 'アイアンサイド', Halvorsen: 'ハルヴォルセン', Norrsken: 'ノルシェン', Ardesia: 'アルデジア' };
 const SFX = ['ブォン!!', 'ギャン!!', 'ドドド…', 'ヴォォン!', 'キュイーン', 'バババッ'];
 
 // Hand-lettered heading (was a ransom-note title; the name stays for its callers).

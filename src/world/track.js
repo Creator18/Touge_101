@@ -1135,6 +1135,7 @@ export function plaque(g, [jp, en]) {
   g.fillStyle = '#23426b'; g.fillRect(0, 0, 256, 64);
   g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect(4, 4, 248, 56);
   g.fillStyle = '#ffffff'; g.textAlign = 'center';
+  if (!jp) { g.font = 'bold 24px Georgia, "Times New Roman", serif'; g.fillText(`${en} TUNNEL`, 128, 41); return; } // (England's: one English line)
   g.font = 'bold 26px "Yu Gothic", "Meiryo", sans-serif'; g.fillText(`${jp}トンネル`, 128, 32);
   g.font = 'bold 11px system-ui, sans-serif'; g.fillText(`${en} TUNNEL`, 128, 52);
 }

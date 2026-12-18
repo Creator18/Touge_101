@@ -30,7 +30,7 @@
    - no path → the blocker's speed caps `vq` from behind it; iterate (3×);
    - `choice` = `line` (no traffic) | `weave` | `held` (stuck behind, keep the gap).
 3. **Track**: velocity-heading tracker, countersteers by the slip angle; throttle and
-   brake from the profile.
+   brake from the profile (pedals below).
 4. **Lead brake** (last resort, TORCS style): the nearest agent within 120 m overlapping
    the planned or actual lateral (`wid + 0.25`); skipped if `tMeet > 4 s` and gap > 15 m;
    speed capped so it stops `room` short.
@@ -46,6 +46,32 @@
 6. **Standstill**: a brake request below 1.5 m/s becomes a handbrake hold (the automatic
    gearbox turns brake-at-standstill into reverse).
 
+## Pedals (2026-12-18)
+
+Analogue 0..1, set every tick; `window.__autopilot`'s object goes straight into
+`driver.update` (index.html), never through the keyboard pedal shaping (W ramp, S foot).
+- Target `vt` (profile braking curves, the pilot's `vCap`, the lead's curve) and how fast it
+  falls 0.1 s on (`aBind`, smoothed 0.08 s): the deceleration to ride it.
+- `aWant = ff·aBind − kSpeed·(err + vTol)`; drag/rolling/engine braking `aCoast` covers the
+  first part (a lift), the brake only `(aWant − aCoast)/(aBrk·g)`; brake slew `brakeOn/Off`.
+- Throttle: holding integrator (`kHoldI`, ≤ `holdMax`) + `kThr`·shortfall, slew `gasOn/Off`.
+- Heel-toe: any braking with a downshift due presses the brake to ≥ 0.18 for the blip (drive.js
+  takes a blip as a downshift only over 0.15 brake). The old bang-bang law (brake on below
+  −0.4 m/s, throttle ≥ 0.35 or 0) chattered at ~5 Hz and downshifted by accident.
+- Following: when the plan is `held`, the speed comes down to the blocker's at `aFol` (0.3 g).
+- Lab pedal metrics: `thrTV`/`brkTV` (travel per s), `thrCycles`, `brkStabs` (< 0.4 s),
+  `partThr`/`partBrk` (share of pedal-on time at a part pedal).
+
+## Slipstream
+
+`drive.js` has it (`s.draft` 0..1 cuts drag by `draftDrag` 0.4, downforce by `draftDown`);
+`race/race.js` sets it in duels; in free roam `index.html` sets it from `traffic.agents`
+(same rule in road terms: 3–30 m behind a car going our way, overlap /1.9 m; since
+2026-12-18). The lab does the same in every scenario (`run({ draft: false })` turns it off;
+numbers before that date were without it); `towS` = s at draft > 0.25. With it on (new
+pedals, 12 seeds): medium 8 contacts / 96 km/h, high 16 / 79 km/h, tow 45 s / 124 s; suite:
+scripted 0 contacts except towOncoming 1 (6.5 km/h).
+
 ## Wrapper
 
 - Stuck timer: `stuck += dt` below 2 m/s, `−2·dt` otherwise (frozen while `held` in our own
@@ -57,7 +83,9 @@
 
 ## Knobs (current)
 
-`TRAFFIC = { calmM: 200, oncT: 0, aSw: 0, wid: 1.85, margin: 0.45, grow: 0.12, oncM: 0.4, gapM: 2, relK: 0.22, stepK: 3.5, wDev: 0.15, wOnc: 1.2, wSwitch: 1.5, wNarrow: 2 }`
+`TRAFFIC = { calmM: 200, oncT: 0, aSw: 0, wid: 1.85, margin: 0.45, grow: 0.12, oncM: 0.4, gapM: 2, relK: 0.22, stepK: 3.5, wDev: 0.15, wOnc: 1.2, wSwitch: 1.5, wNarrow: 2, aFol: 0.3, towLat: 0 }`
+
+Pedals (`P`): `aCoast [0.5, 0.00035], kSpeed 1.2, vTol 0.8, brakeOn 8, brakeOff 5, kThr 0.4, kHoldI 0.25, holdMax 0.9, gasOn 2.5, gasOff 4`.
 
 `PUSH = { aLat: 1.2, aLo: 1.22, aHi: 1.2, slipOk: 12, slideFrom: 10, slideSpan: 18 }` (grip `P`: 1.1 / 1.15 / 1.1, 4, 4, 10)
 
@@ -132,6 +160,22 @@ stab itself (hbMin/hbMax 0.15/0.2, with or without a lift): the AI's car barely 
 Scripted contacts: oncoming 2 / 3, wreck 0 / 1, blocked 2 / 2, rest 0. Medium 6 / 6,
 high 10 / 8. Open 82 / 106 km/h (drifting is slower). Road 7 fails the 0-contact bar even
 with the pilot off: the table below was on the on-screen road.
+
+## Pedals before/after (2026-12-18, road 7, GT86; suite = 3 starts, random 3 seeds)
+
+| | old | new |
+|---|---|---|
+| open: brake travel /s, stabs | 1.09, 140 | 0.25, 23 |
+| oncoming km/h, contacts | 85, 1 | 93, 0 |
+| medium 12 seeds: contacts, km/h | 16, 93 | 5, 97 |
+| high 12 seeds: contacts, km/h | 21, 80 | 15, 80 |
+| drift 72 runs (3 × 24 starts): corners, lost, barrier s | 82/141, 39, 9.3 | 74/139, 29, 8.8 |
+| drift pts/run (avg of the 3 sets) | 200 | 181 |
+
+Tried and dropped: a lower gear into drifts (heel-toe to 90 % of the redline when calm:
+open barrier 0.1 → 3.3 s, lost 18); `towLat` 0.5 (sit in the wake of the car we're held
+behind: high 15 → 19 contacts / 36 runs). Open problem seen in `tow*`: passing a quick car
+in a bend (it slows for the bend, the plan predicts it at constant speed) swings back onto it.
 
 ## Baseline (2026-12-16, on-screen road, GT86, 60 s runs, froms 0/3000/6000, seeds 1–3 for random)
 

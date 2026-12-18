@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // The tyres' wake while driving: a spiky cel "knockback slide", worn by a car on the move.
 // Per tyre, while the car is on the throttle and the tyre is NOT smoking (brake/drift
-// smoke, smoke.js, takes over past the grip); every car has one (index.html):
+// smoke rings, smokering.js, takes over past the grip); every car has one (index.html):
 //   - a line trail of sharp cel needle spikes laid on the road behind it: each points back
 //     the way the car came and shrinks away where it was laid; longer with speed;
 //   - optionally (SKID.streak, off) a flat sawtooth streak on the road behind it.

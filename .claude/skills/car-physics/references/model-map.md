@@ -1,10 +1,11 @@
 # Model map — src/driving/drive.js (+ specs.js, index.html input)
 
-Line numbers as of 2026-12-12; grep the names if they moved.
+Line numbers as of 2026-12-12; grep the names if they moved. catchSlide reports 'no slide' (not judged) when the kick slid the car < 5° (2026-12-17).
 
 | Mechanism | Where | Knobs (BASE_SPEC unless noted) |
 |---|---|---|
-| Spec per car | specs.js `CARS`, `buildSpec()` | m, fw, gears, fd, grip, stagger, brake, cdA/clA, diff, engines; everything else = BASE scaled by mass (`k = mass/1550`): antiRoll, bumpStop, brakeTorque, diff preload |
+| Aero (drag, lift/downforce per axle, side force, yaw moment, rolling resistance vs speed) | drive.js `// ---- Aero ----`, `src/driving/aero.js`, specs.js `AERO` / `AERO_PARTS` | see the **car-aero** skill (its own lab and laws) |
+| Spec per car | specs.js `CARS`, `buildSpec()` | m, fw, gears, fd, grip, stagger, brake, diff, engines (cdA/clA there are fallbacks only); everything else = BASE scaled by mass (`k = mass/1550`): antiRoll, bumpStop, brakeTorque, diff preload |
 | Garage parts | specs.js `partsFor()` | engine tiers, diff (open/helical/1-way/1.5-way/2-way/active), brakes (×1–1.4), tyres (grip up to 1.2), weight (−3.5 %/−8 %), final (±10 %) |
 | Suspension setups | `setups` ~l.72, `setSetup()` ~l.958 | oversteer bars [5000, 17500] N/m, balanced [13800, 3700]; springs 1.3/1.22 Hz, damping 0.46 |
 | Load | tyre loop ~l.537 | spring+damper+bar per corner, roll-centre share (`rollCentre` 0.06/0.11 m) transferred at once |

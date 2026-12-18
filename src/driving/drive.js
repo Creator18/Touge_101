@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { measureShape } from './aero.js';
 
 // Driving for any car from loadCar() / createCar(). The car faces +z.
 //
@@ -96,7 +97,9 @@ export const BASE_SPEC = {
     camberThrust: 0.075, // rad of slip angle each rad of lean is worth (leaning tyres push)
     camberLoss: 18,      // grip lost per rad² of lean away from the best lean
     bestLean: 0.03,      // rad: a tyre grips best leaning slightly into its own force
-    rolling: 0.012,      // rolling resistance coefficient
+    rolling: 0.012,      // rolling resistance coefficient (at a crawl)
+    rollingSpeed: 44.4,  // m/s: it doubles by this speed (160 km/h; Wong, Theory of Ground
+                         // Vehicles: f = f0·(1 + V/160 km/h) for passenger tyres)
   },
   // Tyre heat. Sliding and flexing heat the tread; air cools it, faster with speed.
   // Grip is best in a warm window, a little lower cold, and falls away overheated.
@@ -165,9 +168,29 @@ export const BASE_SPEC = {
   // by itself).
   returnRate: 4,         // 1/s: how fast it comes back
   returnMax: 1.5,        // rad/s at most (about ¼ s from full lock)
-  cdA: 0.67,             // m²: drag coefficient × frontal area (air from ahead)
-  cdASide: 3.2,          // m²: the same side-on (a sliding car is a far bigger shape)
-  clA: 0.3,              // m²: downforce coefficient × area
+  // Aero. The frontal and side areas are the car's own, measured from its model
+  // (aero.js) and scaled to the real car's length (len); the coefficients are the real
+  // car's (specs.js). Without a model (or cd) the fixed areas below stand in.
+  cd: 0,                 // drag coefficient, air from ahead (× the measured frontal area)
+  len: 0,                // m: the real car's length (the model is scaled to it for the areas)
+  // Side-on air (a slide). Side force on the side area: cySide broadside, rising faster
+  // at small yaw (cyGain: a car is a lifting body in yaw). It pushes ahead of the side
+  // area's centre at small yaw (copAhead × wheelbase: cars are weathercock-unstable, a
+  // slide wants to grow) and at the centre broadside. Spread along the car, it also
+  // damps rotation (the nose and tail meet opposite crossflow). Drag along the car rises
+  // with yaw (yawDrag). Mid-range textbook values (Hucho; SAE 2016-01-1620): side force
+  // ~2.5/rad and yaw moment ~0.5/rad on frontal area × wheelbase; the top of the range
+  // spun light rear-engined cars on a held key at 150 km/h (car-aero skill, held150).
+  cySide: 0.85,
+  cyGain: 0.5,
+  copAhead: 0.12,
+  yawDrag: 2,
+  cdA: 0.67,             // m²: fallback drag area (cd × frontal area)
+  cdASide: 3.2,          // m²: fallback side-on
+  clA: 0.3,              // m²: downforce coefficient × area (negative: the body lifts)
+                         // (specs.js sets clAF / clAR, front and rear, with garage aero added)
+  aeroHeight: 0,         // 1/m: downforce gained per metre an axle sits below its rest height
+                         // (underbody and diffuser working harder closer to the road)
   draftDrag: 0.4,        // share of the drag gone when right in another car's wake (s.draft = 1)
   draftDown: 0.25,       // share of the downforce gone there
   aeroFront: 0.45,       // share of downforce on the front axle
@@ -310,6 +333,18 @@ export function createDriver(car, pose = {}) {
   }
   const driven = tyres.filter((t) => t.driven);
   const frontArm = Math.max(...tyres.map((t) => t.f));
+  const rearArm = Math.min(...tyres.map((t) => t.f));
+  // The air's view of this car (aero.js), at the real car's size.
+  const shape = measureShape(car), scale = SPEC.len && shape.bodyLen ? SPEC.len / shape.bodyLen : 1;
+  const aero = {
+    area: shape.front * scale * scale, sideArea: shape.side * scale * scale, scale,
+    cdA: (SPEC.cd && shape.front ? SPEC.cd * shape.front * scale * scale : SPEC.cdA) + (SPEC.cdAExtra ?? 0),
+    cdASide: shape.side ? SPEC.cySide * shape.side * scale * scale : SPEC.cdASide,
+    // The side area's centre, from the CG (where broadside air pushes), and its spread
+    // along the car (strip theory: L²/12 of rotation damping).
+    copArm: shape.side ? shape.sideZ - zCg : 0,
+    spread: shape.side ? (shape.length * shape.length) / 12 : 0,
+  };
   // Front pivots → their tyre (by side).
   const pivotTyre = pivots.map((p) => tyres.find((t) => t.front && Math.sign(t.s) === Math.sign(p.position.x - xCg || 1)) ?? tyres[0]);
 
@@ -353,6 +388,7 @@ export function createDriver(car, pose = {}) {
     wheelSpeeds: tyres.map(() => 0),
     tyreForces: tyres.map(() => new THREE.Vector2()), // world x/z, N
     netForce: new THREE.Vector2(),                    // world x/z, N
+    aero: { drag: 0, side: 0, yaw: 0, downF: 0, downR: 0 }, // N: drag (car frame), side force, yaw moment (N·m), downforce per axle
     netCar: new THREE.Vector2(),                      // the same in the car's frame (forward, +side)
     mass: SPEC.mass,
     yawInertia: Iyaw,  // kg·m², for impulses from outside (car-to-car contact)
@@ -476,9 +512,20 @@ export function createDriver(car, pose = {}) {
     // are: race/race.js) the air arrives already moving: less drag, and a little less
     // downforce too.
     const wake = 1 - SPEC.draftDrag * s.draft;
-    const dragX = -0.5 * AIR * SPEC.cdA * wake * speed * vf;
-    const dragY = -0.5 * AIR * SPEC.cdASide * speed * vl;
-    const down = 0.5 * AIR * SPEC.clA * (1 - SPEC.draftDown * s.draft) * vf * vf;
+    const sinB = speed > 1 ? vl / speed : 0, cos2 = 1 - sinB * sinB;
+    const dragX = -0.5 * AIR * aero.cdA * wake * (1 + SPEC.yawDrag * sinB * sinB) * speed * vf;
+    const copArm = aero.copArm + SPEC.copAhead * wheelbase * cos2;
+    const kSide = 0.5 * AIR * aero.cdASide * (1 + SPEC.cyGain * cos2) * speed;
+    const dragY = -kSide * (vl + r * copArm); // the crossflow where it pushes
+    const yawAero = copArm * dragY - kSide * r * aero.spread;
+    // Downforce per axle (its share: aeroFront), each a little stronger as that end
+    // sits lower (underbody / diffuser): a car squatting or diving shifts its balance.
+    const q = 0.5 * AIR * (1 - SPEC.draftDown * s.draft) * vf * vf;
+    const nearer = (dz) => clamp(1 - SPEC.aeroHeight * dz, 0.8, 1.25);
+    const downF = q * (SPEC.clAF ?? SPEC.clA * SPEC.aeroFront) * nearer(s.heave + s.pitch * frontArm);
+    const downR = q * (SPEC.clAR ?? SPEC.clA * (1 - SPEC.aeroFront)) * nearer(s.heave + s.pitch * rearArm);
+    const down = downF + downR;
+    s.aero.drag = dragX; s.aero.side = dragY; s.aero.yaw = yawAero; s.aero.downF = downF; s.aero.downR = downR;
 
     // ---- Tyres ----
     let Fx = 0;
@@ -650,6 +697,7 @@ export function createDriver(car, pose = {}) {
     axleFy[1] = rears.reduce((a, t) => a + t.fy, 0);
     Fx += dragX;
     Fy += dragY;
+    M += yawAero;
     s.netCar.set(Fx, Fy);
 
     // ---- Wheels ----
@@ -662,7 +710,7 @@ export function createDriver(car, pose = {}) {
       // Brakes, handbrake and rolling resistance resist the wheel turning.
       let resist = SPEC.brakeTorque * stop * (t.front ? SPEC.brakeFront : 1 - SPEC.brakeFront) / 2 / radius;
       if (!t.front && input.handbrake) resist += SPEC.handbrakeTorque / radius;
-      resist += (T.rolling + t.surf.rolling) * t.load;
+      resist += (T.rolling * (1 + Math.abs(t.u) / T.rollingSpeed) + t.surf.rolling) * t.load;
       u = Math.sign(u) * Math.max(0, Math.abs(u) - (dt * resist) / mw);
       // ABS on the footbrake only.
       if (s.abs && stop > 0 && !(input.handbrake && !t.front)) {
@@ -725,7 +773,7 @@ export function createDriver(car, pose = {}) {
     // dip it pushes up (heavier): the road's vertical curve times speed squared.
     let Fz = -down;
     if (slope.on) Fz -= m * (s.vel.x * s.vel.x * slope.hxx + 2 * s.vel.x * s.vel.y * slope.hxz + s.vel.y * s.vel.y * slope.hzz);
-    let Mp = Fx * cgHeight - down * (SPEC.aeroFront * frontArm + (1 - SPEC.aeroFront) * Math.min(...tyres.map((t) => t.f)));
+    let Mp = Fx * cgHeight - (downF * frontArm + downR * rearArm);
     // Only what the roll centres do not carry leans the body.
     let Mr = Fy * cgHeight - axleFy[0] * rollCentre[0] - axleFy[1] * rollCentre[1];
     for (const t of tyres) {
@@ -1040,7 +1088,7 @@ export function createDriver(car, pose = {}) {
   }
   setSetup(s.setup);
 
-  return { spec: SPEC, frontSlip, update, reset, roll, release, shift, setWorld, setStart, toggleTC: () => { s.tc = !s.tc; }, toggleABS: () => { s.abs = !s.abs; }, toggleRevMatch: () => { s.revMatch = !s.revMatch; }, cycleRpmCap: () => { const i = SPEC.rpmCaps.indexOf(s.rpmCap); s.rpmCap = SPEC.rpmCaps[(i + 1) % SPEC.rpmCaps.length]; return s.rpmCap; }, toggleSteerMode: () => { s.steerMode = s.steerMode === 'feel' ? 'direct' : 'feel'; }, setSetup, setAuto: (v) => { autoPref = s.auto = !!v; }, toggleSetup: () => setSetup(s.setup === 'oversteer' ? 'balanced' : 'oversteer'), balanceAt, state: s, pose: pose_ };
+  return { spec: SPEC, aero, frontSlip, update, reset, roll, release, shift, setWorld, setStart, toggleTC: () => { s.tc = !s.tc; }, toggleABS: () => { s.abs = !s.abs; }, toggleRevMatch: () => { s.revMatch = !s.revMatch; }, cycleRpmCap: () => { const i = SPEC.rpmCaps.indexOf(s.rpmCap); s.rpmCap = SPEC.rpmCaps[(i + 1) % SPEC.rpmCaps.length]; return s.rpmCap; }, toggleSteerMode: () => { s.steerMode = s.steerMode === 'feel' ? 'direct' : 'feel'; }, setSetup, setAuto: (v) => { autoPref = s.auto = !!v; }, toggleSetup: () => setSetup(s.setup === 'oversteer' ? 'balanced' : 'oversteer'), balanceAt, state: s, pose: pose_ };
 }
 
 // Third-person camera that stays behind the car. It follows the car's heading as an

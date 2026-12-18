@@ -16,6 +16,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 //
 //   build: buildLowPoly('./assets/models/toyota-gt86/gt86_lp.glb')   (cars.js MODELS[].build)
 //   build: buildLowPoly(url, { wheel: { radius, rimRadius, width } })   clean built wheels
+//   build: buildLowPoly(url, { untilt: { front, rear } })   degrees of camber baked into the
+//     model's wheels, taken out (they spin round a straight axle, so a baked tilt wobbles;
+//     the garage's camber setting tilts them properly)
 
 // 8 px blocks of the 64 px palette (see kaze.js).
 const BLOCK = (px, py) => [(px + 4) / 64, (py + 4) / 64];
@@ -196,6 +199,8 @@ export const buildLowPoly = (url, opts = {}) => async function build(scene) {
     const w = wheels[`Wheel_${key}`];
     w.geometry.dispose();
     w.geometry = opts.wheel ? cleanWheel(sizeOf(key), Math.sign(hub.x) || 1) : geometryOf(parts);
+    const tilt = opts.untilt?.[key[0] === 'F' ? 'front' : 'rear'];
+    if (tilt) w.geometry.rotateZ(-(Math.sign(hub.x) || 1) * THREE.MathUtils.degToRad(tilt));
     w.position.copy(hub);
     w.rotation.set(0, 0, 0);
     w.scale.set(1, 1, 1);

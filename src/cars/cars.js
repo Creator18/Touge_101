@@ -18,12 +18,12 @@ const OUTLINE_BOLD = 1.5;
 
 export const MODELS = [
   {
-    // Toyota GT86, boiled down to ~6 k triangles by tools/lowpoly-convert.mjs and laid into
-    // the F599 file's palette and layout by lowpoly.js. Its own size: 2.61 m wheelbase,
-    // 1.57 m track.
+    // The GT86's twin, a Subaru BRZ (2019) in the ARS GT wide kit on Apex VS-5RS rims, boiled
+    // down by tools/lowpoly-convert.mjs (brz) and laid into the F599 file's palette and layout
+    // by lowpoly.js; its own wheels kept. (Id kept: saves, races and the AI know it by it.)
+    // 2.57 m wheelbase, 1.66 m track. (The old GT86 model: toyota-gt86/gt86_lp.glb.)
     id: 'toyota-gt86', name: 'Tsubame Ryu',
-    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/toyota-gt86/gt86_lp.glb',
-      { wheel: { radius: 0.317, rimRadius: 0.222, width: 0.225 } }), // its converted wheels came out lumpy: clean built ones (215/45 R17)
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/subaru-brz/brz_lp.glb'),
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: null,
     config: { paint: '#e2541c', rims: '#2a2c30' }, // orange, dark wheels
@@ -239,7 +239,7 @@ export const MODELS = [
     // Toyota GR86 with a GT-spec wide-body kit, carbon bonnet, roof and wing (Sketchfab game
     // rip, 480 k triangles), its own BBS-style mesh wheels kept. 2.53 m wheelbase, 1.65 m track.
     id: 'toyota-gr86-widebody', name: 'Tsubame Ryu II Wide',
-    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/toyota-gr86-widebody/gr86wb_lp.glb'),
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/toyota-gr86-widebody/gr86wb_lp.glb', { untilt: { front: 3.8, rear: 5 } }), // (the rip's stance camber, measured)
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: null,
     config: { paint: '#0b3a93', rims: '#c9cbce' }, // deep blue (the kit car's), silver mesh wheels
@@ -284,6 +284,36 @@ export const MODELS = [
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: null,
     config: { paint: '#8e1414', rims: '#b8babd' }, // the model's dark red, chrome-ish wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Alfa Romeo 4C (Type 960, 2018; a game rip, 78 k triangles, cabin dropped), its own
+    // wheels kept. 2.38 m wheelbase, 1.64 m track.
+    id: 'alfa-romeo-4c', name: 'Ardesia Quadra',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/alfa-romeo-4c/alfa4c_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#a3101b', rims: '#2a2c30' }, // a deep Italian red, dark wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Honda S2000 (AP1, 2001, on 18" aftermarket rims; a game rip, 217 k triangles, cabin and
+    // engine dropped). 2.40 m wheelbase, 1.47 m track.
+    id: 'honda-s2000', name: 'Shirasagi Hayate',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/honda-s2000/s2000_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#b8121e', rims: '#c9cbce' }, // New Formula Red, silver wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // McLaren 765LT (2020; vecarz, 237 k triangles, cabin and engine bay dropped), its own
+    // wheels kept. 2.67 m wheelbase, 1.66 m track.
+    id: 'mclaren-765lt', name: 'Carrow Longtail',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/mclaren-765lt/mcl765_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#f2701e', rims: '#2a2c30' }, // papaya orange, dark wheels
     physics: { likeTrack: 1.81 },
   },
   {
@@ -825,6 +855,17 @@ export function headLamps(car) {
     car.traverse((o) => { if (o.isMesh && o.name !== 'headlight-beam') box.expandByObject(o, false); });
     const sz = box.getSize(new THREE.Vector3());
     pts = [-1, 1].map((s) => new THREE.Vector3(s * sz.x * 0.33, box.min.y + sz.y * 0.42, box.max.z - 0.12));
+  }
+  // Bulbs set back in an open pod (no lens, e.g. the 4C): out to the pod's rim, so the
+  // beam starts at the skin, not inside the nose. (Moves no other car.)
+  const bp = geo?.attributes.position, v = new THREE.Vector3();
+  if (bp) for (const q of pts) {
+    let z = q.z;
+    for (let i = 0; i < bp.count; i++) {
+      v.fromBufferAttribute(bp, i).applyMatrix4(body.matrixWorld);
+      if (v.z > z && v.z - q.z < 0.5 && Math.hypot(v.x - q.x, v.y - q.y) < 0.12) z = v.z;
+    }
+    q.z = z;
   }
   car.position.copy(pos0); car.rotation.copy(rot0); car.scale.copy(sc0);
   car.updateWorldMatrix(true, true);

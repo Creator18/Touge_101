@@ -337,6 +337,102 @@ export const CARS = {
       { name: 'RB26 swap', hp: 330, at: 6800, nm: 370, from: 4400, to: 5500, redline: 7600, kg: 40, turbo: true },
     ],
   },
+  'alfa-romeo-4c': {
+    // carbon tub, mid-engine, 6-speed twin-clutch; staggered tyres
+    d: 'RWD', m: 1100, fw: 0.4, r: [3.82, 2.37, 1.65, 1.18, 0.91, 0.72], fd: 3.55, grip: 1.0, stagger: 1.12, brake: 1.05, cdA: 0.62, clA: 0.1,
+    diff: 'open', diffs: ['open', 'oneway', 'onehalf', 'twoway'], tyre: 'Pirelli P Zero 205/45 R17 · 235/40 R18',
+    engines: [
+      { name: '1750 TBi 1.75 turbo', hp: 240, at: 6000, nm: 350, from: 2200, to: 4250, redline: 6500, turbo: true },
+      { name: '1750 TBi + intake, exhaust & tune', hp: 280, at: 6000, nm: 400, from: 2500, to: 4500, redline: 6800, turbo: true },
+      { name: '1750 TBi hybrid turbo', hp: 340, at: 6500, nm: 430, from: 3000, to: 5000, redline: 7000, kg: 5, turbo: true },
+    ],
+  },
+  'honda-s2000': {
+    // front-mid engine behind the axle, 50:50, Torsen LSD, 6-speed manual
+    d: 'RWD', m: 1260, fw: 0.5, r: [3.133, 2.045, 1.481, 1.161, 0.971, 0.811], fd: 4.1, grip: 0.98, stagger: 1.1, brake: 1, cdA: 0.6, clA: 0,
+    diff: 'onehalf', diffs: ['open', 'oneway', 'onehalf', 'twoway'], tyre: 'Bridgestone Potenza S-02 205/55 R16 · 225/50 R16',
+    engines: [
+      { name: 'F20C 2.0 VTEC', hp: 240, at: 8300, nm: 208, from: 7500, to: 7500, redline: 9000 },
+      { name: 'F20C + intake, header & tune', hp: 265, at: 8500, nm: 220, from: 7500, to: 7800, redline: 9200 },
+      { name: 'F22C1 2.2 (AP2) swap', hp: 240, at: 7800, nm: 220, from: 6500, to: 6500, redline: 8200 },
+      { name: 'F20C turbo kit', hp: 360, at: 7500, nm: 340, from: 4500, to: 7000, redline: 8500, kg: 15, turbo: true },
+    ],
+  },
+  'mclaren-765lt': {
+    // carbon tub, mid-engine, 7-speed twin-clutch; Trofeo R semi-slicks. The real car's open diff
+    // leans on brake steer, which isn't modelled: open spins it (lab: held β47°, lift β29°), so a
+    // 1.5-way stands in by default. Brakes 1.2 (1.3 locked the fronts for 0.05 s).
+    d: 'RWD', m: 1339, fw: 0.42, r: [3.98, 2.61, 1.91, 1.48, 1.16, 0.91, 0.69], fd: 3.8, grip: 1.12, stagger: 1.15, brake: 1.2, cdA: 0.72, clA: 0.9,
+    diff: 'onehalf', diffs: ['open', 'onehalf', 'twoway'], tyre: 'Pirelli P Zero Trofeo R 245/35 R19 · 305/30 R20',
+    engines: [
+      { name: 'M840T 4.0 V8 twin-turbo', hp: 745, at: 7500, nm: 800, from: 5000, to: 6000, redline: 8500, turbo: true },
+      { name: 'M840T + tune & downpipes', hp: 820, at: 7500, nm: 880, from: 4500, to: 6500, redline: 8500, turbo: true },
+    ],
+  },
+};
+
+// Aero, the real car's: [cd, length m, clA m², front share, ride-height gain 1/m].
+//   cd × the frontal area measured off the model (drive.js / aero.js, scaled to the length)
+//   is the drag area. clA: + downforce, − lift (most road cars lift, more at the nose);
+//   front: the front axle's share of it. Height gain: underbody / diffuser cars only.
+//   Downforce from "kg at v": clA = kg·g / (½ρv²). P published, E estimated (the
+//   car-aero skill's references/cars.md has every source).
+const AERO = {
+  'toyota-gt86':            [0.37, 4.37, 1.1, 0.36, 2],    // drawn as the BRZ in the ARS GT kit: GT wing + front lip, ~170 kg @ 180, wing-heavy; as the GR86 wide kit, less splitter E (stock GT86: Cd .27 P, −0.2 lift E)
+  'ferrari-daytona-sp3':    [0.49, 4.686, 1.22, 0.4, 2],   // 230 kg @ 200 P; Cd back-solved from 340 km/h top speed (no active aero) E
+  'alpine-a110':            [0.34, 3.85, -0.25, 0.65, 0],  // 1963 Berlinette: all E
+  'mazda-rx7':              [0.29, 4.285, -0.43, 0.67, 0], // Mazda: CLf .16 / CLr .08 (lift) P
+  'lotus-elise':            [0.41, 3.785, 0.05, 0.5, 0],   // Lotus: ~5 kg each end @ 160 P
+  'porsche-cayman':         [0.3, 4.38, -0.26, 0.61, 0],   // Cayman S, Sport Auto: −30 / −19 kg @ 200 P
+  'nissan-idx':             [0.4, 0, -0.35, 0.6, 0],       // concept: all E, model's own size
+  'ferrari-f599':           [0.336, 4.665, 0.37, 0.4, 1],  // Ferrari: 70 kg @ 200, Cd .336 P; split E
+  'corvette-stingray':      [0.33, 4.49, -0.06, 0.6, 0],   // C7 Z51: CL +.03 (lift), Tadge Juechter P
+  'porsche-panamera':       [0.29, 5.05, -0.05, 0.6, 0],   // Cd P; lift E (active spoiler)
+  'honda-civic-type-r':     [0.33, 4.56, 0.1, 0.45, 0],    // FK8: "negative lift" P, figures E
+  'nissan-gtr':             [0.26, 4.71, 0.19, 0.45, 1],   // 80 kg @ 299 km/h, Cd .26 P; split E
+  'dodge-viper':            [0.544, 4.46, 1.82, 0.4, 3],   // ACR: 695 kg @ 285 km/h, Cd .544 P; split E
+  'mitsubishi-evo':         [0.345, 4.505, 0, 0.5, 0],     // Evo X: Cd P; lift E (~0)
+  'toyota-ae86':            [0.35, 4.205, -0.45, 0.6, 0],  // Trueno liftback: Cd P?; lift E
+  'toyota-supra':           [0.29, 4.379, -0.05, 0.55, 0], // GR Supra A90: Cd P; lift E
+  'suzuki-carry-truck':     [0.5, 3.395, -0.15, 0.55, 0],  // all E
+  'suzuki-carry-van':       [0.42, 3.395, -0.15, 0.55, 0], // all E
+  'ford-mustang-67':        [0.47, 4.613, -0.6, 0.6, 0],   // all E (1960s fastback: lifts)
+  'ford-mustang-hoonicorn': [0.6, 4.75, 1.0, 0.4, 2],      // all E (splitter, wing: ~125 kg @ 160)
+  'audi-r8':                [0.36, 4.426, 0.27, 0.29, 2],  // Audi: 140 kg @ 330 (40 F / 100 R), Cd .36 P
+  'corvette-c7':            [0.33, 4.49, -0.06, 0.6, 0],   // C7 Z51 (as above) P
+  'koenigsegg-jesko':       [0.45, 4.61, 2.7, 0.4, 4],     // Attack: 800 kg @ 250 P; Cd, split E
+  'ferrari-488-gt3':        [0.42, 4.71, 3.0, 0.4, 5],     // GT3: ~1000 kg @ 210-250, ClA ~3 E
+  'mercedes-amg-gt3':       [0.42, 4.746, 3.0, 0.4, 5],    // GT3: as above E
+  'toyota-gr86':            [0.27, 4.265, -0.15, 0.6, 0],  // Cd P?; lift E
+  'toyota-gr86-widebody':   [0.38, 4.33, 1.3, 0.38, 3],    // kit + wing: ~200 kg @ 180, 38/62 (Verus CFD) E
+  'porsche-911-996':        [0.3, 4.43, -0.15, 0.33, 0],   // Cd P; lift E (rear about 2× front)
+  'honda-nsx-r':            [0.32, 4.43, 0.2, 0.65, 0],    // NA2: below-zero lift both ends P; 38 kg @ 200 P?; split eased from 87 %
+  'ford-focus-rs':          [0.355, 4.39, 0, 0.5, 0],      // Ford: zero lift both ends P
+  'nissan-fairlady-z-s30':  [0.44, 4.115, -0.45, 0.7, 0],  // Cd P? (.40-.467); big nose lift E
+  'alfa-romeo-4c':          [0.335, 3.99, 0.05, 0.5, 0],   // Cd .335, "negative lift" P; size E
+  'honda-s2000':            [0.33, 4.135, 0, 0.5, 0],      // AP1 roof up: Cd .33 P?; Honda's "zero lift" flat floor P?
+  'mclaren-765lt':          [0.36, 4.6, 0.9, 0.4, 2],      // active long-tail wing, 25 % over the 720S P; ~260 kg @ 250, Cd, split E
+};
+// Aero bodywork from the garage (kit/aero.js parts), on top of the car's own:
+// [Δ downforce front m², Δ rear m², Δ drag area m², Δ ride-height gain 1/m]. Wings at
+// L/D ~4-5, a splitter or diffuser higher, all E (car-aero skill, research.md §7).
+// Widebody, mirrors and borrowed body sections change the measured shape instead.
+const AERO_PARTS = {
+  spoiler: { ducktail: [0, 0.12, 0.01, 0], 'gt-wing': [0, 0.55, 0.12, 0], 'swan-neck': [0, 0.65, 0.12, 0], 'time-attack': [0, 1.1, 0.28, 0] },
+  splitter: { lip: [0.12, 0, 0.01, 0.5], race: [0.35, 0, 0.03, 1.5] },
+  diffuser: { fins: [0, 0.05, 0, 0], race: [0.1, 0.15, 0.01, 1.5] },
+  skirts: { skirts: [0.02, 0.02, 0, 0.5], race: [0.05, 0.05, 0.005, 1] },
+};
+const aeroOf = (id, config = {}) => {
+  const a = AERO[id];
+  if (!a) return {};
+  let f = a[2] * a[3], r = a[2] * (1 - a[3]), extra = 0, height = a[4];
+  for (const [key, opts] of Object.entries(AERO_PARTS)) {
+    const d = opts[config[key]];
+    if (d) { f += d[0]; r += d[1]; extra += d[2]; height += d[3]; }
+  }
+  const clA = f + r;
+  return { cd: a[0], len: a[1], clAF: f, clAR: r, clA, aeroFront: Math.abs(clA) > 1e-6 ? f / clA : a[3], aeroHeight: height, cdAExtra: extra };
 };
 
 const carOf = (id) => CARS[id] ?? CARS['ferrari-f599'];
@@ -441,5 +537,6 @@ export function buildSpec(id, config = {}) {
     handbrakeTorque: B.handbrakeTorque * k,
     cdA: c.cdA,
     clA: c.clA,
+    ...aeroOf(c === CARS[id] ? id : 'ferrari-f599', config),
   };
 }

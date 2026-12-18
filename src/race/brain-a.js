@@ -22,6 +22,13 @@ const P = {
   yawGain: 0.15,  // rad of steer per rad/s of yaw-rate error
   slideFrom: 4, slideSpan: 10, trackMin: 0.3,
   brakeFadeAt: 9, brakeFloor: 1, betaFade: 3,
+  // pedal control (as auto drive's, driving/autobrain.js; see step): m/s² off the pedals at 0
+  // and per (m/s)² (rolling + engine braking, drag); m/s² of extra deceleration per m/s over
+  // the target; vTol m/s over the target before the brake corrects; brake travel per s
+  // on/off; throttle per m/s short of the target, the holding integrator's rate and ceiling,
+  // throttle travel per s on/off
+  aCoast: [0.5, 0.00035], kSpeed: 1.2, vTol: 0.8, brakeOn: 8, brakeOff: 5,
+  kThr: 0.4, kHoldI: 0.25, holdMax: 0.9, gasOn: 2.5, gasOff: 4,
 };
 
 // Racecraft, and the line: there is no fixed racing line. Every REPLAN seconds the
@@ -264,7 +271,7 @@ export function createBrain({ road }, opt = {}) {
     profile(pn, speed);
   }
 
-  let gas = 0, lastGear = 0, sinceShift = 9, armed = true;
+  let gas = 0, foot = 0, hold = 0, aBs = 0, lastGear = 0, sinceShift = 9, armed = true;
   const GEARS = [3.15, 2.18, 1.57, 1.19, 0.94, 0.76];
 
   return {
@@ -280,13 +287,21 @@ export function createBrain({ road }, opt = {}) {
       const qc = j - pj; // where the car is in the plan
       const at = (q) => clamp(q, 0, PL + 1);
 
-      // target speed from the plan's profile (braking distance to every point ahead)
-      let vt = Infinity;
-      for (let q = qc + 1; q <= PL; q++) {
-        const d = Math.max(0, (q - qc - frac) * DS);
-        vt = Math.min(vt, Math.sqrt(vq[q] * vq[q] + 2 * o.aBrk * G * d));
-      }
-      vt = Math.min(vt, vq[at(qc)] + (vq[at(qc + 1)] - vq[at(qc)]) * frac);
+      // target speed x m further on: the plan's profile (braking distance to every point ahead)
+      const vtPlan = (x) => {
+        const qx = qc + frac + x / DS, qi = Math.floor(qx);
+        let v = Infinity;
+        for (let q = qi + 1; q <= PL; q++) v = Math.min(v, Math.sqrt(vq[q] * vq[q] + 2 * o.aBrk * G * Math.max(0, (q - qx) * DS)));
+        const i = clamp(qi, 0, PL + 1);
+        return Math.min(v, vq[i] + (vq[at(i + 1)] - vq[i]) * (qx - qi));
+      };
+      // ... here and 0.1 s on: how fast the target itself is falling is the deceleration to
+      // brake at (the profile's braking eases where the bend takes grip: a trail-off)
+      const hAhead = Math.max(1, speed) * 0.1;
+      let vt = vtPlan(0);
+      const vtN = vtPlan(hAhead);
+      aBs += (Math.max(0, (vt * vt - vtN * vtN) / (2 * hAhead)) - aBs) * Math.min(1, dt / 0.08); // (smoothed: the profile is sampled every 6 m)
+      let aBind = aBs; // m/s²
       const lineOff = pn[at(qc)] + (pn[at(qc + 1)] - pn[at(qc)]) * frac;
 
       // Lined up behind the other car: closing no faster than I could shed at kFollow g
@@ -297,7 +312,10 @@ export function createBrain({ road }, opt = {}) {
         if (gap > 0 && Math.abs(s.lateral - op.lateral) < C.sep - 0.3) {
           const room = gap - LEN - C.follow;
           // inside the follow gap already: drop back (slower than it), don't just match it
-          vt = Math.min(vt, room >= 0 ? op.speed + Math.sqrt(2 * C.kFollow * G * room) : op.speed + 1.5 * room);
+          const aL = C.kFollow * G;
+          const vL = room >= 0 ? op.speed + Math.sqrt(2 * aL * room) : op.speed + 1.5 * room;
+          // (its curve falls at aL × closing / (vL − its speed): aL when on it)
+          if (vL < vt) { vt = vL; aBind = room >= 0 ? Math.min(1.5 * aL, aL * Math.max(0, speed - op.speed) / Math.max(0.5, vL - op.speed)) : aL; }
         }
         if (o.debug && (o.debug.n = (o.debug.n ?? 0) + 1) % 30 === 0) o.debug.push(`${s.t.toFixed(1)} gap${gap.toFixed(0)} ${choice} line${lineOff.toFixed(1)} lat${s.lateral.toFixed(1)} vt${(vt * 3.6).toFixed(0)} v${(speed * 3.6).toFixed(0)} op${(op.speed * 3.6).toFixed(0)}@${op.lateral.toFixed(1)}`);
       }
@@ -323,21 +341,36 @@ export function createBrain({ road }, opt = {}) {
       }
       const steer = clamp(sr / 0.6, -1, 1);
 
-      // pedals
+      // pedals: analogue, set each tick from the plan (as auto drive's). The deceleration
+      // wanted is the target's own (riding its braking curve) plus a light correction for
+      // being off it; drag, rolling and engine braking cover the first part of it (a lift),
+      // the brake only the rest, so the brake comes on hard where the curve is steep and
+      // trails off with it. Below the target, the throttle is a held part pedal (an
+      // integrator learns what holds the speed) plus a share of the shortfall: full only
+      // when well short (a corner exit).
       const th = s.roadHeading;
       const along = s.vx * Math.sin(th) + s.vz * Math.cos(th);
-      const err = vt - along;
-      let brake = err < -0.4 ? clamp(-err * o.brakeGain, 0, o.brakeMax) : 0;
+      const err = vt - along; // + = below the target
+      const aCoast = o.aCoast[0] + o.aCoast[1] * along * along;
+      const errB = err + o.vTol; // (the brake lets the speed sit vTol over the target: a band, not a knife edge)
+      const aWant = clamp(1 - errB / 1.5, 0, 1) * aBind - o.kSpeed * errB; // m/s², + = slow down
+      let brake = aWant > aCoast ? clamp((aWant - aCoast) / (o.aBrk * G) * o.brakeGain, 0, o.brakeMax) : 0;
       // ease the brake with cornering load and slide (the rear goes light)
       const latNow = (speed * Math.abs(s.yaw)) / G;
       brake *= clamp(1 - (latNow / (o.aLat * o.brakeFadeAt)) ** 2, o.brakeFloor, 1) * clamp(1 - (Math.abs(beta) * 57.3 - o.betaFade) / 8, 0.2, 1);
+      // a foot, not a switch: on in ~0.12 s, off in ~0.2 s
+      brake = brake > foot ? Math.min(brake, foot + o.brakeOn * dt) : Math.max(brake, foot - o.brakeOff * dt);
+      if (brake < 0.02) brake = 0;
+      foot = brake;
       const rd = Math.max(3, (s.wheelSpeeds[0] + s.wheelSpeeds[1]) / 2);
       const spin = ((s.wheelSpeeds[2] + s.wheelSpeeds[3]) / 2 - rd) / rd;
       const bDeg = Math.abs(beta) * 57.3;
-      let want = err > 0 ? Math.min(1, 0.35 + err * 0.5) : 0;
+      if (brake === 0 && aWant < aCoast) hold = clamp(hold + o.kHoldI * err * dt, 0, o.holdMax);
+      else hold = Math.max(0, hold - dt);
+      let want = brake > 0 || aWant >= aCoast ? 0 : clamp(hold + o.kThr * err, 0, 1);
       want *= clamp(1 - (bDeg - o.slipOk) / 12, 0.1, 1) * clamp(1 - (spin - o.spinOk) / 0.12, 0.15, 1);
-      gas = Math.min(want, gas + 3 * dt);
-      if (want < gas) gas = want;
+      // squeezed on (traction out of a bend), eased off; straight off for the brake
+      gas = want > gas ? Math.min(want, gas + o.gasOn * dt) : Math.max(want, gas - o.gasOff * dt);
       if (brake > 0) gas = 0;
 
       // Heel-toe with the automatic: on the brakes, a fresh blip asks it for the next
@@ -347,12 +380,16 @@ export function createBrain({ road }, opt = {}) {
       if (s.gear !== lastGear) { sinceShift = 0; lastGear = s.gear; }
       sinceShift += dt;
       const rpmFor = (g) => (rd / 0.34) * GEARS[g - 1] * 4.18 * 9.549;
-      if (o.heelToe && brake > 0.17) {
+      // (any braking for a bend: the pedal goes to at least 0.18 for the blip, as the gearbox
+      // only takes a blip over 0.15 of brake as a downshift; a light brake alone stayed in gear)
+      if (o.heelToe && brake > 0.03) {
         if (sinceShift < 0.2) {
           // rev-match while the clutch is out (holding the throttle doesn't ask again)
           thr = sinceShift < 0.17 ? clamp(0.15 + (rpmFor(s.gear) - s.rpm) / 1500, 0.06, 1) : 0;
+          if (thr > 0) brake = Math.max(brake, 0.18);
         } else if (s.gear > 1 && rpmFor(s.gear - 1) < o.downRpm) {
           thr = armed ? 0.4 : 0;
+          brake = Math.max(brake, 0.18);
         } else thr = 0;
       } else if (brake > 0) thr = 0;
       armed = !(thr > 0.05);

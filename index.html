@@ -197,7 +197,7 @@
     import { createAfterimages } from './src/effects/afterimage.js';
     import { createAutoDrive } from './src/driving/autodrive.js';
     import { createCineCam } from './src/render/cinecam.js';
-    import { createTyreSmoke } from './src/effects/smoke.js';
+    import { createSmokeRings } from './src/effects/smokering.js';
     import { createWake } from './src/effects/wake.js';
     import { createBlob } from './src/effects/blob.js';
     import { createHeadlights } from './src/effects/headlights.js';
@@ -242,7 +242,7 @@
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // (see-through behind the car select)
     // Graphics settings (pause menu > SETTINGS): a frame-rate cap and a quality level.
     // HIGH draws at up to 1.5 pixels per screen point; LOW at 1, without multisampling in
-    // the speed lens, with half the tyre smoke and a smaller shadow map (for laptops).
+    // the speed lens, with half the tyre smoke rings and a smaller shadow map (for laptops).
     const GFX_KEY = 'touge101-gfx';
     const gfx = { fps: 'max', quality: 'high', ...JSON.parse(localStorage.getItem(GFX_KEY) || '{}') };
     const pixelRatio = () => Math.min(devicePixelRatio, gfx.quality === 'low' ? 1 : 1.5);
@@ -509,7 +509,7 @@
     const soundUI = soundPanel(audio);
     Object.assign(soundHint.style, { position: 'fixed', left: '50%', bottom: '8px', transform: 'translateX(-50%)', zIndex: 40, font: '700 11px system-ui', letterSpacing: '1px', background: '#fbf6ea', color: '#111', border: '2px solid #111', padding: '3px 8px', display: 'none', pointerEvents: 'none' });
     document.body.appendChild(soundHint);
-    const smoke = driveCar ? createTyreSmoke(scene) : null;
+    const rings = driveCar ? createSmokeRings(scene) : null;
     const wake = driveCar ? createWake(scene) : null;
     let throttle = 0;
 
@@ -692,6 +692,7 @@
     const wheelPoint = new THREE.Vector3();
     let frameDt = 1 / 60;
     const carForward = new THREE.Vector3();
+    const carSide = new THREE.Vector3(), ringHubs = [0, 1, 2, 3].map(() => new THREE.Vector3()), ringR = [0, 0, 0, 0];
     const wakeVel = new THREE.Vector3();
     // The tyres' wake (wake.js): cel spikes streaming back off each tyre while that car is
     // on the throttle and the tyre isn't smoking (the smoke takes over past ~0.15). Every
@@ -745,13 +746,25 @@
       // sliding sideways beyond its peak) and how much load it carries.
       const d = driver.state;
       carForward.set(Math.sin(d.heading), 0, Math.cos(d.heading));
+      carSide.set(Math.cos(d.heading), 0, -Math.sin(d.heading));
       driveCar.userData.wheels.forEach((w, i) => {
         w.getWorldPosition(wheelPoint);
+        const hubY = wheelPoint.y;
         wheelPoint.y = course?.ground ? course.ground(wheelPoint.x, wheelPoint.z).y : 0; // the road under it
         skids.update(i, wheelPoint, carForward, d.marks[i] ?? 0);
-        // Smoke where a tyre is working hard past its grip (a mark that's darkening).
-        smoke.emit(i, wheelPoint, d.vel, ((d.marks[i] ?? 0) - 0.15) / 0.85, frameDt);
+        // (noted for the smoke rings below)
+        ringHubs[i].set(wheelPoint.x, hubY, wheelPoint.z);
+        ringR[i] = Math.min(0.5, Math.max(0.25, hubY - wheelPoint.y));
       });
+      // Smoke where a tyre is working hard past its grip: rings round the axle
+      // (smokering.js), born in pairs, front and rear, the two sides mirror images across
+      // the car's centre plane (as hard as the harder-working tyre of the pair).
+      for (const front of [true, false]) {
+        const ids = [0, 1, 2, 3].filter((i) => ((ringHubs[i].x - driveCar.position.x) * carForward.x + (ringHubs[i].z - driveCar.position.z) * carForward.z > 0) === front);
+        if (ids.length !== 2) continue;
+        const amount = Math.max(...ids.map((i) => ((d.marks[i] ?? 0) - 0.15) / 0.85));
+        rings.emitPair(front ? 'F' : 'R', [ringHubs[ids[0]], ringHubs[ids[1]]], carSide, carForward, d.vel, (ringR[ids[0]] + ringR[ids[1]]) / 2, amount, frameDt);
+      }
       skids.flush();
     }
     let course = null;
@@ -891,7 +904,7 @@
       <b>S</b> brakes to half pedal (steers), held over 0.8 s it presses on to a lock · heel-toe: braking with <b>S</b>, tap <b>W</b> to blip: the automatic shifts down on your blip (manual: tap <b>W</b> as you press <b>Q</b>).<br />
       <span style="color:#ff9a1f">tyre forces</span> · <span style="color:#ff3b3b">net force, and the velocity change it makes in 0.5 s</span><br />
       <span style="color:#3fb6ff">velocity now</span> · <span style="color:#9fdcff">velocity in 0.5 s</span><br />
-      <b>R</b> rev cap: off → 3000 → … → 7000 rpm · <b>Backspace</b> back to start · <b>N</b> new road · <b>C</b> clear tyre marks · <b>Enter</b> leave the car`;
+      <b>R</b> rev cap: off → 3000 → … → 7000 rpm · <b>Backspace</b> pause · <b>N</b> new road · <b>C</b> clear tyre marks · <b>Enter</b> leave the car`;
     const roamClock = document.querySelector('#freeroam .t');
     const skyEl = document.querySelector('#freeroam .fr-sky');
     skyEl.innerHTML = '<span></span><em></em>';
@@ -979,14 +992,14 @@
 
     // ---- pause menu and two-player rooms (single-car views) ----
     // Put the car on the road `m` metres along, `lane` m off the centre line, still; the
-    // start the car goes back to (Backspace) stays the road's own.
+    // start the car goes back to (pause → RESTART) stays the road's own.
     function placeAt(m, lane) {
       if (!course) return;
       const p = course.at(m, lane);
       driver.setStart({ x: p.x, z: p.z, heading: p.heading });
       driver.reset();
       driver.setStart(course.start);
-      chase.reset(); skids.breakAll(); smoke.clear(); wake.clear();
+      chase.reset(); skids.breakAll(); rings.clear(); wake.clear();
     }
     const metresNow = () => (course && driveCar ? course.metresAt(driveCar.position.x, driveCar.position.z) : 0);
     window.__dev = { course: () => course, placeAt: (m, lane) => placeAt(m, lane), driver: () => driver, car: () => driveCar, camera: () => camera, mp: () => mp, intro: () => intro, renderer, scene }; // (dev)
@@ -1019,7 +1032,7 @@
         driver.reset();
         driver.setStart(course.start);
         driver.roll(vel.x, vel.y);
-        chase.reset(); skids.breakAll(); smoke.clear(); wake.clear();
+        chase.reset(); skids.breakAll(); rings.clear(); wake.clear();
       },
       hold: (m, lane) => { const p = course.at(m, lane); if (Math.hypot(driveCar.position.x - p.x, driveCar.position.z - p.z) > 0.6) placeAt(m, lane); },
       loadCar, carsGroup: () => driveCar.parent.parent, audio, setBrakeLights, camera: () => camera, carContact,
@@ -1056,6 +1069,17 @@
       }
       document.body.classList.toggle('cine', !!autoOn);
     }
+    // Every drive (free roam, one car) loads under auto drive: held still while the road is
+    // built, then it rolls off at 60 km/h as the sketch begins, so the reveal shows it moving
+    // (cine camera, no driving HUD).
+    // Any drive key or the pause menu hands the car back (setAuto above); taken over while
+    // loading, it doesn't roll.
+    const soloDrive = () => driveCar && course && !window.__split && !window.__raceInput;
+    function rollingAutoStart() {
+      if (!soloDrive() || !autoOn) return;
+      const h = driver.state.heading, v = 60 / 3.6;
+      driver.roll(Math.sin(h) * v, Math.cos(h) * v);
+    }
     const pause = driveCar ? createPauseMenu({
       mp,
       actions: {
@@ -1063,7 +1087,7 @@
         autoDrive: () => !!autoOn,
         toggleAuto: () => setAuto(!autoOn),
         driftRun: (min) => mp?.soloDrift(min),
-        restart: () => { pointsReset(); driver.reset(); chase.reset(); skids.breakAll(); smoke.clear(); wake.clear(); },
+        restart: () => { pointsReset(); driver.reset(); chase.reset(); skids.breakAll(); rings.clear(); wake.clear(); },
         soundOn: () => audio.on,
         account: () => account.user,
         logout: () => account.logout().catch(() => {}),
@@ -1214,7 +1238,8 @@
     // ---- selection: garage + components follow the selected car ----
     const garagePanel = document.getElementById('garage');
     let garageUi = null; // its keys (garage.js): W/S pick a row, A/D change it
-    const PERF_KEYS = ['engine', 'diff', 'brakes', 'tyreGrade', 'weight', 'final'];
+    // (aero bodywork and shape too: they change the drag and downforce, driving/aero.js)
+    const PERF_KEYS = ['engine', 'diff', 'brakes', 'tyreGrade', 'weight', 'final', 'spoiler', 'splitter', 'diffuser', 'skirts', 'mirrors', 'widebody', 'frontFrom', 'cabinFrom', 'rearFrom'];
     const perfKey = (c) => PERF_KEYS.map((k) => c?.[k] ?? 'stock').join('|');
     const partsPanel = document.getElementById('parts');
     // Panels collapse when you click their title; in the showroom they start collapsed so
@@ -1272,7 +1297,7 @@
       partsPanel.insertAdjacentHTML('beforeend', `<div style="opacity:.6;margin-top:4px">${parts.length} components</div>`);
     }
     // ---- the car select menu (showroom) ----
-    const MAKERS = { Tsubame: 'JP', Kitsune: 'JP', Akatsuki: 'JP', Shirasagi: 'JP', Kogarashi: 'JP', Vespertino: 'IT', Brisant: 'FR', Ashcombe: 'GB', Falkner: 'DE', Ironside: 'US', Halvorsen: 'US', Norrsken: 'SE' }; // (made-up makers)
+    const MAKERS = { Tsubame: 'JP', Kitsune: 'JP', Akatsuki: 'JP', Shirasagi: 'JP', Kogarashi: 'JP', Vespertino: 'IT', Ardesia: 'IT', Brisant: 'FR', Ashcombe: 'GB', Falkner: 'DE', Ironside: 'US', Halvorsen: 'US', Norrsken: 'SE' }; // (made-up makers)
     // Picking a car: the one on show is sketched out (rubbed back to pencil, then to paper),
     // the next one is put on the turntable and sketched in (lens.js's pencil-and-wash).
     let menu = null, shown = -1, showNext = -1, menuSketch = 0;
@@ -1313,7 +1338,7 @@
     }
     let going = false;
     // Driver names that start the drive in a zone.
-    const WARPS = { SAKANA: 'harbour', KONTENA: 'port', ZOSEN: 'shipyard', TOKYO: 'city', MACHI: 'town', MURA: 'village', MIYAKO: 'oldcap', UMI: 'causeway', MORI: 'forest', KOJO: 'industry', CHA: 'tea' };
+    const WARPS = { SAKANA: 'harbour', KONTENA: 'port', ZOSEN: 'shipyard', TOKYO: 'city', MACHI: 'town', MURA: 'village', MIYAKO: 'oldcap', UMI: 'causeway', MORI: 'forest', KOJO: 'industry', CHA: 'tea', SEAWALL: 'shore', BOULEVARD: 'boulevard', COTSWOLD: 'cotswold', MOOR: 'moor' };
     async function driveSelected() {
       if (going || !selected?.userData.tuning) return;
       going = true;
@@ -1390,9 +1415,10 @@
         if (e.code === 'Escape') toggleTuning(false);
         return;
       }
-      // Pause menu: it takes the keys while it's open; Esc opens it while driving.
+      // Pause menu: it takes the keys while it's open; Backspace opens it while driving
+      // (back to the start is its RESTART).
       if (pause?.key(e)) { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); return; } // (sliders keep their arrow keys)
-      if (state.driving && pause && e.code === 'Escape') { pause.open(); e.preventDefault(); return; }
+      if (state.driving && pause && e.code === 'Backspace') { pause.open(); e.preventDefault(); return; }
       keys[e.code] = true;
       // The car select: turn the ring, tune, go.
       if (carousel) {
@@ -1415,7 +1441,7 @@
       if (e.code === 'KeyU') audio.toggle(); // sound on / off
       if (e.code === 'KeyP') soundUI.toggle(); // sound settings
       if (e.code === 'Enter') {
-        if (driver && state.driving && mp?.linking) mpHud.toast('IN A ROOM · ESC → MULTIPLAYER TO LEAVE'); // (out of the car, it would stop on their screen)
+        if (driver && state.driving && mp?.linking) mpHud.toast('IN A ROOM · BACKSPACE → MULTIPLAYER TO LEAVE'); // (out of the car, it would stop on their screen)
         else if (driver) setDriving(!state.driving);
         else if (state.view === 'showroom' && selected?.userData.tuning) {
           // Drive the selected car: switch to its own view.
@@ -1425,7 +1451,6 @@
         }
       }
       if (state.driving) {
-        if (e.code === 'Backspace') { e.preventDefault(); mp?.carReset(); pointsReset(); driver.reset(); chase.reset(); skids.breakAll(); smoke.clear(); wake.clear(); for (const wk of otherWakes.values()) wk.clear(); }
         if (e.code === 'KeyN' && !mp?.linking && !mp?.racing) { buildRoad(1 + Math.floor(Math.random() * 99999), true); saveView(); }
         if (e.code === 'KeyC') skids.clear();
         // Shifting by hand is for the manual box (set in the pause menu's assists).
@@ -1478,7 +1503,7 @@
       lens.setSamples(low ? 0 : 2);
       mirror.setScale(low ? 0.25 : 0.4);
       lens.setSize();
-      smoke?.setLimit(low);
+      rings?.setLimit(low);
       const map = low ? 2048 : 4096;
       if (sun.shadow.mapSize.x !== map) { sun.shadow.mapSize.set(map, map); sun.shadow.map?.dispose(); sun.shadow.map = null; }
     }
@@ -1625,7 +1650,7 @@
         if (window.__autopilot && ['KeyW', 'KeyS', 'KeyA', 'KeyD', ...DRIVE_KEYS].some((c) => keys[c])) window.__autopilot = null;
         if (autoOn && window.__autopilot !== autoOn.fn) setAuto(false);
         // A race (race/race.js) drives the car itself; keys don't take it over.
-        const auto = window.__raceInput?.(dt) ?? mp?.input() ?? (paused || intro.on ? holdStill() : null) ?? window.__autopilot?.(dt, driver.state, driveCar, course);
+        const auto = window.__raceInput?.(dt) ?? mp?.input() ?? (paused || (intro.on && !(autoOn && intro.p > 0)) ? holdStill() : null) ?? window.__autopilot?.(dt, driver.state, driveCar, course);
         driver.update(dt, auto ?? {
           throttle,
           brake: brakePedal,
@@ -1666,6 +1691,20 @@
         const railEvents = railway && roam && !paused ? railway.update(dt, { course, car: driveCar, driver }) : [];
         if (traffic) traffic.holds = roam ? railway?.holds ?? [] : [];
         traffic?.update(dt, { course, player: { car: driveCar, driver }, on: roam });
+        // Slipstream behind traffic (drive.js s.draft; a race sets its own in race/race.js):
+        // race.js's rule in road terms — within 30 m behind a car going our way, overlapping
+        // it sideways; the wake builds and fades over a moment.
+        if (roam && traffic && course) {
+          const s = driver.state, m = metresNow(), c = course.at(m, 0);
+          const lat = (driveCar.position.x - c.x) * Math.cos(c.heading) - (driveCar.position.z - c.z) * Math.sin(c.heading);
+          const vm = s.vel.x * Math.sin(c.heading) + s.vel.y * Math.cos(c.heading), dir = Math.sign(vm);
+          let want = 0;
+          if (Math.abs(vm) > 15) for (const a of traffic.agents) {
+            const ahead = (a.m - m) * dir, side = Math.abs(a.lat - lat);
+            if (a.vm * dir > 0 && ahead > 3 && ahead < 30) want = Math.max(want, Math.min(1, (30 - ahead) / 22) ** 0.8 * Math.max(0, 1 - side / 1.9));
+          }
+          s.draft += (want - s.draft) * Math.min(1, dt / 0.25);
+        }
         // Points: scored all the time (a race's too, though they don't decide it); the drift
         // pop-up shows the free-roam drifts unless a drift race has it.
         if (points && !paused) {
@@ -1689,7 +1728,7 @@
           // Into a town or a village: its name called out.
           const reg = course.regionAt?.(metresNow());
           const regKey = reg ? reg.kind + reg.stretch : null;
-          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.old ? 'OLD CAPITAL' : reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT', causeway: 'SEA ROAD', forest: 'FOREST TRACK', industry: 'INDUSTRIAL BAY', tea: 'TEA TERRACES' })[reg.kind]}`); lastRegion = regKey; }
+          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.old ? 'OLD CAPITAL' : reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT', causeway: 'SEA ROAD', forest: 'FOREST TRACK', industry: 'INDUSTRIAL BAY', tea: 'TEA TERRACES', shore: 'SHORE ROAD', boulevard: 'BOULEVARD', cotswold: 'VILLAGE', moor: 'FELL PASS' })[reg.kind]}`); lastRegion = regKey; }
           const lamps = Math.min(1, cv.night * 1.1 + (1 - cv.sunVisible) * 0.35 + (course.shade ?? 0) * 0.5);
           headlight?.forEach((l) => { l.intensity = 35 * lamps; });
           otherLights?.update([...(window.__otherCars ?? []), ...(traffic?.cars ?? [])], lamps, driveCar.position);
@@ -1705,6 +1744,7 @@
           intro.calm = dt < 0.05 ? intro.calm + 1 : 0;
           const ready = intro.ready = (!course?.building?.() && !course?.streaming?.() && intro.cars) || intro.t > 10;
           if (intro.p > 0 || (intro.t > 0.7 && (intro.calm >= 10 && ready && intro.warm || intro.t > 4))) intro.p = Math.min(ready ? 1 : 0.72, intro.p + Math.min(dt, 1 / 30) / 2.4);
+          if (intro.p > 0 && !intro.rolled) { intro.rolled = true; rollingAutoStart(); } // (the reveal shows the car already driving)
           if (intro.p >= 1) { intro.on = false; course?.setBudget?.(6); }
         }
         sun.target.position.set(p.x, p.y, p.z);
@@ -1712,7 +1752,7 @@
         grid.position.set(Math.round(p.x), 0.001, Math.round(p.z));
         frameDt = dt;
         layTyreMarks();
-        smoke.update(dt);
+        rings.update(dt);
         updateWakes(dt);
         updateBlobs([driveCar, ...(window.__otherCars ?? []), ...(traffic?.cars ?? [])], true);
         showForces();
@@ -1833,7 +1873,7 @@
 
     if (state.driving) setDriving(true);
     if (state.driving && course && !window.__split) {
-      Object.assign(intro, { on: true, t: 0, p: 0, calm: 0, ready: false, warm: false, cars: !traffic });
+      Object.assign(intro, { on: true, t: 0, p: 0, calm: 0, ready: false, warm: false, cars: !traffic, rolled: false });
       course.setBudget?.(24); // (the car's held and the page blank till it's all built: more than when driving)
       traffic?.prepare().then(() => { intro.cars = true; }, () => { intro.cars = true; });
     }
@@ -1845,6 +1885,7 @@
       if (m != null) placeAt(m, 1.8);
       saveView(false);
     }
+    if (intro.on && soloDrive()) setAuto(true); // (the loading sketch plays in auto drive)
     function zoneStart(kind) {
       const DS = 2, BLOCK = 5000; // samples per scan step (10 km), up to 200 km ahead
       for (let a = 0; a < 100000; a += BLOCK) {

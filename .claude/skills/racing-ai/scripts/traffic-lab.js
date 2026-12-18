@@ -38,6 +38,11 @@ export const SCENARIOS = {
   wreck: { desc: 'a stopped car in our lane', agents: () => [{ m: 300, lane: 1, kmh: 0, wreck: true }] },
   wreckOncoming: { desc: 'a stopped car in our lane, cars coming the other way', agents: () => [{ m: 300, lane: 1, kmh: 0, wreck: true }, ...[380, 520, 700].map((m) => ({ m, lane: -1, kmh: 60 }))] },
   blocked: { desc: 'slow car ahead, wreck in the other lane beside it later', agents: () => [{ m: 120, lane: 1, kmh: 40 }, { m: 420, lane: -1, kmh: 0, wreck: true }] },
+  // A quick car ahead (a rival's pace, not traffic's: 120 km/h, 7 m/s² across in bends), slipstream
+  // on (as everywhere: index.html feeds s.draft from traffic, race.js's formula). With the
+  // stream coming the other way the pass waits: tow (towS = s in its wake), then pass.
+  tow: { desc: 'quick car ahead in our lane, slipstream on', draft: true, agents: () => [{ m: 40, lane: 1, kmh: 120, latA: 7 }] },
+  towOncoming: { desc: 'quick car ahead, a dense stream coming the other way, slipstream on', draft: true, agents: () => [{ m: 40, lane: 1, kmh: 120, latA: 7 }, ...[...Array(10)].map((_, i) => ({ m: 250 + i * 150, lane: -1, kmh: 62 }))] },
   medium: { desc: 'game-like medium traffic (seeded): 6 cars max, one every 4.5 s, 55 % coming', random: { max: 6, every: 4.5 } },
   high: { desc: 'game-like high traffic (seeded): 10 cars max, one every 2 s', random: { max: 10, every: 2 } },
 };
@@ -45,7 +50,7 @@ export const SCENARIOS = {
 let carCache = null;
 const results = [];
 
-export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1, carId = 'toyota-gt86', trace = false, autodrive = '/src/driving/autodrive.js', opts = {}, dumpAt = null, road = LAB_ROAD, grip = 1 } = {}) {
+export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1, carId = 'toyota-gt86', trace = false, autodrive = '/src/driving/autodrive.js', opts = {}, dumpAt = null, road = LAB_ROAD, grip = 1, draft } = {}) {
   const course = roadFor(road);
   if (!course) throw new Error('no road: drive first for road \'screen\'');
   const { createAutoDrive } = await import(autodrive + (autodrive.includes('?') ? '' : `?lab=${Date.now()}`));
@@ -64,7 +69,8 @@ export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1,
   driver.setAuto(true);
   const sc = SCENARIOS[scenario];
   const rnd = mulberry(seed * 7919 + Math.round(from));
-  const mk = (a) => ({ m: from + a.m, lat: a.lane * LANE + (a.wreck ? 0 : (rnd() - 0.5) * 0.35), lane: a.lane, cruise: a.kmh / 3.6, v: a.kmh / 3.6 * (a.wreck ? 0 : 0.9), wreck: !!a.wreck, id: Math.random() });
+  const mk = (a) => ({ m: from + a.m, lat: a.lane * LANE + (a.wreck ? 0 : (rnd() - 0.5) * 0.35), lane: a.lane, cruise: a.kmh / 3.6, v: a.kmh / 3.6 * (a.wreck ? 0 : 0.9), wreck: !!a.wreck, latA: a.latA ?? LAT_A, id: Math.random() });
+  const drafting = draft ?? true; // (the game feeds s.draft from traffic in free roam: index.html, race.js's rule)
   const agents = (sc.agents ? sc.agents() : []).map(mk);
   let spawnT = 0;
   const me = { m: from, lat: LANE * 0.8 };
@@ -72,7 +78,10 @@ export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1,
   const ad = createAutoDrive({ course, car, driver, traffic, ...opts });
 
   const bend = (m) => Math.abs(wrapA(at(m + 8, 0).heading - at(m - 8, 0).heading)) / 16;
-  const S = { scenario, from, seed, seconds, m: 0, avgKmh: 0, topKmh: 0, contacts: 0, worstHitKmh: 0, nearMiss: 0, minClear: 99, minTTC: 99, stops: 0, stoppedS: 0, driftS: 0, spinS: 0, reverseS: 0, resets: 0, barrierS: 0, heldS: 0, passes: 0, oncomingLaneS: 0, log: [] };
+  const S = { scenario, from, seed, seconds, m: 0, avgKmh: 0, topKmh: 0, contacts: 0, worstHitKmh: 0, nearMiss: 0, minClear: 99, minTTC: 99, stops: 0, stoppedS: 0, driftS: 0, spinS: 0, reverseS: 0, resets: 0, barrierS: 0, heldS: 0, passes: 0, passR: [], oncomingLaneS: 0, towS: 0, thrTV: 0, brkTV: 0, thrCycles: 0, brkStabs: 0, partThr: 0, partBrk: 0, log: [] };
+  // pedal smoothness: total travel per s, throttle on/off cycles (off the brake), brake
+  // applications shorter than 0.4 s, and the share of pedal-on time at a part pedal (0.05–0.95)
+  const PD = { thr: 0, brk: 0, thrOn: false, brkT: -1, thrOnS: 0, thrPartS: 0, brkOnS: 0, brkPartS: 0 };
   const touching = new Set(), near = new Set(), behindOf = new Map();
   // Drift, as the game scores it (driving/drift.js), and per corner (radius < 90 m over
   // 20 m of road): was it taken in a scoring drift?
@@ -102,7 +111,7 @@ export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1,
       if (a.m < me.m - 160 || a.m > me.m + 720) { agents.splice(i, 1); continue; }
       if (a.wreck) continue;
       let want = a.cruise;
-      for (let d = 0; d <= 70; d += 10) { const vb = Math.sqrt(LAT_A / Math.max(bend(a.m + a.lane * d), 1e-4)); want = Math.min(want, Math.sqrt(vb * vb + 2 * BRAKE_A * d)); }
+      for (let d = 0; d <= 70; d += 10) { const vb = Math.sqrt(a.latA / Math.max(bend(a.m + a.lane * d), 1e-4)); want = Math.min(want, Math.sqrt(vb * vb + 2 * BRAKE_A * d)); }
       let gap = Infinity, theirV = 0;
       const consider = (m, lat, v, len) => { const ahead = (m - a.m) * a.lane; if (ahead <= 0 || ahead > 90 || Math.abs(lat - a.lat) > 1.9) return; const g = ahead - len; if (g < gap) { gap = g; theirV = v; } };
       for (const o of agents) if (o !== a) consider(o.m, o.lat, o.wreck ? 0 : o.v * (o.lane === a.lane ? 1 : -1), LEN);
@@ -111,8 +120,23 @@ export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1,
       a.v += Math.max(-6 * dt, Math.min(2 * dt, want - a.v));
       a.m += a.v * a.lane * dt;
     }
+    // slipstream (race/race.js): within 30 m behind a car going our way, overlapping it sideways
+    if (drafting) {
+      let want = 0;
+      for (const a of agents) { const ahead = a.m - me.m, side = Math.abs(a.lat - me.lat); if (a.lane > 0 && ahead > 3 && ahead < 30 && s.vel.length() > 15) want = Math.max(want, Math.min(1, (30 - ahead) / 22) ** 0.8 * Math.max(0, 1 - side / 1.9)); }
+      s.draft += (want - s.draft) * Math.min(1, dt / 0.25);
+      if (s.draft > 0.25) S.towS += dt;
+    }
     // --- the auto driver
     const inp = ad.step(dt);
+    {
+      const th = +inp.throttle || 0, br = +inp.brake || 0;
+      S.thrTV += Math.abs(th - PD.thr); S.brkTV += Math.abs(br - PD.brk);
+      if (br < 0.02) { const on = th > 0.05; if (on && !PD.thrOn) S.thrCycles++; PD.thrOn = on; if (on) { PD.thrOnS += dt; if (th < 0.95) PD.thrPartS += dt; } }
+      if (br > 0.02) { if (PD.brkT < 0) PD.brkT = 0; PD.brkT += dt; PD.brkOnS += dt; if (br < 0.95) PD.brkPartS += dt; }
+      else if (PD.brkT >= 0) { if (PD.brkT < 0.4) S.brkStabs++; PD.brkT = -1; }
+      PD.thr = th; PD.brk = br;
+    }
     if (dumpAt != null && Math.abs(t - dumpAt) < dt / 2) S.dump = { ...ad.dump, me: { m: +(me.m - from).toFixed(1), lat: +me.lat.toFixed(2), kmh: Math.round(driver.state.vel.length() * 3.6) }, agents: agents.map((a) => ({ dm: +(a.m - me.m).toFixed(1), lat: +a.lat.toFixed(2), kmh: Math.round(a.v * a.lane * 3.6) })) };
     driver.update(dt, inp);
     t += dt;
@@ -136,7 +160,7 @@ export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1,
       if (clear >= 0 && clear < 0.4) { if (!near.has(a)) { near.add(a); S.nearMiss++; } } else if (clear >= 0.6) near.delete(a);
       if (a.lane > 0 && dm > 0 && dm < 25 && Math.abs(dl) < WID + 0.4 && v < a.v + 3) held = true;
       // a pass: one of ours (our way) that was ahead is now behind
-      if (a.lane > 0 && behindOf.get(a) !== 'passed') { const now = dm < -LEN; if (behindOf.get(a) === false && now) { S.passes++; behindOf.set(a, 'passed'); } else behindOf.set(a, now); }
+      if (a.lane > 0 && behindOf.get(a) !== 'passed') { const now = dm < -LEN; if (behindOf.get(a) === false && now) { S.passes++; S.passR.push(Math.round(Math.min(radius(me.m), radius(me.m - 20), radius(me.m - 40)))); behindOf.set(a, 'passed'); } else behindOf.set(a, now); }
     }
     if (held) S.heldS += dt;
     {
@@ -169,6 +193,9 @@ export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1,
   Object.assign(S, { driftPts: D.pts, drifts: D.drifts, lost: D.lost, lostCrash: D.crash || 0, lostSpin: D.spin || 0, scoringS: +D.scoringS.toFixed(1), driftAngle: Math.round(D.angSum / Math.max(1e-3, D.scoringS)), peakAngle: D.peaks.length ? Math.round(D.peaks.reduce((a, b) => a + b, 0) / D.peaks.length) : 0, longestS: +Math.max(D.longest, runS).toFixed(1), maxMult: D.maxMult, corners: D.corners, cornersDrifted: D.cornersDrifted });
   S.m = Math.round(me.m - from); S.avgKmh = Math.round((sumV / t) * 3.6); S.topKmh = Math.round(S.topKmh); S.resets = ad.unsticks; // (auto drive can't reset the car: these are times it backed out)
   for (const k of ['driftS', 'spinS', 'minClear', 'minTTC', 'stoppedS', 'reverseS', 'barrierS', 'heldS', 'oncomingLaneS', 'worstHitKmh']) S[k] = +S[k].toFixed(k === 'minClear' ? 2 : 1);
+  S.thrTV = +(S.thrTV / t).toFixed(2); S.brkTV = +(S.brkTV / t).toFixed(2);
+  S.partThr = Math.round(100 * PD.thrPartS / Math.max(1e-3, PD.thrOnS)); S.partBrk = Math.round(100 * PD.brkPartS / Math.max(1e-3, PD.brkOnS));
+  S.towS = +S.towS.toFixed(1);
   S.episodes = eps;
   if (!trace) delete S.log;
   return S;
@@ -176,22 +203,22 @@ export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1,
 
 // Every scenario on three stretches (different bends), one line each.
 // Random-traffic scenarios run once per seed too (they're chaotic: one run proves little).
-export async function suite({ froms = [0, 3000, 6000], scenarios = Object.keys(SCENARIOS), seconds = 60, seeds = [1, 2, 3], autodrive, opts, road, grip } = {}) {
+export async function suite({ froms = [0, 3000, 6000], scenarios = Object.keys(SCENARIOS), seconds = 60, seeds = [1, 2, 3], autodrive, opts, road, grip, draft } = {}) {
   results.length = 0;
-  for (const scenario of scenarios) for (const from of froms) for (const seed of SCENARIOS[scenario].random ? seeds : [1]) results.push(await run({ scenario, from, seconds, seed, autodrive, opts, road, grip }));
+  for (const scenario of scenarios) for (const from of froms) for (const seed of SCENARIOS[scenario].random ? seeds : [1]) results.push(await run({ scenario, from, seconds, seed, autodrive, opts, road, grip, draft }));
   return table();
 }
 
 // Drift test: no traffic, six stretches of road. Pro bar: most corners taken in a scoring
 // drift, long held drifts at a real angle, nothing lost to spins or barriers.
-export async function driftSuite({ froms = [0, 1500, 3000, 4500, 6000, 7500], seconds = 60, carId, opts, scenario = 'open', road, grip } = {}) {
+export async function driftSuite({ froms = [0, 1500, 3000, 4500, 6000, 7500], seconds = 60, carId, opts, scenario = 'open', road, grip, autodrive } = {}) {
   const rows = [];
-  for (const from of froms) rows.push(await run({ scenario, from, seconds, carId, opts, road, grip }));
+  for (const from of froms) rows.push(await run({ scenario, from, seconds, carId, opts, road, grip, autodrive }));
   return driftTable(rows);
 }
 export function driftTable(rows) {
   const sum = (k) => rows.reduce((a, r) => a + r[k], 0), avg = (k) => sum(k) / rows.length;
-  return `corners drifted ${sum('cornersDrifted')}/${sum('corners')} · pts ${Math.round(avg('driftPts'))}/run · scoring ${avg('scoringS').toFixed(1)} s/run · drifts ${sum('drifts')} · lost ${sum('lost')} (crash ${sum('lostCrash')}, spin ${sum('lostSpin')}) · angle ${Math.round(avg('driftAngle'))}° (peak ${Math.round(avg('peakAngle'))}°) · longest ${Math.max(...rows.map((r) => r.longestS))} s · mult ×${Math.max(...rows.map((r) => r.maxMult))} · ${Math.round(avg('avgKmh'))} km/h · barrier ${sum('barrierS').toFixed(1)} s · spin ${sum('spinS').toFixed(1)} s · resets ${sum('resets')}`;
+  return `corners drifted ${sum('cornersDrifted')}/${sum('corners')} · pts ${Math.round(avg('driftPts'))}/run · scoring ${avg('scoringS').toFixed(1)} s/run · drifts ${sum('drifts')} · lost ${sum('lost')} (crash ${sum('lostCrash')}, spin ${sum('lostSpin')}) · angle ${Math.round(avg('driftAngle'))}° (peak ${Math.round(avg('peakAngle'))}°) · longest ${Math.max(...rows.map((r) => r.longestS))} s · mult ×${Math.max(...rows.map((r) => r.maxMult))} · ${Math.round(avg('avgKmh'))} km/h · barrier ${sum('barrierS').toFixed(1)} s · spin ${sum('spinS').toFixed(1)} s · resets ${sum('resets')} · pedals thr ${avg('thrTV').toFixed(2)}/s brk ${avg('brkTV').toFixed(2)}/s cycles ${sum('thrCycles')} stabs ${sum('brkStabs')}`;
 }
 
 // Per scenario: averaged pace and summed safety. Pass bar: 0 contacts, 0 reverse, 0 resets,
@@ -200,5 +227,5 @@ export function table(rows = results) {
   const by = {};
   for (const r of rows) (by[r.scenario] ??= []).push(r);
   const sum = (a, k) => a.reduce((x, r) => x + r[k], 0);
-  return Object.entries(by).map(([k, a]) => `${k.padEnd(14)} avg ${Math.round(sum(a, 'avgKmh') / a.length)} km/h · contacts ${sum(a, 'contacts')} (worst ${Math.max(...a.map((r) => r.worstHitKmh))} km/h) · near ${sum(a, 'nearMiss')} · minClear ${Math.min(...a.map((r) => r.minClear)).toFixed(2)} m · minTTC ${Math.min(...a.map((r) => r.minTTC)).toFixed(1)} s · stops ${sum(a, 'stops')} (${sum(a, 'stoppedS').toFixed(1)} s) · reverse ${sum(a, 'reverseS').toFixed(1)} s · resets ${sum(a, 'resets')} · held ${sum(a, 'heldS').toFixed(1)} s · passes ${sum(a, 'passes')} · barrier ${sum(a, 'barrierS').toFixed(1)} s · drift ${sum(a, 'driftS').toFixed(1)} s · spin ${sum(a, 'spinS').toFixed(1)} s`).join('\n');
+  return Object.entries(by).map(([k, a]) => `${k.padEnd(14)} avg ${Math.round(sum(a, 'avgKmh') / a.length)} km/h · contacts ${sum(a, 'contacts')} (worst ${Math.max(...a.map((r) => r.worstHitKmh))} km/h) · near ${sum(a, 'nearMiss')} · minClear ${Math.min(...a.map((r) => r.minClear)).toFixed(2)} m · minTTC ${Math.min(...a.map((r) => r.minTTC)).toFixed(1)} s · stops ${sum(a, 'stops')} (${sum(a, 'stoppedS').toFixed(1)} s) · reverse ${sum(a, 'reverseS').toFixed(1)} s · resets ${sum(a, 'resets')} · held ${sum(a, 'heldS').toFixed(1)} s · passes ${sum(a, 'passes')} (in bends ${a.reduce((x, r) => x + r.passR.filter((R) => R < 150).length, 0)}) · barrier ${sum(a, 'barrierS').toFixed(1)} s · drift ${sum(a, 'driftS').toFixed(1)} s · spin ${sum(a, 'spinS').toFixed(1)} s · pedals: thr ${(sum(a, 'thrTV') / a.length).toFixed(2)}/s brk ${(sum(a, 'brkTV') / a.length).toFixed(2)}/s, cycles ${sum(a, 'thrCycles')}, stabs ${sum(a, 'brkStabs')}, part thr ${Math.round(sum(a, 'partThr') / a.length)}% brk ${Math.round(sum(a, 'partBrk') / a.length)}%${sum(a, 'towS') ? ` · tow ${sum(a, 'towS').toFixed(1)} s` : ''}`).join('\n');
 }

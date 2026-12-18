@@ -234,7 +234,7 @@ const TESTS = {
     const out = {};
     for (const policy of ['early', 'late']) {
       R.fresh(); const keys = KEYS(R.o.abs, R.d.frontSlip); R.runUp(60, keys);
-      let t = 0, phase = 'kick', peak = 0, whip = 0, freed = null, sign = 0, spun = false;
+      let t = 0, phase = 'kick', peak = 0, kick = 0, whip = 0, freed = null, sign = 0, spun = false;
       while (t < 5) {
         const b = R.beta(), bd = Math.abs(b) * D;
         let steer = 0, hb = 0;
@@ -246,13 +246,17 @@ const TESTS = {
           if (policy === 'early' ? back || bd < 4 : bd < 4) { phase = 'free'; freed = { t: r2(t - 0.5), betaDeg: r1(bd) }; }
         }
         R.d.update(DT, { ...keys(false, false), steer, handbrake: hb }); t += DT;
-        if (phase !== 'kick') peak = Math.max(peak, bd);
+        if (phase !== 'kick') peak = Math.max(peak, bd); else kick = Math.max(kick, bd);
         if (phase === 'free' && Math.sign(b) === -sign) whip = Math.max(whip, bd);
         if (bd > 75) spun = true;
       }
-      out[policy] = { betaPeak: r1(peak), released: freed, whipBackDeg: r1(whip), endBeta: r1(Math.abs(R.beta()) * D), spun };
+      out[policy] = { betaPeak: r1(peak), kickBeta: r1(kick), released: freed, whipBackDeg: r1(whip), endBeta: r1(Math.abs(R.beta()) * D), spun };
     }
-    out.pass = !!out.early.released && out.early.whipBackDeg < 8 && !out.early.spun;
+    // A kick that never slid the car (under 5°: a very grippy car turning on the handbrake)
+    // leaves nothing to catch: the 'countersteer' is then the turning key itself. Not
+    // judged (reported as 'no slide'), unless it spins.
+    out.noSlide = out.early.kickBeta < 5 && !out.early.spun;
+    out.pass = out.noSlide ? undefined : !!out.early.released && out.early.whipBackDeg < 8 && !out.early.spun;
     return out;
   },
   // 0-100 km/h, W held, automatic box.
@@ -304,7 +308,7 @@ export function brief(rows = last) {
     r.brake && `brake ${r.brake.hold?.m}m lock ${r.brake.hold?.lockedS}s / stamp ${r.brake.stamp?.m}m`,
     r.trailBrake && `trail ×${r.trailBrake.tighten} β${r.trailBrake.betaMax}${r.trailBrake.spun ? ' SPUN' : ''}`,
     r.liftOff && `lift β${r.liftOff.betaMax}`,
-    r.catchSlide && `catch early whip ${r.catchSlide.early?.whipBackDeg}°${r.catchSlide.early?.spun ? ' SPUN' : ''} late whip ${r.catchSlide.late?.whipBackDeg}°${r.catchSlide.late?.spun ? ' SPUN' : ''}`,
+    r.catchSlide && (r.catchSlide.noSlide ? `catch no slide (kick β${r.catchSlide.early.kickBeta}°, whip ${r.catchSlide.early.whipBackDeg}°)` : null) || r.catchSlide && `catch early whip ${r.catchSlide.early?.whipBackDeg}°${r.catchSlide.early?.spun ? ' SPUN' : ''} late whip ${r.catchSlide.late?.whipBackDeg}°${r.catchSlide.late?.spun ? ' SPUN' : ''}`,
     r.powerOver && `power β${r.powerOver.betaMax} catch ${r.powerOver.catch ? r.powerOver.catch.betaPeak + '°' + (r.powerOver.catch.spun ? ' SPUN' : '') : '-'}`,
     r.launch && `0-100 ${r.launch.s0to100}s`,
     r.fails?.length ? `FAIL ${r.fails.join(',')}` : 'ok',
