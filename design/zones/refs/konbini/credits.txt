@@ -1,0 +1,9 @@
+pole-sign-and-low-sign.jpg	street view 39.69776,141.14937 2026-07-24 (cropped)	AllenWang6212	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/eb101fe1-ef88-4d99-b562-b034e1b002b9/items/3490624d-7048-45ba-bce7-120846b1c682
+store-behind-pavement.jpg	street view 35.01075,138.47965 2024-10-07 (cropped)	下り専門	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/16fdc92f-0147-4067-812c-b20914798558/items/a394d9df-404b-4d65-b15e-6f3f600adca0
+corner-store-sun.jpg	street view 34.89518,135.80832 2026-02-19 (cropped)	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/831503d7-f054-41c0-9d6b-70aab4a6079e/items/10201601-5a6d-4bd6-9594-835672fda6d4
+pole-sign-with-extra-boards.jpg	street view 34.96424,139.09130 2026-11-01 (cropped)	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/347ce686-47a4-4ec5-98bf-43648f351ddd/items/03e97a21-82ce-4ebb-a1c3-e284225a6d05
+roadside-lot-full.jpg	street view 35.66896,140.14424 2026-06-05 (cropped)	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/aa61313e-ad57-4588-abda-217cc2e499db/items/a5623686-0199-4d64-b3cf-f019c37f8ca4
+pole-sign-and-car-row.jpg	street view 39.70690,141.15484 2026-07-24 (cropped)	AllenWang6212	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/eb101fe1-ef88-4d99-b562-b034e1b002b9/items/9c074c43-9cc6-4309-88b6-5c1fd75969fb
+red-pole-sign-night.jpg	street view 34.96717,139.09308 2026-10-31	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/22f0a5cd-25c1-4e3e-b9af-e5e77d64383d/items/d8a51f30-bb81-46a4-a2fb-c270abbd3dde
+lit-board-night.jpg	street view 34.97552,139.09509 2026-10-31	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/45b46817-a63e-4c42-b545-0a087c7d319b/items/62781a06-6099-4ad5-bbdf-0bc10257355e
+vending-machine.jpg	street view 35.01791,135.74731 2026-03-12	mapcomplete	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/a7cf963f-8d1c-4bac-9717-e3149f5f9fff/items/9d91d237-43bd-4645-8cfa-0fdaa86394ea

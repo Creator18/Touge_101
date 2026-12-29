@@ -1,0 +1,7 @@
+# file	title	author	licence	link
+roofed-green.jpg	奥飛騨温泉郷 plan, p. 4	Ministry of the Environment, Japan (環境省)	PDL 1.0	https://www.env.go.jp/nature/onsen/area/pdf/hoyo_082.pdf
+river-rock.jpg	奥飛騨温泉郷 plan, p. 9	Ministry of the Environment, Japan (環境省)	PDL 1.0	https://www.env.go.jp/nature/onsen/area/pdf/hoyo_082.pdf
+milky-crust.jpg	白骨温泉 plan, p. 3	Ministry of the Environment, Japan (環境省)	PDL 1.0	https://www.env.go.jp/nature/onsen/area/pdf/hoyo_069.pdf
+beppu-steam.jpg	鉄輪・明礬・柴石温泉 plan, p. 1	Ministry of the Environment, Japan (環境省)	PDL 1.0	https://www.env.go.jp/nature/onsen/area/pdf/hoyo_073.pdf
+night-wood.jpg	国民保養温泉地 papers, p. 2	Ministry of the Environment, Japan (環境省)	PDL 1.0	https://www.env.go.jp/content/900509169.pdf
+log-roof.jpg	国民保養温泉地 papers, p. 2	Ministry of the Environment, Japan (環境省)	PDL 1.0	https://www.env.go.jp/content/900509169.pdf

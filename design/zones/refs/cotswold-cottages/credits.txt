@@ -1,0 +1,4 @@
+name	title	author	licence	link
+house-with-front-garden	The Dial House - High Street, Bourton-on-the-Water	Elliott Brown (ell-r-brown)	CC BY-SA 2.0	https://www.flickr.com/photos/ell-r-brown/14796334259/
+stone-slate-roof-and-dormers	The Cotswold Arms, Burford, Oxfordshire.	Jim Linwood (brighton)	CC BY 2.0	https://www.flickr.com/photos/brighton/2442703576/
+almshouse-doors-and-drip-stones	Burford Almshouses, Oxfordshire.	Jim Linwood (brighton)	CC BY 2.0	https://www.flickr.com/photos/brighton/2442384843/

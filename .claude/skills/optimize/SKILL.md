@@ -66,9 +66,8 @@ Device tiers to think about: **high** = desktop dGPU; **mid** = recent laptop iG
   changes (or a light's `visible`/`castShadow` toggles). The headlight pool
   (`effects/headlights.js`, fixed 3 SpotLights) and the player's headlight must stay in
   the scene always, driven only by `intensity`. Never add/remove lights at runtime.
-- **Outline** (`render/outline-effect.js`, three's OutlineEffect): draws every outlined
-  mesh a second time (back faces). Roughly doubles draw calls for outlined objects.
-  Limit outlines to near objects / cars, or merge outlined props per chunk.
+- **Outline** (`render/outline-effect.js`): a second drawing, for cars only since December 2026. The scenery's lines are
+  instanced quads (`world/ink.js`), about 1 ms of GPU time in a dense street; far pieces draw only their large edges.
 - **Sun shadow**: 4096² map on high (2048² low), PCF. Every caster renders again into
   the shadow map. Keep the shadow camera frustum tight around the car and texel-snapped;
   far props needn't cast; consider `castShadow=false` on small clutter.
@@ -80,6 +79,18 @@ Device tiers to think about: **high** = desktop dGPU; **mid** = recent laptop iG
   → GC spikes. Use module-level scratch objects.
 - **Dispose**: dropped chunks must dispose geometries (and per-chunk materials/textures).
   Shared materials must not be disposed. Check `geometries` stays flat.
+
+## What was done in December 2026 (items 112-121; read before changing any of it)
+
+- `scripts/perf-run.js` drives a stretch and reports the parts of a frame; `scripts/gpu-time.js` times the GPU. Chunk
+  steps are named by the string after `yield` in world.js: `window.__chunkLog` gets each one's time. **Any new builder that can
+  take over ~5 ms must yield inside its loops**; a step cannot be cut from outside.
+- `src/render/quality.js` is the only table of levels, and holds AUTO. Nothing in it may change a shader.
+- `pack(geo)` in world.js stores normals and colours small; `src/world/ink.js` finds the ink edges with typed arrays.
+- The warm-up reaches nearly every program (138 at the start, 140 after seven zones, night and snow). A new material must be
+  in the scene, or shown by `climate.warm`, when it runs.
+- Lamps with no light are stepped over in the toon shader; the count of lights never changes.
+- Figures: `design/performance/baseline.csv`.
 
 ## Fixes in order of payoff
 

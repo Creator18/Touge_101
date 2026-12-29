@@ -1,0 +1,5 @@
+name	title	author	licence	link
+two-mirrors-on-an-orange-post	Panoramax picture 7fa487d3-6acd-4589-9216-4a14c461edb8 (2026-11-01)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/7fa487d3-6acd-4589-9216-4a14c461edb8/hd.jpg
+two-mirrors-close	Panoramax picture 7fa487d3-6acd-4589-9216-4a14c461edb8 (2026-11-01) (cropped)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/7fa487d3-6acd-4589-9216-4a14c461edb8/hd.jpg
+red-and-white-rim-on-a-pole	Curve Mirror #01 (cropped)	Ishikawa Ken (chidorian)	CC BY-SA 2.0	https://www.flickr.com/photos/chidorian/13905799584/
+orange-hood-in-the-vines	Curved Mirror	Ishikawa Ken (chidorian)	CC BY-SA 2.0	https://www.flickr.com/photos/chidorian/2860428181/

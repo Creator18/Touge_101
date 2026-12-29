@@ -28,12 +28,24 @@ export const HALF = WIDTH / 2;
 export const STEP = 2;           // m between centre-line samples
 export const TUNNEL_W = HALF + 0.95;
 
+// grip: a share of dry asphalt's; wet: the same in heavy rain (left out: as much less as the road). wide, fall, plough: how a
+// tyre slides on it (drive.js, by FIRM; the figures: design/physics/130-loose-ground.md). rolling: what it costs a wheel to
+// roll there; drag: a push against moving at all (water, leaves).
 export const SURFACES = {
   asphalt: { name: 'asphalt', grip: 1, rolling: 0, drag: 0 },
-  shoulder: { name: 'shoulder', grip: 0.82, rolling: 0.01, drag: 0.01 },
+  shoulder: { name: 'shoulder', grip: 0.85, wide: 1.2, rolling: 0.005, drag: 0 }, // (paved, gritty)
   gutter: { name: 'gutter', grip: 0.7, rolling: 0.04, drag: 0.08 },
-  grass: { name: 'grass', grip: 0.55, rolling: 0.03, drag: 0.04 },
-  dirt: { name: 'dirt', grip: 0.68, rolling: 0.015, drag: 0.015 }, // (a forest track: packed earth and grit)
+  grass: { name: 'grass', grip: 0.5, wet: 0.3, wide: 1.5, fall: 1.07, rolling: 0.05, drag: 0, plough: 0.04 },
+  // what lies along its edge (edge.js; the grips: design/physics/kerbs-and-gutters.md 6g)
+  kerb: { name: 'kerb', grip: 0.95, rolling: 0, drag: 0 },         // concrete: a kerb's top, a gutter's lips, lids, apron
+  pavement: { name: 'pavement', grip: 0.95, rolling: 0, drag: 0 },
+  paint: { name: 'kerb', grip: 0.9, rolling: 0, drag: 0 },         // a hairpin's red and white (slippery when wet)
+  bed: { name: 'gutter', grip: 0.8, rolling: 0, drag: 0.01 },      // an open gutter's floor
+  leaves: { name: 'gutter', grip: 0.6, rolling: 0.01, drag: 0.01 }, // …with leaves in it
+  soil: { name: 'gutter', grip: 0.6, wet: 0.45, wide: 2.2, fall: 0.36, rolling: 0.06, drag: 0, plough: 0.15 }, // the strip behind it
+  dirt: { name: 'dirt', grip: 0.76, wet: 0.62, wide: 1.7, fall: 0.57, rolling: 0.02, drag: 0, plough: 0.03 }, // packed: a forest track where the wheels run
+  gravel: { name: 'gravel', grip: 0.58, wet: 0.58, wide: 2.4, fall: 0.36, rolling: 0.04, drag: 0, plough: 0.15 }, // loose: between the wheel tracks, a road's broken edge
+  earth: { name: 'earth', grip: 0.6, wet: 0.45, wide: 2.2, fall: 0.36, rolling: 0.08, drag: 0, plough: 0.15 }, // soft
 };
 
 export const COL = {
@@ -66,7 +78,8 @@ export function random(seed) {
   };
 }
 export const smooth = (t) => t * t * (3 - 2 * t);
-export const toon = (opts = {}) => new THREE.MeshToonMaterial({ gradientMap: GRADIENT, ...opts });
+// (INKED: pen strokes in the shade, that lie on the thing itself: cars/kit/materials.js. 2: none)
+export const toon = ({ marks = 1, ...opts } = {}) => { const m = new THREE.MeshToonMaterial({ gradientMap: GRADIENT, ...opts }); m.defines = { ...m.defines, INKED: marks }; return m; };
 
 // Coloured triangles, each turned to face the way asked: 'up', or toward / away from
 // a reference point.

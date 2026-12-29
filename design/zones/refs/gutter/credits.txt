@@ -1,0 +1,13 @@
+open-basin	File:ミカン用リフトIMGP1576.JPG	Bokanmania	CC BY-SA 4.0	https://upload.wikimedia.org/wikipedia/commons/8/84/%E3%83%9F%E3%82%AB%E3%83%B3%E7%94%A8%E3%83%AA%E3%83%95%E3%83%88IMGP1576.JPG
+open-pass	File:Wakasu Pass（Hyogo prefectural road Route 48）-01.jpg	Gohachiyasu1214	CC BY-SA 4.0	https://upload.wikimedia.org/wikipedia/commons/f/fa/Wakasu_Pass%EF%BC%88Hyogo_prefectural_road_Route_48%EF%BC%89-01.jpg
+open-leaves	File:KamiKake Pass-01.jpg	Gohachiyasu1214	CC BY-SA 4.0	https://upload.wikimedia.org/wikipedia/commons/5/5c/KamiKake_Pass-01.jpg
+apron	File:Route152 Takato by-pass Nagano Pref Ina City 1.JPG	Ebiebi2	CC BY-SA 4.0	https://upload.wikimedia.org/wikipedia/commons/d/d0/Route152_Takato_by-pass_Nagano_Pref_Ina_City_1.JPG
+kerb-tunnel	File:4 Chome-25 Kotsubo, Zushi-shi, Kanagawa-ken 249-0008, Japan - panoramio.jpg	wohop	CC BY 3.0	https://upload.wikimedia.org/wikipedia/commons/0/02/4_Chome-25_Kotsubo%2C_Zushi-shi%2C_Kanagawa-ken_249-0008%2C_Japan_-_panoramio.jpg
+lids-tunnel	File:2010-11-11 五社トンネル - panoramio.jpg	ys1979	CC BY 3.0	https://upload.wikimedia.org/wikipedia/commons/4/4e/2010-11-11_%E4%BA%94%E7%A4%BE%E3%83%88%E3%83%B3%E3%83%8D%E3%83%AB_-_panoramio.jpg
+lids-wall	File:林道永谷天辻線北側.JPG	8-hachiro	CC BY-SA 3.0	https://upload.wikimedia.org/wikipedia/commons/b/b3/%E6%9E%97%E9%81%93%E6%B0%B8%E8%B0%B7%E5%A4%A9%E8%BE%BB%E7%B7%9A%E5%8C%97%E5%81%B4.JPG
+portal-basin	File:Shin-Yamanokami Tunnel.jpg	Yones	CC BY-SA 3.0	https://upload.wikimedia.org/wikipedia/commons/8/89/Shin-Yamanokami_Tunnel.jpg
+lids-grating	File:Yamba-Mihodai 2016-12.jpg	京葉快速26	CC BY-SA 4.0	https://upload.wikimedia.org/wikipedia/commons/6/60/Yamba-Mihodai_2016-12.jpg
+driveway-gratings	File:Kei-mae Bus Stop-01.jpg	Gohachiyasu1214	CC BY-SA 4.0	https://upload.wikimedia.org/wikipedia/commons/5/5d/Kei-mae_Bus_Stop-01.jpg
+cross-drain	File:Roppo Kaido Kitakata.JPG	ja:User:Sanjo	CC BY-SA 3.0	https://upload.wikimedia.org/wikipedia/commons/0/04/Roppo_Kaido_Kitakata.JPG
+one-slope	File:Zebra zone at iriomote.jpg	Koolah (talk)	CC BY-SA 3.0	https://upload.wikimedia.org/wikipedia/commons/a/a8/Zebra_zone_at_iriomote.jpg
+wet-edge	File:Toyota Coaster Hase village bus.jpg	Cassiopeia sweet	Public domain	https://upload.wikimedia.org/wikipedia/commons/8/86/Toyota_Coaster_Hase_village_bus.jpg

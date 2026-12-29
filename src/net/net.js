@@ -17,6 +17,10 @@ const PREFIX = 'touge101-';
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // (no I or O: read out loud, they're mistaken for 1 and 0)
 const PEERJS = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 export const MAX_PLAYERS = 6;
+// Everyone in a room must have the same cars and speak the same messages: each player's car is worked out on their own
+// machine, so a copy of the game from before a grip change would simply be faster. Raise this whenever the driving
+// (drive.js, specs.js) or a message changes; a copy with another number is turned away. (Copies from before it send none.)
+export const BUILD = 2;
 // Players on different networks (mobile data, campus or office wifi) usually can't reach each
 // other directly and need a relay (TURN). PeerJS's built-in relay is dead (no relay candidates,
 // Dec 2026), so this is an expressturn.com free-plan account.
@@ -161,6 +165,9 @@ export function createNet({ onOpen, onMessage, onLeft, onClose, onStatus } = {})
       });
       return r;
     },
+    // (host) turn one guest away; (either) shut the room and say why
+    drop(id) { const c = conns.get(id); setTimeout(() => { try { c?.close(); } catch {} }, 300); },
+    quit(reason) { end(reason); },
     leave() { this.send({ t: 'bye' }); setTimeout(() => end(null), 60); },
   };
 }

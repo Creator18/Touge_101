@@ -1,0 +1,16 @@
+clump-over-road.jpg	street view 35.14074,135.83602 2026-02-20	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/55b0e0c2-0bef-4a58-924c-24e8eb0ef53f/items/f9760b80-1a61-4d8b-bfd3-c648cbff66e3
+bronze-winter-edge.jpg	street view 35.15160,135.84520 2026-02-20	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/55b0e0c2-0bef-4a58-924c-24e8eb0ef53f/items/32c88646-f33a-42e6-949f-47ad2e6e2451
+spires-down-valley.jpg	street view 35.12691,135.83349 2026-02-20	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/55b0e0c2-0bef-4a58-924c-24e8eb0ef53f/items/b86f53bd-a81e-4f4e-9176-5fe85825d31a
+skyline-bronze.jpg	street view 35.51960,136.19913 2025-03-23	mapcomplete	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/6e702976-580b-419c-8fb3-cf7bd364e6f8/items/968e379b-8c93-4f07-a1aa-b2b4603b77aa
+old-trunks-rain.jpg	street view 36.75756,139.59769 2024-08-12	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/525392f9-acc2-4d8b-9523-6a2c51cde287/items/01426edc-812b-49e7-a118-69a33409abdf
+plantation-face.jpg	Cryptomeria japonica, Gero, Gifu, Japan, 2015-11-17	harum.koh	CC BY-SA 4.0	http://www.inaturalist.org/observations/2452346
+snow-floor.jpg	Cryptomeria japonica, 多門院, 舞鶴市, 京都府, JP, 2021-01-30	りなべる	CC BY 4.0	https://www.inaturalist.org/observations/68804482
+stand-inside.jpg	Cryptomeria japonica, 船生, 塩谷郡塩谷町, 栃木県, JP, 2023-01-09	Yoshihiro Tokue	CC BY 4.0	https://www.inaturalist.org/observations/147698421
+lone-rounded.jpg	Cryptomeria japonica, Ukyo Ward, Kyoto, Japan, 2023-04-23	stephen	CC BY 4.0	https://www.inaturalist.org/observations/156962298
+old-at-roadside.jpg	Cryptomeria japonica, Koyasan, Koya, Wakayama, JP, 2026-10-28	Rob Foster	CC BY 4.0	https://www.inaturalist.org/observations/411309639
+looking-up.jpg	Cryptomeria japonica, Tosayamatakakawa, Kochi, 781-3211, Japan, 2023-02-26	Samuele Papeschi	CC BY 4.0	https://www.inaturalist.org/observations/149719892
+dead-lower-limbs.jpg	Cryptomeria japonica, 日本, 〒410-0821 静岡県沼津市大平, 2017-05-27	harum.koh	CC BY-SA 4.0	https://www.inaturalist.org/observations/6379345
+red-trunk-foot.jpg	Cryptomeria japonica, Karuizawa, Nagano, Honshu, Japan, 2026-06-20	Kristof Zyskowski	CC BY 4.0	https://www.inaturalist.org/observations/386444457
+shrine-cedar-flared.jpg	Cryptomeria japonica, Kasuga-taisha, Nara, Nara, JP, 2023-01-19	Morgan Chen	CC BY 4.0	https://www.inaturalist.org/observations/163199915
+print-mishima.jpg	Mishima: Morning Mist (Mishima, asagiri), from the series "Fifty-three Stations of the Tokaido Road (Tokaido gojusan tsugi no uchi)," also known as the Hoeido Tokaido, c. 1833/34	Utagawa Hiroshige 歌川 広重	CC0 (public domain, Art Institute of Chicago)	https://www.artic.edu/artworks/10926
+print-snow-inokashira.jpg	Snow at Benzaiten Shrine in Inokashira Pond (Inokashira no ike Benzaiten no yashiro yuki no kei), from the series "Snow, Moon, and Flowers at Famous Places (Meisho setsugekka)", c. 1844/45	Utagawa Hiroshige 歌川 広重	CC0 (public domain, Art Institute of Chicago)	https://www.artic.edu/artworks/19040

@@ -24,11 +24,7 @@ jobs:
 
       - name: Collect the game files
         run: |
-          mkdir -p dist/assets
-          cp index.html dist/
-          cp -r src dist/
-          cp -r assets/models assets/sounds dist/assets/
-          echo "$(find dist -type f | wc -l) files, $(du -sh dist | cut -f1)"
+          python3 tools/release.py dist
 
       - name: Push to itch.io
         env:

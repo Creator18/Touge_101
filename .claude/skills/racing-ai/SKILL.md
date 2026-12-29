@@ -22,6 +22,8 @@ techniques and sources, `references/research.md`.
 | Weave, don't wait: pass slower traffic when a gap exists instead of queuing, reversing and restarting | `suite()` | reverse 0 s in every scripted scenario; `held` only when the road is truly shut |
 | Don't crash | `suite()` | 0 contacts in all scripted scenarios; random `medium` ≤ 3 and `high` ≤ 6 per 9 runs, and never more than before a change |
 | Unstuck by itself | `blocked`, `wreck*` | reverses out (≤ 3.5 s or 7 m, stops for a car behind), nose turned so the tail swings toward its own lane; `unsticks` counted as `resets` |
+| Turns round | `scripts/turn-lab.js` | facing the wrong way after a crash or spin, from every start: away again, 0 contacts, almost no barrier |
+| Drives like the owner only when asked | `scripts/style-lab.js` `same`, `safe`, `known` | no style: input for input the plain auto drive; any style: 0 contacts scripted, random traffic no worse than plain |
 | Adapt to the road | `driftSuite({grip})`, `suite({grip})` at 1, 0.76, 0.6 | slower and safer as grip falls: lost drifts, contacts and barrier s at low grip no worse than at grip 1 |
 | Drift whenever it can: slides through clear corners, grip near traffic | `driftSuite()` (24 starts) | corners drifted, pts/run up; lost drifts (crash + spin) and barrier seconds down; never worse than before a change |
 | Pace | `avgKmh` | no scenario slower than before a change without a safety reason |
@@ -87,6 +89,8 @@ techniques and sources, `references/research.md`.
   within one page session, and trust a change only with a mechanism seen in a trace.
 - **The lab road is fixed** (`LAB_ROAD` 7, its own world); `road: 'screen'` uses the
   on-screen one. Baselines are per road.
+- **Reload the page after a lab run before judging the car on screen**: the lab's `winter` option changes the
+  tyres of the whole game.
 - **The lab pins grip** (`grip` option, default 1, via `setClimate`). The live weather moves
   grip from 1 down to 0.55 and changes every result: unpinned runs aren't comparable.
 - **A plan re-anchors on the car after a slide**, so `latErr` stays small even when the

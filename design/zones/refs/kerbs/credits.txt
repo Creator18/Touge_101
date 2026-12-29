@@ -1,0 +1,14 @@
+mon-2	File:Circuit de Monaco - Kerbs of the Loews corner (54775836697).jpg	crash71100	CC0	https://upload.wikimedia.org/wikipedia/commons/6/61/Circuit_de_Monaco_-_Kerbs_of_the_Loews_corner_%2854775836697%29.jpg
+mon-4	File:Circuit de Monaco - Virage du Tabac (54783823890).jpg	crash71100	CC0	https://upload.wikimedia.org/wikipedia/commons/6/6c/Circuit_de_Monaco_-_Virage_du_Tabac_%2854783823890%29.jpg
+ebi-3	File:Ebisu Circuit East 002.JPG	Yones	Public domain	https://upload.wikimedia.org/wikipedia/commons/d/db/Ebisu_Circuit_East_002.JPG
+ebi-1	File:DSC 0005 ebisu drifting.jpg	Chad MacLean	CC BY 2.0	https://upload.wikimedia.org/wikipedia/commons/9/90/DSC_0005_ebisu_drifting.jpg
+nor-10	File:SteilstreckeEntry.jpg	Hejnjahns	CC0	https://upload.wikimedia.org/wikipedia/commons/2/29/SteilstreckeEntry.jpg
+nor-6	File:Nordschleife Brünnchen 201204061.JPG	BedaNo1	CC BY-SA 3.0	https://upload.wikimedia.org/wikipedia/commons/6/65/Nordschleife_Br%C3%BCnnchen_201204061.JPG
+suz-2	File:One scene at 2015 Suzuka Tire Test (16).JPG	Tokumeigakarinoaoshima	CC BY-SA 4.0	https://upload.wikimedia.org/wikipedia/commons/6/66/One_scene_at_2015_Suzuka_Tire_Test_%2816%29.JPG
+suz-7	File:Suzuka Circuit 11th corner Hairpin 2011.jpg	Morio	CC BY-SA 3.0	https://upload.wikimedia.org/wikipedia/commons/b/b1/Suzuka_Circuit_11th_corner_Hairpin_2011.jpg
+rac-3	File:Alain Menu 2011 WTCC Race of Japan (Practice 1).jpg	Morio	CC BY-SA 3.0	https://upload.wikimedia.org/wikipedia/commons/e/ed/Alain_Menu_2011_WTCC_Race_of_Japan_%28Practice_1%29.jpg
+rac-4	File:BTCC Round 5 @ Oulton Park 2013 (9049591173).jpg	Simon Hill2013	CC BY 2.0	https://upload.wikimedia.org/wikipedia/commons/f/fc/BTCC_Round_5_%40_Oulton_Park_2013_%289049591173%29.jpg
+rac-6	File:Chicane Kerbs Singapore GP.jpg	Shiny Things	CC BY 2.0	https://upload.wikimedia.org/wikipedia/commons/9/91/Chicane_Kerbs_Singapore_GP.jpg
+rac-9	File:FIA F1 Austria 2024 misc (new markings for track limits).jpg	Lukas Raich	CC BY-SA 4.0	https://upload.wikimedia.org/wikipedia/commons/5/58/FIA_F1_Austria_2024_misc_%28new_markings_for_track_limits%29.jpg
+pub-10	File:Vorada al carrer d'en Gordó, la Xerea.jpg	Joanbanjo	CC BY-SA 4.0	https://upload.wikimedia.org/wikipedia/commons/4/4f/Vorada_al_carrer_d%27en_Gord%C3%B3%2C_la_Xerea.jpg
+iro-6	File:Irohazaka 02.JPG	Abasaa	Public domain	https://upload.wikimedia.org/wikipedia/commons/4/41/Irohazaka_02.JPG

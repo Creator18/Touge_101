@@ -1,0 +1,3 @@
+# file	title	author	licence	link. Pictures cut out of the PDFs named; PDL1.0 terms: https://www.mlit.go.jp/link.html
+sodium-wet.jpg	p. 114, 道路トンネル定期点検要領 (National Highway and Risk Management Division, Road Bureau, MLIT, Sept 2024)	Ministry of Land, Infrastructure, Transport and Tourism	PDL1.0	https://www.mlit.go.jp/road/sisaku/yobohozen/tenken/yobo7_20.pdf
+luminaire.jpg	p. 118, 道路トンネル定期点検要領 (National Highway and Risk Management Division, Road Bureau, MLIT, Sept 2024)	Ministry of Land, Infrastructure, Transport and Tourism	PDL1.0	https://www.mlit.go.jp/road/sisaku/yobohozen/tenken/yobo7_20.pdf

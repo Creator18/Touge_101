@@ -9,6 +9,7 @@
 // fades away: once root.dataset.drawn is set (drawn, and held a moment), or straight away
 // if it can't draw. It stops drawing once #loading is gone.
 
+import { frame } from './frame.js';
 import { runSketch } from './splash-gl.js';
 
 const INK = '#111111', PAPER = '#f7f4ec', SHEET = '#f3eee2'; // (SHEET: lens.js's paper)
@@ -34,22 +35,21 @@ function drawLogo(k) {
   g.strokeText('TOUGE', 40, 67); g.fillStyle = PAPER; g.fillText('TOUGE', 40, 67);
   g.font = anton(32); g.fillStyle = PAPER; g.fillText('101', 162, 67);
   poly([[64, 82], [212, 82], [207, 103], [59, 103]], INK);
-  g.font = "900 12px 'Noto Sans JP', 'Yu Gothic', sans-serif"; g.fillStyle = PAPER; g.fillText('峠', 73, 98);
-  g.font = anton(14.5); g.letterSpacing = '1.2px'; g.fillStyle = PAPER; g.fillText('MOUNTAIN PASS', 92, 98.5);
+  g.font = anton(14.5); g.letterSpacing = '1.2px'; g.fillStyle = PAPER; g.textAlign = 'center'; g.fillText('MOUNTAIN PASS', 136, 98.5);
   return c;
 }
 
 async function start() {
   // (the fonts first, or the logo is drawn in the fallbacks; not for long)
   await Promise.race([
-    Promise.all([document.fonts.load('50px Anton'), document.fonts.load("900 12px 'Noto Sans JP'", '峠')]),
+    document.fonts.load('50px Anton'),
     new Promise((r) => setTimeout(r, 1500)),
   ]).catch(() => {});
   const logo = drawLogo(6);
   const drawn = () => { root.dataset.drawn = 1; };
   const view = () => {
     const dpr = Math.min(devicePixelRatio, 1.5);
-    return { w: Math.round(innerWidth * dpr), h: Math.round(innerHeight * dpr), cssW: innerWidth, cssH: innerHeight, dpr };
+    return { w: Math.round(frame.w * dpr), h: Math.round(frame.h * dpr), cssW: frame.w, cssH: frame.h, dpr };
   };
   if (!canvas.transferControlToOffscreen) {
     if (!runSketch(canvas, logo, view, drawn, requestAnimationFrame, () => root.isConnected)) drawn();

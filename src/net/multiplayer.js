@@ -26,10 +26,11 @@
 //   mp.update(dt)   // every frame while driving
 
 import * as THREE from 'three';
-import { createNet, MAX_PLAYERS } from './net.js';
+import { createNet, MAX_PLAYERS, BUILD } from './net.js';
 import { racer, trackRacer, judge } from '../race/race.js';
 import { createDriftScore } from '../driving/drift.js';
 
+const OTHER_BUILD = 'DIFFERENT VERSIONS · BOTH RELOAD THE PAGE'; // (net.js BUILD)
 const SEND_HZ = 20;
 // The other cars are shown a little in the past, on their sender's own clock (each update
 // carries when it was sent), so a late or bunched update doesn't jerk them about. The
@@ -75,7 +76,7 @@ export function createMultiplayer(ctx) {
       onStatus: (t) => ui.status(t),
       onOpen: (role) => {
         // A guest says who it is; the host answers with its road, where to start, who's here.
-        if (role === 'guest') net.send({ t: 'hello', ...myInfo() });
+        if (role === 'guest') net.send({ t: 'hello', build: BUILD, ...myInfo() });
       },
       onMessage: receive,
       onLeft: (peer) => { // (host) a guest is gone
@@ -109,13 +110,14 @@ export function createMultiplayer(ctx) {
     switch (m.t) {
       case 'hello': { // (host) a guest is in: give it a number, the road, a spot, who's here
         if (slotOf.has(from)) break;
+        if (m.build !== BUILD) { net.send({ t: 'build', build: BUILD }, from); net.drop(from); ui.toast(`${String(m.name ?? 'A PLAYER').toUpperCase()} HAS ANOTHER VERSION · BOTH RELOAD THE PAGE`); break; }
         let id = 2;
         while ([...slotOf.values()].includes(id)) id++;
         if (id > MAX_PLAYERS) break;
         const info = { car: m.car, name: m.name, carName: m.carName, config: m.config, mass: m.mass, yawInertia: m.yawInertia };
         slotOf.set(from, id); infos.set(id, info);
         const players = [{ id: HOST, ...myInfo() }, ...[...infos].filter(([k]) => k !== id).map(([k, v]) => ({ id: k, ...v }))];
-        net.send({ t: 'welcome', you: id, code, seed: ctx.seed(), at: ctx.metres() - 4 - 8 * (id - 1), lane: id % 2 ? LANE : -LANE, invite, players, sky: ctx.climate?.snapshot() }, from);
+        net.send({ t: 'welcome', build: BUILD, you: id, code, seed: ctx.seed(), at: ctx.metres() - 4 - 8 * (id - 1), lane: id % 2 ? LANE : -LANE, invite, players, sky: ctx.climate?.snapshot() }, from);
         sendOthers({ t: 'join', id, ...info }, id);
         const first = rivals.size === 0 && wanted.size === 0;
         await makeRival(id, info);
@@ -130,6 +132,7 @@ export function createMultiplayer(ctx) {
         break;
       }
       case 'welcome': { // (guest) take the host's road, start a little behind the others
+        if (m.build !== BUILD) { net.quit(OTHER_BUILD); break; } // (a host with an older copy, which doesn't ask)
         me = m.you; code = m.code ?? code;
         ctx.buildRoad(m.seed);
         if (m.sky) ctx.climate?.adopt(m.sky); // (the host's sky from the first frame)
@@ -156,6 +159,7 @@ export function createMultiplayer(ctx) {
       case 'fin': if (net.role === 'host' && race && src != null) race.fins.set(src, { m: m.m, dp: m.dp }); break;
       case 'hit': if (net.role === 'host' && src != null && rivals.has(m.with)) steward(src, m.with, m.v); break;
       case 'pen': if (race) penalise(m.who, m.metres, m.how); break;
+      case 'build': net.quit(OTHER_BUILD); break; // (the host's copy of the game is another one)
       case 'full': ui.status(`that room is full (${MAX_PLAYERS} players)`); break;
       case 'bye': break;
     }

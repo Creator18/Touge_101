@@ -1,0 +1,4 @@
+rubble-wall-close.jpg	street view 36.56492,136.66189 2025-06-04 (cropped)	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/18ee3874-f9d7-425a-84dd-cbfce499a7be/items/cf2026bd-10ce-4f00-a44a-a4f283a50a2d
+cut-stone-wall.jpg	street view 36.56454,136.66162 2025-06-04 (cropped)	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/18ee3874-f9d7-425a-84dd-cbfce499a7be/items/1cfa0496-8f7f-43a4-961c-25d380358c1f
+wall-ends-at-bridge.jpg	street view 36.56519,136.66229 2025-06-04 (cropped)	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/18ee3874-f9d7-425a-84dd-cbfce499a7be/items/b8334edc-b2f9-4909-873a-23104183ae74
+low-moat-wall.jpg	crop of 360 street view 35.01746,135.76667 2026-02-20 (cropped)	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/1e3ca110-4291-437c-b130-994194d33235/items/d5695a66-925d-4390-b094-c27e4a85d604

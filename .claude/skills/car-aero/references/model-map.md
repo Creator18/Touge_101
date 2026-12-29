@@ -10,11 +10,12 @@ As of 2026-12-17. Grep the names if line numbers have moved.
 | Side area | `aero.cdASide` | `cySide 0.85 × side × scale²`; fallback `cdASide` 3.2 |
 | Per-car figures | specs.js `AERO` table, `aeroOf(id, config)` | `[cd, len, clA, front, height]`, plus `AERO_PARTS` (spoiler, splitter, diffuser, skirts) → `clAF`, `clAR`, `clA`, `aeroFront`, `aeroHeight`, `cdAExtra` |
 | Aero forces | drive.js `// ---- Aero ----` in `update` step | `dragX = −½ρ·cdA·wake·(1 + yawDrag·sin²β)·V·vf`; side `−kSide·(vl + r·copArm)` with `kSide = ½ρ·cdASide·(1 + cyGain·cos²β)·V`; `copArm = (sideZ − zCg) + copAhead·wheelbase·cos²β`; `yawAero = copArm·dragY − kSide·r·L²/12` |
-| Downforce | same block | `downF = q·clAF·clamp(1 − aeroHeight·dz_front, 0.8, 1.25)`, same at the rear; `q = ½ρ(1 − draftDown·draft)·vf²` |
+| Downforce | same block | `downF = q·clAF·clamp(1 − aeroHeight·dz_front, 0.8, 1.25)`, same at the rear; `q = ½ρ·vf²`, × (1 − `draftFront`/`draftRear`·draft) at each end; v is the speed through the air (wind taken off) |
 | Into the body | `Fz = −down`; `Mp = Fx·cgHeight − (downF·frontArm + downR·rearArm)`; `M += yawAero` | Downforce reaches the tyres through heave/pitch and the springs only |
 | Telemetry | `s.aero { drag, side, yaw, downF, downR }`, `driver.aero { area, sideArea, scale, cdA, cdASide, copArm, spread }` | for the lab and a future HUD |
 | Rolling resistance | drive.js wheel loop | `tyre.rolling 0.012 × (1 + |u| / rollingSpeed 44.4)` |
-| Slipstream | `s.draft` (race.js) | `draftDrag 0.4`, `draftDown 0.25` |
+| Slipstream | `s.draft` (race.js) | `src/driving/draft.js` (`wake`, `shove`, `sizeOf`); `draftDrag .42`, `draftFront .4`, `draftRear .2`, `pushDrag .38` |
+| Wind, density | `world.js` `airs()`, `openness(i)`; `climate.js` (wind by weather) | drive.js `gale`, `s.rho`, `thick` (engine torque) |
 | Garage | garage.js help text; index.html `PERF_KEYS` (aero keys refit the driver) | — |
 
 ## Baseline (2026-12-17, after the upgrade)
@@ -32,6 +33,10 @@ As of 2026-12-17. Grep the names if line numbers have moved.
 
 ## Ablation notes
 
+- Extra lift in a slide (0.5 or 0.25 × area × sin β, 65 % rear) loosened nearly every car at 150 km/h on the
+  oversteer setup and spun the Elise. No measured figure exists and the sheet calls it unfelt: left out (2026-12-28).
+
+- `copAhead` .12 → .24 (2026-12-29). The old note called .12 mid-range, but it was counted from the side area's centre, not from mid-wheelbase: cars pushed at only .02-.14 of a wheelbase ahead of the middle, against .27 measured on a compact SUV (Brandt et al. 2022, fig. 8). Now .13-.25. All 68 handling rows still pass; on the oversteer setup more cars go round when a key is held 3 s at 150.
 - `copAhead` 0.25 + `cyGain` 0.8 (top of the textbook range) spun the 1963 A110 and the
   Viper ACR at 150 km/h on the oversteer setup. 0.12 / 0.5 is mid-range. With 0/0
   everything holds, but that isn't physical.

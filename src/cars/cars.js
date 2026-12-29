@@ -432,9 +432,22 @@ edgeMaterial.userData.outlineParameters = { visible: false };
 //   wheels       – wheel objects (spin on local X)
 //   frontPivots  – front wheels (steer on Y)
 // plus userData.tuning, used by applyConfig().
+// Each file is fetched once; every car gets its own copy out of it (paint, dents and kits
+// change the geometry and the materials).
+const files = new Map();
+const readModel = (url) => {
+  if (!files.has(url)) files.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); }).catch((e) => { files.delete(url); throw e; }));
+  return files.get(url).then((buf) => new GLTFLoader().parseAsync(buf, url.slice(0, url.lastIndexOf('/') + 1)));
+};
+// A model as it comes out of its file, with its palette's pixels: for the parked cars (world/parked.js).
+export async function openModel(id) {
+  const info = MODELS.find((m) => m.id === id), gltf = await readModel(info.url), scene = info.build ? await info.build(gltf.scene) : gltf.scene;
+  let map = null; scene.traverse((o) => { if (o.isMesh && o.material.name !== 'Car_Glass') map = o.material.map; });
+  return { info, scene, base: readPixels(map.image), src: { ...SRC, paint: info.paint, rims: info.rims } };
+}
 export async function loadCar(id, config = defaultConfigFor(id)) {
   const info = MODELS.find((m) => m.id === id);
-  const gltf = await new GLTFLoader().loadAsync(info.url);
+  const gltf = await readModel(info.url);
   const model = info.build ? await info.build(gltf.scene) : gltf.scene;
   const src = { ...SRC, paint: info.paint, rims: info.rims };
 
@@ -462,7 +475,7 @@ export async function loadCar(id, config = defaultConfigFor(id)) {
   car.updateMatrixWorld(true);
   // The body's outline on the ground (model space, z forward; ox/oz: model to car), for
   // keeping the whole car, nose to tail, off the barriers (drive.js, traffic.js).
-  const outline = { front: bounds.max.z, rear: bounds.min.z, left: bounds.max.x, right: bounds.min.x, ox: -centre.x, oz: -centre.z };
+  const outline = { front: bounds.max.z, rear: bounds.min.z, left: bounds.max.x, right: bounds.min.x, ox: -centre.x, oz: -centre.z, height: bounds.max.y - bounds.min.y };
 
   const lift = model.position.y;
   const wheelBase = wheels.map((w) => {

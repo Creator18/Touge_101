@@ -83,14 +83,14 @@ export function createDriftPilot(opt = {}) {
     get state() { return state; },
     mu: 1, // the road's grip vs dry asphalt (the brain sets it)
     debug: () => `${state}${side ? (side > 0 ? 'L' : 'R') : ''}${state !== 'grip' ? ` fv${(dbg.fv * 57.3).toFixed(0)} pa${(dbg.path * 57.3).toFixed(0)} rw${dbg.rWant.toFixed(2)} fr${(dbg.front * 57.3).toFixed(0)} le${(dbg.le ?? 0).toFixed(1)}` : ''}`,
-    vCap(curvAt, speed) {
+    vCap(curvAt, speed, slow = 0, far = 0) { // (slow: m/s² to come down to it at, if not the approach's own; far: m to look)
       const mu = this.mu;
       // no faster into a bend than the drift can carry: brake for it at aApp from here
       let v = Infinity;
-      for (let d = 0; d <= Math.max(60, speed * 3); d += 4) {
+      for (let d = 0; d <= Math.max(60, speed * 3, far); d += 4) {
         const k = Math.abs(curvAt(d));
         if (k < K.kIn * 0.8) continue;
-        v = Math.min(v, Math.sqrt(K.aD * mu ** K.aDwet * G / k + 2 * K.aApp * mu * G * d)); // (both scale with the road's grip)
+        v = Math.min(v, Math.sqrt(K.aD * mu ** K.aDwet * G / k + 2 * (slow || K.aApp * mu * G) * d)); // (both scale with the road's grip)
       }
       return v;
     },

@@ -1,14 +1,19 @@
 import {
 	BackSide,
 	Color,
+	Scene,
 	ShaderMaterial,
 	UniformsLib,
 	UniformsUtils
 } from 'three';
 import { FX, TREMBLE_MAX, CUT_PARS, CUT_VERTEX, TREMBLE_PARS, TREMBLE_VERTEX } from './fx.js';
 
-// three.js r170's OutlineEffect (examples/jsm/effects/OutlineEffect.js, MIT), with two
-// additions for this game (see fx.js): outlines of materials marked addCut() are cut
+// three.js r170's OutlineEffect (examples/jsm/effects/OutlineEffect.js, MIT), changed for
+// this game. The outlines are drawn from a flat list of stand-ins for the meshes that have
+// one, where three's walks the whole scene twice and draws again all that has none. Whatever
+// is see-through and has no normals (smoke rings, lamp halos) is still drawn twice, as its
+// look was made that way; userData.once on an object leaves it out (ink, rain, rays).
+// Also (see fx.js): outlines of materials marked addCut() are cut
 // away between the camera and the car like the materials themselves, and outlines of
 // meshes tagged by setTremble(car, amount) boil while that car drives.
 
@@ -92,10 +97,6 @@ class OutlineEffect {
 		// outlineMaterial.uuid -> object.material[ n ]
 		// save before render and release after render.
 		const originalMaterials = {};
-
-		// object.uuid -> originalOnBeforeRender
-		// save before render and release after render.
-		const originalOnBeforeRenders = {};
 
 		//this.cache = cache;  // for debug
 
@@ -227,69 +228,12 @@ class OutlineEffect {
 
 		}
 
-		function getOutlineMaterial( originalMaterial ) {
-
-			const outlineMaterial = getOutlineMaterialFromCache( originalMaterial );
-
-			originalMaterials[ outlineMaterial.uuid ] = originalMaterial;
-
-			updateOutlineMaterial( outlineMaterial, originalMaterial );
-
-			return outlineMaterial;
-
-		}
-
 		function isCompatible( object ) {
 
 			const geometry = object.geometry;
 			const hasNormals = ( geometry !== undefined ) && ( geometry.attributes.normal !== undefined );
 
 			return ( object.isMesh === true && object.material !== undefined && hasNormals === true );
-
-		}
-
-		function setOutlineMaterial( object ) {
-
-			if ( isCompatible( object ) === false ) return;
-
-			if ( Array.isArray( object.material ) ) {
-
-				for ( let i = 0, il = object.material.length; i < il; i ++ ) {
-
-					object.material[ i ] = getOutlineMaterial( object.material[ i ] );
-
-				}
-
-			} else {
-
-				object.material = getOutlineMaterial( object.material );
-
-			}
-
-			originalOnBeforeRenders[ object.uuid ] = object.onBeforeRender;
-			object.onBeforeRender = onBeforeRender;
-
-		}
-
-		function restoreOriginalMaterial( object ) {
-
-			if ( isCompatible( object ) === false ) return;
-
-			if ( Array.isArray( object.material ) ) {
-
-				for ( let i = 0, il = object.material.length; i < il; i ++ ) {
-
-					object.material[ i ] = originalMaterials[ object.material[ i ].uuid ];
-
-				}
-
-			} else {
-
-				object.material = originalMaterials[ object.material.uuid ];
-
-			}
-
-			object.onBeforeRender = originalOnBeforeRenders[ object.uuid ];
 
 		}
 
@@ -396,15 +340,6 @@ class OutlineEffect {
 
 			}
 
-			// clear originalOnBeforeRenders
-			keys = Object.keys( originalOnBeforeRenders );
-
-			for ( let i = 0, il = keys.length; i < il; i ++ ) {
-
-				originalOnBeforeRenders[ keys[ i ] ] = undefined;
-
-			}
-
 			// remove unused outlineMaterial from cache
 			keys = Object.keys( cache );
 
@@ -418,6 +353,7 @@ class OutlineEffect {
 
 					if ( cache[ key ].keepAlive === false && cache[ key ].count > removeThresholdCount ) {
 
+						cache[ key ].material.dispose();
 						delete cache[ key ];
 
 					}
@@ -453,6 +389,66 @@ class OutlineEffect {
 
 		};
 
+		// ---- what the outline pass draws ----
+		const flat = new Scene(), list = [], doubles = new WeakMap(), done = new WeakMap(), NONE = [];
+		flat.matrixWorldAutoUpdate = false;
+		let stamp = 0;
+
+		// The outline material of a material, set up once a frame.
+		function hullOf( original ) {
+
+			const hull = getOutlineMaterialFromCache( original );
+
+			if ( done.get( original ) !== stamp ) {
+
+				done.set( original, stamp );
+				originalMaterials[ hull.uuid ] = original;
+				updateOutlineMaterial( hull, original );
+
+			}
+
+			return hull;
+
+		}
+
+		function collect( object ) {
+
+			const material = object.material;
+
+			if ( material === undefined ) return;
+
+			const many = Array.isArray( material ), outlined = isCompatible( object );
+
+			if ( outlined ) {
+
+				if ( many === false && material.userData.outlineParameters?.visible === false ) return;
+
+			} else if ( object.userData.once === true || many || material.transparent === false ) return;
+
+			// (the object itself in all but its material and its children)
+			let d = doubles.get( object );
+
+			if ( d === undefined ) {
+
+				d = Object.create( object, { children: { value: NONE } } );
+
+				if ( outlined ) {
+
+					Object.defineProperty( d, 'material', { value: null, writable: true } );
+					Object.defineProperty( d, 'onBeforeRender', { value: onBeforeRender } );
+
+				}
+
+				doubles.set( object, d );
+
+			}
+
+			if ( outlined ) d.material = many ? material.map( hullOf ) : hullOf( material );
+
+			list.push( d );
+
+		}
+
 		this.renderOutline = function ( scene, camera ) {
 
 			const currentAutoClear = renderer.autoClear;
@@ -465,11 +461,14 @@ class OutlineEffect {
 			renderer.autoClear = false;
 			renderer.shadowMap.enabled = false;
 
-			scene.traverse( setOutlineMaterial );
+			globalThis.__lap?.( 'scene' );
+			stamp ++;
+			list.length = 0;
+			scene.traverseVisible( collect );
+			flat.children = list;
+			flat.fog = scene.fog;
 
-			renderer.render( scene, camera );
-
-			scene.traverse( restoreOriginalMaterial );
+			renderer.render( flat, camera );
 
 			cleanupCache();
 

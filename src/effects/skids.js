@@ -5,7 +5,7 @@ import * as THREE from 'three';
 // Marks live in a fixed-size ring buffer, so the oldest are overwritten after a while.
 //
 //   const skids = createSkidMarks(scene);
-//   skids.update(wheelIndex, contactPointWorld, headingVector, intensity0to1);
+//   skids.update(wheelIndex, contactPointWorld, headingVector, intensity0to1, snow);   snow: a groove's two edges, no rubber
 //
 // The ribbon follows the path the tyre actually took, not where it points, and is as
 // wide as the rubber dragged across the road: the tread's width going straight, nearer
@@ -72,20 +72,22 @@ export function createSkidMarks(scene) {
       float h1(float x) { return fract(sin(x * 91.17) * 43758.5453); }
       void main() {
         float e = abs(vAcross);
+        bool snow = vAlpha > 1.5; // (update: 2 more for a groove in snow)
+        float work = snow ? vAlpha - 2.0 : vAlpha;
         float side = vAcross < 0.0 ? 0.0 : 1.0;
         // edge lines: a hard brush stroke along each border, its width wavering a little,
         // skipping now and then like a dry brush
         float seg = floor(vAlong * 2.2 + side * 17.0);
-        float wob = 0.8 + 0.08 * sin(vAlong * 9.0 + side * 3.0);
-        bool skip = h1(seg) < 0.12 && vAlpha < 0.75;
+        float wob = (snow ? 0.86 : 0.8) + 0.08 * sin(vAlong * 9.0 + side * 3.0);
+        bool skip = h1(seg) < (snow ? 0.4 - 0.25 * work : 0.12) && (snow || work < 0.75);
         bool rim = e > wob && e < 1.0 && !skip;
         // inside: hatch strokes slanting across the mark; the harder the tyre worked
         // (vAlpha), the thicker each stroke, until they close up into solid black
         float hatch = fract(vAlong * 7.0 + vAcross * 0.9);
-        bool fill = e <= wob && hatch < vAlpha * 0.75;
+        bool fill = !snow && e <= wob && hatch < work * 0.75;
         // marks start and end by thinning out, not fading
-        if (vAlpha < 0.06 || !(rim || fill)) discard;
-        gl_FragColor = vec4(vec3(0.035, 0.03, 0.03), 1.0);
+        if (work < 0.06 || !(rim || fill)) discard;
+        gl_FragColor = vec4(snow ? vec3(0.13, 0.15, 0.19) : vec3(0.035, 0.03, 0.03), 1.0);
         #include <fog_fragment>
       }`,
     fog: true,
@@ -117,9 +119,9 @@ export function createSkidMarks(scene) {
     return TREAD * cos + PATCH * sin + 0.02;
   }
 
-  function update(i, point, dir, intensity) {
-    const a = Math.min(1, intensity) * 0.9;
-    if (a < 0.04) {
+  function update(i, point, dir, intensity, snow = false) {
+    const a = Math.min(1, intensity) * 0.9, up = snow ? 2 : 0;
+    if (a < 0.04 || (trails[i] && trails[i].up !== up)) {
       trails[i] = null; // tyre gripping: break the ribbon
       return;
     }
@@ -128,7 +130,7 @@ export function createSkidMarks(scene) {
       // A new mark starts faint (alpha 0) and darkens over its first step, so its end
       // isn't cut square.
       const [l, r] = edgePoints(point, dir, TREAD);
-      trails[i] = { at: point.clone(), l, r, a: 0, s: 0 };
+      trails[i] = { at: point.clone(), l, r, a: 0, s: 0, up };
       return;
     }
     if (last.at.distanceTo(point) < MIN_STEP) return;
@@ -138,12 +140,12 @@ export function createSkidMarks(scene) {
     const q = next;
     next = (next + 1) % MAX_QUADS;
     pos.set([last.l.x, last.l.y, last.l.z, last.r.x, last.r.y, last.r.z, l.x, l.y, l.z, r.x, r.y, r.z], q * 12);
-    alpha.set([last.a, last.a, a, a], q * 4);
+    alpha.set([last.a + up, last.a + up, a + up, a + up], q * 4);
     const sNow = last.s + last.at.distanceTo(point);
     along.set([last.s, last.s, sNow, sNow], q * 4);
     lo = Math.min(lo, q);
     hi = Math.max(hi, q);
-    trails[i] = { at: point.clone(), l, r, a, s: sNow };
+    trails[i] = { at: point.clone(), l, r, a, s: sNow, up };
   }
 
   function flush() {

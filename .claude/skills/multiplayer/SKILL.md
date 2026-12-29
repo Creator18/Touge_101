@@ -142,6 +142,8 @@ watch for the TURN case (rule 12) and compare the results screen on both machine
   then snaps. Show what they sent.
 - Don't add a second clock or `Date.now()` mixing; `performance.now()` both ends,
   offset estimated per sender.
+- Raise `BUILD` in net.js whenever driving or a message changes: two versions in one room would each work out a different
+  race. The host refuses another build, a guest leaves an old host.
 - Don't widen `SNAP` to hide jumps — find why the gap appears (a respawn not sent as an
   event, the buffer starving).
 - Don't send more often to fix stutter; stutter is almost always buffering/timing.

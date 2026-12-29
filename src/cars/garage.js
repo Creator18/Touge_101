@@ -29,7 +29,7 @@ const HINTS = {
   engine: 'More power. Heavier engines shift weight forward.',
   diff: 'How the driven wheels share power. Tighter diffs push the car out of corners and slide more easily.',
   brakes: 'Stronger brakes stop sooner, but lock up more easily if you stamp on them.',
-  tyreGrade: 'Grippier tyres corner and brake harder. Harder tyres slide sooner.',
+  tyreGrade: 'Grippier tyres corner and brake harder. Harder tyres slide sooner. Slicks float in the rain; rain tyres overheat in the dry.',
   weight: 'A lighter car speeds up, stops and turns better.',
   final: 'Shorter gearing pulls harder but tops out sooner. Longer is the reverse.',
   paint: 'Body colour. The first swatch is the factory colour.',

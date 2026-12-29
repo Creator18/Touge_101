@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { MODELS, loadCar, applyConfig, defaultConfigFor, setBrakeLights } from '../cars/cars.js';
 import { carContact } from '../race/race.js';
+import { solve, WALLS } from '../driving/hit.js';
+import { buildSpec } from '../driving/specs.js';
 
 // Traffic on the coast road. Japan keeps left: the left lane (lane +, world.js) runs
 // toward increasing metres, the right lane (lane −) the other way. So driving forward
@@ -92,6 +94,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     car.rotation.order = 'YXZ';
     car.visible = false;
     car.userData.driver = { state: newState() };
+    { const S = buildSpec(id, car.userData.config), W = car.userData.wheels?.map((w) => w.position.z), L = W?.length ? Math.max(...W) - Math.min(...W) : 2.5; Object.assign(car.userData.driver.state, { mass: S.mass, yawInertia: S.yawInertia * S.mass * L * L }); } // (its own weight: a kei van isn't a saloon)
     group.add(car);
     return car;
   }
@@ -100,7 +103,11 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     pool.push(await makeCar(k % 3 === 0 ? KEI[(k / 3) % 2] : order[k % order.length]));
   }
   function prepare(want = LEVELS[density].max) {
-    loading ??= (async () => { while (loaded < want) await loadOne(); loading = null; })();
+    // (one load at a time; asked for more meanwhile, on to that after. With nothing to load it
+    // must not leave `loading` set: started with traffic off, it never loaded any again)
+    if (loading) return loading.then(() => prepare(want));
+    if (loaded >= want) return Promise.resolve();
+    loading = (async () => { while (loaded < want) await loadOne(); })().finally(() => { loading = null; });
     return loading;
   }
 
@@ -186,10 +193,10 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     }
     // the nearest thing in its lane ahead (other traffic, a wreck, or you)
     let gap = Infinity, theirV = 0;
-    const consider = (m, lat, v, len) => {
+    const consider = (m, lat, v, len, across = 0) => { // across: how much further it reaches sideways, standing across the road
       const ahead = (m - e.m) * e.lane;
       if (ahead <= 0 || ahead > 90) return;
-      if (Math.abs(lat - e.off) > 1.9) return; // not in its way
+      if (Math.abs(lat - e.off) > 1.9 + across) return; // not in its way
       const g = ahead - len;
       if (g < gap) { gap = g; theirV = v; }
     };
@@ -198,7 +205,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     for (const P of players) {
       // a player's speed along its way (coming at it: negative, so it stops for them)
       const fx = Math.sin(e.st.heading), fz = Math.cos(e.st.heading);
-      consider(P.m, P.lat, P.state.vel.x * fx + P.state.vel.y * fz, 4.5);
+      consider(P.m, P.lat, P.state.vel.x * fx + P.state.vel.y * fz, 4.5, 1.3 * Math.max(0, Math.abs(Math.sin(P.state.heading - e.st.heading)) - 0.25)); // (a car turning round: its nose and tail count)
     }
     if (gap < Infinity) {
       const safe = 7 + e.v * 1.2;
@@ -218,26 +225,20 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     if (v > 0) st.vel.multiplyScalar(Math.max(0, v - 7 * dt) / v);
     st.yaw *= Math.exp(-2.5 * dt);
     // The barriers: its whole body kept off them (corners and the middle of each side,
-    // cars.js outline), the deepest point pushed back out each pass; a hit off-centre
-    // also turns it a little.
+    // cars.js outline), hit by the same rule as the player's car (driving/hit.js).
     const fp = c.userData.outline;
     for (let pass = 0; pass < 3; pass++) {
-      const fx = Math.sin(st.heading), fz = Math.cos(st.heading);
+      const fx = Math.sin(st.heading), fz = Math.cos(st.heading), hits = [];
       let worst = null;
       for (const [pz, px] of fp ? footPts(fp) : [[0, 0]]) {
-        const x = c.position.x + fz * px + fx * pz, z = c.position.z - fx * px + fz * pz;
-        const hit = e.look.collide(x, z);
-        if (hit && hit.pen > 0 && (!worst || hit.pen > worst.pen)) worst = { ...hit, pz, px };
+        const hit = e.look.collide(c.position.x + fz * px + fx * pz, c.position.z - fx * px + fz * pz);
+        if (!(hit?.pen > 0)) continue;
+        const K = WALLS[hit.kind] ?? WALLS.rail, h = { ...hit, f: pz, sd: px, e: K.e, mu: K.mu, nf: hit.nx * fx + hit.nz * fz, ns: hit.nx * fz - hit.nz * fx }; hits.push(h); if (!worst || h.pen > worst.pen) worst = h;
       }
       if (!worst) break;
       c.position.x += worst.nx * worst.pen; c.position.z += worst.nz * worst.pen;
-      const vn = st.vel.x * worst.nx + st.vel.y * worst.nz;
-      if (vn < 0) {
-        st.vel.x -= 1.4 * vn * worst.nx; st.vel.y -= 1.4 * vn * worst.nz;
-        // the push at that point, about the middle: the arm (car frame) across the normal
-        const ax = fz * worst.px + fx * worst.pz, az = -fx * worst.px + fz * worst.pz;
-        st.yaw = st.yaw * 0.6 + THREE.MathUtils.clamp(-0.25 * vn * (az * worst.nx - ax * worst.nz), -2, 2);
-      }
+      const b = { vf: st.vel.x * fx + st.vel.y * fz, vl: st.vel.x * fz - st.vel.y * fx, r: st.yaw, m: st.mass, I: st.yawInertia };
+      if (solve(b, hits).J > 0) { st.vel.set(fx * b.vf + fz * b.vl, fz * b.vf - fx * b.vl); st.yaw = b.r; }
     }
     pose(course, e, dt);
     const w = where(course, e.look, c.position.x, c.position.z);
@@ -428,6 +429,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     const car = spare.get(model)?.pop() ?? await makeCar(model);
     if (shown.get(p.k) !== p) { park(car); return; } // (gone while it loaded)
     applyConfig(car, { ...car.userData.config, paint, rims });
+    const was = car.userData.driver?.state; if (was) { p.st.mass = was.mass; p.st.yawInertia = was.yawInertia; }
     car.userData.driver = { state: p.st };
     p.car = car;
   }
@@ -518,7 +520,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     set density(d) { density = DENSITIES.includes(d) ? d : 'off'; if (LEVELS[density].max < live.length) while (live.length > LEVELS[density].max) drop(live[live.length - 1]); },
     // For the auto driver (driving/autodrive.js): each car on the road as m along it, lat
     // across (+ = left), vm its speed along +metres (coming at you: negative), wreck.
-    get agents() { return net?.role === 'guest' ? [] : live.map((e) => ({ m: e.m, lat: e.lat ?? e.off, vm: e.wreck ? 0 : e.v * e.lane, wreck: e.wreck })); },
+    get agents() { return net?.role === 'guest' ? [] : live.map((e) => ({ m: e.m, lat: e.lat ?? e.off, vm: e.wreck ? 0 : e.v * e.lane, wreck: e.wreck, id: e })); },
     // Dev: what's on the road.
     get live() { return live; },
   };
@@ -545,7 +547,7 @@ export function createTrafficHud() {
         el.classList.toggle('oncoming', w.kind === 'oncoming');
         void el.offsetWidth; // (restart the slam-in)
         el.classList.add('on');
-        head.innerHTML = w.kind === 'oncoming' ? '<b>対向車!!</b>ONCOMING' : '<b>前方車両</b>TRAFFIC AHEAD';
+        head.innerHTML = w.kind === 'oncoming' ? '<b>ONCOMING!!</b>' : '<b>TRAFFIC AHEAD</b>';
         lane.textContent = `${w.side} LANE${w.kind === 'oncoming' ? ' · COMING AT YOU' : ' · YOUR WAY'}`;
       }
       dist.textContent = `${Math.round(w.dist / 5) * 5} M`;

@@ -1,0 +1,5 @@
+name	title	author	licence	link
+bath-crescent-columns-and-balusters	Royal Crescent, Bath (cropped)	Elliott Brown (ell-r-brown)	CC BY 2.0	https://www.flickr.com/photos/ell-r-brown/3804279882/
+brick-terrace-along-a-street	St John's North, Wakefield	Tim Green (atoach)	CC BY 2.0	https://www.flickr.com/photos/atoach/6929156031/
+brick-house-front-on	House in Blenheim Terrace, Woodhouse Lane, Leeds	Tim Green (atoach)	CC BY 2.0	https://www.flickr.com/photos/atoach/5601442832/
+spear-heads-on-a-rail	York Minster and railings (cropped)	Tim Green (atoach)	CC BY 2.0	https://www.flickr.com/photos/atoach/2126890859/

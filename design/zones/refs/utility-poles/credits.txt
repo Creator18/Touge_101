@@ -1,0 +1,13 @@
+name	title	author	licence	link
+country-line-two-arms-thick-cables-below	Panoramax picture a218e998-1811-4894-aa8b-8a4dfe654022 (2026-02-20)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/a218e998-1811-4894-aa8b-8a4dfe654022/hd.jpg
+town-pole-transformer-and-cables	Panoramax picture a9853ee1-7ed2-43ac-a743-92be3f4c0209 (2026-02-20)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/a9853ee1-7ed2-43ac-a743-92be3f4c0209/hd.jpg
+pole-foot-yellow-black-sleeve	Panoramax picture 95ab28e9-b9d7-4200-ab0d-ef2ca44f0fb7 (2026-02-20)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/95ab28e9-b9d7-4200-ab0d-ef2ca44f0fb7/hd.jpg
+old-brown-pole-in-a-village	Panoramax picture 2f953da4-ffcf-4847-b662-fce202c20a81 (2026-02-20)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/2f953da4-ffcf-4847-b662-fce202c20a81/hd.jpg
+brown-wrapped-pole-close	Panoramax picture ed970c0d-a744-4ecd-875b-22b8077258b9 (2026-02-20)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/ed970c0d-a744-4ecd-875b-22b8077258b9/hd.jpg
+pole-with-its-own-street-light	Panoramax picture 1647ac93-8fc2-4e65-a663-7383a3fdb881 (2026-02-20)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/1647ac93-8fc2-4e65-a663-7383a3fdb881/hd.jpg
+pole-with-a-brace-corner-frame	Panoramax picture 500ada2c-f785-4e47-926a-b936a2626f0d (2024-08-13)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/500ada2c-f785-4e47-926a-b936a2626f0d/hd.jpg
+dusk-poles-black-on-sky	Panoramax picture a404b059-b405-4c03-b798-acf8ead16528 (2026-11-01)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/a404b059-b405-4c03-b798-acf8ead16528/hd.jpg
+pole-tight-against-a-shed	Panoramax picture 185388c6-781b-4f21-a6b2-6778be69d264 (2026-06-08)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/185388c6-781b-4f21-a6b2-6778be69d264/hd.jpg
+leaning-poles-low-sun	Panoramax picture 1e685015-119a-45ae-970e-36386ec539ed (2026-07-23)	AllenWang6212	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/1e685015-119a-45ae-970e-36386ec539ed/hd.jpg
+lone-pole-over-the-trees	Panoramax picture 65adee02-5456-4e6a-965e-5d1cc983c2bd (2026-11-01)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/65adee02-5456-4e6a-965e-5d1cc983c2bd/hd.jpg
+paddy-valley-pole-line	Panoramax picture 0a863a68-01b2-42cd-873d-121a04b950f1 (2026-02-20)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/0a863a68-01b2-42cd-873d-121a04b950f1/hd.jpg

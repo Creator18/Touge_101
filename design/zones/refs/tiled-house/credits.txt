@@ -1,0 +1,12 @@
+# file	title	author	licence	link
+ishikura-front.jpg	金沢湯涌江戸村 (tiled house, front)	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/747
+ishikura-far.jpg	金沢湯涌江戸村 (tiled house, whole)	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/750
+machiya.jpg	金澤町家情報館	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/964
+ishikura-snow.jpg	湯涌温泉 (tiled house in snow)	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/484
+morse-street-house.jpg	Fig. 038	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-garden-side.jpg	Fig. 037	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-eave-tiles.jpg	Fig. 071	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-pantile.jpg	Fig. 074	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-ridge.jpg	Fig. 067	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-section.jpg	Fig. 103	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-frame.jpg	Fig. 012	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut

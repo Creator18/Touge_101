@@ -9,3 +9,6 @@ follows that project's `Engine.applySounds`; its code is MIT (`LICENSE-engine-au
 The recordings themselves look extracted from a commercial game's sound banks, and their
 license is not stated. Keep them for local play: don't publish or share the game with these
 files in it without replacing them.
+
+The game plays packed copies (.m4a, 0.9 MB instead of 22); the WAVs they are made from are in
+`assets/source/sounds/bac-mono/`, which is not uploaded. `python3 tools/pack-loops.py` packs them again.

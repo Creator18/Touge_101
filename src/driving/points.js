@@ -62,6 +62,8 @@ export function createPoints() {
       const ev = [];
       t += dt;
       const v = s.vel.length(), kmh = v * 3.6, m = mult();
+      // On its side or its roof: the run's over, and sliding like that is no drift.
+      if (Math.abs(s.roll) > 0.5) { const e = end('crash'); if (e) ev.push(e); return ev; }
       // A crash: hit something (the barrier, a car) and lost a lot of speed with it.
       hist.push([t, v]);
       while (hist.length > 2 && hist[1][0] < t - DROP_T) hist.shift();

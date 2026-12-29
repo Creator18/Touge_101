@@ -1,0 +1,4 @@
+# file	title	author	licence	link
+inari-row.jpg	卯辰山山麓寺院群 (small Inari shrine, row of torii)	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/38
+water-pavilion.jpg	Travel views of Japan and Korea (water basin pavilion)	Arnold Genthe, 1908	No known restrictions on publication (Library of Congress)	https://www.loc.gov/item/2018719899/
+deer-basin.jpg	Travel views of Japan and Korea (basin and lantern)	Arnold Genthe, 1908	No known restrictions on publication (Library of Congress)	https://www.loc.gov/item/2018719868/

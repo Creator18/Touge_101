@@ -1,0 +1,7 @@
+tiled-bungalow-corner.jpg	street view 35.01439,138.48192 2024-08-22 (cropped)	下り専門	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/f34cfcb4-e8a6-40b2-9667-fd69eb13bad3/items/493e71b5-8c19-4073-8fc6-da28016ad86b
+red-metal-roof-bungalow.jpg	street view 36.74207,139.70337 2024-08-13 (cropped)	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/f5100034-1ae2-4695-bc51-4a3c45cca75f/items/c3e265f0-2343-447b-a402-723ac23d224b
+old-low-house-beside-tall.jpg	street view 35.01454,138.48453 2024-08-22 (cropped)	下り専門	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/f34cfcb4-e8a6-40b2-9667-fd69eb13bad3/items/98d27920-1ffe-4024-940b-cd9ee07f4351
+ochre-low-house.jpg	street view 36.74571,139.62036 2024-08-13 (cropped)	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/b6eb1a74-0366-49b8-94cc-6c60a1152e98/items/8b2f8332-8fbb-44de-aceb-b9870addf65b
+small-annex-and-house.jpg	street view 39.70778,141.15650 2026-07-24 (cropped)	AllenWang6212	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/0e5036a5-8004-4da5-b169-8a7e8d3a69af/items/2c926e23-b566-45a6-8044-cf33be7c4812
+red-roof-behind-shrubs.jpg	street view 36.74017,139.69935 2024-08-13 (cropped)	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/f5100034-1ae2-4695-bc51-4a3c45cca75f/items/d9a8b689-b335-40c2-a2a2-147cd1146b2e
+low-shop-parapet.jpg	street view 34.81505,138.27986 2025-11-15 (cropped)	下り専門	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/d542bfc0-3eed-42c8-92d0-f31c56478aa6/items/6223579a-9726-497f-ad85-504de3fba1cf

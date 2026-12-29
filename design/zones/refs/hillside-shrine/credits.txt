@@ -1,0 +1,5 @@
+# file	title	author	licence	link
+red-gates-steps.jpg	卯辰山山麓寺院群 (Ryukokuji, hill path with torii)	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/45
+red-gates-snow.jpg	湯涌温泉 (torii row, hall, ema rack in snow)	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/478
+stone-steps.jpg	卯辰山山麓寺院群 (stone steps, stone pillar)	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/44
+wide-steps.jpg	卯辰山山麓寺院群 (shrine steps and lantern pair)	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/676

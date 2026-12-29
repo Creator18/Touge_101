@@ -25,7 +25,7 @@ export function createBrain({ road }, opt = {}) {
     ...opt,
   };
   const h = P.h;
-  let s0 = null;                // metres of index 0
+  let own = false, s0 = null;                // metres of index 0
   const cx = [], cz = [], hd = [], kc = [], off = [], px = [], pz = [], kp = [], vmax = [];
   let N = 0;                    // committed racing-line points
 
@@ -122,7 +122,7 @@ export function createBrain({ road }, opt = {}) {
         const k = (Math.abs(kraw[i - 1] ?? kraw[i]) + 2 * Math.abs(kraw[i]) + Math.abs(kraw[i + 1])) / 4;
         kp[i] = Math.max(k, Math.abs(kraw[i]) * 0.9);
         ks[i] = KSIGN * ((kraw[i - 1] ?? kraw[i]) + 2 * kraw[i] + kraw[i + 1]) / 4;
-        vmax[i] = Math.min(P.vCap, Math.sqrt((P.aLat * G) / Math.max(kp[i], 1e-5)));
+        vmax[i] = Math.min(P.vCap, Math.sqrt(((P.aLat / road_) * G) / Math.max(kp[i], 1e-5)));
       }
       N = end;
     }
@@ -133,10 +133,12 @@ export function createBrain({ road }, opt = {}) {
 
   let thrCap = 1, brkCap = 1, lastSteer = 0;
   let sinceShift = 9, gearPhase = 0, gearT = 0, gearFrom = 0, exitShift = false, lastThrottle = 0;
-  const vprof = new Float64Array(600);
+  const vprof = new Float64Array(600); let road_ = 1;
 
   return {
     step(dt, o) {
+      if (o.can && !own) { own = true; P.aLat *= o.can.lat; P.aBrk *= o.can.brk; } // (plans from its own car's grip)
+      { const g = o.mu ?? 1; if (g !== road_) { P.aLat *= g / road_; P.aBrk *= g / road_; road_ = g; } } // (…on this road, as it is now)
       if (s0 === null) { s0 = 2 * Math.floor(o.metres / 2) - 6; off0 = clamp(o.lateral, -P.W, P.W); }
       const v = Math.hypot(o.vx, o.vz);
       const fi = (o.metres - s0) / h;
@@ -145,12 +147,12 @@ export function createBrain({ road }, opt = {}) {
       extend(i0 + span + 10);
 
       // speed profile: backward pass from the far end
-      vprof[span] = vmax[i0 + span];
+      const wet = Math.sqrt(road_); vprof[span] = vmax[i0 + span] * wet; // (vmax: a dry road's)
       for (let j = span - 1; j >= 0; j--) {
         const vn = vprof[j + 1], k = kp[i0 + j + 1];
         const lat = (vn * vn * k) / (P.aLat * G);
         const ab = P.aBrk * G * Math.pow(Math.max(P.ellFloor, 1 - lat * lat), P.ellPow);
-        vprof[j] = Math.min(vmax[i0 + j], Math.sqrt(vn * vn + 2 * ab * h));
+        vprof[j] = Math.min(vmax[i0 + j] * wet, Math.sqrt(vn * vn + 2 * ab * h));
       }
       const fr = fi - i0;
       const vt = vprof[1] * (1 - fr) + vprof[2] * fr;

@@ -1,0 +1,6 @@
+# file	title	author	licence	link
+black-kura.jpg	町民文化館 (black plaster storehouse style)	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/602
+morse-group.jpg	Fig. 057	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-doorway.jpg	Fig. 140	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-square-tiles.jpg	Fig. 025	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-roof-frame.jpg	Fig. 011	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut

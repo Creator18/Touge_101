@@ -1,0 +1,164 @@
+import * as THREE from 'three';
+import { SKY, SKY_GLSL, fujiClouds } from './sky.js';
+
+// What lies far across the water (upgrade items 107 and 108; design/zones/fuji.md, tor-fells.md):
+// Japan's: Fuji, two ranges, islets by the shore. England's: three walls of fells, the Tor.
+//
+//   const far = createBackdrop({ random, SEA });
+//   far.japan(seed) / far.england(seed) → group       (they keep pace with the camera)
+//   far.island(rand, x, z, tris)                      a wooded islet into a chunk's tris
+//   far.mesh(tris) → [mesh, its mirror]               tris: farTris()
+//
+// One material. It takes its light and its haze from the sky as it is now (sky.js SKY): two
+// flat tones, lit and in shade, then mixed with the very sky behind it, so far land belongs
+// to its hour, and is gone, not switched off, when the weather closes in.
+// aFar per vertex: haze 0 … 1 (−1: by distance, as the scene's fog), share of the height 0 … 1,
+// how much lower (−) or higher (+) snow lies here, kind (0 plain, 1 Fuji, 2 fell, 3 range).
+
+export const farTris = () => {
+  const p = [], c = [], a = [], col = new THREE.Color();
+  return { p, c, a,
+    // corners [x, y, z, height share, finger]; faces turn away from `ref` (or up)
+    tri(A, B, C, hex, haze, kind, ref, k = 1) {
+      const e = [0, 1, 2].map((q) => B[q] - A[q]), f = [0, 1, 2].map((q) => C[q] - A[q]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+      const out = ref ? n[0] * (A[0] - ref[0]) + n[1] * (A[1] - ref[1]) + n[2] * (A[2] - ref[2]) : n[1];
+      col.set(hex); for (const v of out < 0 ? [A, C, B] : [A, B, C]) { p.push(v[0], v[1], v[2]); c.push(col.r * k, col.g * k, col.b * k); a.push(haze, v[3] ?? 0, v[4] ?? 0, kind); }
+    },
+    quad(A, B, C, D, ...r) { this.tri(A, B, C, ...r); this.tri(A, C, D, ...r); },
+  };
+};
+
+const VERT = `attribute vec4 aFar; attribute vec3 color; varying vec3 vN, vW, vCol; varying vec4 vF;
+  void main() { vF = aFar; vCol = color; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
+const frag = (mirror) => `${SKY_GLSL}
+  uniform vec3 landLit, landShade; uniform float mist, cloud, turn; uniform vec4 lines, uSeason; uniform vec2 uReach; uniform float uSea;
+  varying vec3 vN, vW, vCol; varying vec4 vF;
+  void main() {
+    vec3 to = vW - cameraPosition; float dist = length(to.xz);
+    ${mirror ? `
+    float dd = uSea - vW.y, rip = fract(dd / (10.0 + dd * 0.06) + 0.18 * sin(vW.x * 0.0035 + vW.z * 0.0027)); // (broken in bands, sparser the higher the thing mirrored)
+    if (rip < 0.12 + 0.6 * smoothstep(0.0, ${mirror.toFixed(1)}, dd)) discard;` : ''}
+    float kind = vF.w, t = vF.y; vec3 c = vCol, n = normalize(vN); ${mirror ? 'n.y = -n.y;' : 'if (dot(n, to) > 0.0) n = -n;'}
+    float lit = step(0.06, dot(n, sunDir) + 0.12 * (t - 0.4));
+    if (kind > 0.5) {
+      float line = kind < 1.5 ? lines.x : kind < 2.5 ? lines.y : lines.z;
+      if (kind < 1.5) c = mix(c, vec3(0.42, 0.13, 0.075) * (0.7 + 0.6 * t), lines.w * smoothstep(0.16, 0.42, t));
+      else if (kind < 2.5) { c = mix(c, vec3(0.33, 0.17, 0.07), (uSeason.z + 0.7 * uSeason.w) * (1.0 - smoothstep(0.3, 0.62, t + vF.z)) * 0.65); c = mix(c, vec3(0.2, 0.15, 0.22), uSeason.y * 0.45 * step(0.35, t) * step(t, 0.7)); } // (bracken; heather)
+      else c = mix(c, vec3(0.34, 0.2, 0.09), uSeason.z * 0.4 + uSeason.w * 0.2);
+      if (t + vF.z > line) c = vec3(0.88, 0.92, 0.98);
+      if (kind > 1.5 && kind < 2.5) lit *= step(-0.25, sin(vW.x * 0.0021 + turn * 60.0) + sin(vW.z * 0.0017 - vW.x * 0.0008 + turn * 45.0) + 0.6 - cloud); // (cloud shadow)
+    }
+    c *= mix(landShade, landLit, lit);
+    float h = vF.x < 0.0 ? min(0.92 * clamp((dist - uReach.x) / (uReach.y - uReach.x), 0.0, 1.0), 0.45 + 0.5 * mist) : vF.x;
+    ${mirror ? `
+    float up = (cameraPosition.y - uSea) / max(cameraPosition.y - vW.y, 1e-3), surf = dist * up; // how far off the water is where it shows
+    float a = 0.5 * (1.0 - 0.8 * clamp((surf - uReach.x) / (uReach.y - uReach.x), 0.0, 1.0)) * (1.0 - 0.55 * h) * (1.0 - mist);
+    if (a < 0.02) discard;
+    gl_FragColor = vec4(c * 0.9, a);` : `
+    if (vF.x > 0.0) h = max(h, mist);
+    c = mix(c, skyAt(normalize(vec3(to.x, max(to.y, 0.0), to.z))), h);
+    gl_FragColor = vec4(c, 1.0);`}
+    #include <colorspace_fragment>
+  }`;
+
+export function createBackdrop({ random, SEA, season, fog }) {
+  const uniforms = { ...SKY, uSeason: season, uReach: { value: fog }, uSea: { value: SEA } };
+  const make = (mirror) => { const m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: frag(mirror), fog: false, ...(mirror ? { transparent: true } : { side: THREE.DoubleSide }) }); m.userData.outlineParameters = { visible: false }; return m; };
+  const mat = make(0), low = make(260), high = make(1650);
+  function mesh(T, tall = false) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(T.c, 3)); g.setAttribute('aFar', new THREE.Float32BufferAttribute(T.a, 4)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat), r = new THREE.Mesh(g, tall ? high : low); r.name = 'reflection'; r.scale.y = -1; r.position.y = 2 * SEA; r.renderOrder = -0.5;
+    for (const o of [m, r]) o.userData.keepNormals = true; return [m, r];
+  }
+  const curve = (R) => { const K = Array.from({ length: 64 }, () => R()); return (x) => { const i = Math.floor(x), f = x - i, a = K[((i % 64) + 64) % 64], b = K[(((i + 1) % 64) + 64) % 64]; return a + (b - a) * f; }; };
+  const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+
+  // A mountain wall along the horizon: a skyline of summed noise, spurs pushed forward between gullies.
+  // o: { dist, deep, lo, hi, haze, kind, cols: [foot, slope, rock], az: [a, b], n, gaps: [[bearing, half width, how low]], rough }
+  function wall(T, R, o) {
+    const big = curve(R), mid = curve(R), small = curve(R), push = curve(R), drift = curve(R), rows = [0, 0.16, 0.36, 0.58, 0.8, 1], n = o.n, P = [];
+    for (let j = 0; j <= n; j++) {
+      const step = (o.az[1] - o.az[0]) / n, az = o.az[0] + step * (j + (j && j < n ? (R() - 0.5) * 0.7 : 0)); let k = 0.22 + 0.5 * big(j * 0.13) + 0.3 * mid(j * 0.37) + 0.22 * small(j * 0.93) * o.rough; for (const [b, w, l] of o.gaps) k *= l + (1 - l) * ss(w * 0.55, w * 1.35, Math.abs(az - b));
+      const H = o.lo + (o.hi - o.lo) * k * 1.15, spur = Math.max(0, push(j * 0.55) * 1.7 - 0.45), lean = (drift(j * 0.21) - 0.5) * 9 * step, fing = (push(j * 0.55 + 0.4) - 0.5) * -0.22 + (R() - 0.5) * 0.08;
+      const q = o.gaps.reduce((m, [b, w, l]) => Math.min(m, l + (1 - l) * ss(w * 0.55, w * 1.35, Math.abs(az - b))), 1), HH = o.gaps.length ? Math.max(-20, H * q) : H;
+      P.push(rows.map((f0, r) => { const f = r && r < 5 ? f0 + (R() - 0.5) * 0.13 : f0, d = o.dist - o.deep * (1 - f) ** 1.25 * (0.55 + spur * Math.sin(Math.PI * Math.min(1, f + 0.15))) + (R() - 0.5) * 30, a = az + lean * (1 - f) + (r && r < 5 ? (R() - 0.5) * step * 0.3 : 0), y = SEA - 3 + HH * f * (r === 5 ? 1 : 1 - 0.2 * (1 - Math.min(1, spur)) * Math.sin(Math.PI * f)); return [Math.sin(a) * d, y, Math.cos(a) * d, f * HH / o.hi + 0.0, fing]; }));
+    }
+    for (let j = 0; j < n; j++) for (let r = 0; r < 5; r++) {
+      const A = P[j][r], B = P[j + 1][r], C = P[j + 1][r + 1], D = P[j][r + 1], rock = R() < [0, 0.05, 0.15, 0.4, 0.75][r] * o.rough * 1.4, hex = rock ? o.cols[2] : o.cols[r < 1 ? 0 : 1], z = o.haze + (r === 0 ? 0.06 : 0), ref = [A[0] * 3, SEA - 3000, A[2] * 3], k = 0.94 + 0.12 * R();
+      if (R() < 0.5) { T.tri(A, B, C, hex, z, o.kind, ref, k); T.tri(A, C, D, hex, z, o.kind, ref, k * 0.97); } else { T.tri(A, B, D, hex, z, o.kind, ref, k); T.tri(B, C, D, hex, z, o.kind, ref, k * 0.97); }
+    }
+  }
+
+  // Fuji: a wide lone cone, straight near the top and flaring at the foot, gullies down it, the snow ending in long uneven fingers.
+  const F = { height: 1650, distance: 7400, bearing: 0.55 };
+  function fuji(T, R) {
+    const H = F.height, n = 44, cx = Math.sin(F.bearing) * F.distance, cz = Math.cos(F.bearing) * F.distance, ref = [cx, SEA - 900, cz], rings = [0, 0.05, 0.11, 0.18, 0.26, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.93, 1];
+    const radius = (t) => H * (0.095 + 1.32 * (1 - t) + 1.0 * (1 - t) ** 3), side = F.bearing + Math.PI / 2; // (seen from the road: its right shoulder)
+    const S = Array.from({ length: n }, (_, k) => ({ g: k % 2 ? 1 + 0.02 * R() : 1 - 0.035 - 0.03 * R(), f: k % 2 ? 0.02 - 0.1 * R() : 0.02 + 0.07 * R() + (R() < 0.3 ? 0.14 : 0), rim: (R() - 0.5) * 0.03, w: (R() - 0.5) * 0.02 }));
+    const at = (k, r) => {
+      const s = S[k % n], t = rings[r], a = (k % n) / n * Math.PI * 2, mid = Math.sin(Math.PI * Math.min(1, t * 1.05)), off = Math.atan2(Math.sin(a - (Math.PI / 2 - side)), Math.cos(a - (Math.PI / 2 - side))), hoei = Math.exp(-((off / 0.3) ** 2)) * Math.exp(-(((t - 0.5) / 0.09) ** 2)) * 0.13;
+      const rad = radius(t) * (1 + (s.g - 1) * mid * 1.6 + s.w + hoei); return [cx + Math.cos(a) * rad, SEA - 2 + H * (t + (r === 12 ? s.rim : 0)), cz + Math.sin(a) * rad, t, s.f + 0.05 * Math.sin(a * 2 + 1)];
+    };
+    const col = (t) => (t < 0.16 ? 0x35524c : t < 0.3 ? 0x46595a : t < 0.6 ? 0x5a5c70 : 0x66667a);
+    for (let k = 0; k < n; k++) {
+      for (let r = 0; r < 12; r++) { const A = at(k, r), B = at(k + 1, r), C = at(k + 1, r + 1), D = at(k, r + 1), h = 0.34 - 0.1 * rings[r] + (r < 2 ? 0.12 - 0.05 * r : 0), hex = col((rings[r] + rings[r + 1]) / 2), q = 0.95 + 0.1 * R(); if (k % 2) { T.tri(A, B, C, hex, h, 1, ref, q); T.tri(A, C, D, hex, h, 1, ref, q); } else { T.tri(A, B, D, hex, h, 1, ref, q); T.tri(B, C, D, hex, h, 1, ref, q); } }
+      T.tri(at(k, 12), at(k + 1, 12), [cx, SEA + H * 0.965, cz, 1, 0.1], 0x5a5a6c, 0.26, 1, null);
+    }
+    // its foot: low wooded hills along the shore
+    const Rb = radius(0), m = 72, top = Array.from({ length: m }, () => 40 + R() * 60 + (R() < 0.22 ? 70 + R() * 110 : 0)), out = Array.from({ length: m }, () => 1.02 + R() * 0.05), P = (k, f, y) => { const a = (k % m) / m * Math.PI * 2; return [cx + Math.cos(a) * Rb * f, SEA + y, cz + Math.sin(a) * Rb * f, 0.03, 0]; };
+    for (let k = 0; k < m; k++) { const l = k + 1, h0 = top[k], h1 = top[l % m], r0 = out[k], r1 = out[l % m], g = [0x35564a, 0x3d5f4c, 0x2f4d44][Math.floor(R() * 3)]; T.quad(P(k, 0.84, 20), P(k, r0 - 0.05, h0), P(l, r1 - 0.05, h1), P(l, 0.84, 20), g, 0.44, 0, ref); T.tri(P(k, r0 - 0.05, h0), P(k, r0 + 0.03, 2), P(l, r1 + 0.03, 2), g, 0.46, 0, ref, 0.95); T.tri(P(k, r0 - 0.05, h0), P(l, r1 + 0.03, 2), P(l, r1 - 0.05, h1), g, 0.46, 0, ref); T.quad(P(k, r0 + 0.03, 2), P(k, r0 + 0.05, -2), P(l, r1 + 0.05, -2), P(l, r1 + 0.03, 2), 0xb9b29a, 0.5, 0, ref); }
+  }
+
+  function japan(seed) {
+    const R = random(seed * 31 + 7), g = new THREE.Group(), T = farTris(), T2 = farTris(), pine = [0x3c5a4e, 0x47665a, 0x5f6a72], gap = [[F.bearing, 0.4, 0]]; g.name = 'backdrop';
+    wall(T, R, { dist: 2700, deep: 520, lo: 130, hi: 430, haze: 0.58, kind: 3, cols: pine, az: [-0.12, 3.25], n: 86, gaps: gap, rough: 0.8 });
+    wall(T, R, { dist: 1850, deep: 380, lo: 50, hi: 250, haze: 0.33, kind: 3, cols: pine, az: [-0.12, 3.25], n: 92, gaps: [[F.bearing, 0.46, -0.05], [1.5, 0.2, 0.1], [2.35, 0.16, 0.05]], rough: 1 });
+    fuji(T2, R);
+    g.add(...mesh(T), ...mesh(T2, true), fujiClouds({ az: F.bearing, far: F.distance / 1000, h: F.height / 1000, low: SEA / 1000 }));
+    g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; } }); return g;
+  }
+
+  // An islet: a cliff toward the sea, a turf or pine crown, a stack or two beside it, white where the water breaks.
+  function island(R, x, z, T) {
+    const r = 26 + R() * 34, n = 9, tall = 7 + R() * 12, kind = R(), rot = R() * 6.28, lean = R() * 6.28, y0 = SEA, turf = [0x4f7440, 0x557c46, 0x486b3e], stone = [0x6b665f, 0x7a746a, 0x5c5852], c = [x, y0 + tall * 0.4, z];
+    const ring = (f, y, wob) => Array.from({ length: n }, (_, k) => { const a = rot + k / n * 6.283, s = 1 + Math.sin(a * 2 + lean) * 0.22, up = 1 + 0.45 * Math.cos(a - lean); return [x + Math.cos(a) * r * s * f * (1 + (R() - 0.5) * wob), y0 + y * up, z + Math.sin(a) * r * s * f * (1 + (R() - 0.5) * wob)]; });
+    const foot = ring(1, -1, 0.12), brow = ring(0.86, tall, 0.12), crown = ring(0.5, tall * 1.35 + 3, 0.2), top = [x, y0 + tall * 1.5 + 5, z];
+    for (let k = 0; k < n; k++) { const l = (k + 1) % n, q = 0.9 + 0.2 * R(); T.quad(foot[k], foot[l], brow[l], brow[k], stone[Math.floor(R() * 3)], -1, 0, c, q); T.quad(brow[k], brow[l], crown[l], crown[k], turf[Math.floor(R() * 3)], -1, 0, [x, y0 - 40, z]); T.tri(crown[k], crown[l], top, turf[Math.floor(R() * 3)], -1, 0, [x, y0 - 40, z]); }
+    const spike = (sx, sz, sr, sh) => { const m = 5, a0 = R() * 6, q = (k, f, y) => [sx + Math.cos(a0 + k * 1.2566) * sr * f, y0 + y, sz + Math.sin(a0 + k * 1.2566) * sr * f], s2 = [sx, y0, sz]; for (let k = 0; k < m; k++) { T.quad(q(k, 1, -1), q(k + 1, 1, -1), q(k + 1, 0.62, sh), q(k, 0.62, sh), stone[k % 3], -1, 0, s2); T.tri(q(k, 0.62, sh), q(k + 1, 0.62, sh), [sx, y0 + sh * 1.15, sz], stone[1], -1, 0, null); } collar(sx, sz, sr * 1.1, 6); };
+    const collar = (sx, sz, sr, m) => { for (let k = 0; k < m; k++) { const a = k / m * 6.283 + rot, b = (k + 1) / m * 6.283 + rot, w0 = 1.08 + 0.2 * R(), w1 = 1.08 + 0.2 * R(), q = (t, f) => { const s = sr === r ? 1 + Math.sin(t * 2 + lean) * 0.22 : 1; return [sx + Math.cos(t) * sr * f * s, y0 + 0.15, sz + Math.sin(t) * sr * f * s]; }; if (R() < 0.86) T.quad(q(a, 0.9), q(b, 0.9), q(b, w1), q(a, w0), 0xf2f8fb, -1, 0, null); } };
+    collar(x, z, r, 14);
+    for (let k = 0; k < 1 + Math.floor(R() * 3); k++) { const a = lean + (R() - 0.5) * 1.6, d = r * (1.35 + R() * 0.5); spike(x + Math.cos(a) * d, z + Math.sin(a) * d, 4 + R() * 6, 4 + R() * 12); }
+    if (kind > 0.25) for (let k = 0; k < 7 + Math.floor(R() * 7); k++) { // flat pine crowns
+      const a = R() * 6.28, d = r * 0.62 * Math.sqrt(R()), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, py = y0 + tall * (1.05 + 0.3 * Math.cos(a - lean) * d / r) + 1, h = 7 + R() * 5, s = 4.5 + R() * 3.5, m = 6, hex = [0x2f4f3c, 0x36583f, 0x294636][k % 3], q = (j, f, y) => [px + Math.cos(j * 1.0472 + a) * s * f, py + y, pz + Math.sin(j * 1.0472 + a) * s * f], ref = [px, py + h - 1, pz];
+      T.tri([px - 0.8, py - 6, pz], [px + 0.8, py - 6, pz], [px, py + h, pz], 0x4a3f38, -1, 0, [px, py, pz + 5]);
+      for (let j = 0; j < m; j++) { const w = 0.85 + 0.3 * ((j * 7 + k) % 3) / 2; T.tri(q(j, w, h - 1), q(j + 1, 0.85 + 0.3 * (((j + 1) % 6 * 7 + k) % 3) / 2, h - 1), [px, py + h + 2.2, pz], hex, -1, 0, ref); T.tri(q(j, w, h - 1), q(j + 1, 0.85 + 0.3 * (((j + 1) % 6 * 7 + k) % 3) / 2, h - 1), [px, py + h - 2, pz], hex, -1, 0, ref, 0.7); }
+    }
+  }
+
+  // The Tor: a lone green whale's back, seven thin level steps round it, trees and roofs at its foot, a roofless tower.
+  const TOR = { bearing: 0.42, dist: 3000 };
+  function tor(T, R) {
+    const H = 285, c = [Math.sin(TOR.bearing) * TOR.dist, Math.cos(TOR.bearing) * TOR.dist], ux = Math.cos(TOR.bearing), uz = -Math.sin(TOR.bearing), Y = SEA + 4, n = 34, at = (u, v, y) => [c[0] + ux * u + uz * -v, Y + y, c[1] + uz * u + ux * v, y / H, 0], ref = [c[0], Y - 60, c[1]];
+    const wob = Array.from({ length: n }, () => 1 + (R() - 0.5) * 0.07), ring = (t, cut) => { const q = Math.max(0, 1 - t), a = 640 * q ** 0.62 + 16 - cut, b = 330 * q ** 0.66 + 14 - cut, u0 = 40 + 120 * t; return Array.from({ length: n }, (_, k) => { const g = k / n * 6.283, x = Math.cos(g), s = 1 + (wob[k] - 1) * q; return at(u0 + x * a * (x > 0 ? 0.78 : 1.12) * s, Math.sin(g) * b * s, t * H); }); };
+    let prev = ring(0, 0);
+    for (let k = 1; k <= 8; k++) { const t = k / 8 * 0.985, a = ring(t, 0), b = ring(t, k < 8 ? 13 : 6); for (let j = 0; j < n; j++) { const l = (j + 1) % n; T.quad(prev[j], prev[l], a[l], a[j], [0x5d8040, 0x668a45, 0x587a3d][(j * 3 + k) % 3], 0.24, 2, ref); T.quad(a[j], a[l], b[l], b[j], 0x9db765, 0.22, 2, null); } prev = b; }
+    for (let j = 1; j < n - 1; j++) T.tri(prev[0], prev[j], prev[j + 1], 0x7a9a4a, 0.22, 2, null);
+    { const m = 18, q = (k, r, y) => { const a = k / m * 6.283; return [c[0] + Math.cos(a) * r, Y + y, c[1] + Math.sin(a) * r, 0, 0]; }; for (let k = 0; k < m; k++) { T.tri(q(k, 1150, 0), q(k + 1, 1150, 0), q(0, 0, 0), k % 3 ? 0x7a9a52 : 0x89a45c, 0.3, 2, null); T.quad(q(k, 1150, 0), q(k + 1, 1150, 0), q(k + 1, 1165, -8), q(k, 1165, -8), 0x6d6f58, 0.34, 0, ref); } } // the levels
+    for (let k = 0; k < 90; k++) { const a = R() * 6.283, f = 1.0 + R() * 0.32, u = 40 + Math.cos(a) * 640 * (Math.cos(a) > 0 ? 0.78 : 1.12) * f, v = Math.sin(a) * 330 * f, s = 15 + R() * 17, hex = [0x35552f, 0x3d6034, 0x2e4b2c][k % 3], P = (j, e, y) => at(u + Math.cos(j * 1.2566 + k) * s * e, v + Math.sin(j * 1.2566 + k) * s * e, y), rr = at(u, v, s * 0.5); for (let j = 0; j < 5; j++) { T.quad(P(j, 1, 0), P(j + 1, 1, 0), P(j + 1, 0.85, s), P(j, 0.85, s), hex, 0.25, 0, rr, 0.85); T.tri(P(j, 0.85, s), P(j + 1, 0.85, s), at(u, v, s * 1.5), hex, 0.25, 0, rr); } }
+    for (let k = 0; k < 9; k++) { const u = -430 + k * 95 + R() * 40, v = -330 - R() * 60, w = 16 + R() * 10, d = 9, h = 12, e = 9, hex = [0xb0785a, 0xd9cdb4, 0x8d8a86][k % 3]; const q = (a, b, y) => at(u + a * w, v + b * d, y), rr = at(u, v, 8); T.quad(q(-1, -1, 0), q(1, -1, 0), q(1, -1, h), q(-1, -1, h), 0xd9ccb0, 0.22, 0, rr); for (const s of [-1, 1]) { T.quad(q(-1, s * 1.1, h), q(1, s * 1.1, h), q(1, 0, h + e), q(-1, 0, h + e), hex, 0.22, 0, rr); T.tri(q(s, -1, h), q(s, 1, h), q(s, 0, h + e), 0xd9ccb0, 0.22, 0, rr); T.quad(q(s, -1, 0), q(s, 1, 0), q(s, 1, h), q(s, -1, h), 0xcfc2a6, 0.22, 0, rr); } } // roofs before it
+    { // the tower, 46 m: an arch right through its foot, a notched open top
+      const u0 = 158, y0 = H * 0.985, st = 0xa39877, W = (y) => 9 - 1.3 * y / 46, box = (a, b, e, f, g, h, k = 1) => { const q = (u, v, y) => at(u0 + u, v, y0 + y), rr = q((a + b) / 2, (e + f) / 2, (g + h) / 2), z = 0.16; T.quad(q(a, e, g), q(b, e, g), q(b, e, h), q(a, e, h), st, z, 0, rr, k); T.quad(q(a, f, g), q(b, f, g), q(b, f, h), q(a, f, h), st, z, 0, rr, k); T.quad(q(a, e, g), q(a, f, g), q(a, f, h), q(a, e, h), st, z, 0, rr, k); T.quad(q(b, e, g), q(b, f, g), q(b, f, h), q(b, e, h), st, z, 0, rr, k); T.quad(q(a, e, h), q(b, e, h), q(b, f, h), q(a, f, h), st, z, 0, null, k); };
+      for (const s of [-1, 1]) box(Math.min(s * 3.4, s * W(0)), Math.max(s * 3.4, s * W(0)), -9, 9, -4, 15); // either side of the arch
+      box(-W(15), W(15), -W(15), W(15), 15, 28); for (const s of [-1, 1]) box(Math.min(s * 2, s * W(28)), Math.max(s * 2, s * W(28)), -W(28), W(28), 28, 38); // (its bell opening)
+      box(-W(38), W(38), -W(38), W(38), 38, 42); for (const s of [-1, 1]) for (const v of [-1, 1]) box(Math.min(s * 4, s * 8), Math.max(s * 4, s * 8), Math.min(v * 4, v * 8), Math.max(v * 4, v * 8), 42, 48, 0.95); box(-1.6, 1.6, -8, -4, 42, 45.5); }
+  }
+  function england(seed) {
+    const R = random(seed * 59 + 13), g = new THREE.Group(), T = farTris(), T2 = farTris(), az = [-0.3, 3.35], cols = [0x64803f, 0x76794e, 0x827d72], b = TOR.bearing; g.name = 'backdrop-england';
+    wall(T, R, { dist: 5000, deep: 900, lo: 420, hi: 980, haze: 0.62, kind: 2, cols, az, n: 80, gaps: [[b, 0.3, 0.2]], rough: 1 });
+    wall(T, R, { dist: 3900, deep: 800, lo: 240, hi: 760, haze: 0.44, kind: 2, cols, az, n: 84, gaps: [[b, 0.34, 0.03], [1.75, 0.2, 0.25]], rough: 1 });
+    wall(T, R, { dist: 2700, deep: 620, lo: 90, hi: 470, haze: 0.28, kind: 2, cols: [0x5d7d3d, 0x6d7a48, 0x7d776a], az, n: 88, gaps: [[b, 0.46, -0.05], [1.35, 0.22, 0.1], [2.3, 0.2, 0.05]], rough: 0.7 });
+    tor(T2, R);
+    g.add(...mesh(T), ...mesh(T2)); g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; } }); return g;
+  }
+  return { japan, england, island, mesh, mats: [mat, low, high] };
+}

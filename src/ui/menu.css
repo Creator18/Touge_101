@@ -20,7 +20,7 @@ body.menu #hud, body.menu #parts, body.menu .tag, body.menu #live { display: non
 #carmenu.tuning .cm-card, #carmenu.tuning .cm-arrow.right { display: none; }
 
 /* rays turning slowly behind the car */
-.cm-burst { left: 50%; top: 52%; width: 260vmax; height: 260vmax; margin: -130vmax 0 0 -130vmax;
+.cm-burst { left: 50%; top: 52%; width: calc(260 * var(--vw)); height: calc(260 * var(--vw)); margin: calc(-130 * var(--vw)) 0 0 calc(-130 * var(--vw));
   background: repeating-conic-gradient(from 0deg, #c50f19 0deg 7deg, var(--red) 7deg 15deg);
   animation: cm-spin 90s linear infinite; }
 @keyframes cm-spin { to { transform: rotate(360deg); } }
@@ -29,14 +29,14 @@ body.menu #hud, body.menu #parts, body.menu .tag, body.menu #live { display: non
   background: radial-gradient(circle, rgba(13,11,11,.55) 1.6px, transparent 2.2px) 0 0 / 11px 11px;
   -webkit-mask: linear-gradient(135deg, transparent 35%, #000 95%); mask: linear-gradient(135deg, transparent 35%, #000 95%); }
 /* the black slab the list sits on, its edge cut at an angle */
-.cm-slab { left: 0; top: 0; bottom: 0; width: 34vw; min-width: 330px; background: var(--ink);
+.cm-slab { left: 0; top: 0; bottom: 0; width: calc(34 * var(--vw)); min-width: 330px; background: var(--ink);
   clip-path: polygon(0 0, 100% 0, 72% 100%, 0 100%); }
 .cm-slab::after { content: ''; position: absolute; inset: 0; background: var(--paper);
   clip-path: polygon(100% 0, 101.5% 0, 73.5% 100%, 72% 100%); }
 .cm-shard { background: var(--ink); }
-.cm-shard.s1 { right: -4vw; top: -6vh; width: 34vw; height: 22vh; clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 62%); }
-.cm-shard.s2 { right: 18vw; top: 9vh; width: 7vw; height: 7vh; background: var(--paper); clip-path: polygon(0 30%, 100% 0, 70% 100%); }
-.cm-shard.s3 { left: 30vw; bottom: -2vh; width: 40vw; height: 13vh; clip-path: polygon(6% 40%, 100% 0, 92% 100%, 0 100%); }
+.cm-shard.s1 { right: calc(-4 * var(--vw)); top: calc(-6 * var(--vh)); width: calc(34 * var(--vw)); height: calc(22 * var(--vh)); clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 62%); }
+.cm-shard.s2 { right: calc(18 * var(--vw)); top: calc(9 * var(--vh)); width: calc(7 * var(--vw)); height: calc(7 * var(--vh)); background: var(--paper); clip-path: polygon(0 30%, 100% 0, 70% 100%); }
+.cm-shard.s3 { left: calc(30 * var(--vw)); bottom: calc(-2 * var(--vh)); width: calc(40 * var(--vw)); height: calc(13 * var(--vh)); clip-path: polygon(6% 40%, 100% 0, 92% 100%, 0 100%); }
 
 /* ransom-note title */
 .cm-title { left: 26px; top: 18px; font-size: 44px; line-height: 1; transform: rotate(-4deg); transform-origin: left top; white-space: nowrap; }
@@ -56,7 +56,7 @@ body.menu #hud, body.menu #parts, body.menu .tag, body.menu #live { display: non
 .cm-count span { font-size: 24px; color: var(--red); }
 
 /* the list: tilted strips; the chosen one a red cut-out with a white one behind it */
-.cm-list { left: 14px; top: 196px; bottom: 96px; width: min(30vw, 400px); min-width: 300px; overflow-y: auto; overflow-x: hidden;
+.cm-list { left: 14px; top: 196px; bottom: 96px; width: min(calc(30 * var(--vw)), 400px); min-width: 300px; overflow-y: auto; overflow-x: hidden;
   padding: 6px 30px 6px 10px; scrollbar-width: none; display: flex; flex-direction: column; gap: 2px; }
 .cm-list::-webkit-scrollbar { display: none; }
 .cm-item { position: relative; display: flex; align-items: center; gap: 12px; flex: none; height: 42px; padding: 0 18px;
@@ -74,13 +74,11 @@ body.menu #hud, body.menu #parts, body.menu .tag, body.menu #live { display: non
 .cm-item.on .cm-name { text-shadow: 3px 3px 0 var(--ink); }
 
 /* the card: maker, the model's name huge, measurements as bars */
-.cm-card { right: 34px; bottom: 88px; width: min(40vw, 520px); text-align: right; }
+.cm-card { right: 34px; bottom: 88px; width: min(calc(40 * var(--vw)), 520px); text-align: right; }
 .cm-maker { display: inline-flex; gap: 0; transform: rotate(-3deg); margin-right: 10px; }
 .cm-maker span { padding: 4px 12px 2px; font-size: 22px; letter-spacing: .06em; }
-.cm-flag { background: var(--paper); color: var(--ink); clip-path: polygon(6% 0, 100% 0, 100% 100%, 0 100%); }
-.cm-flag:empty { display: none; }
 .cm-makername { background: var(--ink); color: var(--paper); clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%); padding-right: 22px !important; }
-.cm-big { position: relative; margin: 2px 0 6px; font: 400 clamp(52px, 6.4vw, 104px)/0.9 var(--display); letter-spacing: -.01em; transform: rotate(-3deg) skewX(-6deg); }
+.cm-big { position: relative; margin: 2px 0 6px; font: 400 clamp(52px, calc(6.4 * var(--vw)), 104px)/0.9 var(--display); letter-spacing: -.01em; transform: rotate(-3deg) skewX(-6deg); }
 .cm-big-text { position: relative; color: var(--paper); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
 .cm-big-shadow { position: absolute; right: -9px; top: 9px; color: var(--ink); white-space: nowrap; }
 .cm-swatch { display: inline-flex; align-items: center; gap: 8px; margin: 0 6px 10px 0; padding: 3px 10px 3px 4px; background: var(--ink);
@@ -109,7 +107,7 @@ body.menu #hud, body.menu #parts, body.menu .tag, body.menu #live { display: non
 /* arrows either side of the car */
 .cm-arrow { top: 46%; width: 64px; height: 76px; border: 0; cursor: pointer; font: 34px/1 var(--display); color: var(--paper); background: var(--ink);
   filter: drop-shadow(5px 5px 0 var(--paper)); transition: transform .12s; }
-.cm-arrow.left { left: 36vw; clip-path: polygon(0 50%, 100% 0, 84% 50%, 100% 100%); padding-left: 0; text-indent: -16px; }
+.cm-arrow.left { left: calc(36 * var(--vw)); clip-path: polygon(0 50%, 100% 0, 84% 50%, 100% 100%); padding-left: 0; text-indent: -16px; }
 .cm-arrow.right { right: 30px; clip-path: polygon(100% 50%, 0 0, 16% 50%, 0 100%); text-indent: 16px; }
 .cm-arrow:hover { background: var(--paper); color: var(--red); }
 .cm-arrow:active { transform: scale(.9); }
@@ -134,7 +132,7 @@ body.menu #hud, body.menu #parts, body.menu .tag, body.menu #live { display: non
 .cm-wipe .w1 { background: var(--ink); clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); }
 .cm-wipe .w2 { background: var(--red); clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%); }
 .cm-wipe .w3 { display: grid; place-items: center; opacity: 0; }
-.cm-wipe .w3 span { font: 400 clamp(80px, 14vw, 200px)/1 var(--display); color: var(--paper); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill;
+.cm-wipe .w3 span { font: 400 clamp(80px, calc(14 * var(--vw)), 200px)/1 var(--display); color: var(--paper); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill;
   text-shadow: 12px 12px 0 var(--ink); transform: rotate(-8deg) skewX(-10deg); }
 #carmenu.going .w1 { animation: cm-w1 .35s cubic-bezier(.7,0,.3,1) forwards; }
 #carmenu.going .w2 { animation: cm-w2 .35s .2s cubic-bezier(.7,0,.3,1) forwards; }
@@ -142,11 +140,6 @@ body.menu #hud, body.menu #parts, body.menu .tag, body.menu #live { display: non
 @keyframes cm-w1 { to { clip-path: polygon(0 0, 130% 0, 100% 100%, 0 100%); } }
 @keyframes cm-w2 { to { clip-path: polygon(30% 0, 100% 0, 100% 100%, 0 100%); } }
 @keyframes cm-w3 { from { opacity: 0; transform: scale(2.4); } to { opacity: 1; transform: none; } }
-
-@media (max-width: 900px) {
-  .cm-title { font-size: 30px; } .cm-count b { font-size: 52px; } .cm-list { top: 160px; min-width: 240px; }
-  .cm-card { width: 60vw; } .cm-arrow.left { left: 38vw; }
-}
 
 /* ---------------- the garage, components and help panels ---------------- */
 .panel { font-family: var(--body); color: var(--paper); background: var(--ink); border-radius: 0; padding: 10px 14px 12px;
@@ -232,80 +225,9 @@ body.menu #garage.collapsed { display: none; }
 body.menu #garage { box-shadow: 6px 6px 0 var(--paper), -3px -3px 0 var(--ink); }
 body.menu #garage > b:first-child { box-shadow: inset 0 -3px 0 var(--ink); }
 
-/* ---------------- driving HUD: tachometer bottom right ---------------- */
-/* Same instrument (hud.js), restyled: ink plate cut at an angle with a red offset, white
-   ticks lighting up, the redline red, km/h in big outlined type, the gear in a red tag. */
-/* A size up from the corner. */
-#speedo { left: auto; right: 0; bottom: 0; transform: scale(1.2); transform-origin: 100% 100%; text-shadow: none; }
-.tach2 { width: 262px; padding: 16px 22px 12px 34px; }
-.tach2::before, .tach2::after { content: ''; position: absolute; inset: 0 -10px -10px 0; clip-path: polygon(16% 0, 100% 0, 100% 100%, 0 100%, 3% 38%); }
-.tach2::before { z-index: -1; background: var(--ink); }
-/* (flush with the screen's bottom and right edges; the cuts on the inside, edged red and white) */
-.tach2::after { z-index: -2; background: var(--red); transform: translate(-8px, -8px); box-shadow: none; }
-#speedo::before { content: ''; position: absolute; inset: 0 -10px -10px 0; z-index: -3; background: var(--paper);
-  clip-path: polygon(16% 0, 100% 0, 100% 100%, 0 100%, 3% 38%); transform: translate(-14px, -14px); }
 #speedo { isolation: isolate; }
-.tach-svg { filter: none; }
-.t-tick { stroke: rgba(251,247,240,.18); stroke-width: 3.2; stroke-linecap: butt; }
-.t-tick[data-lit="true"] { stroke: var(--paper); }
-.t-tick.danger { stroke: rgba(224,20,31,.35); }
-.t-tick.danger[data-lit="true"] { stroke: var(--red); }
-.t-guide { stroke: rgba(251,247,240,.25); }
-.t-guide.dashed { stroke: rgba(251,247,240,.3); }
-.t-band { stroke: var(--red); stroke-width: 3.4; }
-.t-minor line { stroke: rgba(251,247,240,.35); }
-.t-major line { stroke: var(--paper); stroke-width: 1.6; }
-.t-major line.hot, .t-label text.hot { stroke: var(--red); fill: var(--red); }
-.t-label text { fill: var(--paper); font: 400 9px var(--display); }
-.t-peak { stroke: var(--red); stroke-width: 3; stroke-linecap: butt; }
-.t-cap { stroke: var(--paper); }
-.t-mid { bottom: 34px; }
-.t-kmh { font: 400 52px/1 var(--display); letter-spacing: 0; color: var(--paper); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill;
-  text-shadow: 4px 4px 0 var(--red); transform: skewX(-8deg); }
-.t-unit { font: 400 11px var(--display); letter-spacing: .3em; opacity: 1; color: var(--red); margin-top: 4px; }
-.t-row { gap: 10px; margin-top: 4px; font: 400 13px var(--display); }
-.t-gear { min-width: 24px; padding: 2px 8px 0; border: 0; border-radius: 0; background: var(--red); color: var(--paper); font: 400 20px/1.1 var(--display);
-  transform: skewX(-12deg); box-shadow: 3px 3px 0 var(--paper); }
-.t-rpm { color: var(--paper); opacity: 1; letter-spacing: .1em; }
-.t-shift { left: calc(50% + 70px); color: var(--red); letter-spacing: .14em; font-family: var(--display); font-weight: 400; }
-.t-shift .dot { border-radius: 0; background: var(--red); box-shadow: none; transform: rotate(45deg); }
-.t-shift.on { animation: t-shake .12s steps(2) infinite; }
-@keyframes t-shake { 50% { transform: translate(1px, -1px); } }
-
-/* ---------------- driving HUD: weight on the wheels, bottom left ---------------- */
-#weight { position: fixed; left: 0; bottom: 0; width: 236px; height: 168px; pointer-events: none; color: var(--paper); font-family: var(--display);
-  isolation: isolate; }
+#weight { position: fixed; pointer-events: none; isolation: isolate; }
 #weight[hidden] { display: none; }
-/* flush with the screen's bottom and left edges, the cuts on the inside edged red and white */
-#weight::before, #weight::after { content: ''; position: absolute; inset: 0 0 -10px -10px; clip-path: polygon(0 10%, 68% 0, 100% 14%, 88% 100%, 0 100%); }
-#weight::before { background: var(--ink); z-index: -1; }
-#weight::after { background: var(--red); z-index: -2; transform: translate(8px, -8px); }
-#weight .w-edge { position: absolute; inset: 0 0 -10px -10px; z-index: -3; background: var(--paper); clip-path: polygon(0 10%, 68% 0, 100% 14%, 88% 100%, 0 100%); transform: translate(14px, -14px); }
-#weight .w-tag { position: absolute; left: 14px; top: -6px; padding: 2px 12px 0; background: var(--red); color: var(--paper); font-size: 18px; letter-spacing: .08em;
-  transform: rotate(-6deg) skewX(-12deg); box-shadow: 3px 3px 0 var(--ink); z-index: 2; }
-#weight .w-car { position: absolute; left: 16px; top: 34px; width: 76px; height: 118px; }
-#weight svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-#weight .w-body { fill: #2a2424; stroke: var(--paper); stroke-width: 2.2; stroke-linejoin: miter; }
-#weight .w-glass { fill: var(--ink); stroke: var(--paper); stroke-width: 1; }
-#weight .w-axle { stroke: rgba(251,247,240,.35); stroke-width: 1; stroke-dasharray: 3 2; fill: none; }
-#weight .tyre { position: absolute; width: 14px; height: 26px; background: var(--paper); clip-path: polygon(0 8%, 100% 0, 100% 92%, 0 100%);
-  transition: background .12s; }
-#weight .tyre.slide { background: var(--ink) !important; outline: 0; box-shadow: none; animation: w-shake .1s steps(2) infinite; }
-#weight .tyre.slide::after { content: ''; position: absolute; inset: 2px; border: 2px solid var(--red); }
-@keyframes w-shake { 50% { translate: 1.5px -1px; } }
-/* the centre of mass: a red four-point burst inked in black */
-#weight .cg { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; background: var(--red);
-  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
-  filter: drop-shadow(0 0 0 var(--ink)); transition: left .08s linear, top .08s linear; }
-#weight .cg::after { content: ''; position: absolute; inset: 7px; background: var(--paper); transform: rotate(45deg); }
-#weight .w-read { position: absolute; left: 104px; top: 50px; right: 22px; display: grid; gap: 12px; }
-#weight .w-read > div { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
-#weight .w-read b { font-weight: 400; font-size: 30px; line-height: .9; color: var(--paper); font-variant-numeric: tabular-nums; }
-#weight .w-read .wf, #weight .w-read .wl { color: var(--red); -webkit-text-stroke: 1px var(--ink); }
-#weight .w-read small { font-size: 12px; letter-spacing: .1em; color: rgba(251,247,240,.7); }
-#weight .w-read i { font-style: normal; font-size: 22px; color: var(--red); margin: 0 1px; }
-#weight .w-lr { padding-top: 10px; border-top: 2px solid var(--red); }
-#weight .w-lr b { font-size: 24px; }
 body.split #weight { display: none !important; }
 
 /* ---------------- top right: the rival line under the badge (two players) ---------------- */
@@ -321,7 +243,7 @@ body.split #weight { display: none !important; }
 #pause > * { position: absolute; }
 .ps-shade { inset: 0; background: rgba(13,11,11,.55);
   background-image: radial-gradient(circle, rgba(224,20,31,.5) 1.4px, transparent 2px); background-size: 9px 9px; }
-.ps-slab { left: -2vw; top: -5vh; bottom: -5vh; width: 46vw; min-width: 420px; background: var(--red); clip-path: polygon(0 0, 100% 0, 66% 100%, 0 100%);
+.ps-slab { left: calc(-2 * var(--vw)); top: calc(-5 * var(--vh)); bottom: calc(-5 * var(--vh)); width: calc(46 * var(--vw)); min-width: 420px; background: var(--red); clip-path: polygon(0 0, 100% 0, 66% 100%, 0 100%);
   box-shadow: none; }
 .ps-slab::after { content: ''; position: absolute; inset: 0; background: var(--ink); clip-path: polygon(0 0, 88% 0, 56% 100%, 0 100%); }
 #pause.in .ps-slab { animation: ps-slab .32s cubic-bezier(.2,1.2,.4,1) both; }
@@ -347,7 +269,7 @@ body.split #weight { display: none !important; }
 .ps-sub { font: 600 12px var(--body); letter-spacing: .06em; color: #b9b1ae; text-transform: uppercase; align-self: center; display: none; }
 .ps-item.on .ps-sub { display: inline; color: var(--paper); }
 
-.ps-panel { right: 6vw; top: 14vh; width: min(440px, 40vw); padding: 0 26px 24px; background: var(--ink); box-shadow: 8px 8px 0 var(--paper), 14px 14px 0 var(--red);
+.ps-panel { right: calc(6 * var(--vw)); top: calc(14 * var(--vh)); width: min(440px, calc(40 * var(--vw))); padding: 0 26px 24px; background: var(--ink); box-shadow: 8px 8px 0 var(--paper), 14px 14px 0 var(--red);
   transform: rotate(1.5deg); display: none; }
 .ps-panel.open { display: block; animation: ps-panel .3s cubic-bezier(.2,1.5,.4,1) both; }
 @keyframes ps-panel { from { opacity: 0; transform: translateX(60px) rotate(6deg); } }
@@ -405,7 +327,7 @@ body.paused #speedo, body.paused #weight, body.paused #minimap { opacity: .25; }
 /* ---------------- two players on the road: toasts, countdown, result ---------------- */
 #mphud { position: fixed; inset: 0; pointer-events: none; z-index: 40; font-family: var(--display); color: var(--paper); }
 #mphud > * { position: absolute; }
-.mh-toast { left: 50%; top: 18vh; padding: 6px 22px 3px; background: var(--ink); font-size: 26px; letter-spacing: .06em; white-space: nowrap;
+.mh-toast { left: 50%; top: calc(18 * var(--vh)); padding: 6px 22px 3px; background: var(--ink); font-size: 26px; letter-spacing: .06em; white-space: nowrap;
   transform: translateX(-50%) rotate(-3deg) skewX(-10deg); box-shadow: 5px 5px 0 var(--red); opacity: 0; transition: opacity .25s; }
 .mh-toast.on { opacity: 1; }
 .mh-toast.pop { animation: mh-pop .35s cubic-bezier(.2,1.8,.4,1); }
@@ -432,7 +354,7 @@ body.paused #speedo, body.paused #weight, body.paused #minimap { opacity: .25; }
 /* Penalty pop-up: a red slab slammed in from the right edge, ransom-note PENALTY over
    it, who in a paper strip, the cost in big ink, the reason below. The other car's
    penalty is ink with red instead. */
-.mh-pen { right: 0; top: 23vh; display: none; padding: 18px 46px 18px 64px; transform-origin: right center; }
+.mh-pen { right: 0; top: calc(23 * var(--vh)); display: none; padding: 18px 46px 18px 64px; transform-origin: right center; }
 .mh-pen.on { display: block; animation: mh-pen-in .42s cubic-bezier(.2,1.5,.4,1) both; }
 .mh-pen.out { animation: mh-pen-out .35s cubic-bezier(.6,0,.8,.4) both; }
 @keyframes mh-pen-in { 0% { translate: 110% 0; rotate: -14deg; } 70% { translate: -3% 0; } 100% { translate: 0 0; rotate: -4deg; } }
@@ -462,7 +384,7 @@ body.paused #speedo, body.paused #weight, body.paused #minimap { opacity: .25; }
 .cm-ask-slab::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgba(13,11,11,.3) 1.6px, transparent 2px) 0 0 / 11px 11px; }
 .cm-ask.in .cm-ask-slab { animation: cm-ask-slab .32s cubic-bezier(.2,1.2,.4,1) both; }
 @keyframes cm-ask-slab { from { scale: 0 1; } }
-.cm-ask-box { position: relative; width: min(560px, 86vw); padding: 84px 40px 26px; background: var(--ink); rotate: -3deg;
+.cm-ask-box { position: relative; width: min(560px, calc(86 * var(--vw))); padding: 84px 40px 26px; background: var(--ink); rotate: -3deg;
   box-shadow: 10px 10px 0 var(--paper), 18px 18px 0 var(--red); clip-path: polygon(0 4%, 100% 0, 98% 100%, 2% 96%); }
 .cm-ask.in .cm-ask-box { animation: cm-ask-box .42s .06s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes cm-ask-box { from { translate: 0 60px; scale: .7; opacity: 0; } }
@@ -492,7 +414,7 @@ body.paused #speedo, body.paused #weight, body.paused #minimap { opacity: .25; }
 /* Drift pop-up (drift.js): in the middle, above the car (clear of it, whatever its colour). A red
    starburst with the multiplier and its chain bar, the drift's points beside it in big
    paper type with an ink outline; flashes for banked points, crashes, multiplier steps. */
-#drifthud { position: fixed; left: 50%; top: 27vh; translate: -50% 0; z-index: 30; pointer-events: none; font-family: var(--display); color: var(--paper); }
+#drifthud { position: fixed; left: 50%; top: calc(27 * var(--vh)); translate: -50% 0; z-index: 30; pointer-events: none; font-family: var(--display); color: var(--paper); }
 #drifthud[hidden] { display: none; }
 .dh-core { display: flex; align-items: center; gap: 18px; opacity: 0; transform: scale(.85) rotate(-4deg); transition: opacity .18s, transform .22s cubic-bezier(.2,1.6,.4,1); }
 .dh-core.on { opacity: 1; transform: scale(1) rotate(-4deg); }
@@ -541,7 +463,7 @@ body.paused #speedo, body.paused #weight, body.paused #minimap { opacity: .25; }
 /* Traffic warning: a slanted ink slab slammed in from the left edge under the minimap,
    a red-and-white warning sign on it, what's coming in big paper letters, the lane in a
    red strip and the distance counting down. Oncoming: the slab goes red, the sign ink. */
-#trafficwarn { position: fixed; left: 0; top: max(300px, 36vh); z-index: 35; display: none; pointer-events: none; padding: 14px 54px 14px 26px;
+#trafficwarn { position: fixed; left: 0; top: max(300px, calc(36 * var(--vh))); z-index: 35; display: none; pointer-events: none; padding: 14px 54px 14px 26px;
   font-family: var(--display); color: var(--paper); align-items: center; gap: 16px; transform-origin: left center; }
 #trafficwarn.on { display: flex; animation: tw-in .38s cubic-bezier(.2,1.5,.4,1) both; }
 #trafficwarn.out { display: flex; animation: tw-out .32s cubic-bezier(.6,0,.8,.4) both; }

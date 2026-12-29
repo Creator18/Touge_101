@@ -7,26 +7,30 @@ Line numbers as of 2026-12-12; grep the names if they moved. catchSlide reports 
 | Aero (drag, lift/downforce per axle, side force, yaw moment, rolling resistance vs speed) | drive.js `// ---- Aero ----`, `src/driving/aero.js`, specs.js `AERO` / `AERO_PARTS` | see the **car-aero** skill (its own lab and laws) |
 | Spec per car | specs.js `CARS`, `buildSpec()` | m, fw, gears, fd, grip, stagger, brake, diff, engines (cdA/clA there are fallbacks only); everything else = BASE scaled by mass (`k = mass/1550`): antiRoll, bumpStop, brakeTorque, diff preload |
 | Garage parts | specs.js `partsFor()` | engine tiers, diff (open/helical/1-way/1.5-way/2-way/active), brakes (×1–1.4), tyres (grip up to 1.2), weight (−3.5 %/−8 %), final (±10 %) |
-| Suspension setups | `setups` ~l.72, `setSetup()` ~l.958 | oversteer bars [5000, 17500] N/m, balanced [13800, 3700]; springs 1.3/1.22 Hz, damping 0.46 |
-| Load | tyre loop ~l.537 | spring+damper+bar per corner, roll-centre share (`rollCentre` 0.06/0.11 m) transferred at once |
+| Suspension setups | `setups` ~l.72, `setSetup()` ~l.958 | oversteer bars [5000, 17500] N/m, balanced [13800, 3700]; springs and damping from the car's `RIDES` line in specs.js (item 137) |
+| Load | tyre loop ~l.537 | the tyre's own spring over each wheel's mass; above it spring+damper+bar+stops and the anti-dive link, roll-centre share (`rollCentre` 0.06/0.11 m) transferred at once |
 | Grip | ~l.549 | `mu` 1.2 × stagger × load × (1 − 0.12·(load/nominal − 1)) × heat × surface |
-| Camber | ~l.554, 583, 589 | static −1.0/−0.6°, gain 0.55/0.65, thrust 0.075, loss 18/rad² |
+| Geometry: roll centre, camber, toe, jacking, axle twist | specs.js `AXLES`, `FRONTS`, `REARS`, `STAND`; drive.js `AX`, `twist`, `t.hold`, `t.jack` | by axle type (strut, wish, multi, live, leaf, swing, race); thrust 0.075, loss 18/rad²; `s.rearSteer` is what the rear links steer. `SPEC.rollCentre/camber/camberGain` only for a car with no `axles` |
 | Slip angle | ~l.570 | relaxation 0.45 m, shrinking to 12 % past the peak; floor `roll` 1.5 m/s |
 | Slip ratio | ~l.577 | `vRef` floor 3 m/s, `peakRatio` 0.1 |
 | Tyre curve | top ~l.179 | sin(C·atan(B·x)) over combined normalised slip, peak 1 at x=1, slides to `slideGrip` 0.86; `peakSlip` 0.11 rad |
 | Combined slip | ~l.584 | ρ = hypot(κ/κp, α/αp); force along slip; `muLong` 1.32 |
-| Heat | ~l.622 | window 75–100 °C, start 60 °C |
+| Heat | `heatTyres`, `heatGrip` | skin and core per tyre, once a tick; grip from the skin when hot, from the warmer of the two when cold; stiffness −.4 % per °C of core (`t.soft`); windows per kind of tyre in specs.js `TYRE_KINDS` heat; air and road °C from `world.sky()` |
 | Wheels | ~l.640 | semi-implicit with tyre slope `t.D`; brakes `brakeTorque` 8600 × `brakeFront` (0.68 base; per car from weight split, specs.js); handbrake 2600/rear; ABS floor `absSlip` 1.15 × peak |
-| Diff / AWD | ~l.663 | Coulomb clutch: preload + accel/decel × torque; AWD centre coupling opens on handbrake |
+| Diff / AWD | drive.js `axleDiff` | Coulomb clutch: preload + accel/decel × torque; `diffLive`: locks as the wheels slip; AWD centre coupling opens on handbrake, `centre: 'etss'` (GT-R) and `'acd'` (Evo) run by a computer |
 | TC | ~l.687 | throttle cut when driven κ > 1.4 × peak |
-| Drivetrain | ~l.410 | clutch slip on pull-away, shift clutch re-engage (`clutchIn` 0.25 s), rev-match aid, rev caps |
+| Drivetrain | drive.js `step` | engine on its own inertia → one clutch (`cap`: shift ramp `clutchIn`, the foot pulling away, opening before a stall) → shafts that twist (`s.twist`, `SPEC.shaft`, `play`) → diff. Turbo `s.boost`, limiter `s.cut`. Shift times per car `BOX_OF`, litres `l` set drag and inertia, gearing by the real tyre `rollingOf` (sheets 141, 142) |
 | Automatic box | `update()` ~l.783 | shifts on ground speed `|vel|` (0 when rolling back), not speed along the nose: a drift no longer drops it 5 → 1 mid-slide (2026-12-16; matrix unchanged). Up at `upshiftRpm`, down below `downshiftRpm` 2200, heel-toe blip asks for one down; kickdown: throttle > 0.9 drops a gear while the lower one stays under 75 % of the redline (floored at 90 km/h in 5th → 3rd); matrix unchanged |
-| Steering | ~l.481 | feel: key asks front slip `feelSlip` 0.13 over `feelRamp` 0.3 s, winds on after 0.8 s to 0.24; countersteer asks `counterSlip` 0.03 past the front's rolling direction; `steerOut` 1.6, `steerIn` 3.5, return 4/s ≤ 1.5 rad/s, lock 0.6 rad; direct below 3–13 m/s or in direct mode |
+| Steering | ~l.481 | feel: key asks front slip `feelSlip` 0.13 over `feelRamp` 0.3 s, winds on after 0.8 s to 0.24; countersteer asks `counterSlip` 0.03 past the front's rolling direction; hands turn the rim at `hands` 1200/1500 deg/s (out/in), divided by the car's ratio (`RATIO` in specs.js, clamped 13–17) = `steerOut`/`steerIn`; countersteer runs at `counterRate` 4.6 rad/s (the tyres spin the wheel); keys-off return scales with speed, none at a standstill; `s.rack` N·m and `s.light` 0..1 are for feel only; lock 0.6 rad; direct below 3–13 m/s or in direct mode |
 | Body | ~l.690 | planar 2D + heave/pitch/roll; slope gravity; hop |
 | Step | `update()` ~l.747, `tick()` | frame ≤ 1/15 s → ≤ 1/60 s ticks → 360 Hz steps |
 | Keyboard → pedals | index.html ~l.1450 | W 0.5 s up / 0.12 s down (0.08 s blip while braking); S to 0.5 in 0.5 s, on toward 1 after 0.8 s; without ABS the foot (`FOOT`) feels `driver.frontSlip()` 0.12 s late, eases to 70 % of where the fronts locked past 12 % slip, waits a reaction, presses back to 90 % of that edge, holds under 6 %; double-tap = stamp to 1, no easing |
-| Weather grip | world.js ~l.86, climate.js ~l.207 | surface grip × climate grip (wet ~0.76, snow ≥ 0.55) |
-| Puddles | world.js `puddleAt()`, `PUDDLE_HASH`, `surface()` | on wet asphalt (wet > 0.4, no snow): grip × (1 − 0.3 × depth); same hash as the road shader (GPU/JS agree to 0.002); ~43 % of the road at full wet |
+| Loose ground | track.js `SURFACES`, drive.js `wide`, `fall`, `heap` | each ground's own peak slip (×), loss past it, and earth heaped before a sliding tyre; `s.wide` scales a held key's slip. Test with `scripts/loose-lab.js` (`every(ids)`): settle on a true cruise first, or a held key becomes a power slide |
+| Weather grip | climate.js `grip`, world.js `soaked()`, `WET_LOSS` | grip at 60 km/h: 1 − .26 soaked(wet), no snow in it; speed and depth are added per tyre in drive.js |
+| Water | world.js `wetRoad()`, drive.js `filmOf` / `floatAt` / `touching` / `water()`, specs.js TYRE_KINDS `tread`, `wet` | film in mm per wheel (rain, pools to 7 mm, forest ruts to 12); a tyre floats by depth, speed, load, tread; same pools as the shader. Test: scripts/water-lab.js (loose ground: loose-lab.js) |
+| Snow and ice | world.js `frostOf` / `roadFrost` / `landFrost`, ice.js, specs.js `SNOW_MU`, `SEASONAL`, drive.js `cover`, `snow`, `slog`, `rut` | friction is absolute per tyre kind and replaces the road's by cover; winter tyres on by themselves in winter. Test: scripts/snow-lab.js. Labs other than handling-lab and traffic-lab: run them outside winter |
+| Hits | `src/driving/hit.js` (`solve`, `WALLS`, `bounce`, `DIG`); drive.js `collide`, `s.jar`, `s.impact`; race.js `carContact`; traffic.js `slide` | `scripts/hit-lab.js` (`one`, `every`, `cars`, `ride`), `design/physics/134-hits.md` |
+| Driving camera | `src/driving/chase.js` (`createChaseCamera`, `CAM`, `VIEWS`), fed by `s.impact`, `s.slip`, the course | `scripts/chase-lab.js` (`drifts`, `rates`, `sway`, `hits`, `road`), `design/effects/150-driving-camera.md` |
 
 Driver state for traces: `s.vel` (world x/z), `s.heading`, `s.yaw`, `s.speed`, `s.slip`,
 `s.steer`, `s.lateral`, `s.accel`, `s.loads[]`, `s.wheelSpeeds[]`, `s.temps[]`, `s.marks[]`,
@@ -78,3 +82,7 @@ except the Civic/GT-R/F599 on wet (by design per index.html). Race brakes, no AB
 GT86 and AE86 lock on a normal hold. Slick tyres → GT86/AE86 held-key spin (19–21°/s),
 trail-brake β 27–34°, lift-off β 26–36°. GT86 turbo engine (e3) → held-key spin 23°/s.
 AE86 + direct steering → catch spins. ABS/TC: no failures beyond the AE86 held-key spin.
+
+## The road under the wheels
+
+`world.ground()` gives the big shape (height, slope, curve, with the bends' banking); its curve term is also the load a banked bend adds: never add that twice. `world.rough` (world/rough.js) gives the small bumps and each patch's grip, asked for per wheel at each step. Labs: `scripts/bank-lab.js`, `scripts/rough-lab.js`; `globalThis.__labIRI = 4` before `matrix()` runs the pad on a rough road.

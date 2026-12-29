@@ -1,0 +1,9 @@
+name	title	author	licence	link
+from-the-driving-seat	Panoramax picture 02e6535e-6711-4c00-b365-2a909cd3f4e0 (2024-08-11)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/02e6535e-6711-4c00-b365-2a909cd3f4e0/hd.jpg
+gear-close-from-the-seat	Panoramax picture 02e6535e-6711-4c00-b365-2a909cd3f4e0 (2024-08-11) (cropped)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/02e6535e-6711-4c00-b365-2a909cd3f4e0/hd.jpg
+cross-boards-and-lamps-close	Railroad crossing.	MIKI Yoshihito (mujitra)	CC BY 4.0	https://www.flickr.com/photos/mujitra/55360053005/
+arrow-lamp-at-night	Xing	Ishikawa Ken (chidorian)	CC BY-SA 2.0	https://www.flickr.com/photos/chidorian/4229345861/
+boards-between-the-rails	crossing	Ishikawa Ken (chidorian)	CC BY-SA 2.0	https://www.flickr.com/photos/chidorian/2219191649/
+gate-arm-in-its-clamp	Crossing gate face	Ishikawa Ken (chidorian)	CC BY-SA 2.0	https://www.flickr.com/photos/chidorian/117683515/
+village-crossing-from-afar	厚狭付近を走る美祢線列車 (cropped)	Cheng-en Cheng (rail02000)	CC BY-SA 2.0	https://www.flickr.com/photos/rail02000/15723026814/
+stone-tunnel-mouth	DSC_1872 (Senzan tunnel)	Cheng-en Cheng (rail02000)	CC BY-SA 2.0	https://www.flickr.com/photos/rail02000/30371105180/

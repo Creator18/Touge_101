@@ -7,6 +7,8 @@
 | `src/driving/autodrive.js` | The wrapper: reads the car and traffic, runs the brain, the stuck timer and the back-out (no resets). Feeds the brain `mu`: the grip of the road 15 m ahead (`world.surface(...).grip` / dry asphalt: wet, snow, dirt, puddles), smoothed over 1.5 s. `PUSH` (clear-road slide settings). |
 | `src/driving/autobrain.js` | The brain, a fork of `race/brain-a.js`: line solver, speed profile, tracker, plus the traffic corridor. `TRAFFIC` knobs. |
 | `src/driving/driftpilot.js` | The drift pilot: takes the wheel through clear corners (grip → entry → hold → exit → recover). `DRIFT` knobs. |
+| `src/driving/turnround.js` | Turning round when it faces the wrong way: plans full-lock moves inside the barriers and round stopped cars, drives one, plans again (`TURN` knobs; `design/driving/157-turning-round.md`). |
+| `src/driving/style.js` | How the owner drives: learns their habits, turns them into brain settings (`opt.style`; `design/driving/156-drives-like-you.md`). No style = plain auto drive, input for input. |
 | `src/world/traffic.js` | Traffic. `get agents()` → `[{ m, lat, vm, wreck }]` (metres along the road, lateral (+ = left = our way), speed along the road (negative = oncoming)). Lanes ±2.2 m; road half-width 4.5. Cars stop for the player when the player is in their lane ahead. |
 | `index.html` | `setAuto(on)`: makes the auto driver and the cinematic camera; `window.__autopilot` feeds the inputs; auto drive has no reset. |
 | `src/render/cinecam.js` | Auto drive's camera (not AI, but in the same mode): shots, line-of-sight checks (gridded triangles for big meshes), full-car framing. |
@@ -74,6 +76,17 @@ scripted 0 contacts except towOncoming 1 (6.5 km/h).
 
 ## Wrapper
 
+- Facing more than 1.15 rad off the road at under 4.5 m/s: `turnround.js` drives until it is within 0.5 rad, before any
+  stuck logic. Test: `scripts/turn-lab.js` (bar: every start gets away, 0 contacts).
+- Style (`createAutoDrive({ style })`): pace habits (corner, brake, gas) only with no car to get past within 90 m (slowed
+  mid-pass it swung back onto the car beside it); line, lift and pick-up only on a clear road; follow and `oncT` only add
+  room. A new habit needs its curve measured (`style-lab.js` `go('curves')`), then `go('same')`, `go('known')`, `go('safe')`.
+
+- Boxed in (28 Dec 2026, `design/physics/155-auto-drive-stuck.md`): nose up to a stopped car without room to
+  steer round it (`brain.boxed`), backs up after 0.6 s, only until `swingAt` says there is room. Knobs `swing`,
+  `creepV`, `wreckM` in TRAFFIC.
+- Auto drive holds the `driver` object it was made with: anything that makes a new one (tyres, parts, car swap)
+  must call `autoRefit` in index.html.
 - Stuck timer: `stuck += dt` below 2 m/s, `−2·dt` otherwise (frozen while `held` in our own
   lane: waiting on purpose). Past 3 s: back out for ≤ 3.5 s / 7 m (brake = reverse), aim
   `roadHeading − clamp(0.25·(1.8 − lateral), ±0.5)`, stop if a car is within 9 m behind.

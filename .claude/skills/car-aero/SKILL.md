@@ -30,6 +30,9 @@ Read `references/model-map.md` for where each term lives and its knobs. Read
 - **Per axle.** Each axle's downforce is `q · clA · share`, times
   `(1 − height · dz_axle)` clamped to 0.8–1.25. It goes into heave and pitch, so it
   reaches the tyres through the springs. Braking dive moves the balance forward.
+- **Close to the road** (`FLOOR`, race cars and the ACR): under 25 mm of air beneath the splitter up to 30 % of that axle's downforce goes, spread over 15 mm. Test with `A.dip(id)`.
+- **Moving wings** (`WINGS`, `s.wing` 0..1): pop-up spoilers by speed, the 765LT's air brake (`A.airbrake(id)`). Forces only, the models don't move.
+- **Limiter** (`LIMITED`, `topSpeed`): the maker's own, gone with a tuned engine.
 - **In yaw** (β = slip angle):
   - Drag along the car is multiplied by `(1 + yawDrag·sin²β)`.
   - Side force = `½ρ · cySide·sideArea · (1 + cyGain·cos²β) · V · (crossflow at the CoP)`.
@@ -37,7 +40,8 @@ Read `references/model-map.md` for where each term lives and its knobs. Read
     centre at small yaw, which makes the car weathercock-unstable. Broadside, it sits at
     the centre.
   - The strip-theory spread (`L²/12`) damps rotation.
-- **Slipstream:** `s.draft` cuts drag by 40% and downforce by 25%.
+- **Slipstream** (`src/driving/draft.js`, races and traffic alike): `s.draft` cuts drag by up to 42 %, front downforce 40 %, rear 20 %; a car close behind (`s.push`) also cuts the drag of the one in front.
+- **Wind and density:** `world.air(x, z)` gives the wind and kg/m³ at the car; every aero force uses the car's speed through that air, and the engine's torque follows the density. `scripts/wind-lab.js` measures it.
 - **Rolling resistance** rises with speed: `f0 · (1 + v / 160 km/h)` (Wong).
 
 ## Design laws (each is a lab bar)

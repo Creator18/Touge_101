@@ -18,8 +18,10 @@
 // shortcut: the key->pedal mapping is copied from index.html (pedal / brakePedal block);
 // if that block changes, change KEYS below to match.
 
+import { SEASONAL } from '/src/driving/specs.js';
 import { loadCar, applyConfig, defaultConfigFor } from '../../../../src/cars/cars.js';
 import { createDriver } from '../../../../src/driving/drive.js';
+import { createRough } from '../../../../src/world/rough.js';
 
 const G = 9.81, DT = 1 / 60, D = 57.2958;
 const SURF = { dry: 1, wet: 0.76, snow: 0.55 }; // climate.js: 1 - 0.24·wet, snow down to ~0.55
@@ -36,7 +38,7 @@ async function carFor(id) {
 
 // Keyboard: the same pedal maths as the game loop (index.html pedal block, FOOT).
 // slip: the driver's frontSlip (0 rolling .. 1 locked) the held-S foot eases off on.
-export const FOOT = { feel: 0.12, ease: 0.12, settle: 0.06, off: 0.15, back: 0.15, drop: 0.7 }; // mutable for sweeps
+export const FOOT = { feel: 0.12, ease: 0.11, settle: 0.045, off: 0.15, back: 0.15, drop: 0.7 }; // mutable for sweeps
 export function KEYS(abs, slip = () => 0) {
   let thr = 0, bp = 0, held = 0, up = 9, stamp = false, felt = 0, edge = 0, easing = false, waited = 0;
   return (w, s, dt = DT) => {
@@ -61,12 +63,18 @@ export function KEYS(abs, slip = () => 0) {
   };
 }
 
+// The pad with a real road's bumps (rough.js): globalThis.__labIRI = 4 before a run (2 good, 4 old, 6 bad); 0 or unset: flat.
+const roughPad = (iri) => { const R = createRough({ DS: 2, seed: 3, felt: () => ({ iri, worn: 1, net: [0, 0, 0, 0], things: [] }) }); return { s: 0, d: 0, k: 0, tx: 0, tz: 1, nx: 1, nz: 0, on: true, tack: 1, spot(x, z) { this.s = z; this.d = x; }, at: (s, d) => R.at(s, d - Math.round(d / 8) * 8) }; };
+
+// The weather the tyres feel (°C of the air and the road): change it for a frosty or a baking day.
+export const AIR = { air: 20, road: 28, wet: 0, snow: 0 };
 export async function rig(id, o = {}) {
   const car = await carFor(id);
-  applyConfig(car, { ...defaultConfigFor(id), ...(o.parts ?? {}) });
+  { const was = SEASONAL.winter; SEASONAL.winter = false; applyConfig(car, { ...defaultConfigFor(id), ...(o.parts ?? {}) }); SEASONAL.winter = was; } // (on the tyres asked for, whatever the season outside)
+  const spec = o.spec ?? globalThis.__labSpec; if (spec) car.userData.spec = { ...car.userData.spec, ...spec }; // figures changed for one run: { axles: undefined } drives on the plain geometry
   const d = createDriver(car, { x: 0, z: 0, heading: 0 });
   const grip = typeof o.surface === 'number' ? o.surface : SURF[o.surface ?? 'dry'];
-  d.setWorld({ surface: () => ({ name: 'asphalt', grip, rolling: 0, drag: 0 }) });
+  d.setWorld({ surface: () => ({ name: 'asphalt', grip, rolling: 0, drag: 0 }), sky: () => AIR, ...(globalThis.__labIRI ? { rough: roughPad(globalThis.__labIRI) } : {}) });
   d.setStart({ x: 0, z: 0, heading: 0 });
   const s = d.state;
   if (o.setup) d.setSetup(o.setup);
@@ -176,7 +184,7 @@ const TESTS = {
       }
       out[mode] = { m: r1(R.car.position.distanceTo(x0)), s: r2(t), peakG: r2(peakG), frontRollMin: r2(minRoll), lockedS: r2(lockT), yawDeg: r1(Math.abs(wrap(R.s.heading - h0)) * D) };
     }
-    out.pass = out.hold.lockedS < 0.05 && out.hold.yawDeg < 5;
+    out.pass = out.hold.lockedS < (globalThis.__labIRI ? 0.1 : 0.05) && out.hold.yawDeg < 5;
     return out;
   },
   // Trail brake: key held 0.8 s at 70 km/h, then a short S (0.35 s press) with the key

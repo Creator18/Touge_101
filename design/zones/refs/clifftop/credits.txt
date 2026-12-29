@@ -1,0 +1,12 @@
+geibi-16	File:Geibikei - Geibikei7679.jpg	lumoplank	CC0	https://upload.wikimedia.org/wikipedia/commons/e/eb/Geibikei_-_Geibikei7679.jpg
+kita-16	File:北山崎 - panoramio (1).jpg	くろふね	CC BY 3.0	https://upload.wikimedia.org/wikipedia/commons/8/80/%E5%8C%97%E5%B1%B1%E5%B4%8E_-_panoramio_%281%29.jpg
+kita-4	File:Kitayamasaki13.jpg	Sennin	CC BY-SA 3.0	https://upload.wikimedia.org/wikipedia/commons/0/06/Kitayamasaki13.jpg
+kita-8	File:Kitayamazaki -8月 b.jpg	S Shino	CC BY-SA 3.0	https://upload.wikimedia.org/wikipedia/commons/5/58/Kitayamazaki_-8%E6%9C%88_b.jpg
+kurobe-13	File:KurobeRiver.JPG	バクテリオファージ003号	CC BY-SA 3.0	https://upload.wikimedia.org/wikipedia/commons/1/15/KurobeRiver.JPG
+sandan-10	File:RIMG0096.JPG	ロリ	CC BY-SA 3.0	https://upload.wikimedia.org/wikipedia/commons/8/85/RIMG0096.JPG
+soun-11	File:Sounkyo.jpg	?	Public domain	https://upload.wikimedia.org/wikipedia/commons/d/d8/Sounkyo.jpg
+soun-3	File:Japan Hokkaido, Sounkyo gorge 01.jpg	Marie-Sophie Mejan	CC BY 4.0	https://upload.wikimedia.org/wikipedia/commons/7/7d/Japan_Hokkaido%2C_Sounkyo_gorge_01.jpg
+soun-6	File:Oobako(hokkaido).jpg	E-190	CC BY-SA 3.0	https://upload.wikimedia.org/wikipedia/commons/d/d6/Oobako%28hokkaido%29.jpg
+soun-8	File:Sounkyo 01 a.jpg	Tennen-Gas	CC BY-SA 3.0	https://upload.wikimedia.org/wikipedia/commons/a/a5/Sounkyo_01_a.jpg
+yaba-1	File:Astragalus sinicus field and Mount Kyoshuho.jpg	そらみみ	CC BY-SA 4.0	https://upload.wikimedia.org/wikipedia/commons/5/50/Astragalus_sinicus_field_and_Mount_Kyoshuho.jpg
+yaba-6	File:Hitome-Hakkei in Shin-Yabakei Valley 20141117.JPG	そらみみ	CC BY-SA 4.0	https://upload.wikimedia.org/wikipedia/commons/3/37/Hitome-Hakkei_in_Shin-Yabakei_Valley_20141117.JPG

@@ -34,8 +34,13 @@ Run `scripts/zone-audit.js` (in the browser pane) before calling a zone done.
 
 ### 1. Reference sheet (before any code)
 
-1. Fetch 8–15 photos with `scripts/fetch-refs.sh "<query>" <name>` (Wikimedia Commons,
-   free licences), run it once per query, and **look at every image** (Read the jpg).
+0. Look at what's there now first, from the driver's seat and up close, and list what's wrong.
+1. Fetch photos of **many real examples** (at least five places, 40+ photos for a landmark; a
+   whole Commons category per place beats a search) with `scripts/fetch-refs.sh "<query>" <name>` (Wikimedia Commons,
+   free licences), run it once per query, and **look at every image** (`scripts/contact-sheet.py`
+   puts twenty on one page; then open the telling ones full size).
+   **Write down what every real example does that ours doesn't**: that list is the brief.
+   Look too at how Japanese prints or anime draw it: that solves the flat-colour-and-ink part.
    Cover: the wide view, the road-level view, each landmark close up, the ground, the
    clutter, and night if it changes the look.
 2. Write `design/zones/<zone>.md` from the template in `references/reference-sheet.md`:
@@ -109,6 +114,16 @@ Every clearance is derived from these. Examples: a prop's footprint stays 0.8 m 
    pink sakura goes bare in winter, so don't paint man-made things in those hues by
    accident. Snow settles on up-facing faces automatically.
 
+### Natural features (water, rock, smoke): no stock shapes
+
+- A cone is not a splash, a cube or a ball is not spray, a chain of equal stones is not a
+  bank. If a primitive can still be recognised in the shot, it isn't finished.
+- Shape the **land** first (a hollow, a ledge), then lay the feature on it, sampled from the
+  land itself so nothing floats. A feature stuck onto an unchanged cliff looks stuck on.
+- Contrast sells it: white water needs near-black rock. Check the values, not just the hues.
+- Vary the type per site, and vary sizes: many small, some medium, one or two large.
+- `design/zones/waterfall.md` and `src/world/waterfall.js` are the worked example.
+
 ### 5. Things that bite in this codebase
 
 - **`lift()` squashes geometry below road level.** Merged geometry at the origin is
@@ -177,3 +192,23 @@ zone stays within +30% of that:
 - Other zones are unchanged unless the change was intended (check one town, one village
   and one city).
 - Memory rules hold: physics-emergent driving untouched, and no holes in models.
+
+## Looking at it
+
+The trees are trees.js: `const g = trees.grove(); g.put(kind, q, x, y, z, yaw, s, sy, hex, mh)`, one list a chunk, every shape's +x its front (`facing(i, side)` turns it to the road); evergreen leaves go in a material of their own (`addSeason(mat, 'evergreen')`), others fall in winter. What stands along the road's edge is roadside.js: `const K = roadside.kit(lift)`, one a chunk: `K.rail/post/railEnd/reflector`, `K.pole/hang/wire`, `K.lamp`, `K.board/disc/diamond/mirror/stake`, and `K.tube/box/sheet/stem` for anything new (inside `K.at(x, z, f)` it is lifted whole); every picture on a sign is a cell of its one texture. Anything built of walls, posts and roofs is solid.js: `const B = new Solid(); B.place(x, y, z, yaw)` (u right as seen from the front, v up, w toward the front), then `B.box/lathe/tube/bar/prism/roof`, and `B.into(props)`; on it stand rest.js (machines, toilets, shelters, benches), crossing.js and train.js (the railway), shrine.js (`torii/lantern/jizo/hall/fox/banner`), house.js (old houses: `HK.roof/skirt/old/farm/kura/yard`, paper windows, steam), town.js (`TK.house/shop/lot/stall`; its `free()` lets what lies on the ground follow it, all else rises with its plot; `night()` holds what is out only after dark), parked.js (`parkCar`) and city.js (`CK.row/block/tower/park/deck/pier/ramp`; `mass(plan, v0, v1, { kind, bay, fh, seed, hex })` builds walls whose windows the shader draws and lights, so never model a window above a shop), oldtown.js (`OT.great` a hollow roof with lifted corners, `OT.wall` an earth wall, `OT.stones` a curved stone base, `OT.machiya/court/pagoda/castle`). `hash(a, b, c)` takes three numbers and drops a fourth without a word. Tunnels are tunnel.js (`course.tunnelMarks()`), bridges bridge.js (`course.bridgeMarks()`), the water round piers `surf.pier`. Things on the quays are harbour.js: `const D = docks.kit()` (one a chunk, `P.D` in ports.js), `D.place(x, y, z, yaw)` then `D.boat / D.gear / D.sheds …`; lit parts are `D.glowBox(…, day, night)`, painted words `D.flat(SIGN.wall(k), …)`, pools of light `D.pool(…)`; its meshes are final (not lifted). Cranes, containers, ships, halls, tanks, plants, stacks and pipes are works.js: `D.W = works.kit(D)`, then `D.W.sts / yard / ship / farm / column / stack …` in the frame D.place set (+u out to sea, or toward the road); `W.plume(u, v, w, …)` smoke, `W.flame(…)` fire; `kit(D, { lift: liftRigidY })` where the land is lifted afterwards.
+
+The road's surface is asphalt.js (`course.asphaltMarks(a, b)` lists its lengths, repairs, nets, grip bars, covers and holes; `scripts/wet-shot.js`, after other-road.js and sheet.js, draws a wet road with its mirror). Its lines and words are paint.js (`course.paintMarks(a, b)` lists them; `scripts/overlap-test.js`, `(await import(…)).default(a, b)` in metres, finds road pieces of different colours lying in one plane). The concrete gutter is gutter.js, called by verge.js (`course.gutterMarks(a, b, side)` lists kinds, basins and the drains across the road). Hairpin kerbs are kerbs.js (`course.kerbMarks(a, b)` lists them). A city's pavements and England's flagstones are pavement.js (`course.paveMarks(a, b)` lists kinds, ends and drives). Lay-bys, their bays and parked cars are layby.js (`course.layMarks()` lists them); anything solid there goes in its `solids`, which `drive.js` tests against the whole car. Bridges are bridge.js (`course.bridgeMarks(a, b)` lists them). What a tyre feels there must match what is drawn: a new edge or ground needs an entry in `course.surface()` (verge.js `surface()`, dirt.js `under()`). A forest track's surface and heaps are dirt.js (`course.dirtMarks(a, b)` lists kinds, drains, heaps; `scripts/fold-test.js`, after other-road.js and sheet.js, takes a list of metres and counts blue pixels showing through folds). `scripts/hole-test.js` looks for holes in a headland's land (headland.js) and in the slope and beach (shore.js; `course.shoreMarks(a, b)` lists its runs by kind), and its `valley(m)` in the valley under a bridge (gorge.js; `course.gorgeMarks(a, b)` lists them), and its `village(a, b)` in the rice paddies (paddies.js; `course.paddyMarks(a, b, side)` lists the fields), and its `moor(a, b)` on England's moor and pasture (moor.js; `course.moorMarks(a, b)` lists the edges and outcrops), and its `shingle(a, b)` on England's sea wall and beaches (shingle.js; `course.shingleMarks(a, b)` lists walls, groynes and boats), and its `tea(a, b)` in the tea fields (tea.js; `course.teaMarks(a, b, side)` lists them), and its `causeway(a, b)` on a causeway's banks (armour.js; `course.armourMarks(a, b, side)` lists its lengths); `scripts/sheet.js` puts several look.js shots on one page and `scripts/shore-sheet.js` shows the water's edge as time goes on (all water: surf.js, `design/zones/water.md`); `course.headlandMarks(a, b)` lists the headlands and the rocks off them.
+
+After a reload, `scripts/fresh.js` waits, sets clear summer daylight and opens another seed's road at a place in one call (give the locks back when done). `scripts/look.js` (usage at its top) goes to a place on the road, holds the game still and draws it from any eye point given in road terms (metres along, across, up). Look from the driver's approach first, then close up at every place where two things meet, then from the far side; fix what looks wrong and look again. Season names are `spring`, `summer`, `fall`, `winter`, and `cycle` for automatic: any other name is saved and stops the game loading. Set them with `__climate.setLock('season', 'winter')` and `__climate.setLock('time', 'night')` (no reload), never by writing localStorage. After any change to a ground or rock surface run `scripts/hole-test.js`. For open ground run `scripts/ground-test.js` too: it finds holes, and places where trees and houses would float or sink because the drawn ground isn't at the height they are placed by (within about 7 m of the centre line it can miss the shoulder's own mesh). Where two ground meshes meet side by side, run `scripts/crack-test.js`: it finds gaps too thin for the hole test (pass `deep: 8` where a house terrace drops away). `scripts/other-road.js` shows another seed's road beside the saved one (seasons only reach it with `{ live: true }`, just after a reload). `scripts/ready.js` waits for the game after a reload. `course.latticeRuns(a, b)`, `course.rockFaces(a, b)`, `course.bankRuns(a, b)` and `course.vergeRuns(a, b)` list where those stretches are. Pass `where: 'all'` to `clash-audit.js` outside England: it looks at England only by default.
+
+## Lines, strokes, sky and weather (December 2026)
+
+- **Ink lines** (`src/world/ink.js`): every mesh with `propMat`, `city.wallMat`, the ground, a mesh named `trees` or `roadside` gets
+  its lines by itself in `world.js ink()`. A new material needs a line in `inkOf`. Edges need two faces that share corners to 2 mm;
+  open sheets get none. Never give scenery the outline pass (`outlineParameters.visible` stays false).
+- **Strokes in the shade** come with `toon({ marks })` from `track.js`: 1 things and buildings (faint), 2 none (water), 3 rock and
+  earth, 4 leaves. `material.clone()` drops the setting: set `defines.INKED` again on the clone.
+- **Feet**: props with an `anchor` get a rough black line where they enter the land.
+- **Weather** (`src/world/weather.js`): rain, snow, petals, rays and mist are placed in the shader; roofs that keep rain off are told by
+  `roofs(i)` in world.js. **Sky** (`sky.js`) and **far land** (`backdrop.js`) have their own uniforms, set by `climate.js`.
+- Long loops in a builder must `yield` (see the `optimize` skill).

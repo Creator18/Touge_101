@@ -24,6 +24,7 @@ export const AFTERIMAGE = {
   max: 12,          // live ghosts at most; past it the oldest goes early
   lift: 0.06,       // how far the car's colours are lightened toward paper
   glow: 2.4,        // the tail lamps' opacity against the rest of the ghost
+  clear: 0.75,      // how much colour a ghost loses while it stands between the camera and the car
   rim: 0.45,        // how much brighter the rim band is
   grow: false,      // scale 1 → 1.04 as a ghost fades
   teleport: 15,     // m the car moves in one frame that means a reset: the trail clears
@@ -188,14 +189,26 @@ export function createAfterimages(scene) {
 
   function clear() { pool.forEach(hide); since = 0; }
 
-  const sc = new THREE.Matrix4();
+  const sc = new THREE.Matrix4(), eye = new THREE.Vector3(), sight = new THREE.Vector3(), at = new THREE.Vector3();
+  const ramp = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
+  // How much of a ghost the camera may see: [its colour, its outline], 0..1. A ghost close to
+  // the lens goes to its outline and then goes; one standing between the camera and the car
+  // keeps its outline and only a tint of colour, so the car itself always reads.
+  function seen(g, carAt) {
+    at.setFromMatrixPosition(g.meshes[0].matrixWorld).sub(eye); sight.copy(carAt).sub(eye);
+    const d = at.length(), along = at.dot(sight) / Math.max(0.01, sight.lengthSq());
+    const off = at.addScaledVector(sight, -along).length() / Math.max(along, 0.15);
+    const between = along > 0 && along < 1 ? 1 - ramp(1.5, 3.5, off) : 0;
+    return [ramp(3.2, 5, d) * (1 - AFTERIMAGE.clear * between), ramp(2.5, 4, d)];
+  }
   return {
-    update(dt, root, drifting) {
+    update(dt, root, drifting, camera) {
       if (!root) { clear(); hasLast = false; return; }
       if (car !== root) { car = root; hasLast = false; clear(); }
       const p = root.getWorldPosition(here);
       if (hasLast && p.distanceTo(last) > AFTERIMAGE.teleport) clear();
       last.copy(p); hasLast = true;
+      if (camera) camera.getWorldPosition(eye);
       // Fade the live ghosts: opacity = alpha·(1−k²).
       for (const g of pool) {
         if (g.t < 0) continue;
@@ -203,8 +216,9 @@ export function createAfterimages(scene) {
         const k = g.t / AFTERIMAGE.life;
         if (k >= 1) { hide(g); continue; }
         const a = AFTERIMAGE.alpha * (1 - k * k);
-        g.mat.uniforms.opacity.value = a;
-        g.mat.userData.outlineParameters.alpha = a;
+        const [fill, line] = camera ? seen(g, p) : [1, 1];
+        g.mat.uniforms.opacity.value = a * fill;
+        g.mat.userData.outlineParameters.alpha = a * line;
         if (AFTERIMAGE.grow) {
           const s = 1 + 0.04 * k;
           g.meshes.forEach((m, j) => { if (!m.visible) return; sc.makeScale(s, s, s); m.matrix.copy(g.base[j]).multiply(sc); m.matrixWorld.copy(m.matrix); g.twins[j].matrix.copy(m.matrix); g.twins[j].matrixWorld.copy(m.matrix); });

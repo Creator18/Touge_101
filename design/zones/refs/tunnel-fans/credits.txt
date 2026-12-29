@@ -1,0 +1,4 @@
+# file	title	author	licence	link. Pictures cut out of the PDFs named; PDL1.0 terms: https://www.mlit.go.jp/link.html
+pair.jpg	p. 39, トンネル換気設備（ジェットファン）状態監視ガイドライン（案）	Ministry of Land, Infrastructure, Transport and Tourism	PDL1.0	https://www.mlit.go.jp/common/001237282.pdf
+casing.jpg	p. 12, トンネル換気設備（ジェットファン）状態監視ガイドライン（案）	Ministry of Land, Infrastructure, Transport and Tourism	PDL1.0	https://www.mlit.go.jp/common/001237282.pdf
+blades.jpg	p. 54, トンネル換気設備（ジェットファン）状態監視ガイドライン（案）	Ministry of Land, Infrastructure, Transport and Tourism	PDL1.0	https://www.mlit.go.jp/common/001237282.pdf

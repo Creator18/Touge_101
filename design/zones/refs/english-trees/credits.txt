@@ -1,0 +1,19 @@
+thorn-wall-spring.jpg	Crataegus monogyna, Wensley, Leyburn, England, GB, 2026-04-28	Dave	CC BY 4.0	https://www.inaturalist.org/observations/356159053
+thorn-leaning.jpg	Crataegus monogyna, Lancashire, UK, 2023-07-27	Stuart	CC0 1.0	https://www.inaturalist.org/observations/175240380
+oak-open-grown.jpg	Quercus robur, Brentford, UK, 2025-04-03	Daniel Cahen	CC BY 4.0	https://www.inaturalist.org/observations/268444756
+oaks-field-winter.jpg	Quercus robur, Llancarfan, Cowbridge, Wales, GB, 2025-01-25	Mary E. Macaulay, P.Eng.	CC BY 4.0	https://www.inaturalist.org/observations/259539454
+oak-lane-winter.jpg	Quercus robur, Llanmihangel Road, Cowbridge, Wales, GB, 2025-01-19	Mary E. Macaulay, P.Eng.	CC BY 4.0	https://www.inaturalist.org/observations/258958300
+oak-autumn-road.jpg	Quercus robur, Sutton, England, United Kingdom, 2020-11-07	Daniel Cahen	CC BY 4.0	https://www.inaturalist.org/observations/64378018
+plane-spring-shape.jpg	Platanus × hispanica, Sutton Park National Nature Reserve, Sutton Coldfield, England, GB, 2020-04-26	suttonranger	CC BY 4.0	https://www.inaturalist.org/observations/43663505
+plane-street-stem.jpg	Platanus × hispanica, Westminster, England, GB, 2024-09-23	Lutra lutra	CC0 1.0	https://www.inaturalist.org/observations/244090968
+plane-pillar-box.jpg	Platanus × hispanica, South Kensington, London SW10, UK, 2025-08-27	Clive Freedman	CC BY 4.0	https://www.inaturalist.org/observations/309662229
+hawthorn-blossom.jpg	Crataegus monogyna, Halesowen, UK, 2020-04-27	john_pete	CC0 1.0	https://www.inaturalist.org/observations/43977300
+plane-under-crown.jpg	Platanus × hispanica, Kelsey Park, Beckenham, UK, 2026-07-04	jamie-aa	CC BY 4.0	https://www.inaturalist.org/observations/378215351
+mall-planes-autumn.jpg	street view 51.50346,-0.13667 2024-11-17	Robot8A	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/6e43cc46-0717-4f9a-b63a-dc33cb3225ff/items/09013a4e-a844-4267-8453-44f341c4ccb2
+westminster-planes.jpg	street view 51.50010,-0.12779 2024-07-05	Peter Bremer	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/bc07121d-f15c-4084-b66b-dc0d560fdc89/items/1b0977ce-3f4b-4efa-9d35-a38ca4ebae00
+bath-road-shade.jpg	street view 51.38857,-2.37247 2025-07-10	chris_debian	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/345c1289-87fa-4d6f-8421-c7c42163ec33/items/b74ab2c4-ba09-4455-8f89-29dfe64a878d
+devon-hedge-lane.jpg	street view 50.60023,-3.78551 2026-08-05	overflorian	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/c315ed48-535e-41b8-ba56-3d59e6165888/items/48c87e84-a0c4-44b7-b0b3-d56426084e17
+trees-over-lane.jpg	street view 50.60503,-3.79254 2026-08-05	overflorian	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/c315ed48-535e-41b8-ba56-3d59e6165888/items/fd655a2f-92f4-43c2-9c3e-350e4b8b08dc
+drawing-oak.jpg	Oak Tree, n.d.	Unknown Artist	CC0 (public domain, Art Institute of Chicago)	https://www.artic.edu/artworks/84842
+mezzotint-trees.jpg	Frontispiece, to Mr. Constable's English Landscape, East Bergholt, Suffolk, 1830	David Lucas (English, 1802-1881)	CC0 (public domain, Art Institute of Chicago)	https://www.artic.edu/artworks/2111
+watercolour-fields.jpg	Landscape, c. 1796–1837	John Constable (British, 1776–1837)	CC0	https://clevelandart.org/art/1940.551

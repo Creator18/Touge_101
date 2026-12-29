@@ -1,0 +1,7 @@
+name	title	author	licence	link
+slatted-bench-green-iron	Panoramax picture 355e5dd7-1397-484e-9cf7-1d6e43c5f9ea (2024-08-14)	mapcomplete, GOwin	CC BY-SA 4.0	https://panoramax.mapcomplete.org/derivatives/35/5e/5d/d7/1397-484e-9cf7-1d6e43c5f9ea/hd.jpg
+plank-benches-along-a-view-fence	Panoramax picture a44d84cd-ca39-4c0b-84c6-6dda6034bb4b (2025-12-09) (cropped)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/a44d84cd-ca39-4c0b-84c6-6dda6034bb4b/hd.jpg
+stone-bench-on-a-pad	Panoramax picture e73100b7-2af6-473b-9006-01e317fbfc78 (2017-10-07)	MatthiasMatthias, mapillarymatt	CC BY-SA 4.0	https://panoramax.openstreetmap.fr/derivates/e7/31/00/b7/2af6-473b-9006-01e317fbfc78/hd.jpg
+old-shop-bench	Meiji 明治のビスケット	Ishikawa Ken (chidorian)	CC BY-SA 2.0	https://www.flickr.com/photos/chidorian/2988482796/
+viewpoint-lot-with-seats-at-the-rail	Panoramax picture d973b601-3867-4b25-a106-19271527af6e (2026-07-06)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/d973b601-3867-4b25-a106-19271527af6e/hd.jpg
+picnic-tables-at-night	Panoramax picture 5f4fa7b1-69bf-4ee9-a252-350706eb5bdd (2026-06-07)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/5f4fa7b1-69bf-4ee9-a252-350706eb5bdd/hd.jpg

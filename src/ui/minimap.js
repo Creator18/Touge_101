@@ -3,7 +3,8 @@
 // rings every 100 m, and the road inked as a black casing with paper inside and a dashed
 // centre line, from a little behind the car to ~330 m ahead, turned so "up" is where the
 // camera looks. Hairpins fill grey, tunnels solid ink. The car is an ink arrowhead. A
-// caption under the panel calls the next corner: which way, how tight, how far.
+// caption under the panel calls the next corner: which way (an arrow that bends as the corner
+// does), how tight, how far; inked solid when it's four seconds off.
 //
 //   const map = createMinimap(document.getElementById('minimap'));
 //   map.update(course, carPosition, camera);   // every frame while driving
@@ -21,11 +22,13 @@ const INK = '#111111', PAPER = '#f7f4ec', RED = '#9b978e'; // ink, paper and a m
 
 // Bend radius → the word (hairpins fill grey).
 const GRADES = [
-  { r: 55, word: 'HAIRPIN', red: true },
-  { r: 95, word: 'TIGHT' },
-  { r: 170, word: 'MEDIUM' },
-  { r: Infinity, word: 'EASY' },
+  { r: 55, word: 'HAIRPIN', red: true, turn: 'M29 38V15A8.5 8.5 0 0 0 12 15V24', head: 'M2 22H22L12 37Z' },
+  { r: 95, word: 'TIGHT', turn: 'M29 38V15H17', head: 'M19 5V25L3 15Z' },
+  { r: 170, word: 'MEDIUM', turn: 'M27 38V25L16 13', head: 'M6 21 23 6 5 3Z' },
+  { r: Infinity, word: 'EASY', turn: 'M27 38V25L16 13', head: 'M6 21 23 6 5 3Z' },
 ];
+const CALL_S = 4, CALL_M = 60;               // the call is inked solid this many seconds off (and at least this far)
+const turnPic = (g, left) => `<svg class="mm-turn" viewBox="0 0 40 40"${left ? '' : ' style="transform:scaleX(-1)"'}><path d="${g.turn}"/><path class="h" d="${g.head}"/></svg>`;
 const grade = (radius) => GRADES.find((g) => radius < g.r);
 
 export function createMinimap(root) {
@@ -54,11 +57,13 @@ export function createMinimap(root) {
 
   const pts = [];
   const dir = { x: 0, z: 1 };
-  let lastCall = '';
+  let lastCall = '', next = 0;
 
   return {
-    update(course, car, camera) {
+    // speed: m/s; night: the paper dims (display.js)
+    update(course, car, camera, speed = 0, night = false) {
       if (!course?.at || !course.metresAt) return;
+      const now = performance.now(); if (now < next) return; next = Math.max(next + 33, now); // (30 times a second is enough)
       const m0 = course.metresAt(car.x, car.z);
       // Heading up: the camera's look, flattened (steadier than the car's own yaw in a slide).
       camera.getWorldDirection(tmp);
@@ -100,11 +105,14 @@ export function createMinimap(root) {
       ctx.strokeStyle = 'rgba(17,17,17,.6)';
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 5]);
-      ctx.font = "800 10px 'Shippori Mincho B1', serif";
+      ctx.font = "900 18px 'Zen Kaku Gothic New', sans-serif";
       ctx.fillStyle = INK;
       for (const r of [100, 200, 300]) {
         ctx.beginPath(); ctx.arc(cx, cy, r * PX, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillText(`${r} m`, cx + r * PX * Math.cos(-0.27 * Math.PI) + 4, cy + r * PX * Math.sin(-0.27 * Math.PI));
+        if (r === 200) continue; // (two figures are enough)
+        const tx = cx + r * PX * Math.cos(-0.3 * Math.PI) + 5, ty = cy + r * PX * Math.sin(-0.3 * Math.PI) + 6;
+        ctx.setLineDash([]); ctx.strokeStyle = PAPER; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeText(`${r} m`, tx, ty); ctx.fillText(`${r} m`, tx, ty);
+        ctx.setLineDash([3, 5]); ctx.strokeStyle = 'rgba(17,17,17,.6)'; ctx.lineWidth = 1;
       }
       ctx.setLineDash([]);
       // The road: a heavy ink casing, paper inside it (tunnels solid ink, behind the car
@@ -118,20 +126,11 @@ export function createMinimap(root) {
       };
       const iNow = pts.findIndex((p) => p.d >= 0);
       stroke(16, INK, 0, mp.length - 1);
-      for (let i = iNow + 1; i < mp.length; i++) { // hairpins and tunnels get a heavier casing
-        const p = pts[i];
-        if (!(p.tun || grade(radius(p)).red)) continue;
-        ctx.strokeStyle = INK; ctx.lineWidth = 20;
-        ctx.beginPath(); ctx.moveTo(...mp[i - 1]); ctx.lineTo(...mp[i]); ctx.stroke();
-      }
+      // (each stretch of one style is one line: fewer strokes)
+      const runs = (w, styleOf) => { for (let i = iNow + 1, j; i < mp.length; i = j) { const s = styleOf(pts[i]); for (j = i + 1; j < mp.length && styleOf(pts[j]) === s;) j++; if (s) stroke(w, s, i - 1, j - 1); } };
+      runs(20, (p) => (p.tun || grade(radius(p)).red ? INK : null)); // hairpins and tunnels get a heavier casing
       stroke(9, PAPER, 0, iNow, 0.45);
-      for (let i = iNow + 1; i < mp.length; i++) {
-        const p = pts[i];
-        const g = grade(radius(p));
-        ctx.strokeStyle = p.tun ? INK : g.red ? RED : PAPER;
-        ctx.lineWidth = 9;
-        ctx.beginPath(); ctx.moveTo(...mp[i - 1]); ctx.lineTo(...mp[i]); ctx.stroke();
-      }
+      runs(9, (p) => (p.tun ? INK : grade(radius(p)).red ? RED : PAPER));
       // The dashed centre line.
       ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.lineCap = 'butt'; ctx.setLineDash([6, 6]);
       ctx.beginPath();
@@ -146,8 +145,10 @@ export function createMinimap(root) {
       panelPath(ctx); ctx.strokeStyle = PAPER; ctx.lineWidth = 12; ctx.stroke();
       panelPath(ctx); ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.stroke();
 
+      if (night) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = 'rgba(17,17,17,.14)'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
+
       // The caption: the next corner worth braking for — not the one the car is in.
-      let call = '';
+      let call = '', cls = 'mm-call';
       const bendy = (p) => radius(p) < GRADES[2].r;
       let i0 = iNow;
       while (i0 < pts.length && bendy(pts[i0])) i0++;
@@ -159,23 +160,19 @@ export function createMinimap(root) {
         }
         const g = grade(1 / kMax);
         const left = sign > 0; // the world's heading grows turning toward +x: the driver's left
-        call = `<span class="mm-dir">${left ? '左 ◀' : '右 ▶'} <span class="${g.red ? 'mm-red' : ''}">${g.word}</span> ${left ? 'LEFT' : 'RIGHT'}${g.red ? '!' : ''}</span><b>${Math.round(pts[i].d / 10) * 10} m</b>`;
+        call = `${turnPic(g, left)}<b>${g.word}</b><b>${Math.round(pts[i].d / 10) * 10} m</b>`;
+        if (pts[i].d < Math.max(CALL_M, speed * CALL_S)) cls += ' now';
         break;
       }
-      if (!call) call = '<span class="mm-dir">CLEAR AHEAD</span>';
+      if (!call) { call = '<b>CLEAR AHEAD</b>'; cls += ' clear'; }
+      if (callout.className !== cls) callout.className = cls;
       if (call !== lastCall) { callout.innerHTML = call; lastCall = call; }
     },
   };
 }
 
 const tmp = new THREE.Vector3();
-function inTunnel(course, m) {
-  const t = course.tunnels;
-  if (!t?.length) return false;
-  const i = m / DS;
-  for (const r of t) if (i >= r.a && i <= r.b) return true;
-  return false;
-}
+const inTunnel = (course, m) => !!course.inTunnel?.(m);
 // The panel's outline.
 function panelPath(ctx) {
   ctx.beginPath();

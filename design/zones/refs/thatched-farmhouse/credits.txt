@@ -1,0 +1,12 @@
+# file	title	author	licence	link
+takada.jpg	金沢湯涌江戸村 (Takada house)	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/721
+front.jpg	金沢湯涌江戸村 (thatched farmhouse)	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/751
+village.jpg	金沢湯涌江戸村 (thatched village)	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/722
+snow.jpg	湯涌温泉 (thatched roofs in snow)	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/485
+morse-inn.jpg	Fig. 040	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-farmhouse.jpg	Fig. 045	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-gable.jpg	Fig. 084	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-crossed-ridge.jpg	Fig. 085	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-saddles.jpg	Fig. 088	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-bamboo-ridge.jpg	Fig. 082	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-under-eaves.jpg	Fig. 095	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut

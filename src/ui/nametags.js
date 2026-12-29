@@ -5,6 +5,7 @@
 //   const tags = createNameTags();
 //   tags.update(cars, camera)   // every frame
 
+import { frame } from './frame.js';
 import * as THREE from 'three';
 
 const FAR = 260, LIFT = 1.9;
@@ -31,7 +32,7 @@ export function createNameTags() {
         const on = v.z < 1 && dist < FAR && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2;
         el.style.display = on ? '' : 'none';
         if (!on) continue;
-        const x = (v.x * 0.5 + 0.5) * innerWidth, y = (-v.y * 0.5 + 0.5) * innerHeight;
+        const x = (v.x * 0.5 + 0.5) * frame.w, y = (-v.y * 0.5 + 0.5) * frame.h;
         const k = THREE.MathUtils.clamp(26 / Math.max(1, dist), 0.7, 1.25);
         el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${k.toFixed(3)}) rotate(-3deg)`;
         el.style.opacity = String(THREE.MathUtils.clamp((FAR - dist) / 60, 0, 1));

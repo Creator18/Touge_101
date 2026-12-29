@@ -1,0 +1,18 @@
+garden-pine-tiers.jpg	Pinus densiflora, Osaka Castle Park, Chuo, Osaka, Osaka, JP, 2022-11-26	Zinnia Xu	CC0 1.0	https://www.inaturalist.org/observations/143391166
+road-azalea-hedge.jpg	Rhododendron × pulchrum, Kobe, JP-HG, JP, 2015-04-29	harum.koh	CC BY-SA 4.0	http://www.inaturalist.org/observations/1436432
+satsuki-hedge-side.jpg	Rhododendron × pulchrum, 541 Nijōjōchō, Nakagyo Ward, Kyoto, 604-8301, Giappone, 2014-05-27	Giuseppe Rizzo	CC BY 4.0	https://www.inaturalist.org/observations/94908443
+garden-domes-pine.jpg	Rhododendron × pulchrum, None, 2015-04-29	harum.koh	CC BY-SA 4.0	http://www.inaturalist.org/observations/1436563
+street-azalea-spring.jpg	Rhododendron indicum, 日本 〒196-0014, 2025-10-22	ねこのみくす 肉球新党	CC0 1.0	https://www.inaturalist.org/observations/324411424
+street-ball-behind-rail.jpg	Euonymus japonicus, Toyosu, Koto City, Tokyo 135-0061, Japan, 2024-11-18	funnieanimals	CC0 1.0	https://www.inaturalist.org/observations/252323942
+susuki-over-fence.jpg	Miscanthus sinensis, 諏訪, 2024-11-03	WATANABE Hitoshi 渡辺仁	CC BY 4.0	https://www.inaturalist.org/observations/250322613
+red-hedge-wall.jpg	Photinia glabra, yotsuya, 2014-04-26	harum.koh	CC BY-SA 4.0	http://www.inaturalist.org/observations/1247791
+shore-black-pine.jpg	Pinus thunbergii, Numazu-shi, Shizuoka Prefecture, Japan, 2016-04-09	harum.koh	CC BY-SA 4.0	http://www.inaturalist.org/observations/2932247
+maki-domes.jpg	Podocarpus macrophyllus, Higashigo, Moka, Tochigi, JP, 2025-01-13	Yoshihiro Tokue	CC BY 4.0	https://www.inaturalist.org/observations/260328439
+roadside-hydrangea.jpg	Hydrangea macrophylla, Hiroshima, Hiroshima, Japan, 2025-11-27	Joseph Aubert	CC BY 4.0	https://www.inaturalist.org/observations/330419760
+print-snow-pines.jpg	Snow at Benzaiten Shrine in Inokashira Pond (Inokashira no ike Benzaiten no yashiro yuki no kei), from the series "Snow, Moon, and Flowers at Famous Places (Meisho setsugekka)", c. 1844/45	Utagawa Hiroshige 歌川 広重	CC0 (public domain, Art Institute of Chicago)	https://www.artic.edu/artworks/19040
+print-arai-pines.jpg	Arai, from the series "Fifty-three Stations of the Tokaido (Tokaido gojusan tsugi)," also known as the Tokaido with Poem (Kyoka iri Tokaido), c. 1837/42	Utagawa Hiroshige 歌川 広重	CC0 (public domain, Art Institute of Chicago)	https://www.artic.edu/artworks/4378
+road-low-hedge-winter.jpg	street view 35.03040,135.77958 2026-02-20	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/474a72a2-ec8c-48c0-805d-a91ef24a07b5/items/6987d297-4048-450a-8c89-fe4dcb178dfd
+cityhall-garden-pines.jpg	street view 34.97599,138.38294 2025-01-12	下り専門	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/d52c2da6-90ce-42fd-a9b6-8ab50ac6952f/items/cec7820b-e7de-4d24-89c6-e9621fe692d7
+creeper-wall.jpg	street view 35.66633,139.56227 2026-06-08	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/470e8d84-efc0-4d10-b8b8-458bd5679fc4/items/01e68563-a693-43d8-896d-41c2c9cbc5c3
+road-ball-row-rain.jpg	street view 36.75318,139.61014 2024-08-12	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/525392f9-acc2-4d8b-9523-6a2c51cde287/items/4ce67daf-9d4a-46aa-80e6-a9adcba31d1d
+median-azalea-domes.jpg	street view 36.73365,139.68989 2024-08-13	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/f5100034-1ae2-4695-bc51-4a3c45cca75f/items/91ae668b-f25e-4298-a3aa-5be44b5c17cf

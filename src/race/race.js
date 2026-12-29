@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { loadCar, setBrakeLights, applyConfig, defaultConfigFor, MODELS } from '../cars/cars.js';
-import { createDriver, createChaseCamera } from '../driving/drive.js';
+import { createDriver } from '../driving/drive.js';
+import { createChaseCamera } from '../driving/chase.js';
+import { wake, shove, sizeOf, CAR } from '../driving/draft.js';
+import { bounce, CAR_MU as SCRAPE } from '../driving/hit.js';
 import { HALF, STEP } from '../world/track.js';
 
 // A race between two AI drivers ("brains", race/brain-*.js), each in its own GT86, on
@@ -98,6 +101,8 @@ export function judge(R, A, B, hitV) {
 // Everything a brain is told each step.
 function observe(e, other, t, road) {
   const s = e.driver.state, c = e.car.position;
+  // The grip of the road ahead as this driver reads it (rain, a pool, a forest track), over about a second and a half.
+  { const ah = road.at((e.metres ?? 0) + 15, e.lateral ?? 0), q = e.world.surface(ah.x, ah.z), g = Math.min(1, e.driver.wetAhead(q, s.vel.length()) + 0.4 * (q.plough ?? 0)); e.mu = e.mu == null ? g : e.mu + (g - e.mu) * 0.011; }
   const metres = e.world.metresAt(c.x, c.z);
   const ctr = road.at(metres, 0);
   const lateral = (c.x - ctr.x) * Math.cos(ctr.heading) - (c.z - ctr.z) * Math.sin(ctr.heading); // + = left
@@ -113,10 +118,13 @@ function observe(e, other, t, road) {
     gear: s.gear, rpm: s.rpm, redline: s.redline,
     wheelSpeeds: [...s.wheelSpeeds],    // FL FR RL RR, m/s at the tread
     surfaces: [...s.surfaces],          // what each tyre is on ('asphalt', 'shoulder', 'gutter', 'grass')
+    mu: e.mu,                           // that grip, against a dry road's (1)
+    wide: s.wide,                       // how many times asphalt's slip the front tyres want on this ground
     hit: s.hit,                         // > 0: touching a barrier this step (metres pushed out)
     metres,                             // distance along the road from the start line
     lateral,                            // m from the centre line (+ = left)
     roadHeading: ctr.heading,
+    can: e.driver.can, bite: s.bite,    // what this car can do round a bend and braking (drive.js can), and what its hot brakes have left
     draft: s.draft,                     // 0..1: how deep in the other car's wake (less drag)
     // The other car (it's solid: cars collide). lateral + = left of centre.
     opponent: other ? {
@@ -281,12 +289,12 @@ function panel() {
     #race .box{display:none}
     #race.board .box{display:block}
     #race .hint{position:fixed;top:168px;right:22px;font:900 11px 'Zen Kaku Gothic New',sans-serif;letter-spacing:.14em;color:#111;background:#f7f4ec;border:2px solid #111;border-radius:50%;padding:4px 14px}
-    #race .hint b{font:400 10px 'Dela Gothic One',sans-serif;background:#111;color:#f7f4ec;padding:1px 5px;margin-right:6px;border-radius:3px}
+    #race .hint b{font:400 10px 'Caveat Brush','Sedgwick Ave Display',sans-serif;background:#111;color:#f7f4ec;padding:1px 5px;margin-right:6px;border-radius:3px}
     body.split #race .hint{display:none}
     #race.board .hint{display:none}
     #race .box{background:#f7f4ec;border:3px solid #111;box-shadow:6px 6px 0 #111;margin:10px 12px;padding:8px 10px;min-width:330px;transform:rotate(1.2deg)}
-    #race .clock{font:400 26px/1 'Dela Gothic One',system-ui;letter-spacing:1px}
-    #race .clock small{font:800 11px 'Shippori Mincho B1',serif;letter-spacing:2px;margin-left:6px}
+    #race .clock{font:400 26px/1 'Caveat Brush','Sedgwick Ave Display',system-ui;letter-spacing:1px}
+    #race .clock small{font:800 11px 'Zen Kaku Gothic New',sans-serif;letter-spacing:2px;margin-left:6px}
     #race table{border-collapse:collapse;width:100%;margin-top:6px}
     #race td,#race th{padding:2px 5px;text-align:right;white-space:nowrap}
     #race th{text-align:left;font-weight:900}
@@ -295,7 +303,7 @@ function panel() {
     #race .swatch{display:inline-block;width:10px;height:10px;border:2px solid #111;margin-right:4px;vertical-align:-1px}
     #race .result{margin-top:8px;border-top:3px solid #111;padding-top:6px}
     #race .result b{background:#111;color:#f7f4ec;padding:0 4px}
-    #race .call{font:800 13px 'Shippori Mincho B1',serif;margin-top:4px}
+    #race .call{font:800 13px 'Zen Kaku Gothic New',sans-serif;margin-top:4px}
     body.split .speedlines, body.split #speedo, body.split #minimap{display:none!important}
     body.split #race{left:0;right:0}
     body.split #race .box{width:max-content;margin:10px auto} /* centred over the divider (no transform on #race: its fixed plates must stay on the screen) */
@@ -303,10 +311,10 @@ function panel() {
     body.split #race .divider{display:block;position:fixed;top:0;bottom:0;left:50%;width:6px;margin-left:-3px;background:#111;box-shadow:0 0 0 2px #f7f4ec;z-index:-1}
     #race .plate{display:none}
     body.split #race .plate{display:block;position:fixed;bottom:18px;background:#f7f4ec;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:5px 10px;font:900 14px 'Zen Kaku Gothic New',system-ui;transform:rotate(-1.5deg)}
-    #race .plate .v{font:400 24px 'Dela Gothic One',sans-serif;margin-left:8px}
+    #race .plate .v{font:400 24px 'Caveat Brush','Sedgwick Ave Display',sans-serif;margin-left:8px}
     #race .plate .tag{font-size:10px;letter-spacing:2px;margin-left:8px;background:#111;color:#f7f4ec;padding:1px 5px}
     /* position + elapsed time, per car: the rank in big lettering, the time in a caption box */
-    #race .pos{position:fixed;top:16px;right:18px;text-align:right;transform-origin:right top;font-family:'Dela Gothic One',sans-serif;font-weight:400;color:#111;transform:rotate(-2deg);transform-origin:left top}
+    #race .pos{position:fixed;top:16px;right:18px;text-align:right;transform-origin:right top;font-family:'Caveat Brush','Sedgwick Ave Display',sans-serif;font-weight:400;color:#111;transform:rotate(-2deg);transform-origin:left top}
     body.split #race .pos{left:16px;right:auto;text-align:left;transform-origin:left top}
     body.split #race .pos.b{left:auto;right:18px;text-align:right;transform-origin:right top} /* (the race board covers the inner corners) */
 
@@ -320,7 +328,7 @@ function panel() {
     #race .p-rank sup{font-size:26px;line-height:1;margin:6px 0 0 2px;color:#f7f4ec;-webkit-text-stroke:6px #111;paint-order:stroke fill}
     #race .p-rank i{font-style:normal;font-size:18px;align-self:flex-end;margin:0 0 8px 8px;color:#f7f4ec;background:#111;padding:0 6px}
     #race .p-time{display:block;width:max-content;margin:2px 0 0 18px;padding:3px 12px 1px;background:#f7f4ec;border:2px solid #111;font-size:24px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
-    #race .p-time small{font:800 11px 'Shippori Mincho B1',serif;letter-spacing:.18em;margin-right:8px}
+    #race .p-time small{font:800 11px 'Zen Kaku Gothic New',sans-serif;letter-spacing:.18em;margin-right:8px}
     #race .p-who{display:inline-block;margin:6px 0 0 24px;padding:2px 10px;background:#111;color:#f7f4ec;font:900 12px 'Zen Kaku Gothic New',sans-serif;letter-spacing:.12em}
     #race .p-who i{display:inline-block;width:9px;height:9px;margin-right:6px;border:2px solid #f7f4ec}
     #race .pos.up .p-rank{animation:p-up .5s cubic-bezier(.2,1.8,.4,1)}
@@ -338,8 +346,7 @@ function panel() {
 // is livelier in a nudge than in a big hit (the panels crumple and take the energy), and
 // the scrape between the bodies is metal on metal. What the tyres do after (slide, grip,
 // roll the body) is the driving model's own: nothing here is scripted.
-const HALF_L = 2.13, HALF_W = 0.95, SCRAPE = 0.45;
-const bounce = (vn) => 0.32 - 0.24 * Math.min(1, Math.max(0, (vn - 1.5) / 8)); // 0.32 at a nudge → 0.08 by ~35 km/h closing
+const HALF_L = 2.13, HALF_W = 0.95;
 const _box = new THREE.Box3(), _part = new THREE.Box3(), _size = new THREE.Vector3();
 // The car's half length and half width (body, not mirrors), measured with it turned square.
 function footprint(car) {
@@ -414,19 +421,24 @@ export function carContact(A, B) {
   const imp = [n[0] * J + t[0] * Jt, n[1] * J + t[1] * Jt];
   sa.vel.x -= imp[0] / ma; sa.vel.y -= imp[1] / ma; sa.yaw -= cr(ra, imp) / Ia;
   sb.vel.x += imp[0] / mb; sb.vel.y += imp[1] / mb; sb.yaw += cr(rb, imp) / Ib;
+  // The bodies nod and lean from it on their springs (those that have some: drive.js).
+  if (sa.jar) sa.jar(-dot(imp, a.f), -dot(imp, a.s), 0.5);
+  if (sb.jar) sb.jar(dot(imp, b.f), dot(imp, b.s), 0.5);
   return -vn;
 }
 
-// Slipstream: right behind another car (within ~30 m, overlapping it sideways) the air
-// is already moving with you; the deeper in, the less drag (drive.js: s.draft).
+// Slipstream (driving/draft.js): right behind another car the air is already moving with you; the deeper in, the less
+// drag (drive.js: s.draft), and one close behind helps the car ahead a little (s.push).
 function slipstream(e, o, dt) {
   const a = boxOf(e), p = o.car.position;
   const d = [p.x - a.c[0], p.z - a.c[1]];
   const ahead = dot(d, a.f), side = Math.abs(dot(d, a.s));
   const v = e.driver.state.vel.length();
-  let want = 0;
-  if (ahead > 3 && ahead < 30 && v > 15) want = Math.min(1, (30 - ahead) / 22) ** 0.8 * Math.max(0, 1 - side / 1.9);
+  let want = 0, tail = 0;
+  if (ahead > 3 && v > 15) want = Math.min(0.86, wake(ahead - CAR, side, ahead) * sizeOf(o.driver.aero.cdA));
+  else if (ahead < -3 && v > 15) tail = shove(-ahead - CAR, side, -ahead);
   const s = e.driver.state;
+  s.push += (tail - s.push) * Math.min(1, dt / 0.25);
   s.draft += (want - s.draft) * Math.min(1, dt / 0.25); // the wake builds and fades over a moment
   return s.draft;
 }
@@ -543,7 +555,7 @@ export async function startRace(V, urlA, urlB, { minutes = 10, split = true, car
     if (R.done) {
       B.driver.update(dt, hold(B));
       setBrakeLights(carB, B.driver.state.braking, dt);
-      if (split) { chaseSA.update(dt, A.driver.state.vel.length()); chaseSB.update(dt, B.driver.state.vel.length()); }
+      if (split) { chaseSA.update(dt, A.driver.state.vel.length(), A.driver.state, course); chaseSB.update(dt, B.driver.state.vel.length(), B.driver.state, course); }
       return;
     }
     if (R.rolling) {
@@ -595,7 +607,7 @@ export async function startRace(V, urlA, urlB, { minutes = 10, split = true, car
         gain = Math.min(1, 12 / Math.max(12, dist));
       }
       voiceB.update(dt, B.driver.state, { pan, gain });
-      if (B.driver.state.hit > 0.005 && !wasHitB) audio.thud(Math.min(12, B.driver.state.vel.length() * 0.35), pan);
+      if (B.driver.state.impact?.dv > (wasHitB ? 2 : 0.3)) audio.thud(Math.min(12, B.driver.state.impact.dv), pan); // (as hard as the hit, not as fast as the car)
       wasHitB = B.driver.state.hit > 0.005;
     }
     // Start-line beeps at 150, 100 and 50 m to go, a high one at the green flag.
@@ -617,8 +629,8 @@ export async function startRace(V, urlA, urlB, { minutes = 10, split = true, car
     // TV camera: on the leader, unless the battle is close, then on whoever's behind
     // (so both cars are in shot). Held at least 4 s between cuts.
     if (split) {
-      chaseSA.update(dt, A.driver.state.vel.length());
-      chaseSB.update(dt, B.driver.state.vel.length());
+      chaseSA.update(dt, A.driver.state.vel.length(), A.driver.state, course);
+      chaseSB.update(dt, B.driver.state.vel.length(), B.driver.state, course);
       [A, B].forEach((e, n) => {
         const k = n ? 'B' : 'A';
         plates[n].innerHTML = `<span class="swatch" style="background:${e.colour}"></span>${e.name}<span class="v">${Math.round(e.driver.state.vel.length() * 3.6)}</span> km/h${!R.rolling && R.leader === k ? '<span class="tag">LEADER</span>' : !R.rolling && R.leader ? `<span class="tag">−${Math.abs(gap).toFixed(0)} m</span>` : ''}${e.driver.state.draft > 0.25 ? `<span class="tag">SLIPSTREAM ${Math.round(e.driver.state.draft * 40)}%</span>` : ''}${R.contactFlash > 0 ? '<span class="tag">CONTACT!</span>' : ''}`;
@@ -731,7 +743,7 @@ export async function engineeredRace(V, { minutes = 10, split = true, driver = '
   wall.id = 'pitwall';
   wall.innerHTML = `<style>
     #pitwall{position:fixed;inset:0;z-index:31;display:flex;gap:18px;justify-content:center;align-items:flex-start;padding-top:60px;font:600 12px/1.35 system-ui,sans-serif;color:#111;pointer-events:none}
-    #pitwall .eng{background:#fbf6ea;border:3px solid #111;box-shadow:6px 6px 0 #111;padding:10px 12px;width:340px;max-height:70vh;overflow:hidden}
+    #pitwall .eng{background:#fbf6ea;border:3px solid #111;box-shadow:6px 6px 0 #111;padding:10px 12px;width:340px;max-height:calc(70 * var(--vh));overflow:hidden}
     #pitwall h3{margin:0 0 4px;font:900 16px system-ui;letter-spacing:1px}
     #pitwall .sw{display:inline-block;width:12px;height:12px;border:2px solid #111;margin-right:6px;vertical-align:-1px}
     #pitwall .st{font-size:10px;letter-spacing:2px;color:#111;margin-bottom:6px}

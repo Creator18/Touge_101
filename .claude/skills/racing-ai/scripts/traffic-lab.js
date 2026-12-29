@@ -13,6 +13,8 @@
 // you sit in its lane), wrecks stand still. Contacts are not simulated as physics: they're
 // counted (road-frame box overlap, 4.4 × 1.85 m) and the run goes on through them.
 
+import { wake, CAR } from '/src/driving/draft.js';
+import { SEASONAL, buildSpec } from '/src/driving/specs.js';
 import { createDriver } from '/src/driving/drive.js';
 import { loadCar } from '/src/cars/cars.js';
 import { createDriftScore } from '/src/driving/drift.js';
@@ -43,6 +45,7 @@ export const SCENARIOS = {
   // stream coming the other way the pass waits: tow (towS = s in its wake), then pass.
   tow: { desc: 'quick car ahead in our lane, slipstream on', draft: true, agents: () => [{ m: 40, lane: 1, kmh: 120, latA: 7 }] },
   towOncoming: { desc: 'quick car ahead, a dense stream coming the other way, slipstream on', draft: true, agents: () => [{ m: 40, lane: 1, kmh: 120, latA: 7 }, ...[...Array(10)].map((_, i) => ({ m: 250 + i * 150, lane: -1, kmh: 62 }))] },
+  queue: { extra: true, desc: 'a slow car ahead and an unbroken stream coming (style-lab.js: how close it follows; not in suite())', agents: () => [{ m: 60, lane: 1, kmh: 50 }, ...[...Array(60)].map((_, i) => ({ m: 130 + i * 28, lane: -1, kmh: 55 }))] },
   medium: { desc: 'game-like medium traffic (seeded): 6 cars max, one every 4.5 s, 55 % coming', random: { max: 6, every: 4.5 } },
   high: { desc: 'game-like high traffic (seeded): 10 cars max, one every 2 s', random: { max: 10, every: 2 } },
 };
@@ -50,17 +53,19 @@ export const SCENARIOS = {
 let carCache = null;
 const results = [];
 
-export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1, carId = 'toyota-gt86', trace = false, autodrive = '/src/driving/autodrive.js', opts = {}, dumpAt = null, road = LAB_ROAD, grip = 1, draft } = {}) {
+export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1, carId = 'toyota-gt86', trace = false, autodrive = '/src/driving/autodrive.js', opts = {}, dumpAt = null, road = LAB_ROAD, grip = 1, wet = 0, snow = 0, fresh = 0, ice = 0, air = snow || ice ? -4 : 15, winter = false, wind = 0, draft, watch = null } = {}) {
   const course = roadFor(road);
   if (!course) throw new Error('no road: drive first for road \'screen\'');
   const { createAutoDrive } = await import(autodrive + (autodrive.includes('?') ? '' : `?lab=${Date.now()}`));
   carCache ??= {};
   const car = (carCache[carId] ??= await loadCar(carId));
+  SEASONAL.winter = winter; const spec = ((car.userData.labSpecs ??= {})[winter] ??= buildSpec(carId, car.userData.config)); car.userData.spec = globalThis.__labSpec ? { ...spec, ...__labSpec } : spec; // (figures changed for one run, as the handling lab)
   const driver = createDriver(car);
   // Dry grip: the tyres' grip is global and follows the live weather and season (rain, snow,
   // winter cold take it down to 0.55), which would change the numbers with the clock. The run
   // below is synchronous, so the game can't set it back mid-run; its climate does next frame.
-  setClimate({ grip });
+  setClimate({ grip: wet ? 1 - 0.26 * (1 - Math.exp(-4 * wet)) : grip, wet, rain: wet, air, road: air + 2, snow: snow || ice ? 1 : 0, roadSnow: snow, fresh, ice, wind: { x: wind, z: 0, gust: wind / 7 } }); // (wind: m/s on the open road, gusting)
+  // (wet: 0-1, falling steadily; snow: 0-0.85 lying on the road; ice: the black ice's sheets; winter: on winter tyres)
   const world = course.forCar();
   driver.setWorld(world);
   const at = (m, lat) => course.at(m, lat);
@@ -74,7 +79,7 @@ export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1,
   const agents = (sc.agents ? sc.agents() : []).map(mk);
   let spawnT = 0;
   const me = { m: from, lat: LANE * 0.8 };
-  const traffic = { get agents() { return agents.map((a) => ({ m: a.m, lat: a.lat, vm: a.v * a.lane, wreck: a.wreck })); } };
+  const traffic = { get agents() { return agents.map((a) => ({ m: a.m, lat: a.lat, vm: a.v * a.lane, wreck: a.wreck, id: a.id })); } };
   const ad = createAutoDrive({ course, car, driver, traffic, ...opts });
 
   const bend = (m) => Math.abs(wrapA(at(m + 8, 0).heading - at(m - 8, 0).heading)) / 16;
@@ -123,7 +128,7 @@ export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1,
     // slipstream (race/race.js): within 30 m behind a car going our way, overlapping it sideways
     if (drafting) {
       let want = 0;
-      for (const a of agents) { const ahead = a.m - me.m, side = Math.abs(a.lat - me.lat); if (a.lane > 0 && ahead > 3 && ahead < 30 && s.vel.length() > 15) want = Math.max(want, Math.min(1, (30 - ahead) / 22) ** 0.8 * Math.max(0, 1 - side / 1.9)); }
+      for (const a of agents) { const ahead = a.m - me.m, side = Math.abs(a.lat - me.lat); if (a.lane > 0 && ahead > 3 && s.vel.length() > 15) want = Math.max(want, wake(ahead - CAR, side, ahead)); }
       s.draft += (want - s.draft) * Math.min(1, dt / 0.25);
       if (s.draft > 0.25) S.towS += dt;
     }
@@ -140,6 +145,7 @@ export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1,
     if (dumpAt != null && Math.abs(t - dumpAt) < dt / 2) S.dump = { ...ad.dump, me: { m: +(me.m - from).toFixed(1), lat: +me.lat.toFixed(2), kmh: Math.round(driver.state.vel.length() * 3.6) }, agents: agents.map((a) => ({ dm: +(a.m - me.m).toFixed(1), lat: +a.lat.toFixed(2), kmh: Math.round(a.v * a.lane * 3.6) })) };
     driver.update(dt, inp);
     t += dt;
+    watch?.(dt, { s, input: inp, metres: me.m, lat: me.lat, course, agents: traffic.agents, can: driver.can, mu: grip }); // (style-lab.js)
     // --- score
     const v = s.vel.length();
     sumV += v * dt; S.topKmh = Math.max(S.topKmh, v * 3.6);
@@ -203,7 +209,7 @@ export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1,
 
 // Every scenario on three stretches (different bends), one line each.
 // Random-traffic scenarios run once per seed too (they're chaotic: one run proves little).
-export async function suite({ froms = [0, 3000, 6000], scenarios = Object.keys(SCENARIOS), seconds = 60, seeds = [1, 2, 3], autodrive, opts, road, grip, draft } = {}) {
+export async function suite({ froms = [0, 3000, 6000], scenarios = Object.keys(SCENARIOS).filter((k) => !SCENARIOS[k].extra), seconds = 60, seeds = [1, 2, 3], autodrive, opts, road, grip, draft } = {}) {
   results.length = 0;
   for (const scenario of scenarios) for (const from of froms) for (const seed of SCENARIOS[scenario].random ? seeds : [1]) results.push(await run({ scenario, from, seconds, seed, autodrive, opts, road, grip, draft }));
   return table();

@@ -1,0 +1,3 @@
+# file	title	author	licence	link. Pictures cut out of the PDFs named; PDL1.0 terms: https://www.mlit.go.jp/link.html (nakayama: https://www.hkd.mlit.go.jp/ky/ki/kouhou/ud49g7000000omnw.html)
+nakayama.jpg	国道227号に新しいトンネルが開通します, sheet 2 (cropped)	Hokkaido Regional Development Bureau, Hakodate	PDL1.0	https://www.hkd.mlit.go.jp/hk/release/v151sd000000bnl2-att/v151sd000000cu40.pdf
+parts-diagram.jpg	点検対象箇所（トンネル坑口部）, p. 16	Ministry of Land, Infrastructure, Transport and Tourism	PDL1.0	https://www.mlit.go.jp/common/001044575.pdf

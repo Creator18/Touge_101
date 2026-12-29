@@ -1,0 +1,13 @@
+name	title	author	licence	link
+curved-arm-lamp-on-the-pass	Panoramax picture e2b994ab-d4b9-4dda-afaa-89f30f8cb83e (2026-10-31)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/e2b994ab-d4b9-4dda-afaa-89f30f8cb83e/hd.jpg
+straight-column-lamp-by-a-car-park	Panoramax picture 525e0082-6859-47d5-a3b9-a97b4593d1ea (2025-10-01)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/525e0082-6859-47d5-a3b9-a97b4593d1ea/hd.jpg
+lamp-on-a-power-pole-hill-road	Panoramax picture 0a863a68-01b2-42cd-873d-121a04b950f1 (2026-02-20)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/0a863a68-01b2-42cd-873d-121a04b950f1/hd.jpg
+village-lamps-three-kinds	Panoramax picture 2f953da4-ffcf-4847-b662-fce202c20a81 (2026-02-20)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/2f953da4-ffcf-4847-b662-fce202c20a81/hd.jpg
+bracket-lamp-with-its-box	Panoramax picture 1647ac93-8fc2-4e65-a663-7383a3fdb881 (2026-02-20)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/1647ac93-8fc2-4e65-a663-7383a3fdb881/hd.jpg
+brown-curved-column	Panoramax picture 500ada2c-f785-4e47-926a-b936a2626f0d (2024-08-13)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/500ada2c-f785-4e47-926a-b936a2626f0d/hd.jpg
+night-yellow-white-lamp	Panoramax picture 9be12c4b-3db4-4ecf-a3eb-563de31164f4 (2026-11-01)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/9be12c4b-3db4-4ecf-a3eb-563de31164f4/hd.jpg
+night-led-on-a-pole	Panoramax picture b1aefa2c-9054-45dc-86a7-87039a63fcd3 (2026-11-01)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/b1aefa2c-9054-45dc-86a7-87039a63fcd3/hd.jpg
+night-led-and-bright-rail	Panoramax picture a25f0512-8419-4c78-8268-31da58b0ffa9 (2026-11-01)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/a25f0512-8419-4c78-8268-31da58b0ffa9/hd.jpg
+night-one-far-lamp-and-its-patch	Panoramax picture e9df81e1-ce51-4f2c-beef-fb3d1c4a235d (2026-11-01)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/e9df81e1-ce51-4f2c-beef-fb3d1c4a235d/hd.jpg
+night-twin-lamps-near-town	Panoramax picture 968b5f8b-dff5-4e98-9548-f116ee91560a (2026-10-31)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/968b5f8b-dff5-4e98-9548-f116ee91560a/hd.jpg
+night-wet-lane-led	Panoramax picture c5bcf8da-2854-4085-b23f-df96eccaa476 (2026-06-07)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/c5bcf8da-2854-4085-b23f-df96eccaa476/hd.jpg

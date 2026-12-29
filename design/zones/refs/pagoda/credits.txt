@@ -1,0 +1,4 @@
+five-roofs-close.jpg	crop of 360 street view 34.97941,135.74897 2026-02-21 (cropped)	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/43036896-5247-42a4-8366-968be4c2cf69/items/aafded02-988a-4cf3-9d59-93fff7d7e686
+roof-corners-over-wall.jpg	crop of 360 street view 34.97941,135.74897 2026-02-21 (cropped)	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/43036896-5247-42a4-8366-968be4c2cf69/items/aafded02-988a-4cf3-9d59-93fff7d7e686
+pagoda-from-road.jpg	crop of 360 street view 34.98056,135.74927 2026-02-21 (cropped)	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/43036896-5247-42a4-8366-968be4c2cf69/items/67478e45-238e-4fcc-920f-0b19d67c39a2
+pagoda-from-road-far.jpg	crop of 360 street view 34.98183,135.74926 2026-02-21 (cropped)	Irvin Chen	CC BY-SA 4.0	https://api.panoramax.xyz/api/collections/43036896-5247-42a4-8366-968be4c2cf69/items/07159c07-e527-46fe-834a-07a190fc9835

@@ -1,0 +1,13 @@
+forty-orange.jpg	File:道路標示40.JPG	タンジェント at Japanese Wikipedia	CC BY 3.0	https://commons.wikimedia.org/wiki/File:%E9%81%93%E8%B7%AF%E6%A8%99%E7%A4%BA40.JPG
+cracked-ghost.jpg	File:20 (pavement marking).jpg	運動会プロテインパワー	CC BY-SA 4.0	https://commons.wikimedia.org/wiki/File:20_(pavement_marking).jpg
+upright-word.jpg	File:Warning sign for Amami-kurousagi (Black hare) in Amami Oshima 04.jpg	Indiana jo	CC BY-SA 4.0	https://commons.wikimedia.org/wiki/File:Warning_sign_for_Amami-kurousagi_(Black_hare)_in_Amami_Oshima_04.jpg
+stop-word.jpg	File:Nagoya 20210304-15.jpg	円周率３パーセント	CC BY-SA 4.0	https://commons.wikimedia.org/wiki/File:Nagoya_20210304-15.jpg
+stop-snow.jpg	File:20180210 Ushigashima-crossroads.jpg	Tyutyanya	CC BY-SA 4.0	https://commons.wikimedia.org/wiki/File:20180210_Ushigashima-crossroads.jpg
+orange-line.jpg	File:Orange center line and no-overtaking sign.jpg	運動会プロテインパワー	CC BY-SA 4.0	https://commons.wikimedia.org/wiki/File:Orange_center_line_and_no-overtaking_sign.jpg
+hairpin-red-lane.jpg	File:Hairpin turn 001.JPG	Tennen-Gas	CC BY-SA 3.0	https://commons.wikimedia.org/wiki/File:Hairpin_turn_001.JPG
+diamond.jpg	File:NGO Midori Momoyama diamond 20230317 131358.jpg	円周率３パーセント	CC BY-SA 4.0	https://commons.wikimedia.org/wiki/File:NGO_Midori_Momoyama_diamond_20230317_131358.jpg
+slow-red-patch.jpg	File:A44 round the bend - geograph.org.uk - 759047.jpg	OLU	CC BY-SA 2.0	https://commons.wikimedia.org/wiki/File:A44_round_the_bend_-_geograph.org.uk_-_759047.jpg
+double-yellows.jpg	File:Bangor, UK - panoramio (444).jpg	Alan C. Bonnici	CC BY-SA 3.0	https://commons.wikimedia.org/wiki/File:Bangor,_UK_-_panoramio_(444).jpg
+snake-pass-lines.jpg	File:A57 Snake Pass nearing the summit - geograph.org.uk - 3821741.jpg	Colin Pyle	CC BY-SA 2.0	https://commons.wikimedia.org/wiki/File:A57_Snake_Pass_nearing_the_summit_-_geograph.org.uk_-_3821741.jpg
+snake-pass-studs.jpg	File:A57 Snake Road at the Summit looking East - geograph.org.uk - 481671.jpg	John Fielding	CC BY-SA 2.0	https://commons.wikimedia.org/wiki/File:A57_Snake_Road_at_the_Summit_looking_East_-_geograph.org.uk_-_481671.jpg
+kirkstone-no-edges.jpg	File:A592 north of the Kirkstone Pass Inn - geograph.org.uk - 2864102.jpg	Alexander P Kapp	CC BY-SA 2.0	https://commons.wikimedia.org/wiki/File:A592_north_of_the_Kirkstone_Pass_Inn_-_geograph.org.uk_-_2864102.jpg

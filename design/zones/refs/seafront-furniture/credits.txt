@@ -1,0 +1,4 @@
+name	title	author	licence	link
+huts-in-graded-greens	Bournemouth East Beach - beach huts	Elliott Brown (ell-r-brown)	CC BY-SA 2.0	https://www.flickr.com/photos/ell-r-brown/9239866077/
+black-hut-red-door-close	Bournemouth East Beach - beach huts - blue plaque	Elliott Brown (ell-r-brown)	CC BY-SA 2.0	https://www.flickr.com/photos/ell-r-brown/9242622468/
+promenade-shelter	Weymouth Beach - Promenade Shelter (cropped)	Elliott Brown (ell-r-brown)	CC BY 2.0	https://www.flickr.com/photos/ell-r-brown/7203167758/

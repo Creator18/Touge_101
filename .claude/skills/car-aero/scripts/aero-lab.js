@@ -15,6 +15,8 @@
 //            and with its lift/downforce switched off (dR: what the aero is worth)
 //   held150  3 s held at 150 km/h: β at 3 s, balanced setup (law: < 15°, no spin) and
 //            oversteer setup (reported: a drift setup may be loose at speed)
+//   await A.dip('ferrari-488-gt3')     → through a dip at 180 km/h: front downforce, least air under the splitter, swings after
+//   await A.airbrake('mclaren-765lt')  → 200 to 100 km/h with its wing standing up, and with it held still, m
 //   slide    coasting at 90 km/h, sliding 30°: deceleration from the air (m/s²) vs straight,
 //            and the air's yaw moment (N·m, + turns the slide wider) vs the yaw inertia (rad/s²)
 
@@ -128,4 +130,28 @@ export function table(rows = last) {
       + ` | slide decel ${r.slide.at30} vs ${r.slide.straight} m/s², yaw ${r.slide.yawNm} N·m`
       + (h && !h.pass ? ' | FAIL held150' : '');
   });
+}
+
+// A dip of `deep` m over `long` m of road, driven at `kmh`.
+export async function dip(id, { kmh = 180, deep = 0.06, long = 12 } = {}) {
+  const R = await rig(id, { setup: 'balanced' }), { d, s, spec } = R, z0 = 150, w = (2 * Math.PI) / long, inside = (z) => z > z0 && z < z0 + long;
+  const world = { surface: () => ({ name: 'asphalt', grip: 1, rolling: 0, drag: 0 }), ground: (x, z) => (inside(z) ? { y: (-deep / 2) * (1 - Math.cos(w * (z - z0))), gx: 0, gz: (-deep / 2) * w * Math.sin(w * (z - z0)), hxx: 0, hxz: 0, hzz: (-deep / 2) * w * w * Math.cos(w * (z - z0)) } : { y: 0, gx: 0, gz: 0, hxx: 0, hxz: 0, hzz: 0 }) };
+  d.setWorld(world); d.setStart({ x: 0, z: 0, heading: 0 }); d.reset(); d.roll(0, kmh / 3.6);
+  const arm = Math.max(...R.car.userData.wheels.map((q) => q.position.z)) * 0.9, log = []; let before = 0, least = 9, most = 0, bad = 0, z;
+  for (let i = 0; i < 900; i++) {
+    d.update(1 / 120, { throttle: Math.max(0, Math.min(1, 0.5 + (kmh - s.speed * 3.6) * 0.2)), brake: 0, steer: Math.max(-1, Math.min(1, -s.heading * 2 - s.yaw)), direct: true, handbrake: 0 });
+    z = R.car.position.z; const f = s.aero.downF / (0.6 * s.speed * s.speed), under = spec.floor + s.heave + s.pitch * arm;
+    if (z < z0 - 5) before = f; else if (z < z0 + 60) { least = Math.min(least, f); most = Math.max(most, f); if (f < 0.97 * before) bad += 1 / 120; if (i % 4 === 0) log.push(`${(z - z0).toFixed(0)}m ${(100 * f / before).toFixed(0)}% ${(under * 1000).toFixed(0)}mm`); }
+  }
+  return { before: +before.toFixed(2), least: `${Math.round(100 * least / before)}%`, most: `${Math.round(100 * most / before)}%`, lowS: +bad.toFixed(2), log };
+}
+export async function airbrake(id) {
+  const out = [];
+  for (const still of [false, true]) {
+    const R = await rig(id, { setup: 'balanced', abs: true }), { d, s, spec } = R, keep = spec.wing; if (still) spec.wing = null;
+    d.setStart({ x: 0, z: 0, heading: 0 }); d.reset(); d.roll(0, 205 / 3.6); let z0 = null, t = 0;
+    while (s.speed > 100 / 3.6 && t < 12) { d.update(1 / 120, { throttle: 0, brake: Math.min(1, t / 0.15), steer: 0, handbrake: 0 }); t += 1 / 120; if (z0 == null && s.speed <= 200 / 3.6) z0 = R.car.position.z; }
+    out.push(+(R.car.position.z - z0).toFixed(1)); spec.wing = keep;
+  }
+  return { up: out[0], still: out[1], gain: `${((1 - out[0] / out[1]) * 100).toFixed(1)}%` };
 }

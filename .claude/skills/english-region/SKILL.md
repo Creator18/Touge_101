@@ -79,3 +79,8 @@ Realm lab all green over 5 seeds; clash audit judged clean over 3 seeds; screens
 boulevard, village and moor looked at and one shown to the user; Japan zones unchanged
 (check one town, one harbour); memory rules hold (no holes in models, manga look untouched,
 physics untouched).
+
+## The built things (2026-12-28)
+
+Everything built in England is drawn by `src/world/english.js` (`englishKit(D)`, D a `docks.kit()`): `georgian, victorian, church, cottage, barn, wall, gate, huts, rail, shelter, bench, column…`, each in its plot's own frame (u right seen from the road, v up, w toward the road). england.js only plans the sites and calls it. Painted greens need blue ≥ green, or autumn turns them brown. A plot wider than ~25 m must check the road's rise (`liftY(0, z)` at both ends): the land climbs with the road up to 10 %, a site is level. The clash audit records only `Props`, so it cannot see these pieces: use the realm lab.
+

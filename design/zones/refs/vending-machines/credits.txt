@@ -1,0 +1,5 @@
+name	title	author	licence	link
+brown-machine-front	Panoramax picture 9d91d237-43bd-4645-8cfa-0fdaa86394ea (2026-03-12)	mapcomplete, mbender88	CC BY-SA 4.0	https://panoramax.mapcomplete.org/derivatives/9d/91/d2/37/43bd-4645-8cfa-0fdaa86394ea/hd.jpg
+two-pink-machines-by-a-car-park	Vending machine.	MIKI Yoshihito (mujitra)	CC BY 4.0	https://www.flickr.com/photos/mujitra/54940098498/
+row-of-machines-with-people	Curve Mirror #01 (cropped)	Ishikawa Ken (chidorian)	CC BY-SA 2.0	https://www.flickr.com/photos/chidorian/13905799584/
+lit-machines-from-the-road-at-night	Panoramax picture 1a9abc91-3346-4da9-aa0e-bccffc9256ed (2026-11-01)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/1a9abc91-3346-4da9-aa0e-bccffc9256ed/hd.jpg

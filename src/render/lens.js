@@ -188,7 +188,7 @@ export function createSpeedLens(renderer, { samples = 2 } = {}) {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   return {
-    render(draw, { amount = 0, cx = 0.5, cy = 0.5, sunX = 0.5, sunY = 0.8, sunOn = 0, sketch = 1, camera, clear = false } = {}) {
+    render(draw, { amount = 0, cx = 0.5, cy = 0.5, sunX = 0.5, sunY = 0.8, sunOn = 0, rayColor = null, sketch = 1, camera, clear = false } = {}) {
       // Slow, no sun in view, no sketch: straight to the screen.
       if (amount < 0.003 && sunOn < 0.001 && sketch >= 0.999) { draw(); return; }
       const u = material.uniforms;
@@ -198,7 +198,7 @@ export function createSpeedLens(renderer, { samples = 2 } = {}) {
       u.amount.value = amount;
       u.centre.value.set(cx, cy);
       u.sun.value.set(sunX, sunY);
-      u.sunOn.value = sunOn;
+      u.sunOn.value = sunOn; if (rayColor) u.rayColor.value.copy(rayColor);
       renderer.setRenderTarget(target);
       draw();
       renderer.setRenderTarget(null);

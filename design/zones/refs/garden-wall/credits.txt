@@ -1,0 +1,11 @@
+# file	title	author	licence	link
+cobble-mud.jpg	卯辰山山麓寺院群 (Shichimen lane)	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/49
+mud-corner.jpg	長町武家屋敷跡	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/134
+gate-front.jpg	長町武家屋敷休憩館	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/125
+channel-straw.jpg	大野庄用水	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/267
+hedge-fence.jpg	金沢湯涌江戸村 (hedge joining a fence)	Kanazawa City (金沢市)	CC BY 4.0	https://open-imagedata.city.kanazawa.ishikawa.jp/data/detail/749
+morse-fence-on-stone.jpg	Fig. 257	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-board-fence.jpg	Fig. 254	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-bamboo-fence.jpg	Fig. 256	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-tile-coping.jpg	Fig. 068	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut
+morse-gate.jpg	Fig. 248	Edward S. Morse, Japanese Homes and Their Surroundings (1885)	out of copyright	https://archive.org/details/japanesehomesand52868gut

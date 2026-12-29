@@ -65,7 +65,7 @@ Ride-height gain (1/m):
 - **GR86 +14% (rev-limited) and GT86 +6%** with the published Cd 0.27. Either that Cd is
   optimistic (real-world coastdowns suggest a CdA nearer 0.6 than our 0.51) or the
   226 km/h figure is conservative.
-- **Supra +15%:** 250 km/h is an electronic limiter; derestricted cars run about 270–285.
+- **Supra:** held to 250 km/h by its electronic limiter (`LIMITED`; it reaches 248). A tuned engine lifts it; derestricted cars run about 270–285.
 - **RX-7 +9%:** the published 250 km/h is for the 255 hp export car. Ours is the 280 hp
   JDM car.
 - **Stingray +9%:** the stylised model is smaller (A 1.76 m² against 2.02 published, even

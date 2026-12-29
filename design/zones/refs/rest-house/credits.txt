@@ -1,0 +1,6 @@
+name	title	author	licence	link
+roadside-station-at-dusk	Panoramax picture 2726dae2-ff84-45c4-8eb0-93d0d2d08786 (2025-10-02)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/2726dae2-ff84-45c4-8eb0-93d0d2d08786/hd.jpg
+mountain-rest-house-in-rain	Panoramax picture be785d20-f588-4999-bfba-95ca7a664500 (2026-06-07)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/be785d20-f588-4999-bfba-95ca7a664500/hd.jpg
+log-front-with-lamps-in-rain	Panoramax picture e7d055df-42c1-4d32-8ad3-95ffd55cd3c8 (2026-06-07)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/e7d055df-42c1-4d32-8ad3-95ffd55cd3c8/hd.jpg
+open-shelter-by-the-road	Panoramax picture 57b3c4b4-53d1-4862-b0ff-1610fc7aaa64 (2026-11-01) (cropped)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/57b3c4b4-53d1-4862-b0ff-1610fc7aaa64/hd.jpg
+shelter-and-map-board	Panoramax picture 46dfd4db-9d18-47c6-8f18-bf3f1f497a34 (2025-07-08)	Irvin Chen	CC BY-SA 4.0	https://panoramax.osm.tw/api/pictures/46dfd4db-9d18-47c6-8f18-bf3f1f497a34/hd.jpg

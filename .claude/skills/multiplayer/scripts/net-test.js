@@ -26,8 +26,8 @@ window.__netTest = (() => {
     guest().__audio?.ctx?.suspend(); if (guest().__traffic) guest().__traffic.density = 'off';
     guest().__dev.mp().join(code);
     for (let i = 0; i < 60 && !guest().__otherCars?.length; i++) await sl(500);
-    // host drives straight-ish at moderate throttle (enough speed to show jerks)
-    window.__autopilot = () => ({ throttle: 0.55, steer: 0, brake: 0, handbrake: 0, direct: true });
+    // the host's car is driven by auto drive (a wheel held straight ended against the wall)
+    __dev.setAuto(true);
     await sl(4000);
     return code;
   }

@@ -5,7 +5,7 @@
 // manga.css draws the page).
 //
 //   const menu = createCarMenu({ cars, onPick(i), onDrive(), onGarage() })
-//     cars: [{ id, name, maker, country, paint, dims: { length, width, height, wheelbase, track } }]
+//     cars: [{ id, name, maker, country, paint, dims: { length, wheelbase… } (m), stats: specs.js statsFor }]
 //   menu.set(i)        show car i as the chosen one (animates the panels)
 //   menu.show(on)      overlay on / off
 //   menu.askName(n)    ask the driver's name (resolves with it, or null)
@@ -13,11 +13,9 @@
 
 const COUNTRY = { JP: 'JAPAN', IT: 'ITALY', DE: 'GERMANY', FR: 'FRANCE', GB: 'BRITAIN', US: 'U.S.A.', SE: 'SWEDEN' };
 // The country in kanji (old-style names, as a manga would letter them) for the vertical strip.
-const LAND = { JP: '日本', IT: '伊太利', DE: '独逸', FR: '仏蘭西', GB: '英国', US: '米国', SE: '瑞典' };
 // The made-up makers in katakana.
-const KANA = { Tsubame: 'ツバメ', Kitsune: 'キツネ', Akatsuki: 'アカツキ', Shirasagi: 'シラサギ', Kogarashi: 'コガラシ', Vespertino: 'ヴェスペルティーノ',
-  Brisant: 'ブリザン', Ashcombe: 'アシュコム', Falkner: 'ファルクナー', Ironside: 'アイアンサイド', Halvorsen: 'ハルヴォルセン', Norrsken: 'ノルシェン', Ardesia: 'アルデジア' };
-const SFX = ['ブォン!!', 'ギャン!!', 'ドドド…', 'ヴォォン!', 'キュイーン', 'バババッ'];
+const DRIVEN = { FWD: 'FRONT-WHEEL DRIVE', RWD: 'REAR-WHEEL DRIVE', AWD: 'FOUR-WHEEL DRIVE' };
+const SFX = ['VROOM!!', 'SCREECH!!', 'RUMBLE…', 'VROAR!', 'SKREEE!', 'BRAAAP!'];
 
 // Hand-lettered heading (was a ransom-note title; the name stays for its callers).
 export function ransom(text) {
@@ -27,10 +25,11 @@ export function ransom(text) {
 export function createCarMenu({ cars, onPick, onDrive, onGarage }) {
   const root = document.createElement('div');
   root.id = 'carmenu';
-  // Extent of each measurement over all the cars, so the bars compare them.
-  const KEYS = [['length', 'LENGTH'], ['wheelbase', 'WHEELBASE'], ['track', 'TRACK'], ['height', 'HEIGHT']];
+  // What tells how it drives, then how big it is; the bars compare it with all the cars.
+  const KEYS = [['hp', 'POWER', 'hp', 0], ['mass', 'WEIGHT', 'kg', 0], ['length', 'LENGTH', 'm', 2], ['wheelbase', 'WHEELBASE', 'm', 2]];
+  const val = (c, k) => c.stats?.[k] ?? c.dims[k] ?? 0;
   const range = Object.fromEntries(KEYS.map(([k]) => {
-    const vals = cars.map((c) => c.dims[k]);
+    const vals = cars.map((c) => val(c, k));
     return [k, [Math.min(...vals), Math.max(...vals)]];
   }));
 
@@ -43,24 +42,23 @@ export function createCarMenu({ cars, onPick, onDrive, onGarage }) {
   const n2 = (i) => String(i + 1).padStart(2, '0');
   root.innerHTML = `
     <aside class="cm-strip">
-      <div class="cm-strip-jp">愛車選択</div><div class="cm-title">CHOOSE YOUR RIDE</div>
+      <div class="cm-title">CHOOSE YOUR RIDE</div>
       <div class="cm-count"><small>No.</small><b class="cm-n">01</b><span>/ ${String(cars.length).padStart(2, '0')}</span></div>
     </aside>
-    <div class="cm-chap"><span class="cm-chap-no">第 <b class="cm-n">01</b> 話 · CHAPTER</span><span class="cm-chap-name"></span></div>
-    <div class="cm-sfx"></div><div class="cm-sfx2">ギュッ</div>
+    <div class="cm-chap"><span class="cm-chap-no">CHAPTER <b class="cm-n">01</b></span><span class="cm-chap-name"></span></div>
+    <div class="cm-sfx"></div><div class="cm-sfx2">SKRRT</div>
     <nav class="cm-list">${cars.map((c, i) => `
       <button class="cm-item" data-i="${i}"><span class="cm-idx">${n2(i)}</span><span class="cm-name">${c.name}</span></button>`).join('')}
     </nav>
     <section class="cm-card">
       <div class="cm-namep">
-        <div class="cm-maker"><span class="cm-flag"></span><span class="cm-makername"></span></div>
+        <div class="cm-maker"><span class="cm-makername"></span></div>
         <h1 class="cm-big"><span class="cm-big-shadow"></span><span class="cm-big-text"></span></h1>
-        <div class="cm-kana"></div>
         <div class="cm-swatch"><i></i><span>FACTORY COLOUR</span></div>
         <div class="cm-land"></div>
       </div>
       <div class="cm-statp">
-        <div class="cm-stats-hd"><span>諸元 · SPEC SHEET</span><span>m</span></div>
+        <div class="cm-stats-hd"><span>SPEC SHEET</span><span class="cm-layout"></span></div>
         <div class="cm-stats">${KEYS.map(([k, label]) => `
           <div class="cm-stat" data-k="${k}"><span class="cm-sl">${label}</span><span class="cm-bar"><i></i></span><b class="cm-sv"></b></div>`).join('')}
         </div>
@@ -69,17 +67,17 @@ export function createCarMenu({ cars, onPick, onDrive, onGarage }) {
     <button class="cm-arrow left" aria-label="previous car"></button>
     <button class="cm-arrow right" aria-label="next car"></button>
     <footer class="cm-keys">
-      <span class="cm-key"><kbd>◀</kbd><kbd>▶</kbd>SELECT<small>えらぶ</small></span>
-      <span class="cm-key"><kbd>G</kbd>TUNE<small>チューン</small></span>
-      <span class="cm-key go"><span><small>ENTER</small>出発!! DRIVE</span></span>
+      <span class="cm-key"><kbd>◀</kbd><kbd>▶</kbd>SELECT</span>
+      <span class="cm-key"><kbd>G</kbd>TUNE</span>
+      <span class="cm-key go"><span><small>ENTER</small>DRIVE!!</span></span>
     </footer>
     <div class="cm-ask" hidden>
       <div class="cm-ask-box">
-        <header class="cm-ask-title"><b>誰が走る?</b>WHO'S DRIVING?</header>
-        <label class="cm-ask-label">DRIVER NAME · 名前</label>
+        <header class="cm-ask-title"><b>WHO'S DRIVING?</b></header>
+        <label class="cm-ask-label">DRIVER NAME</label>
         <input class="cm-ask-input" maxlength="14" autocomplete="off" spellcheck="false" placeholder="YOUR NAME" />
         <div class="cm-ask-acct" hidden>
-          <label class="cm-ask-label">PASSWORD · 合言葉 <small>empty = guest, saved in this browser only</small></label>
+          <label class="cm-ask-label">PASSWORD <small>empty = guest, saved in this browser only</small></label>
           <input class="cm-ask-pass" type="password" maxlength="64" autocomplete="current-password" placeholder="••••••" />
         </div>
         <p class="cm-ask-who" hidden><span></span><button class="cm-ask-out">LOG OUT</button></p>
@@ -87,7 +85,7 @@ export function createCarMenu({ cars, onPick, onDrive, onGarage }) {
         <div class="cm-ask-keys"><button class="cm-ask-go"><kbd>ENTER</kbd>LET'S GO!</button><button class="cm-ask-reg" hidden>REGISTER</button><button class="cm-ask-back"><kbd>ESC</kbd>BACK</button></div>
       </div>
     </div>
-    <div class="cm-wipe"><div class="w1"></div><div class="w2"><div class="cm-focus"></div></div><div class="w3"><span>出発!!<small>LET'S GO!</small></span></div></div>`;
+    <div class="cm-wipe"><div class="w1"></div><div class="w2"><div class="cm-focus"></div></div><div class="w3"><span>LET'S GO!!</span></div></div>`;
   document.body.appendChild(root);
 
   const $ = (q) => root.querySelector(q);
@@ -104,9 +102,7 @@ export function createCarMenu({ cars, onPick, onDrive, onGarage }) {
     root.querySelectorAll('.cm-n').forEach((e) => (e.textContent = String(i + 1).padStart(2, '0')));
     $('.cm-chap-name').textContent = c.name;
     $('.cm-makername').textContent = c.maker.toUpperCase();
-    $('.cm-flag').textContent = COUNTRY[c.country] ?? '';
-    $('.cm-land').textContent = LAND[c.country] ?? '';
-    $('.cm-kana').textContent = `${KANA[c.maker] ?? c.maker}・${c.model}`;
+    $('.cm-land').textContent = COUNTRY[c.country] ?? '';
     $('.cm-sfx').textContent = SFX[i % SFX.length];
     $('.cm-big-text').textContent = $('.cm-big-shadow').textContent = c.model.toUpperCase();
     // the name as big as its panel allows (long ones step down till they fit)
@@ -114,11 +110,12 @@ export function createCarMenu({ cars, onPick, onDrive, onGarage }) {
     big.style.fontSize = '';
     for (let px = parseFloat(getComputedStyle(big).fontSize); big.scrollWidth > big.clientWidth && px > 22; ) big.style.fontSize = `${(px *= 0.92).toFixed(1)}px`;
     $('.cm-swatch i').style.background = c.paint;
-    for (const [k] of KEYS) {
+    $('.cm-layout').textContent = c.stats?.layout ? DRIVEN[c.stats.layout] ?? c.stats.layout : '';
+    for (const [k, , unit, dp] of KEYS) {
       const el = root.querySelector(`.cm-stat[data-k="${k}"]`);
-      const [lo, hi] = range[k], v = c.dims[k];
+      const [lo, hi] = range[k], v = val(c, k);
       el.querySelector('i').style.width = `${(22 + 78 * (hi > lo ? (v - lo) / (hi - lo) : 1)).toFixed(0)}%`;
-      el.querySelector('.cm-sv').textContent = `${v.toFixed(2)} m`;
+      el.querySelector('.cm-sv').innerHTML = `${v.toFixed(dp)} <small>${unit}</small>`;
     }
     // replay the card's entrance
     const card = $('.cm-card');

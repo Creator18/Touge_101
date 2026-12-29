@@ -7,8 +7,11 @@
 //   const ad = createAutoDrive({ course, car, driver, traffic });
 //     traffic.agents: [{ m, lat, vm, wreck }] (world/traffic.js)
 //   ad.step(dt) -> { throttle, brake, steer, handbrake, direct }   (index.html: window.__autopilot)
+//     style: drive like someone (driving/style.js styleFor()); nothing: like itself
 //   ad.unsticks: how many times it has had to back out
 import * as Brain from './autobrain.js';
+import { DRIFT } from './driftpilot.js';
+import { createTurnRound } from './turnround.js';
 import { HALF, STEP, SURFACES } from '../world/track.js';
 
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -21,16 +24,27 @@ const OWN = 1.8; // m: the middle of our lane (+ = left)
 // into the slide) drift 51→59 s, spin 4.9→3.1 s, a little faster; aLat 1.25 or slipOk 16 worse.
 export const PUSH = { aLat: 1.2, aLo: 1.22, aHi: 1.2, slipOk: 12, slideFrom: 10, slideSpan: 18 };
 
-export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tune, drift } = {}) {
+// The grip of the road just ahead, 1 = dry asphalt.
+export function roadGrip(course, world, driver, metres, v) {
+  let g = 1; const sky = world.sky?.();
+  for (const far of sky?.wet > 0.05 || sky?.snow > 0.02 || sky?.ice > 0.02 ? [12, 28, 45] : [15]) { // (in the wet, the worst of the water coming)
+    let q2 = 0; for (const o of [-0.75, 0.75]) { const ah = course.at(metres + far, OWN + o), q = world.surface(ah.x, ah.z); q2 += (driver.wetAhead(q, v) + 0.4 * (q.plough ?? 0)) / SURFACES.asphalt.grip / 2; }
+    g = Math.min(g, q2);
+  }
+  return g;
+}
+
+export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tune, drift, style = null } = {}) {
+  if (style) drift = { ...drift, beta: DRIFT.beta * style.beta, betaMin: DRIFT.betaMin * style.beta, aD: DRIFT.aD * style.aD };
   const road = {
     at: (m, lane = 0) => course.at(m, lane),
     curvature: (m) => wrapA(course.at(m + STEP, 0).heading - course.at(m - STEP, 0).heading) / (2 * STEP),
     half: HALF, step: STEP,
   };
   const world = course.forCar();
-  const brain = Brain.createBrain({ road }, { ...push, traffic: tune, drift });
-  let stuck = 0, back = 0, unsticks = 0, mu = -1;
-  const from = { x: 0, z: 0 };
+  const brain = Brain.createBrain({ road }, { ...push, traffic: tune, drift, style });
+  let stuck = 0, back = 0, box = 0, nose = null, unsticks = 0, mu = -1;
+  const from = { x: 0, z: 0 }, round = createTurnRound({ course, car, driver });
 
   const lateralOf = (x, z, m) => { const c = course.at(m, 0); return (x - c.x) * Math.cos(c.heading) - (z - c.z) * Math.sin(c.heading); };
 
@@ -47,32 +61,48 @@ export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tun
       // car backing toward our lane; stop
       // short of a car behind. Then forward again, the brain re-planning from there.
       const v = s.vel.length(), waiting = brain.plan.choice === 'held';
-      stuck = v >= 2 ? Math.max(0, stuck - 2 * dt) : waiting && lateral > 0.5 ? stuck : stuck + dt;
-      if (back <= 0 && stuck > 3) { stuck = 0; back = 3.5; unsticks++; from.x = p.x; from.z = p.z; }
+      // Facing the wrong way, or across the road (a spin, a crash): turn it round first (turnround.js).
+      const tr = back > 0 ? null : round.step(dt, { metres, lateral, off: wrapA(s.heading - ctr.heading), v, agents });
+      if (tr) { stuck = box = 0; return tr; }
+      stuck = v >= 2 ? Math.max(0, stuck - 2 * dt) : waiting && lateral > 0.5 ? stuck : stuck + (v > 0.5 && s.gear > 0 ? 0.3 : 1) * dt; // (creeping forward round something is getting on, if slowly)
+      // Nose up against a stopped car without the room to steer round it: waiting won't make any,
+      // so back up at once, only as far as gives that room (aligned with it, ~5.5 m clear).
+      box = brain.boxed && v < 1 && Math.cos(s.heading - ctr.heading) > 0.45 ? box + dt : 0;
+      if (back <= 0 && box > 0.6) { box = stuck = 0; back = 3.5; nose = brain.boxed; unsticks++; from.x = p.x; from.z = p.z; }
+      if (back <= 0 && stuck > 3) { nose = null; stuck = 0; back = 3.5; unsticks++; from.x = p.x; from.z = p.z; }
       if (back > 0) {
         back -= dt;
         const behind = agents.some((a) => a.m < metres && a.m > metres - 9 && Math.abs(a.lat - lateral) < 2.2);
-        if (behind || Math.hypot(p.x - from.x, p.z - from.z) > 7) back = 0;
+        // (room enough to get across by what's still needed, and a third as much again in hand)
+        const clear = nose && Brain.swingAt(nose.m - metres - 4.4 - 0.5) * 0.7 > 2.1 - nose.side * (lateral - nose.lat) + 0.2;
+        if (behind || clear || Math.hypot(p.x - from.x, p.z - from.z) > 7) back = 0;
         else {
           // (backing toward our own lane: nose turned away from it, so the tail and the car go
           // its way — stopped nose to nose in the other lane, the oncoming car waits for us)
-          const aim = wrapA(ctr.heading - Math.max(-0.5, Math.min(0.5, 0.25 * (OWN - lateral))) - s.heading);
+          // — but only as far as the barrier beside it leaves the front corner room (against the far barrier the
+          // corner jams on it and the car goes nowhere): then straight back first.
+          let turn = Math.max(-0.5, Math.min(0.5, 0.25 * (OWN - lateral)));
+          const out = turn > 0 ? -1 : 1, room = (course.edgeAt?.(metres, out) ?? HALF + 0.8) - out * lateral - 1.0;
+          turn = Math.sign(turn) * Math.min(Math.abs(turn), Math.max(0, room) / 2.2);
+          const aim = wrapA(ctr.heading - turn - s.heading);
           // reversing, the nose turns the other way to the wheels
           return { throttle: 0, brake: 0.6, steer: Math.max(-1, Math.min(1, -2 * aim)), handbrake: 0, direct: true };
         }
       }
       // the grip of the road ahead, as a driver reads it (wet, snow, dirt), smoothed over ~1.5 s
-      const ah = course.at(metres + 15, 0), g = world.surface(ah.x, ah.z).grip / SURFACES.asphalt.grip;
+      // (under where its wheels will run, and with half of what loose ground piles up against them)
+      const g = roadGrip(course, world, driver, metres, v);
       mu = mu < 0 ? g : mu + (g - mu) * Math.min(1, dt / 1.5);
       const r = brain.step(dt, {
-        x: p.x, z: p.z, heading: s.heading, vx: s.vel.x, vz: s.vel.y, speed: s.speed, slip: s.slip, yaw: s.yaw,
+        x: p.x, z: p.z, heading: s.heading, vx: s.vel.x, vz: s.vel.y, speed: s.speed, slip: s.slip, yaw: s.yaw, steer: s.steer,
         gear: s.gear, rpm: s.rpm, redline: s.redline, wheelSpeeds: [...s.wheelSpeeds], surfaces: [...s.surfaces],
-        hit: s.hit, mu, metres, lateral, roadHeading: ctr.heading, draft: s.draft, agents,
+        wide: s.wide, hit: s.hit, mu: mu * s.warmth, can: driver.can, bite: s.bite, metres, lateral, roadHeading: ctr.heading, draft: s.draft, agents,
       });
       // (the brain's rev-match has no answer in reverse or neutral: no throttle then)
       if (!Number.isFinite(r.throttle)) r.throttle = 0;
       return r;
     },
+    get turning() { return round.active; },
     debug: () => brain.debug(),
     get dump() { return brain.dump; },
     get unsticks() { return unsticks; },

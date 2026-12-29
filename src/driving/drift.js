@@ -29,6 +29,7 @@ import { ransom } from '../ui/menu.js';
 
 const MIN_KMH = 25, START_DEG = 12, END_DEG = 7, END_GRACE = 0.45, SPIN_DEG = 110;
 const CHAIN = 2.5, BUILD = 2, MAX_MULT = 9;
+const CRASH_DV = 2.2; // m/s a hit on something standing takes off the car before it ends a drift (a tap of the tail on a rail doesn't)
 const CRASH_PEN = 0.015; // m pushed out of a barrier that counts as a crash (not a brush of the paint)
 const ENTRY = 0.5, COUNTER_TOL = 0.035, NEUTRAL = 0.8, LESSER = 0.5; // s; rad of steer into the slide still let pass; front slip share a four-wheel drift may have over the rear; points rate on the handbrake or FWD
 
@@ -71,7 +72,7 @@ export function createDriftScore() {
       kmh = v * 3.6;
       // The slide: forward speed against sideways; past 90° it's going backwards.
       angle = v > 0.5 ? (Math.atan2(Math.abs(s.slip ?? 0), s.speed ?? v) * 180) / Math.PI : 0;
-      const crashed = (s.hit ?? 0) > CRASH_PEN || contact > 0.3;
+      const crashed = (s.impact ? s.impact.dv > CRASH_DV : (s.hit ?? 0) > CRASH_PEN) || contact > 0.3;
       if (drifting && (crashed || angle >= SPIN_DEG)) { ev.push(S.lose(crashed ? 'crash' : 'spin')); return ev; }
       const sliding = kmh > MIN_KMH && angle > (drifting ? END_DEG : START_DEG) && angle < SPIN_DEG && !crashed;
       if (sliding) {
@@ -117,7 +118,7 @@ export function createDriftHud() {
   root.innerHTML = `
     <div class="dh-core">
       <div class="dh-mult"><b>×1</b><i class="dh-chain"><i></i></i></div>
-      <div class="dh-live"><small>${ransom('ドリフト!!')}</small><b>0</b><span class="dh-ang"></span></div>
+      <div class="dh-live"><small>${ransom('DRIFT!!')}</small><b>0</b><span class="dh-ang"></span></div>
     </div>
     <div class="dh-pops"></div>`;
   document.body.appendChild(root);

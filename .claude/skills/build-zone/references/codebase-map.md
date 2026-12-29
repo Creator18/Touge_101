@@ -42,6 +42,10 @@ Find these by name (grep); line numbers drift.
 
 ## Height: elevation and lift
 
+- `lean.at(x, z)` (lean.js): the banking of bends and the crown, added after the lift to all that is built (`final`
+  meshes too) and to `ground()`. Gone 26 m from the road, at level crossings and under water level. A thing placed
+  live near the road needs it as well: `liftY(y, z) + lean.on(x, y, z)`. Long flat pieces on the road must have points
+  every 2 m or so across, or the crown cuts them.
 - `elevation(z)`: the road's swells, a function of z only. Used by `ground()` (physics)
   and by `lift()`.
 - `liftY(y, z) = y + elevation(z) * clamp((y - SEA) / -SEA, 0, 1)`: everything at road

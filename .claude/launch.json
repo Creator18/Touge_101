@@ -9,6 +9,15 @@
         "5173"
       ],
       "port": 5173
+    },
+    {
+      "name": "racing-mac",
+      "runtimeExecutable": "/opt/homebrew/bin/python3",
+      "runtimeArgs": [
+        "tools/serve.py",
+        "5173"
+      ],
+      "port": 5173
     }
   ]
 }

@@ -1,0 +1,5 @@
+# file	title	author	licence	link. Pictures cut out of the PDFs named; PDL1.0 terms: https://www.mlit.go.jp/link.html
+streaks.jpg	p. 114, 道路トンネル定期点検要領 (National Highway and Risk Management Division, Road Bureau, MLIT, Sept 2024)	Ministry of Land, Infrastructure, Transport and Tourism	PDL1.0	https://www.mlit.go.jp/road/sisaku/yobohozen/tenken/yobo7_20.pdf
+panels-kerb.jpg	p. 120, 道路トンネル定期点検要領 (National Highway and Risk Management Division, Road Bureau, MLIT, Sept 2024)	Ministry of Land, Infrastructure, Transport and Tourism	PDL1.0	https://www.mlit.go.jp/road/sisaku/yobohozen/tenken/yobo7_20.pdf
+panels-frame.jpg	p. 120, 道路トンネル定期点検要領 (National Highway and Risk Management Division, Road Bureau, MLIT, Sept 2024)	Ministry of Land, Infrastructure, Transport and Tourism	PDL1.0	https://www.mlit.go.jp/road/sisaku/yobohozen/tenken/yobo7_20.pdf
+seep.jpg	p. 113, 道路トンネル定期点検要領 (National Highway and Risk Management Division, Road Bureau, MLIT, Sept 2024)	Ministry of Land, Infrastructure, Transport and Tourism	PDL1.0	https://www.mlit.go.jp/road/sisaku/yobohozen/tenken/yobo7_20.pdf

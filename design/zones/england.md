@@ -46,7 +46,8 @@ shingle beach), `victorian-*` (gritstone terraces, coping-stone walls, flagged p
 | area railings | 1.1 high, bars every 0.13, 1.2–2 m in front of the facade |
 | lamp column (Victorian) | 4.5–5 high, base 0.35 Ø fluted, lantern 0.5 × 0.7 |
 | plane tree | trunk 0.5 Ø, clear stem 3 m, crown 9–12 Ø, 16–20 high, every 12–16 m |
-| pavement | 4–6 wide (boulevard), flags 0.6 × 0.9, kerb 0.12 |
+| pavement | 4–6 wide (boulevard), flags 0.6 × 0.9, kerb 0.12 (as built: `pavement.md`) |
+| moor lay-by | 3.5 deep, on long moor straights, P board and bin, no bays (`lay-by.md`) |
 | Cotswold cottage | 7–10 w × 5.5–6.5 d, walls 4.5–5.5, roof pitch 50–55°, dormer 1.2 w |
 | dry stone wall | 1.2–1.4 high, 0.7–0.8 base, 0.5 top, coping stones on edge |
 | field barn | 9 × 6, walls 4.5, roof 35° |

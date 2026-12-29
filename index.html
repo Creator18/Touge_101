@@ -6,10 +6,16 @@
   <title>Racing – Car Viewer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Narrow:wght@500;600;700&family=Dela+Gothic+One&family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@900&text=%E5%B3%A0&display=swap" rel="stylesheet" /><!-- (just 峠, for the splash) -->
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Narrow:wght@500;600;700&family=Sedgwick+Ave+Display&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&text=0123456789.:%25%2B&display=swap" rel="stylesheet" /><!-- (figures only: Sedgwick's slashed 0 reads as an 8) -->
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1116; font-family: system-ui, sans-serif; }
+    /* The picture is always 16:9 (src/ui/frame.js): the body is the largest 16:9 box in the
+       window, black bars round it. Its transform makes everything position: fixed sit in it. */
+    :root { --vw: min(1vw, 1.777778dvh); --vh: min(1dvh, .5625vw); } /* 1% of the frame */
+    html, body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; }
+    html { height: 100%; background: #000; }
+    body { position: fixed; inset: 0; margin: auto; width: calc(100 * var(--vw)); height: calc(100 * var(--vh)); transform: translate(0);
+           overflow: clip; background: #0e1116; } /* (clip, not hidden: a list's scrollIntoView must not scroll the frame) */
     .panel { position: fixed; color: #cfd6e0; font-size: 13px; line-height: 1.6;
              background: rgba(0,0,0,0.5); padding: 8px 12px; border-radius: 6px; }
     .panel b { color: #fff; }
@@ -34,65 +40,6 @@
     #speedo { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); text-align: center;
               color: #fff; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 2px 6px #000; }
     #speedo .aids { font-size: 10px; letter-spacing: .1em; opacity: .7; margin-top: 3px; height: 12px; }
-    /* Tachometer (hud.js): ticks lit as the revs climb, the redline zone faintly red
-       even when unlit, a peak marker, km/h in the middle. */
-    .tach2 { position: relative; width: 236px; margin: 0 auto; }
-    .tach-svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
-    .t-tick { stroke: rgba(255,255,255,.2); stroke-width: 2.5; stroke-linecap: round; transition: stroke .15s ease-out; }
-    .t-tick[data-lit="true"] { stroke: #fff; }
-    .t-tick.danger { stroke: rgba(255,77,61,.3); }
-    .t-tick.danger[data-lit="true"] { stroke: #ff4d3d; }
-    .t-guide { stroke: rgba(255,255,255,.28); stroke-width: .6; }
-    .t-guide.dashed { stroke-dasharray: 1.5 2.5; stroke: rgba(255,255,255,.35); }
-    .t-band { stroke: rgba(255,77,61,.75); stroke-width: 2.2; }
-    .t-minor line { stroke: rgba(255,255,255,.35); stroke-width: .6; }
-    .t-major line { stroke: rgba(255,255,255,.85); stroke-width: 1.2; }
-    .t-major line.hot, .t-label text.hot { stroke: #ff4d3d; fill: #ff4d3d; }
-    .t-label text { fill: rgba(255,255,255,.75); font-size: 7.5px; font-weight: 600; text-anchor: middle; }
-    .t-peak { stroke: #fff; stroke-width: 2; stroke-linecap: round; }
-    .t-cap { stroke: #ffb400; stroke-width: 1.6; stroke-dasharray: 2 1.5; }
-    .t-mid { position: absolute; left: 0; right: 0; bottom: 24px; text-align: center; line-height: 1; }
-    .t-kmh { font-size: 40px; font-weight: 700; letter-spacing: -.02em; }
-    .t-unit { font-size: 11px; opacity: .7; letter-spacing: .2em; margin-top: 2px; }
-    .t-row { position: relative; display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 2px; height: 22px; font-size: 12px; }
-    .t-gear { min-width: 20px; padding: 1px 6px; border: 1px solid rgba(255,255,255,.5); border-radius: 3px; font-weight: 700; font-size: 14px; }
-    .t-rpm { opacity: .8; letter-spacing: .08em; }
-    .t-shift { position: absolute; left: calc(50% + 62px); display: flex; align-items: center; gap: 5px; font-weight: 700; letter-spacing: .1em;
-               opacity: 0; filter: blur(4px); transform: translateY(2px); transition: opacity .15s, filter .15s, transform .15s; }
-    .t-shift.on { opacity: 1; filter: blur(0); transform: none; transition-duration: .2s; }
-    .t-shift .dot { width: 8px; height: 8px; border-radius: 50%; background: #ff4d3d; box-shadow: 0 0 6px #ff4d3d; }
-    /* Segmented meters (hud.js): a card each, scanlines, corner brackets. */
-    #meters { position: fixed; bottom: 18px; right: calc(50% + 132px); width: 190px; display: grid; gap: 6px; pointer-events: none;
-              color: #e8eef6; font-variant-numeric: tabular-nums; }
-    #meters[hidden] { display: none; }
-    .meter { position: relative; overflow: hidden; padding: 6px 9px 7px; border: 1px solid rgba(95,212,255,.3); border-radius: 4px;
-             background: rgba(12,16,24,.72); backdrop-filter: blur(4px); }
-    .meter .scan { position: absolute; inset: 0; pointer-events: none;
-                   background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255,255,255,.035) 2px, rgba(255,255,255,.035) 4px); }
-    .meter .corner { position: absolute; width: 8px; height: 8px; border-color: rgba(95,212,255,.6); border-style: solid; border-width: 0; }
-    .meter .corner.tl { left: 0; top: 0; border-left-width: 2px; border-top-width: 2px; }
-    .meter .corner.tr { right: 0; top: 0; border-right-width: 2px; border-top-width: 2px; }
-    .meter .corner.bl { left: 0; bottom: 0; border-left-width: 2px; border-bottom-width: 2px; }
-    .meter .corner.br { right: 0; bottom: 0; border-right-width: 2px; border-bottom-width: 2px; }
-    .m-head { display: flex; justify-content: space-between; align-items: baseline; }
-    .m-label { font-size: 9px; letter-spacing: .22em; text-transform: uppercase; opacity: .8; }
-    .m-val { font: 700 12px ui-monospace, Consolas, monospace; color: #5fd4ff; }
-    .meter[data-variant="warning"] .m-val { color: #f59e0b; }
-    .meter[data-variant="critical"] .m-val, .meter[data-variant="brake"] .m-val { color: #ef4444; }
-    .meter[data-variant="cold"] .m-val { color: #8ab4ff; }
-    .m-rule { height: 1px; margin: 3px 0 4px; background: linear-gradient(90deg, rgba(95,212,255,.45), rgba(95,212,255,0) 80%); }
-    .m-segs { display: flex; gap: 3px; }
-    .seg { flex: 1; height: 9px; border-radius: 2px; background: rgba(255,255,255,.09); transition: background .3s, box-shadow .3s, transform .15s; }
-    .seg.on { transition-duration: .15s; }
-    .seg.on.primary { background: #5fd4ff; box-shadow: 0 0 7px rgba(95,212,255,.7); }
-    .seg.on.warning { background: #f59e0b; box-shadow: 0 0 7px rgba(245,158,11,.6); }
-    .seg.on.critical { background: #ef4444; box-shadow: 0 0 7px rgba(239,68,68,.6); animation: segPulse 1s ease-in-out infinite; }
-    .seg.on.brake { background: #ef4444; box-shadow: 0 0 7px rgba(239,68,68,.6); }
-    .seg.on.cold { background: #8ab4ff; box-shadow: 0 0 7px rgba(138,180,255,.6); }
-    .seg.last { transform: scaleY(1.15); }
-    @keyframes segPulse { 50% { opacity: .55; } }
-    .m-scale { position: relative; height: 4px; margin-top: 3px; border-top: 1px solid rgba(255,255,255,.12); }
-    .m-scale div { position: absolute; top: 0; width: 1px; height: 4px; background: rgba(255,255,255,.4); }
     /* Minimap (minimap.js): a manga panel cut into the top-left corner (it bleeds off
        the screen's edges, slanted inked cuts on the inside); the next corner in a caption
        box laid along the lower cut. */
@@ -120,7 +67,7 @@
     #minimap .mm-red { color: #0d0b0b; background: #e0141f; padding: 0 5px; }
     /* While driving, only the tachometer and minimap are on screen (for now): no panels, meters,
        weight gauge, force read-outs or status lines. */
-    body.driving .panel, body.driving #meters, body.driving #forces, body.driving .flabel,
+    body.driving .panel, body.driving #forces, body.driving .flabel,
     body.driving #speedo .aids, body.driving #speedo .drift, body.driving #live { display: none !important; }
     #speedo .drift { font-size: 15px; font-weight: 700; color: #ffb400; letter-spacing: .08em; height: 20px; }
     .flabel { position: fixed; transform: translate(-50%, -50%); font-size: 11px; font-weight: 700; color: #fff;
@@ -132,6 +79,9 @@
     #forces canvas { display: block; width: 100px; height: 100px; margin: 6px auto 0; }
     #forces .bar { height: 5px; border-radius: 3px; margin: 1px 0 4px; background: rgba(255,255,255,.12); position: relative; overflow: hidden; }
     #forces .bar i { position: absolute; top: 0; bottom: 0; left: 50%; }
+    /* a car lying on its roof is set back on its wheels behind this (drive.js state.over) */
+    #blackout { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.3s; z-index: 1; }
+    #blackout.on { opacity: 1; }
     /* plain black while the cars load, then it fades into the game */
     #loading { position: fixed; inset: 0; z-index: 100; background: #000; pointer-events: none; transition: opacity .8s ease-out; }
     #loading.out { opacity: 0; }
@@ -150,9 +100,10 @@
     .tag:hover { color: #fff; }
     .tag.selected { color: #fff; border-color: #ffb400; background: rgba(40,30,0,0.75); }
     /* UI scales down with the window (--ui is set from the window size below); designed at 1280x720. */
-    #speedo, #weight, #steer { zoom: var(--hud, 1) !important; }
-    .panel, #speedo, #meters, #minimap, #freeroam, #forces, #race, #pitwall, #drifthud, #points, #trafficwarn,
-    #weight, #steer, #radio, #soundPanel, #pause, #mphud { zoom: var(--ui, 1); }
+    #speedo, #weight, #gearbox, #steer { zoom: var(--hud, 1) !important; }
+    .panel, #speedo, #minimap, #freeroam, #forces, #race, #pitwall, #drifthud, #points, #trafficwarn,
+    #weight, #gearbox, #steer, #radio, #soundPanel, #mphud { zoom: var(--ui, 1); }
+    #pause { zoom: var(--page, .8); }
   </style>
   <link rel="stylesheet" href="./src/ui/menu.css" />
   <link rel="stylesheet" href="./src/ui/manga.css" /><!-- the manga-page look, over menu.css's layout -->
@@ -172,15 +123,16 @@
     <b>Enter</b> drive
   </div>
   <div id="speedo" hidden><div class="drift"></div><div class="tachroot"></div><div class="aids"></div></div>
-  <div id="meters" hidden></div>
   <div id="minimap" hidden></div>
-  <div id="freeroam"><div class="fr-tag"><b>FREE</b><span>ROAM</span></div><span class="fr-time"><small>TIME</small><span class="t">0:00.0</span></span><span class="fr-who"></span><span class="fr-sky"></span></div>
+  <div id="freeroam"><div class="fr-tag"><b>FREE</b><span>ROAM</span></div><span class="fr-time"><small>TIME</small><span class="t">0:00.0</span></span><span class="fr-gap"></span><span class="fr-who"></span><span class="fr-sky"></span></div>
   <div id="forces" hidden></div>
   <div id="weight" hidden></div>
+  <div id="gearbox" hidden></div>
   <div id="steer" hidden></div>
   <div id="parts" class="panel"><b>Components</b></div>
   <div id="garage" class="panel" hidden></div>
   <div id="live"></div>
+  <div id="blackout" aria-hidden="true"></div>
   <div id="loading"><canvas class="splash"></canvas></div>
   <script type="module" src="./src/ui/splash.js"></script>
   <script type="module">
@@ -192,35 +144,47 @@
     import { createCar } from './src/cars/car.js';
     import { MODELS, loadCar, applyConfig, setGlassEnvironment, defaultConfigFor, ensureDonors, setBrakeLights, headLamps } from './src/cars/cars.js';
     import { createGarage } from './src/cars/garage.js';
-    import { createDriver, createChaseCamera } from './src/driving/drive.js';
+    import { createDriver } from './src/driving/drive.js';
+    import { createChaseCamera, CAM, VIEWS as CAM_VIEWS, save as saveCam } from './src/driving/chase.js';
+    import { wake as wakeOf, shove, sizeOf, CAR } from './src/driving/draft.js';
+    import { SEASONAL, buildSpec, statsFor } from './src/driving/specs.js';
     import { createSkidMarks } from './src/effects/skids.js';
     import { createAfterimages } from './src/effects/afterimage.js';
-    import { createAutoDrive } from './src/driving/autodrive.js';
+    import { createAutoDrive, roadGrip } from './src/driving/autodrive.js';
+    import { createStyleLearner, styleFor, LEAST } from './src/driving/style.js';
     import { createCineCam } from './src/render/cinecam.js';
     import { createSmokeRings } from './src/effects/smokering.js';
     import { createWake } from './src/effects/wake.js';
     import { createBlob } from './src/effects/blob.js';
     import { createHeadlights } from './src/effects/headlights.js';
     import { createWorld, SUN_DIR, REFL } from './src/world/world.js';
+    import { INK } from './src/world/ink.js';
+    import { TONE } from './src/cars/kit/materials.js';
     import { createRoadMirror } from './src/render/reflect.js';
     import { createSpeedLines } from './src/render/manga.js';
     import { createAudio, soundPanel, DEFAULTS as AUDIO_DEFAULTS } from './src/audio/audio.js';
     import { createRadio } from './src/audio/radio.js';
     import { createSpeedLens } from './src/render/lens.js';
+    import { createQuality } from './src/render/quality.js';
     import { createHud } from './src/ui/hud.js';
+    import { createFirstDrive } from './src/ui/firstdrive.js';
     import { createSteer } from './src/ui/steer.js';
+    import { createGearbox } from './src/ui/gearbox.js';
     import { createMinimap } from './src/ui/minimap.js';
+    import { DISPLAY, setDisplay, nightPaper, LEVELS, SIZES } from './src/ui/display.js';
     import { createCarMenu } from './src/ui/menu.js';
     import { account } from './src/net/account.js';
     import { createMultiplayer } from './src/net/multiplayer.js';
     import { createDriftHud } from './src/driving/drift.js';
     import { createPoints, createPointsHud } from './src/driving/points.js';
-    import { createDriveLog } from './src/dev/drivelog.js';
+    import { createDriveLog, driveLogOn as DEV } from './src/dev/drivelog.js';
     import { createNameTags } from './src/ui/nametags.js';
     import { createPauseMenu, createMpHud } from './src/ui/pause.js';
     import { carContact } from './src/race/race.js';
+    import { frame, menuScale } from './src/ui/frame.js';
     import { createTraffic, createTrafficHud, DENSITIES } from './src/world/traffic.js';
     import { createRailway } from './src/world/railway.js';
+    import { createSky } from './src/world/sky.js';
     import { createClimate, SEGMENTS, SEASONS, WEATHERS } from './src/world/climate.js';
 
     // Views: the showroom (all models side by side), each model alone, then the
@@ -241,13 +205,16 @@
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // (see-through behind the car select)
     // Graphics settings (pause menu > SETTINGS): a frame-rate cap and a quality level.
-    // HIGH draws at up to 1.5 pixels per screen point; LOW at 1, without multisampling in
-    // the speed lens, with half the tyre smoke rings and a smaller shadow map (for laptops).
+    // The levels are in render/quality.js; AUTO (a new player's) finds the one this machine holds.
     const GFX_KEY = 'touge101-gfx';
-    const gfx = { fps: 'max', quality: 'high', ...JSON.parse(localStorage.getItem(GFX_KEY) || '{}') };
-    const pixelRatio = () => Math.min(devicePixelRatio, gfx.quality === 'low' ? 1 : 1.5);
+    const gfx = { fps: 'max', quality: 'auto', ...JSON.parse(localStorage.getItem(GFX_KEY) || '{}') };
+    if (!gfx.auto && gfx.quality === 'high') gfx.quality = 'auto'; // (saved before there was an AUTO: never chosen)
+    gfx.auto = 1;
+    const quality = createQuality({ gfx, apply: () => applyGfx(), call: (text) => mpHud?.toast(text) });
+    const pixelRatio = () => Math.min(devicePixelRatio, quality.level().ratio);
+    renderer.debug.checkShaderErrors = ['localhost', '127.0.0.1'].includes(location.hostname); // (a hosted copy: asking for errors holds up the frame)
     renderer.setPixelRatio(pixelRatio());
-    renderer.setSize(innerWidth, innerHeight);
+    renderer.setSize(frame.w, frame.h);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap; // crisp edges suit the cel look
     document.body.appendChild(renderer.domElement);
@@ -256,7 +223,7 @@
     scene.background = new THREE.Color(0x232a38);
     scene.fog = new THREE.Fog(0x232a38, 20, 55);
 
-    const camera = new THREE.PerspectiveCamera(45, innerWidth / Math.max(1, innerHeight) || 1.5, 0.1, 150);
+    const camera = new THREE.PerspectiveCamera(45, frame.w / Math.max(1, frame.h) || 1.5, 0.1, 150);
     const controls = new OrbitControls(camera, renderer.domElement);
     if (state.cam && !state.cam.every(Number.isFinite)) delete state.cam; // a NaN view saved from a hidden pane
     if (state.cam) camera.position.set(...state.cam);
@@ -383,7 +350,7 @@
     let driver = driveCar && createDriver(driveCar, state.drive ?? {});
     // Driving assists: set from the pause menu in free roam, kept between visits.
     const ASSIST_KEY = 'touge101-assists';
-    const assists = { auto: true, tc: true, abs: true, revMatch: false, steerMode: 'feel', setup: 'balanced', rpmCap: 0, ...JSON.parse(localStorage.getItem(ASSIST_KEY) || '{}') };
+    const assists = { auto: true, tc: true, abs: true, revMatch: false, steerMode: 'feel', setup: 'balanced', rpmCap: 0, winterTyres: true, ...JSON.parse(localStorage.getItem(ASSIST_KEY) || '{}') };
     function applyAssists(d) {
       if (!d) return;
       const s = d.state;
@@ -405,32 +372,33 @@
     const speedo = document.getElementById('speedo');
     const speedoDrift = speedo.querySelector('.drift');
     const speedoAids = speedo.querySelector('.aids');
-    const meters = document.getElementById('meters');
-    const gauges = createHud(speedo.querySelector('.tachroot'), meters);
+    const gauges = createHud(speedo.querySelector('.tachroot'));
     const minimapEl = document.getElementById('minimap');
     const minimap = createMinimap(minimapEl);
     const weightGauge = document.getElementById('weight');
     const steerEl = document.getElementById('steer');
     const steerView = createSteer(steerEl);
+    // Bottom left: the gearbox (gearbox.js), or the weight on the wheels (pause > SETTINGS).
+    const gearboxEl = document.getElementById('gearbox');
+    const gearboxView = createGearbox(gearboxEl);
+    let menuSeen = false; // (the pause menu has been opened: firstdrive.js)
+    let nightNow = false; // the driving display's paper is dimmed (display.js)
+    let leftPanel = localStorage.getItem('touge101-left-panel') === 'weight' ? 'weight' : 'gearbox';
+    function showLeft() { weightGauge.hidden = !state.driving || leftPanel !== 'weight'; gearboxEl.hidden = !state.driving || leftPanel !== 'gearbox'; }
+    function buildLeft() { buildWeightGauge(); if (driver) { gearboxView.build(driver.spec); gearboxView.update(0, driver.state, driver.spec); } }
     let weightDot = null, weightRead = null;
     let weightTyres = [];
     // Weight on the wheels, bottom left, a manga panel: the car from above in ink, each tyre a
     // gauge that fills with its load (hatched and shaking when it slides), the centre of mass
-    // a ring with crosshairs, and front/rear, left/right as two split bars with the shares.
+    // a ring with crosshairs.
     // Seen from behind, the car's +x is screen left.
     const WG = { w: 80, h: 120 }; // the car's box, px
     function buildWeightGauge() {
       const wheels = driveCar?.userData.wheels ?? [];
-      weightGauge.innerHTML = `<div class="wt-tag"><b>荷重</b>WEIGHT</div>
-        <div class="wt-car"><div class="wt-hx"></div><div class="wt-hy"></div><svg viewBox="0 0 80 120"><path class="wt-body" d="M40 3 C54 3 62 8 64 20 L66 46 C66 56 64 62 66 74 L67 104 C67 113 60 117 40 117 C20 117 13 113 13 104 L14 74 C16 62 14 56 14 46 L16 20 C18 8 26 3 40 3 Z"/><path class="wt-glass" d="M24 34 Q40 28 56 34 L53 52 L27 52 Z"/><path class="wt-glass" d="M27 84 L53 84 L55 96 Q40 100 25 96 Z"/><line class="wt-axle" x1="10" y1="27" x2="70" y2="27"/><line class="wt-axle" x1="10" y1="93" x2="70" y2="93"/></svg><div class="wt-cg"></div></div>
-        <div class="wt-read">
-          <div class="wt-split"><div class="wt-nums"><small>前 F</small><b class="wf">50</b><b class="wr">50</b><small>R 後</small></div><div class="wt-bar"><i class="wfb"></i></div></div>
-          <div class="wt-split"><div class="wt-nums"><small>左 L</small><b class="wl">50</b><b class="wrr">50</b><small>R 右</small></div><div class="wt-bar"><i class="wlb"></i></div></div>
-        </div>`;
+      weightGauge.innerHTML = `<div class="wt-pn"><div class="wt-car"><div class="wt-hx"></div><div class="wt-hy"></div><svg viewBox="0 0 80 120"><path class="wt-ho" d="M40 3 C54 3 62 8 64 20 L66 46 C66 56 64 62 66 74 L67 104 C67 113 60 117 40 117 C20 117 13 113 13 104 L14 74 C16 62 14 56 14 46 L16 20 C18 8 26 3 40 3 Z"/><path class="wt-body" d="M40 3 C54 3 62 8 64 20 L66 46 C66 56 64 62 66 74 L67 104 C67 113 60 117 40 117 C20 117 13 113 13 104 L14 74 C16 62 14 56 14 46 L16 20 C18 8 26 3 40 3 Z"/><path class="wt-glass" d="M24 34 Q40 28 56 34 L53 52 L27 52 Z"/><path class="wt-glass" d="M27 84 L53 84 L55 96 Q40 100 25 96 Z"/><line class="wt-axle" x1="10" y1="27" x2="70" y2="27"/><line class="wt-axle" x1="10" y1="93" x2="70" y2="93"/></svg><div class="wt-cg"></div></div></div>`;
       const car = weightGauge.querySelector('.wt-car');
       weightDot = car.querySelector('.wt-cg');
-      weightRead = { f: weightGauge.querySelector('.wf'), r: weightGauge.querySelector('.wr'), l: weightGauge.querySelector('.wl'), rr: weightGauge.querySelector('.wrr'),
-        fb: weightGauge.querySelector('.wfb'), lb: weightGauge.querySelector('.wlb'), hx: car.querySelector('.wt-hx'), hy: car.querySelector('.wt-hy') };
+      weightRead = { hx: car.querySelector('.wt-hx'), hy: car.querySelector('.wt-hy') };
       weightTyres = wheels.map((w) => {
         const el = document.createElement('div');
         el.className = 'wt-tyre';
@@ -438,30 +406,21 @@
         el.style.top = `${w.position.z > 0 ? 13 : 79}px`;
         el.innerHTML = '<i></i>';
         car.appendChild(el);
-        return { el, fill: el.firstChild, front: w.position.z > 0, left: w.position.x > 0 };
+        return { el, fill: el.firstChild };
       });
     }
-    let weightFrame = 0;
     function showWeight(d) {
       if (!weightDot) return;
       const x = WG.w / 2 - d.weightX * 26, y = WG.h / 2 - d.weightZ * 34;
       weightDot.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       weightRead.hx.style.transform = `translateY(${y.toFixed(1)}px)`;
       weightRead.hy.style.transform = `translateX(${x.toFixed(1)}px)`;
-      let sum = 0, front = 0, left = 0;
-      weightTyres.forEach(({ el, fill, front: f, left: l }, i) => {
+      weightTyres.forEach(({ el, fill }, i) => {
         const n = d.loads[i] ?? 1;
-        sum += n; if (f) front += n; if (l) left += n;
         fill.style.transform = `scaleY(${THREE.MathUtils.clamp(n / 2, 0, 1).toFixed(3)})`; // half full at the static load
         el.classList.toggle('light', n < 0.35);
         el.classList.toggle('slide', d.marks[i] > 0.05);
       });
-      if (sum > 0 && (weightFrame = (weightFrame + 1) % 4) === 0) {
-        const fp = Math.round((front / sum) * 100), lp = Math.round((left / sum) * 100);
-        weightRead.f.textContent = fp; weightRead.r.textContent = 100 - fp;
-        weightRead.l.textContent = lp; weightRead.rr.textContent = 100 - lp;
-        weightRead.fb.style.width = `${fp}%`; weightRead.lb.style.width = `${lp}%`;
-      }
     }
     const skids = driveCar ? createSkidMarks(scene) : null;
     // Drift afterimages: frozen see-through copies of the car left behind while it drifts.
@@ -505,12 +464,14 @@
     let wasHit = false;
     const soundHint = document.createElement('div');
     soundHint.id = 'soundHint';
-    soundHint.textContent = 'Click or press a key for sound · U mutes · P sound settings';
+    soundHint.textContent = 'PRESS A KEY FOR SOUND';
     const soundUI = soundPanel(audio);
-    Object.assign(soundHint.style, { position: 'fixed', left: '50%', bottom: '8px', transform: 'translateX(-50%)', zIndex: 40, font: '700 11px system-ui', letterSpacing: '1px', background: '#fbf6ea', color: '#111', border: '2px solid #111', padding: '3px 8px', display: 'none', pointerEvents: 'none' });
+    soundHint.style.display = 'none';
     document.body.appendChild(soundHint);
     const rings = driveCar ? createSmokeRings(scene) : null;
-    const wake = driveCar ? createWake(scene) : null;
+    // The white spiky trail off the tyres on the throttle (wake.js): off ("remove the tire trails").
+    const TYRE_TRAILS = false;
+    const wake = TYRE_TRAILS && driveCar ? createWake(scene) : null;
     let throttle = 0;
 
     // Force overlay (V): each tyre's force (orange, 1 m per 2 kN), the net force on
@@ -600,8 +561,8 @@
       const len = Math.hypot(fx, fz) * scale;
       tip.set(x + fx * scale + (fx / (Math.hypot(fx, fz) || 1)) * 0.35, (driveCar?.position.y ?? 0) + 0.1, z + fz * scale + (fz / (Math.hypot(fx, fz) || 1)) * 0.35).project(camera);
       el.style.display = len > 0.05 && tip.z < 1 ? '' : 'none';
-      el.style.left = `${((tip.x + 1) / 2) * innerWidth}px`;
-      el.style.top = `${((1 - tip.y) / 2) * innerHeight}px`;
+      el.style.left = `${((tip.x + 1) / 2) * frame.w}px`;
+      el.style.top = `${((1 - tip.y) / 2) * frame.h}px`;
       el.style.color = color;
       el.textContent = text;
     }
@@ -643,7 +604,7 @@
         const one = (i) => {
           if (i < 0 || d.temps?.[i] === undefined) return '–';
           const c = d.temps[i];
-          const col = c < 75 ? '#7fb2ff' : c <= 100 ? '#7fd18b' : '#ff5a3c';
+          const col = c < d.heatWindow[0] ? '#7fb2ff' : c <= d.heatWindow[1] ? '#7fd18b' : '#ff5a3c';
           const g = d.tempGrip[i] < 0.995 ? ` ${(d.tempGrip[i] * 100).toFixed(0)}%` : '';
           return `<b style="color:${col}">${c.toFixed(0)}°</b>${g}`;
         };
@@ -685,16 +646,17 @@
     // off: s to lift a whole pedal; drop: eases to this share of where it locked (eases,
     // doesn't jump off; still locked a reaction later, it eases again); back: s to press a
     // whole pedal back toward the edge.
-    const FOOT = { feel: 0.12, ease: 0.12, settle: 0.06, off: 0.15, back: 0.15, drop: 0.7 };
+    const FOOT = { feel: 0.12, ease: 0.11, settle: 0.045, off: 0.15, back: 0.15, drop: 0.7 };
 
     // Marks: each tyre leaves one as soon as it's past its grip (spinning, locked, or
     // sliding sideways beyond its peak), darker the further past and the more load on it.
     const wheelPoint = new THREE.Vector3();
     let frameDt = 1 / 60;
+    const blackout = { el: document.getElementById('blackout'), dark: false };
     const carForward = new THREE.Vector3();
     const carSide = new THREE.Vector3(), ringHubs = [0, 1, 2, 3].map(() => new THREE.Vector3()), ringR = [0, 0, 0, 0];
     const wakeVel = new THREE.Vector3();
-    // The tyres' wake (wake.js): cel spikes streaming back off each tyre while that car is
+    // The tyres' wake (wake.js): an unbroken spiky trail streaming back off each tyre while that car is
     // on the throttle and the tyre isn't smoking (the smoke takes over past ~0.15). Every
     // car on the road has its own: this one, and any other (race/race.js: window.__otherCars,
     // each with userData.driver).
@@ -702,11 +664,11 @@
     function layWake(car, d, wk) {
       carForward.set(Math.sin(d.heading), 0, Math.cos(d.heading));
       wakeVel.set(d.vel.x, 0, d.vel.y);
-      const pushing = (d.input?.throttle ?? 0) > 0.05;
+      const throttle = d.input?.throttle ?? 0;
       car.userData.wheels.forEach((w, i) => {
         w.getWorldPosition(wheelPoint);
         wheelPoint.y = course?.ground ? course.ground(wheelPoint.x, wheelPoint.z).y : 0;
-        wk.emit(i, wheelPoint, wakeVel, carForward, d.surfaces?.[i], frameDt, pushing && (d.marks[i] ?? 0) <= 0.15);
+        wk.emit(i, wheelPoint, wakeVel, carForward, frameDt, throttle > 0.05 && (d.marks[i] ?? 0) <= 0.15 ? throttle : 0);
       });
     }
     // A contact shadow under every car on the road (blob.js), always there.
@@ -730,6 +692,7 @@
       });
     }
     function updateWakes(dt) {
+      if (!wake) return;
       layWake(driveCar, driver.state, wake);
       wake.update(dt);
       const others = (window.__otherCars ?? []).filter((c) => c.userData.driver && c.userData.wheels);
@@ -750,8 +713,8 @@
       driveCar.userData.wheels.forEach((w, i) => {
         w.getWorldPosition(wheelPoint);
         const hubY = wheelPoint.y;
-        wheelPoint.y = course?.ground ? course.ground(wheelPoint.x, wheelPoint.z).y : 0; // the road under it
-        skids.update(i, wheelPoint, carForward, d.marks[i] ?? 0);
+        wheelPoint.y = (course?.ground ? course.ground(wheelPoint.x, wheelPoint.z).y : 0) + (d.lift?.[i] ?? 0); // the road under it (or the kerb)
+        skids.update(i, wheelPoint, carForward, d.marks[i] ?? 0, (d.white?.[i] ?? 0) > 0.5);
         // (noted for the smoke rings below)
         ringHubs[i].set(wheelPoint.x, hubY, wheelPoint.z);
         ringR[i] = Math.min(0.5, Math.max(0.25, hubY - wheelPoint.y));
@@ -774,85 +737,7 @@
     const SKY = 0xe7b48c;        // haze at the horizon (fog)
     const SUN_COLOR = 0xffb066;
     const HEMI_DAY = 0.62;
-    function makeSky() {
-      const mat = new THREE.ShaderMaterial({
-        uniforms: {
-          sunDir: { value: new THREE.Vector3(...SUN_DIR) },
-          zenith: { value: new THREE.Color(0x3d5f9c) },
-          mid: { value: new THREE.Color(0x9fa6c4) },
-          horizon: { value: new THREE.Color(0xf4ab70) },
-          glow: { value: new THREE.Color(0xffc27a) },
-          disc: { value: new THREE.Color(0xfff0cc) },
-          night: { value: 0 },
-          cloud: { value: 0 },
-        },
-        vertexShader: `varying vec3 vDir;
-          void main() { vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
-        fragmentShader: `uniform vec3 sunDir, zenith, mid, horizon, glow, disc; uniform float night, cloud; varying vec3 vDir;
-          float hash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-          float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-          float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-            return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + 1.0), f.x), f.y); }
-          float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + 7.1; a *= 0.5; } return v; }
-          // A value in flat steps (n of them per unit), each edge soft by about a pixel:
-          // the sky laid in as a few flat bands of colour, as a printed sky is.
-          float bands(float x, float n) { float y = x * n, w = fwidth(y) + 0.02; return (floor(y) + smoothstep(0.5 - w, 0.5 + w, fract(y))) / n; }
-          void main() {
-            vec3 d = normalize(vDir);
-            float h = max(d.y, 0.0);
-            // Warm low down, through a lilac band, to blue overhead: in flat bands.
-            float hb = bands(h, 9.0);
-            vec3 c = mix(horizon, mid, smoothstep(0.0, 0.22, hb));
-            c = mix(c, zenith, smoothstep(0.18, 0.45, hb)); // (flat overhead: bands there would ring the zenith)
-            // Below the horizon (seen only past the sea's edge): the haze.
-            c = mix(c, horizon * 0.92, smoothstep(0.0, -0.08, d.y));
-            float s = max(dot(d, sunDir), 0.0);
-            // The sun's glow: wide and warm along the horizon, tight round the disc.
-            float wide = pow(s, 6.0) * (0.55 + 0.45 * (1.0 - smoothstep(0.0, 0.35, h)));
-            c += glow * (wide * 0.75 + bands(pow(s, 64.0) * 0.9, 3.0)); // (the wide glow stays soft: banded it rings half the sky)
-            c = mix(c, disc * 1.6, smoothstep(0.99935, 0.99965, s));
-            // Night: stars (the moon is the disc), fewer toward the haze.
-            if (night > 0.01) {
-              vec3 q = floor(d * 380.0);
-              float st = step(0.9982, hash3(q)) * (0.5 + 0.5 * hash3(q + 7.0));
-              c += vec3(0.85, 0.9, 1.0) * st * night * smoothstep(0.04, 0.3, h);
-            }
-            // Cloud: soft banks of grey across the sky.
-            if (cloud > 0.01) {
-              float n = sin(d.x * 9.0 + d.z * 4.0) * sin(d.z * 7.0 - d.x * 3.0 + d.y * 11.0) * 0.5 + 0.5;
-              c = mix(c, c * (0.7 + 0.5 * n), cloud * smoothstep(0.0, 0.25, h));
-            }
-            // Drawn clouds: flat shapes on a sheet overhead, a shaded band along their
-            // bellies and an inked outline. A few on a clear day, the sky full of them when
-            // it's cloudy. Not drawn low down, where the sheet crowds toward the horizon.
-            if (d.y > 0.03) {
-              vec2 cu = d.xz / (d.y + 0.12) * 2.4;
-              float m = fbm(cu) - mix(0.6, 0.45, cloud);
-              float aa = fwidth(m);
-              float inside = smoothstep(-aa, aa, m);
-              float belly = 1.0 - smoothstep(-aa, aa, fbm(cu + vec2(0.03, 0.07)) - mix(0.6, 0.45, cloud) - 0.05);
-              vec3 cc = mix(mid, vec3(1.0, 0.98, 0.94), 0.85) * (1.0 - 0.75 * night) * (1.0 - 0.35 * cloud);
-              cc = mix(cc, mix(cc, mid, 0.55) * 0.9, belly);
-              float vis = smoothstep(0.03, 0.12, d.y);
-              c = mix(c, cc, inside * vis);
-              float line = 1.0 - smoothstep(aa * 1.2, aa * 2.4, abs(m));
-              c = mix(c, vec3(0.03, 0.03, 0.05), line * vis * 0.9);
-            }
-            // Alpha 2 marks open sky for the god rays (lens.js): the sea, which writes
-            // no depth, would otherwise pass for sky.
-            gl_FragColor = vec4(c, 2.0);
-            #include <colorspace_fragment>
-          }`,
-        side: THREE.BackSide, depthWrite: false, fog: false,
-      });
-      mat.userData.outlineParameters = { visible: false };
-      const sky = new THREE.Mesh(new THREE.SphereGeometry(8000, 48, 24), mat);
-      sky.frustumCulled = false;
-      sky.renderOrder = -10;
-      sky.onBeforeRender = (r, sc, cam) => sky.position.copy(cam.position);
-      skyUniforms = mat.uniforms;
-      return sky;
-    }
+    function makeSky() { const sky = createSky(SUN_DIR); skyUniforms = sky.uniforms; return sky.mesh; } // (sky.js)
     let skyUniforms = null, skyMesh = null;
     let lastRegion = null;
     // style: 'coast' (the usual road) or 'drift' (twistier, for drift races).
@@ -919,17 +804,16 @@
       document.querySelectorAll('.tag').forEach((t) => { t.style.display = 'none'; });
       controls.enabled = !state.driving;
       speedo.hidden = !state.driving;
-      meters.hidden = !state.driving;
       minimapEl.hidden = !state.driving;
       document.body.classList.toggle('driving', state.driving);
       // The garage panel sits under the help, whichever help is showing (measured once
       // the help is on screen again).
-      document.getElementById('garage').style.top = `${hud.getBoundingClientRect().bottom + 12}px`;
-      weightGauge.hidden = !state.driving;
+      document.getElementById('garage').style.top = `${hud.getBoundingClientRect().bottom - frame.top + 12}px`;
+      showLeft();
       steerEl.hidden = !state.driving;
       if (!state.driving) trail?.clear();
       if (!state.driving) { forceView.group.visible = false; forcePanel.hidden = true; hideLabels(); }
-      if (state.driving) buildWeightGauge();
+      if (state.driving) buildLeft();
       if (state.driving) {
         if (!course) {
           buildRoad(state.trackSeed ?? 1 + Math.floor(Math.random() * 99999), !state.onTrack, state.trackStyle ?? 'coast');
@@ -972,9 +856,13 @@
       if (course) { driver.setWorld(course); driver.setStart(pose); driver.reset(); }
       chase = createChaseCamera(camera, car);
       chase.reset();
-      buildWeightGauge();
+      autoRefit?.(true);
+      buildLeft();
       return old;
     }
+    // (auto drive reads the car through its driver: a new one, and it has to be told, or it goes
+    // on watching the old one and the car stops for good; set by setAuto below)
+    let autoRefit = null;
     // Same car, new parts (the garage): a new driver for its new figures, carrying on
     // from where and how fast the old one was going.
     function refitDriver() {
@@ -986,7 +874,20 @@
       applyAssists(driver);
       if (course) { driver.setWorld(course); driver.setStart(course.start); }
       if (Math.hypot(vx, vz) > 1) driver.roll(vx, vz);
-      buildWeightGauge();
+      autoRefit?.();
+      buildLeft();
+    }
+    // Winter: every car goes on to winter tyres (specs.js), and back on to its own in spring; the pause menu turns it off.
+    // Never in the middle of a race: a race ends on the tyres it began on.
+    let gripShown = 1;
+    function seasonTyres(season) {
+      const on = season === 'winter' && assists.winterTyres !== false;
+      if (on === SEASONAL.winter || document.getElementById('race') || mp?.racing) return;
+      SEASONAL.winter = on;
+      for (const car of cars) if (car.userData.tuning) car.userData.spec = buildSpec(car.userData.model.id, car.userData.config);
+      if (driveCar?.userData.tuning && !cars.includes(driveCar)) driveCar.userData.spec = buildSpec(driveCar.userData.model.id, driveCar.userData.config);
+      refitDriver();
+      mpHud.toast(on ? 'WINTER TYRES ON' : 'WINTER TYRES OFF');
     }
     window.viewer = { cars, camera, controls, frameRow: () => frameRow(), get driver() { return driver; }, get driveCar() { return driveCar; }, setDriving, swapDriveCar, get track() { return course; } };
 
@@ -999,15 +900,25 @@
       driver.setStart({ x: p.x, z: p.z, heading: p.heading });
       driver.reset();
       driver.setStart(course.start);
-      chase.reset(); skids.breakAll(); rings.clear(); wake.clear();
+      chase.reset(); skids.breakAll(); rings.clear(); wake?.clear();
     }
     const metresNow = () => (course && driveCar ? course.metresAt(driveCar.position.x, driveCar.position.z) : 0);
-    window.__dev = { course: () => course, placeAt: (m, lane) => placeAt(m, lane), driver: () => driver, car: () => driveCar, camera: () => camera, mp: () => mp, intro: () => intro, renderer, scene }; // (dev)
-    const mpHud = createMpHud();
+    window.__dev = { course: () => course, placeAt: (m, lane) => placeAt(m, lane), driver: () => driver, car: () => driveCar, camera: () => camera, mp: () => mp, intro: () => intro, traffic: () => traffic, gfx, applyGfx, setAuto, renderer, scene, gearbox: gearboxView, style: () => learner }; // (dev)
+    const mpHud = createMpHud(), firstDrive = driveCar ? createFirstDrive() : null;
     const driftHud = createDriftHud();
     // Points (points.js): the run and the all-time total, scored any time you drive.
     const points = driveCar ? createPoints() : null, pointsHud = driveCar ? createPointsHud() : null;
     const driveLog = driveCar ? createDriveLog({ carId: driveCar.name }) : null; // (localhost only: logs/)
+    // Your driving style, learnt while you drive (driving/style.js), for auto drive to take after when asked (pause >
+    // SETTINGS > AUTO DRIVE). For the developer only (on localhost): players have neither the page nor the learning, and
+    // auto drive drives its own way. Kept on this computer: its key is not one the account copies online.
+    const STYLE_KEY = 'driveStyle';
+    const style = { as: 'own', learn: DEV, data: null, ...(!DEV ? {} : (() => { try { return JSON.parse(localStorage.getItem(STYLE_KEY)) ?? {}; } catch { return {}; } })()) };
+    const learner = DEV && driveCar ? createStyleLearner(style.data) : null;
+    const saveStyle = () => { if (learner) style.data = learner.save(); localStorage.setItem(STYLE_KEY, JSON.stringify(style)); };
+    let styleT = 0, scripted = false, driveWorld = null; // (scripted: the last drive key came from a script, not a hand)
+    addEventListener('keydown', (e) => { scripted = !e.isTrusted; }, true);
+    addEventListener('pagehide', () => { if (learner?.moved) saveStyle(); });
     const pointsReset = () => pointsHud?.event(points?.end('reset'));
     const nameTags = driveCar ? createNameTags() : null;
     let mpBadge = null;
@@ -1032,7 +943,7 @@
         driver.reset();
         driver.setStart(course.start);
         driver.roll(vel.x, vel.y);
-        chase.reset(); skids.breakAll(); rings.clear(); wake.clear();
+        chase.reset(); skids.breakAll(); rings.clear(); wake?.clear();
       },
       hold: (m, lane) => { const p = course.at(m, lane); if (Math.hypot(driveCar.position.x - p.x, driveCar.position.z - p.z) > 0.6) placeAt(m, lane); },
       loadCar, carsGroup: () => driveCar.parent.parent, audio, setBrakeLights, camera: () => camera, carContact,
@@ -1057,13 +968,15 @@
     document.body.appendChild(cineBars);
     function setAuto(on) {
       if (on && driveCar && course && !autoOn) {
-        const ad = createAutoDrive({ course, car: driveCar, driver, traffic });
-        autoOn = { fn: (dt) => ad.step(dt), cam: createCineCam(camera, driveCar, course, [course.group, ...(traffic ? [traffic.group] : [])]) };
+        const brain = () => { driver.setAuto(true); return createAutoDrive({ course, car: driveCar, driver, traffic, style: style.as === 'own' ? null : styleFor(learner.save(), { calmer: style.as === 'calmer' ? 1 : 0 }) }); }; // (the AI doesn't change gear itself)
+        let ad = brain();
+        autoRefit = (otherCar) => { if (otherCar) { setAuto(false); setAuto(true); } else ad = brain(); };
+        autoOn = { fn: (dt) => ad.step(dt), cam: createCineCam(camera, driveCar, course, [course.group, ...(traffic ? [traffic.group] : [])], { seed: course.seed, others: () => [...(window.__otherCars ?? []), ...(traffic?.cars ?? [])] }) };
+        window.__cine = autoOn.cam; // (dev)
         window.__autopilot = autoOn.fn;
-        driver.setAuto(true); // (the AI doesn't change gear itself)
       } else if (!on && autoOn) {
         if (window.__autopilot === autoOn.fn) window.__autopilot = null;
-        autoOn = null;
+        autoOn = autoRefit = null;
         driver.setAuto(assists.auto);
         chase.reset();
       }
@@ -1087,23 +1000,31 @@
         autoDrive: () => !!autoOn,
         toggleAuto: () => setAuto(!autoOn),
         driftRun: (min) => mp?.soloDrift(min),
-        restart: () => { pointsReset(); driver.reset(); chase.reset(); skids.breakAll(); rings.clear(); wake.clear(); },
+        restart: () => { pointsReset(); driver.reset(); chase.reset(); skids.breakAll(); rings.clear(); wake?.clear(); },
         soundOn: () => audio.on,
         account: () => account.user,
         logout: () => account.logout().catch(() => {}),
         toggleSound: () => audio.toggle(),
+        style: DEV && {
+          get: () => ({ as: style.as, learn: style.learn, bends: learner.bends, least: LEAST, habits: learner.view() }),
+          set: (k, v) => { style[k] = v; saveStyle(); if (k === 'as' && autoOn) { setAuto(false); setAuto(true); } },
+          forget: () => { learner.reset(); saveStyle(); },
+        },
         climate: climate && {
           lock: () => climate.lock, set: (k, v) => climate.setLock(k, v),
           options: { time: ['cycle', ...SEGMENTS], season: ['cycle', ...SEASONS], weather: ['auto', ...WEATHERS] },
         },
         gfx: {
           get: () => ({ ...gfx }),
-          set: (k, v) => { gfx[k] = v; applyGfx(); },
+          set: (k, v) => { if (k === 'quality') quality.set(v); else { gfx[k] = v; applyGfx(); } },
         },
         traffic: {
           get: () => traffic.density,
           set: (d) => { traffic.density = d; localStorage.setItem('touge101-traffic', traffic.density); traffic.prepare(); },
         },
+        camera: { get: () => CAM, views: CAM_VIEWS, set: (k, v) => { CAM[k] = v; saveCam(); } },
+        display: { get: () => DISPLAY, levels: LEVELS, sizes: SIZES, set: (k, v) => { setDisplay(k, v); uiScale(); } },
+        leftPanel: { get: () => leftPanel, set: (v) => { leftPanel = v; localStorage.setItem('touge101-left-panel', v); buildLeft(); showLeft(); } },
         sound: { settings: audio.settings, setSetting: (k, v) => audio.setSetting(k, v), defaults: AUDIO_DEFAULTS },
         // Free roam: no race on, solo (race/race.js puts up #race) or online.
         freeRoam: () => !document.getElementById('race') && !mp?.racing,
@@ -1116,6 +1037,7 @@
             { id: 'revMatch', label: 'REV-MATCH', value: s.revMatch ? 'ON' : 'OFF', off: !s.revMatch },
             { id: 'rpmCap', label: 'REV CAP', value: s.rpmCap > 0 ? `${s.rpmCap} RPM` : 'OFF', off: !(s.rpmCap > 0) },
             { id: 'steerMode', label: 'STEERING', value: s.steerMode === 'feel' ? 'FEEL' : 'DIRECT' },
+            { id: 'winterTyres', label: 'WINTER TYRES', value: assists.winterTyres !== false ? 'IN WINTER' : 'NEVER', off: assists.winterTyres === false },
             { id: 'setup', label: 'SUSPENSION', value: s.setup === 'oversteer' ? 'OVERSTEER' : 'BALANCED' },
           ];
         },
@@ -1128,11 +1050,12 @@
           else if (id === 'rpmCap') d.cycleRpmCap();
           else if (id === 'steerMode') d.toggleSteerMode();
           else if (id === 'setup') d.toggleSetup();
+          else if (id === 'winterTyres') { assists.winterTyres = assists.winterTyres === false; seasonTyres(climate?.view().season); }
           saveAssists();
         },
         carSelect: () => { Object.assign(state, { view: 'showroom', driving: false, cam: null, target: null }); saveView(false); location.reload(); },
       },
-      onOpen: () => { paused = true; releaseKeys(); document.body.classList.add('paused'); },
+      onOpen: () => { menuSeen = paused = true; releaseKeys(); document.body.classList.add('paused'); },
       onClose: () => { paused = false; document.body.classList.remove('paused'); },
     }) : null;
     // While paused alone the world stops; online it can't (the other car keeps going), so
@@ -1142,7 +1065,7 @@
     // The top-right badge: FREE ROAM (with the other car's gap when online), or the
     // position and race clock in a two-player race.
     const badgeEl = document.getElementById('freeroam');
-    const badgeParts = { b: badgeEl.querySelector('.fr-tag b'), span: badgeEl.querySelector('.fr-tag span'), small: badgeEl.querySelector('.fr-time small'), who: badgeEl.querySelector('.fr-who') };
+    const badgeParts = { b: badgeEl.querySelector('.fr-tag b'), span: badgeEl.querySelector('.fr-tag span'), small: badgeEl.querySelector('.fr-time small'), who: badgeEl.querySelector('.fr-who'), gap: badgeEl.querySelector('.fr-gap') };
     const clockText = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
     const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
     function showBadge(b) {
@@ -1160,15 +1083,17 @@
         const left = `${clockText(b.left).slice(0, -2)} LEFT`;
         setText(badgeParts.who, b.solo
           ? `${pts(b.score)} PTS · BEST ${pts(b.best)} · ${left}`
-          : `${pts(b.score)} PTS · ${b.scoreRival.toUpperCase()} ${pts(b.rivalScore)} · ${b.rank ? `${gapTxt(b.gap)} ${b.rival.toUpperCase()}` : 'ON THE GRID'} · ${left}`);
+          : `${pts(b.score)} PTS · ${b.scoreRival.toUpperCase()} ${pts(b.rivalScore)} · ${left}`);
+        setText(badgeParts.gap, b.solo ? '' : b.rank ? `${gapTxt(b.gap)} ${b.rival.toUpperCase()}` : 'ON THE GRID');
       } else if (b?.mode === 'race') {
         setText(badgeParts.b, b.rank ? String(b.rank) : '–');
         setText(badgeParts.span, place(b));
         setText(badgeParts.small, b.done ? 'FINAL' : 'TIME');
         setText(roamClock, clockText(b.time));
-        setText(badgeParts.who, `${b.rank ? `${gapTxt(b.gap)} ${b.rival.toUpperCase()}` : 'ON THE GRID'} · ${clockText(b.left).slice(0, -2)} LEFT`);
+        setText(badgeParts.who, `${clockText(b.left).slice(0, -2)} LEFT`);
+        setText(badgeParts.gap, b.rank ? `${gapTxt(b.gap)} ${b.rival.toUpperCase()}` : 'ON THE GRID');
       } else {
-        setText(badgeParts.b, 'FREE'); setText(badgeParts.span, 'ROAM'); setText(badgeParts.small, 'TIME');
+        setText(badgeParts.b, 'FREE'); setText(badgeParts.span, 'ROAM'); setText(badgeParts.small, 'TIME'); setText(badgeParts.gap, '');
         setText(badgeParts.who, b ? `${b.n > 2 ? `${b.n} ONLINE · ` : ''}${gapTxt(b.gap)} ${b.rival.toUpperCase()}` : '');
       }
     }
@@ -1203,12 +1128,13 @@
     // centre (in the menu's big panel; the column of panels is on the right).
     const MENU_CAM = new THREE.Vector3(0.2, 1.7, 8.2), MENU_LOOK = new THREE.Vector3(0, 0.55, 0);
     // The front car is looked at square on, then the picture is shifted so it lands in the
-    // middle of the menu's car panel (manga.css: left 98px, 58vw wide, 14px to 92px from the
-    // top and bottom, the right side cut at a slope of 0.12), whatever the window's shape.
+    // middle of the menu's car panel (manga.css: left 98px, 58% wide, 14px to 92px from the
+    // top and bottom, the right side cut at a slope of 0.12; the px scale with menuScale, frame.js).
+    const menuCentre = (W, H, z = menuScale()) => [98 * z + (0.58 * W - 0.06 * (H - 106 * z)) / 2, 14 * z + (H - 106 * z) * 0.56];
     function menuFrame() {
-      const W = innerWidth, H = innerHeight;
+      const W = frame.w, H = frame.h;
       if (!W || !H) return;
-      const cx = 98 + (0.58 * W - 0.06 * (H - 106)) / 2, cy = 14 + (H - 106) * 0.56;
+      const [cx, cy] = menuCentre(W, H);
       camera.setViewOffset(W, H, W / 2 - cx, H / 2 - cy, W, H);
     }
     if (carousel) {
@@ -1323,7 +1249,7 @@
         cars: cars.map((car, i) => {
           const name = car.userData.model?.name ?? 'Car', first = name.split(' ')[0];
           return { id: car.name, name, maker: first, model: name.slice(first.length + 1), country: MAKERS[first],
-            paint: configs[car.name]?.paint ?? '#ffffff', dims: carDims[i] };
+            paint: configs[car.name]?.paint ?? '#ffffff', dims: carDims[i], stats: statsFor(car.name, configs[car.name]) };
         }),
         onPick: (i) => select(cars[((i % cars.length) + cars.length) % cars.length]),
         onDrive: () => driveSelected(),
@@ -1367,7 +1293,7 @@
     renderer.domElement.addEventListener('pointerup', (e) => {
       if (state.driving) return; // clicks don't open the garage mid-drive
       if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
-      const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+      const ndc = new THREE.Vector2(((e.clientX - frame.left) / frame.w) * 2 - 1, -((e.clientY - frame.top) / frame.h) * 2 + 1);
       raycaster.setFromCamera(ndc, camera);
       const hit = raycaster.intersectObjects(cars, true).find((h) => h.object.isMesh && h.object.visible);
       if (!hit) return;
@@ -1415,10 +1341,10 @@
         if (e.code === 'Escape') toggleTuning(false);
         return;
       }
-      // Pause menu: it takes the keys while it's open; Backspace opens it while driving
+      // Pause menu: it takes the keys while it's open; Backspace or Esc opens it while driving
       // (back to the start is its RESTART).
       if (pause?.key(e)) { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); return; } // (sliders keep their arrow keys)
-      if (state.driving && pause && e.code === 'Backspace') { pause.open(); e.preventDefault(); return; }
+      if (state.driving && pause && (e.code === 'Backspace' || e.code === 'Escape')) { pause.open(); e.preventDefault(); return; }
       keys[e.code] = true;
       // The car select: turn the ring, tune, go.
       if (carousel) {
@@ -1439,9 +1365,10 @@
       }
       if (state.driving && DRIVE_KEYS.includes(e.code)) e.preventDefault();
       if (e.code === 'KeyU') audio.toggle(); // sound on / off
-      if (e.code === 'KeyP') soundUI.toggle(); // sound settings
+      if (e.code === 'KeyP') { if (state.driving && pause) pause.open('settings', 'sound'); else soundUI.toggle(); } // sound settings
       if (e.code === 'Enter') {
         if (driver && state.driving && mp?.linking) mpHud.toast('IN A ROOM · BACKSPACE → MULTIPLAYER TO LEAVE'); // (out of the car, it would stop on their screen)
+        else if (driver && state.driving && pause) pause.open('select'); // (asks: Enter again leaves for the car select)
         else if (driver) setDriving(!state.driving);
         else if (state.view === 'showroom' && selected?.userData.tuning) {
           // Drive the selected car: switch to its own view.
@@ -1459,6 +1386,7 @@
         // The rev cap is the one assist on a key, any time: R steps off → 3000 → … → 7000.
         if (e.code === 'KeyB' && !e.repeat) { driver.toggleABS(); saveAssists(); mpHud.toast(`ABS · ${driver.state.abs ? 'ON' : 'OFF'}`); }
         if (e.code === 'KeyR' && !e.repeat) { const cap = driver.cycleRpmCap(); saveAssists(); mpHud.toast(cap > 0 ? `REV CAP · ${cap} RPM` : 'REV CAP · OFF'); }
+        if (e.code === 'KeyT' && !e.repeat && !autoOn) { const l = Object.keys(CAM_VIEWS); CAM.view = l[(l.indexOf(CAM.view) + 1) % l.length]; saveCam(); mpHud.toast(`CAMERA · ${CAM_VIEWS[CAM.view].label}`); }
         if (e.code === 'KeyV') forceView.on = !forceView.on;
         return;
       }
@@ -1492,23 +1420,25 @@
     const speedLines = createSpeedLines();
     // Speed lens: from about 40 km/h the view widens and stretches out from the car
     // (eased in and out, so a lift doesn't snap it back).
-    const lens = createSpeedLens(renderer, { samples: gfx.quality === 'low' ? 0 : 2 });
+    const lens = createSpeedLens(renderer, { samples: quality.level().samples });
     // The wet road's faint mirror (reflect.js): drawn small, only while the road is wet.
-    const mirror = createRoadMirror(renderer, scene, REFL, { scale: gfx.quality === 'low' ? 0.25 : 0.4 });
+    const mirror = createRoadMirror(renderer, scene, REFL, { scale: quality.level().mirror });
     function applyGfx() {
       localStorage.setItem(GFX_KEY, JSON.stringify(gfx));
-      const low = gfx.quality === 'low';
+      const q = quality.level();
       renderer.setPixelRatio(pixelRatio());
-      renderer.setSize(innerWidth, innerHeight);
-      lens.setSamples(low ? 0 : 2);
-      mirror.setScale(low ? 0.25 : 0.4);
+      renderer.setSize(frame.w, frame.h);
+      lens.setSamples(q.samples);
+      mirror.setScale(q.mirror);
       lens.setSize();
-      rings?.setLimit(low);
-      const map = low ? 2048 : 4096;
+      rings?.setLimit(q.rings);
+      climate?.setView?.(q.view);
+      const map = q.shadow;
       if (sun.shadow.mapSize.x !== map) { sun.shadow.mapSize.set(map, map); sun.shadow.map?.dispose(); sun.shadow.map = null; }
     }
     applyGfx();
-    let lastFrameAt = 0;
+    let lastFrameAt = 0, drawnAt = 0;
+    const litX = new THREE.Vector3(), litY = new THREE.Vector3(), litZ = new THREE.Vector3();
     const BASE_FOV = camera.fov;
     let lensAmount = 0;
     // The start (on loading into the car): the car is held while the road ahead is built,
@@ -1545,7 +1475,7 @@
       if (window.__split) return renderSplit(window.__split);
       const want = THREE.MathUtils.smoothstep(kmh, 40, 200);
       lensAmount += (want - lensAmount) * Math.min(1, dt * 2.5);
-      const fov = autoOn ? autoOn.cam.fov : BASE_FOV + 14 * lensAmount;
+      const fov = autoOn ? autoOn.cam.fov : BASE_FOV + 13 * lensAmount + chase.lens + (chase.inside ? 8 : 0);
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
       v.copy(driveCar.position).setY(driveCar.position.y + 0.6).project(camera);
       const cx = v.x * 0.5 + 0.5, cy = v.y * 0.5 + 0.5;
@@ -1562,11 +1492,13 @@
           sunOn = THREE.MathUtils.smoothstep(facing, 0.05, 0.35) * (1 - THREE.MathUtils.smoothstep(out, 0, 0.9));
         }
       }
-      if (climate && course) sunOn *= climate.view().sunVisible ?? 1;
+      if (climate && course) sunOn *= (climate.view().sunVisible ?? 1) * 0.66; // (the hour's own colour: the sky's glow)
       // The mirror first (it fades in with the wet, out under a tunnel's roof).
+      window.__lap?.('hud');
       const wetNow = climate && course ? (climate.view().wet ?? 0) * (1 - (course.shade ?? 0)) : 0;
       mirror.render(camera, driveCar.position.y, THREE.MathUtils.smoothstep(wetNow, 0.05, 0.5));
-      const draw = () => lens.render(() => outline.render(scene, camera), { amount: lensAmount, cx, cy, sunX, sunY, sunOn, sketch: intro.p, camera });
+      window.__lap?.('mirror');
+      const draw = () => lens.render(() => outline.render(scene, camera), { amount: lensAmount * (autoOn ? autoOn.cam.stretch : 1), cx, cy, sunX, sunY, sunOn, rayColor: course ? skyUniforms?.glow?.value : null, sketch: intro.p, camera });
       if (intro.on && intro.ready && !intro.warm) { intro.warm = true; warmUp(draw); } else draw();
     }
     // Once at the start, when the road round the car's built and the traffic's loaded (the
@@ -1574,12 +1506,23 @@
     // off the road too), into the lens and straight to the screen as well (as it's drawn
     // once the sketch is done and you're slow), so the shaders compile now and not in the
     // reveal or the first seconds of driving. The lens draws over it.
+    // The sun over the car, moved on by whole pixels of its shadow map (so a still thing's
+    // shadow keeps its edge as you drive, instead of crawling).
+    function placeSun(p) {
+      litZ.set(SUN_DIR[0], SUN_DIR[1], SUN_DIR[2]).normalize();
+      litX.set(0, 1, 0).cross(litZ).normalize(); litY.crossVectors(litZ, litX);
+      const cam = sun.shadow.camera, step = (cam.right - cam.left) / sun.shadow.mapSize.x, a = p.dot(litX), b = p.dot(litY);
+      const at = sun.target.position.copy(p).addScaledVector(litX, Math.round(a / step) * step - a).addScaledVector(litY, Math.round(b / step) * step - b);
+      sun.position.copy(at).addScaledVector(litZ, 160);
+    }
     function warmUp(draw) {
       const shown = [], culled = [];
       for (const c of scene.getObjectByName('traffic')?.children ?? []) if (!c.visible) { c.visible = true; shown.push(c); shadeUnderside(c); } // (as they'll be on the road)
       scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+      climate?.warm?.(true); // (rain, snow, petals, mist, rays: once, whatever the weather)
       outline.render(scene, camera);
       draw();
+      climate?.warm?.(false);
       for (const c of shown) c.visible = false;
       for (const o of culled) o.frustumCulled = true;
     }
@@ -1589,19 +1532,31 @@
       if (!driveCar) return speedLines.update(dt, 0, 0, 0, 0);
       v.copy(driveCar.position).setY(driveCar.position.y + 0.6).project(camera);
       const dist = camera.position.distanceTo(driveCar.position);
-      const px = (1.5 / (2 * dist * Math.tan((camera.fov * Math.PI) / 360))) * innerHeight;
-      speedLines.update(dt, kmh, (v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight, Math.max(70, px));
+      const px = (1.5 / (2 * dist * Math.tan((camera.fov * Math.PI) / 360))) * frame.h;
+      const fx = (v.x * 0.5 + 0.5) * frame.w, fy = (-v.y * 0.5 + 0.5) * frame.h, kind = autoOn?.cam.lines ?? 'focus';
+      if (kind === 'none') return speedLines.update(dt, 0, 0, 0, 0);
+      let level = null;
+      if (kind === 'level') { // along the car's way across the picture
+        const q = driver.state.vel, n = 2 / Math.max(1, q.length());
+        v.copy(driveCar.position); v.x += q.x * n; v.y += 0.6; v.z += q.y * n; v.project(camera);
+        level = Math.atan2((-v.y * 0.5 + 0.5) * frame.h - fy, (v.x * 0.5 + 0.5) * frame.w - fx);
+      }
+      speedLines.update(dt, kmh, fx, fy, Math.max(70, px), { level });
     }
     renderer.setAnimationLoop((now) => {
       // Frame-rate cap: skip display frames until a frame is due. The schedule steps on by
       // whole intervals (so 60 on a 144 Hz screen averages 60, not 48), restarting after
       // a stall; the 1 ms slack absorbs the display's jitter.
-      const cap = +gfx.fps, iv = 1000 / cap;
+      // Paused alone, the picture stands still: ten a second are enough.
+      const still = state.driving && paused && !mp?.linking;
+      const cap = still ? 10 : +gfx.fps, iv = 1000 / cap;
       if (cap) {
         if (now - lastFrameAt < iv - 1) return;
         lastFrameAt = now - lastFrameAt > iv * 2 ? now : lastFrameAt + iv;
       }
       drawnFrames++;
+      const t0 = performance.now(), gap = now - drawnAt; drawnAt = now;
+      const lap = window.__lap; lap?.('start'); // (dev: perf-run.js times the parts of a frame)
       // (capped: back from a hidden tab, one huge step would jump the race clock and the car;
       // a hitch up to 0.25 s is caught up — the physics splits it into its own small steps)
       const dt = Math.min(clock.getDelta(), 0.25);
@@ -1651,21 +1606,31 @@
         if (autoOn && window.__autopilot !== autoOn.fn) setAuto(false);
         // A race (race/race.js) drives the car itself; keys don't take it over.
         const auto = window.__raceInput?.(dt) ?? mp?.input() ?? (paused || (intro.on && !(autoOn && intro.p > 0)) ? holdStill() : null) ?? window.__autopilot?.(dt, driver.state, driveCar, course);
+        const dark = driver.state.over > 1.6; if (dark !== blackout.dark) blackout.el.classList.toggle('on', blackout.dark = dark);
         driver.update(dt, auto ?? {
           throttle,
           brake: brakePedal,
           steer: k('KeyA', 'ArrowLeft') - k('KeyD', 'ArrowRight'),
           handbrake: k('ShiftLeft', 'ShiftRight', 'Space'),
         });
-        driveLog?.step(dt, { s: driver.state, input: driver.state.input, who: autoOn ? 'auto' : auto ? 'other' : 'you', course, pos: driveCar.position, points });
+        lap?.('physics');
+        if (course && !paused && (driveLog || style.learn)) {
+          const s = driver.state, m = metresNow(), c = course.at(m, 0), agents = traffic?.agents ?? [], hands = !auto && !scripted && !document.getElementById('race');
+          if (driveWorld?.course !== course) driveWorld = { course, world: course.forCar(), mu: 1, t: 0 };
+          if ((driveWorld.t -= dt) <= 0) { driveWorld.t = 0.2; driveWorld.mu = roadGrip(course, driveWorld.world, driver, m, s.vel.length()) * s.warmth; }
+          if (style.learn) learner?.step(dt, { s, input: s.input, metres: m, lat: (driveCar.position.x - c.x) * Math.cos(c.heading) - (driveCar.position.z - c.z) * Math.sin(c.heading), course, agents, can: driver.can, mu: driveWorld.mu, hands });
+          if ((styleT += dt) > 30 && Math.abs(s.yaw) < 0.05) { styleT = 0; if (learner?.moved) saveStyle(); }
+          driveLog?.step(dt, { s, input: s.input, who: autoOn ? 'auto' : auto ? 'other' : 'you', course, pos: driveCar.position, points, agents, can: driver.can, mu: driveWorld.mu, test: scripted });
+        }
         setBrakeLights(driveCar, Math.max(driver.state.braking, points?.drifting ? 1 : 0), dt); // (lit through a drift too: the afterimages carry the glow)
         // Sound: left speaker in a split screen (this car has the left half).
-        carVoice?.update(dt, driver.state, { pan: window.__split ? -0.55 : 0 });
-        if (driver.state.hit > 0.005 && !wasHit) audio.thud(Math.min(12, driver.state.vel.length() * 0.35), window.__split ? -0.55 : 0);
+        carVoice?.update(dt, driver.state, { pan: window.__split ? -0.55 : 0, tunnel: course?.shade ?? 0 });
+        if (driver.state.impact?.dv > (wasHit ? 2 : 0.3)) audio.thud(Math.min(12, driver.state.impact.dv), window.__split ? -0.55 : 0); // (as hard as the hit, not as fast as the car)
         wasHit = driver.state.hit > 0.005;
         soundHint.style.display = audio.needsGesture && audio.on ? '' : 'none';
+        lap?.('sound');
         const p = driveCar.position;
-        if (autoOn) autoOn.cam.update(dt, driver.state.vel.length()); else chase.update(dt, driver.state.vel.length());
+        if (autoOn) autoOn.cam.update(dt, driver.state.vel.length(), driver.state); else { chase.behind = !!keys.KeyX; chase.update(dt, driver.state.vel.length(), driver.state, course); }
         // Ink effects (fx.js): the car's lines boil harder the faster it goes, and whatever
         // comes between the camera and the car is cut away.
         FX.time.value += dt;
@@ -1681,8 +1646,9 @@
         }
         FX.cutA.value.copy(camera.position);
         FX.cutB.value.set(p.x, p.y + 0.9, p.z);
-        FX.cutOn.value = autoOn ? 0 : 1; // (auto drive: no cutaway; its camera keeps a clear view instead)
+        FX.cutOn.value = autoOn || chase.inside ? 0 : 1; // (auto drive: no cutaway; its camera keeps a clear view instead)
         // Dev/demo hook: anything else that moves each frame (race/race.js: a second car).
+        lap?.('tremble');
         window.__frameHook?.(dt);
         mp?.update(dt);
         // Traffic only in free roam (a race has the road to itself).
@@ -1691,19 +1657,21 @@
         const railEvents = railway && roam && !paused ? railway.update(dt, { course, car: driveCar, driver }) : [];
         if (traffic) traffic.holds = roam ? railway?.holds ?? [] : [];
         traffic?.update(dt, { course, player: { car: driveCar, driver }, on: roam });
+        lap?.('traffic');
         // Slipstream behind traffic (drive.js s.draft; a race sets its own in race/race.js):
-        // race.js's rule in road terms — within 30 m behind a car going our way, overlapping
-        // it sideways; the wake builds and fades over a moment.
+        // race.js's rule in road terms (driving/draft.js), for cars going our way; the wake builds and fades over a moment.
         if (roam && traffic && course) {
           const s = driver.state, m = metresNow(), c = course.at(m, 0);
           const lat = (driveCar.position.x - c.x) * Math.cos(c.heading) - (driveCar.position.z - c.z) * Math.sin(c.heading);
           const vm = s.vel.x * Math.sin(c.heading) + s.vel.y * Math.cos(c.heading), dir = Math.sign(vm);
-          let want = 0;
+          let want = 0, tail = 0;
           if (Math.abs(vm) > 15) for (const a of traffic.agents) {
             const ahead = (a.m - m) * dir, side = Math.abs(a.lat - lat);
-            if (a.vm * dir > 0 && ahead > 3 && ahead < 30) want = Math.max(want, Math.min(1, (30 - ahead) / 22) ** 0.8 * Math.max(0, 1 - side / 1.9));
+            if (!(a.vm * dir > 0)) continue;
+            const sp = a.car?.userData.spec, size = sizeOf(sp?.cdA ?? (sp?.cd ?? 0.33) * 2.05);
+            if (ahead > 3) want = Math.max(want, Math.min(0.86, wakeOf(ahead - CAR, side, ahead) * size)); else if (ahead < -3) tail = Math.max(tail, shove(-ahead - CAR, side, -ahead));
           }
-          s.draft += (want - s.draft) * Math.min(1, dt / 0.25);
+          s.draft += (want - s.draft) * Math.min(1, dt / 0.25); s.push += (tail - s.push) * Math.min(1, dt / 0.25);
         }
         // Points: scored all the time (a race's too, though they don't decide it); the drift
         // pop-up shows the free-roam drifts unless a drift race has it.
@@ -1716,24 +1684,30 @@
           if (!mp?.racing && !window.__split) { driftHud.show(true); driftHud.update(pv.drift); }
         }
         if (nameTags && !window.__split) nameTags.update(window.__otherCars ?? [], camera);
+        lap?.('points');
         // The world follows the car: sun (so shadows stay sharp), ground and grid.
-        sun.position.set(p.x + SUN_DIR[0] * 160, p.y + SUN_DIR[1] * 160, p.z + SUN_DIR[2] * 160);
+        placeSun(p);
         // Deep in a tunnel the daylight fades: only its lamps light the car.
         if (course && climate) {
-          climate.update(dt, { shade: course.shade ?? 0, sky: skyUniforms, camera, cover: course.coverNear?.(camera.position.x, camera.position.z) });
+          climate.update(dt, { shade: course.shade ?? 0, sky: skyUniforms });
           course.setReach?.(scene.fog?.far ?? Infinity);
           const cv = climate.view();
           const ct = climate.takeToast();
           if (ct) mpHud.toast(ct);
+          if (cv.season) seasonTyres(cv.season);
           // Into a town or a village: its name called out.
           const reg = course.regionAt?.(metresNow());
           const regKey = reg ? reg.kind + reg.stretch : null;
           if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.old ? 'OLD CAPITAL' : reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT', causeway: 'SEA ROAD', forest: 'FOREST TRACK', industry: 'INDUSTRIAL BAY', tea: 'TEA TERRACES', shore: 'SHORE ROAD', boulevard: 'BOULEVARD', cotswold: 'VILLAGE', moor: 'FELL PASS' })[reg.kind]}`); lastRegion = regKey; }
           const lamps = Math.min(1, cv.night * 1.1 + (1 - cv.sunVisible) * 0.35 + (course.shade ?? 0) * 0.5);
           headlight?.forEach((l) => { l.intensity = 35 * lamps; });
+          nightNow = nightPaper(lamps);
           otherLights?.update([...(window.__otherCars ?? []), ...(traffic?.cars ?? [])], lamps, driveCar.position);
         } else hemi.intensity = 0.6 * (1 - 0.8 * (course?.shade ?? 0));
+        lap?.('climate');
+        INK.h.value = TONE[0] = renderer.domElement.height;
         course?.update(dt, camera, window.__split?.cameras ?? []);
+        lap?.('course');
         if (intro.on) {
           intro.t += dt;
           // Begun once the black's faded off, the road in reach is built, the traffic's
@@ -1747,15 +1721,15 @@
           if (intro.p > 0 && !intro.rolled) { intro.rolled = true; rollingAutoStart(); } // (the reveal shows the car already driving)
           if (intro.p >= 1) { intro.on = false; course?.setBudget?.(6); }
         }
-        sun.target.position.set(p.x, p.y, p.z);
         ground.position.set(p.x, 0, p.z);
         grid.position.set(Math.round(p.x), 0.001, Math.round(p.z));
         frameDt = dt;
         layTyreMarks();
-        rings.update(dt);
+        rings.update(dt, driveCar);
         updateWakes(dt);
         updateBlobs([driveCar, ...(window.__otherCars ?? []), ...(traffic?.cars ?? [])], true);
         showForces();
+        lap?.('marks');
         const kmh = Math.round(driver.state.vel.length() * 3.6); // true speed, whichever way the car points
         const ds = driver.state;
         {
@@ -1764,33 +1738,43 @@
           const grip = (ds.tempGrip.reduce((a, b) => a + b, 0) / n) * (1 - Math.min(1, Math.max(0, ...ds.marks)));
           const slipDeg = Math.atan2(Math.abs(ds.slip), Math.max(0.1, ds.speed)) * 180 / Math.PI;
           gauges.update(dt, {
-            kmh, rpm: ds.rpm, redline: ds.redline, rpmCap: ds.rpmCap, gear: ds.gear, abs: ds.abs, tc: ds.tc,
+            kmh, rpm: ds.rpm, redline: ds.redline, rpmCap: ds.rpmCap, gear: ds.gear, abs: ds.abs, tc: ds.tc, absOn: ds.absOn > 0, tcOn: ds.tc && ds.tcCut < 0.9 && (inp.throttle ?? 0) > 0.05,
             throttle: inp.throttle ?? 0, brake: inp.brake ?? 0, handbrake: inp.handbrake ?? 0, grip,
-            tyreC: ds.temps.reduce((a, b) => a + b, 0) / n, slip: kmh > 5 ? slipDeg : 0,
+            tyreC: Math.max(...ds.temps), tyreOff: Math.min(...ds.tempGrip) < 0.97, slip: kmh > 5 ? slipDeg : 0,
           });
         }
         speedoAids.textContent = `${ds.auto ? 'AUTO' : 'MANUAL'} · TC ${ds.tc ? 'ON' : 'OFF'} · ABS ${ds.abs ? 'ON' : 'OFF'} · REV-MATCH ${ds.revMatch ? 'ON' : 'OFF'} · REV CAP ${ds.rpmCap > 0 ? ds.rpmCap : 'OFF'} · STEER ${ds.steerMode === 'feel' ? 'FEEL' : 'DIRECT'} · ${ds.setup === 'oversteer' ? 'OVERSTEER' : 'BALANCED'} SETUP · ${course?.metresAt ? (course.metresAt(p.x, p.z) / 1000).toFixed(2) + ' KM' : ''}`;
         // Drift angle: between where the car points and where it's actually going.
         // 0° = going where it points, 90° = fully sideways, 180° = going backwards.
         const angle = Math.atan2(Math.abs(driver.state.slip), driver.state.speed) * 180 / Math.PI;
-        const off = ds.surfaces.filter((n) => n !== 'asphalt' && n !== 'dirt'); // (a forest track's dirt is still the road)
+        const off = ds.surfaces.filter((n) => !['asphalt', 'dirt', 'loose', 'turf'].includes(n)); // (a forest track is still the road)
         speedoDrift.textContent = auto?.label ? auto.label : ds.hit > 0 ? 'CONTACT' : off.length >= 2 ? off[0].toUpperCase() : kmh > 15 && angle > 7 ? `DRIFT ${Math.round(angle)}°` : '';
-        showWeight(driver.state);
-        trail?.update(paused ? 0 : dt, driveCar, !paused && !!points?.drifting);
-        steerView.update(dt, { angle: ds.steer, lock: driver.spec.steerLock, input: ds.input?.steer ?? 0, counter: ds.counterLatch });
+        if (leftPanel === 'weight') showWeight(driver.state); else gearboxView.update(dt, driver.state, driver.spec);
+        trail?.update(paused ? 0 : dt, driveCar, !paused && !!points?.drifting, camera);
+        steerView.update(dt, { angle: ds.steer, ratio: driver.spec.steerRatio, light: ds.speed > 5 ? ds.light : 0, counter: ds.counterLatch });
         roamT += dt;
+        if (!autoOn && !intro.on && !paused) firstDrive?.update(dt, { kmh, steer: ds.input?.steer ?? 0, handbrake: (ds.input?.handbrake ?? 0) > 0.1, menu: menuSeen });
         if ((roamFrame = (roamFrame + 1) % 3) === 0) {
           if (mpBadge?.mode !== 'race' && mpBadge?.mode !== 'drift') setText(roamClock, clockText(roamT));
           showBadge(mpBadge);
           if (climate) {
-            const cv = climate.view(), g = Math.round((cv.grip ?? 1) * 100);
+            const cv = climate.view();
+            // (what the road under the car is worth to these tyres, at a steady pace, as felt over a second or so)
+            { const q = course?.surface?.(driveCar.position.x, driveCar.position.z), now = q ? Math.min(1, driver.wetAhead(q, 16.7)) : cv.grip ?? 1; gripShown += (now - gripShown) * 0.05; }
+            const g = Math.round(gripShown * 100);
             setText(skyText, `${cv.segment.toUpperCase()} · ${cv.season?.toUpperCase()} · ${cv.weather?.toUpperCase()}`);
             if (skyGrip.textContent !== `GRIP ${g}%`) { skyGrip.textContent = `GRIP ${g}%`; skyGrip.classList.toggle('low', g < 90); }
           }
         }
+        lap?.('hud');
         renderDriving(dt, driver.state.vel.length() * 3.6);
-        minimap.update(course, driveCar.position, camera);
+        lap?.('render');
+        minimap.update(course, driveCar.position, camera, driver.state.vel.length(), nightNow);
+        lap?.('minimap');
         drawSpeedLines(dt, driver.state.vel.length() * 3.6);
+        lap?.('lines'); lap?.('end');
+        // (a race, a split screen or the loading sketch: no changes then)
+        quality.frame(gap, performance.now() - t0, !intro.on && !paused && !document.hidden && !window.__split && !mp?.racing && !document.getElementById('race'));
         return;
       }
       carVoice?.update(dt, { rpm: 0, input: {} }, { gain: 0 }); // out of the car: quiet
@@ -1824,9 +1808,9 @@
       if (camera.fov !== BASE_FOV) { camera.fov = BASE_FOV; camera.updateProjectionMatrix(); lensAmount = 0; }
       if (carousel) {
         // drawn from the middle of the menu's car panel outward, on the see-through canvas
-        const W = innerWidth || 1, H = innerHeight || 1;
+        const W = frame.w || 1, H = frame.h || 1, [cx, cy] = menuCentre(W, H);
         lens.render(() => outline.render(scene, camera), { sketch: menuSketch, camera, clear: true,
-          cx: (98 + (0.58 * W - 0.06 * (H - 106)) / 2) / W, cy: 1 - (14 + (H - 106) * 0.56) / H });
+          cx: cx / W, cy: 1 - cy / H });
       } else outline.render(scene, camera);
       drawSpeedLines(dt, 0); // out of the car: what's left fades away
 
@@ -1836,8 +1820,8 @@
         v.project(camera);
         const tag = tags[i];
         tag.style.display = cars.length > 1 && v.z < 1 ? '' : 'none';
-        tag.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`;
-        tag.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
+        tag.style.left = `${(v.x * 0.5 + 0.5) * frame.w}px`;
+        tag.style.top = `${(-v.y * 0.5 + 0.5) * frame.h}px`;
       });
     });
 
@@ -1845,21 +1829,22 @@
     // (UI_SIZE): the same proportions on a laptop or a big screen, small enough to leave the
     // road clear. The bottom row (weight, dash, steering) spans the 1280, so it never zooms
     // past the window's width: no overlap when the window is narrow.
-    const UI_SIZE = 0.65;
+    const UI_SIZE = 0.65, PAGE_SIZE = 0.8;
     const uiScale = () => {
-      if (!innerWidth || !innerHeight) return;
-      const fit = Math.min(innerWidth / 1280, innerHeight / 720), ui = Math.min(2, Math.max(0.4, fit * UI_SIZE));
+      if (!frame.w || !frame.h) return;
+      const fit = Math.min(frame.w / 1280, frame.h / 720), ui = Math.min(2, Math.max(0.4, fit * UI_SIZE * DISPLAY.size));
       document.documentElement.style.setProperty('--ui', ui);
-      document.documentElement.style.setProperty('--hud', Math.min(ui, (innerWidth / 1280) * 0.98));
+      document.documentElement.style.setProperty('--page', Math.min(fit, Math.max(0.4, fit * PAGE_SIZE * DISPLAY.size))); // (the pause menu: a page, so larger)
+      document.documentElement.style.setProperty('--hud', Math.min(ui, (frame.w / 1280) * 0.98));
     };
     uiScale();
     addEventListener('resize', () => {
-      if (!innerWidth || !innerHeight) return; // hidden pane: keep the last good size
+      if (!frame.w || !frame.h) return; // hidden pane: keep the last good size
       uiScale();
       if (carousel) menuFrame();
-      camera.aspect = innerWidth / innerHeight;
+      camera.aspect = frame.w / frame.h;
       camera.updateProjectionMatrix();
-      renderer.setSize(innerWidth, innerHeight);
+      renderer.setSize(frame.w, frame.h);
       lens.setSize();
       mirror.setSize();
     });

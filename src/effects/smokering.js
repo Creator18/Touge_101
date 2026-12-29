@@ -32,7 +32,7 @@ export const RING = {
   twist: 2.5, spin: 4.8, flow: 1, density: 2,
   bold: 0.3,           // wider, fuller streaks (0: the thin wind-streak look)
   fade: 0.3,           // life fraction over which a part of the ring dissolves
-  max: 48,             // rings alive at once (LOW quality: half)
+  max: 48,             // rings alive at once (fewer on lower levels: quality.js)
 };
 
 const VERT = /* glsl */ `
@@ -51,6 +51,7 @@ const FRAG = /* glsl */ `
   uniform float uU;      // life fraction 0..1
   uniform float uSeed;
   uniform float uBand, uFront, uTwist, uSpin, uFlow, uDensity, uBold, uFade, uSt, uGround;
+  uniform vec3 uCar;     // the driven car's middle (world): smoke never hides it from the camera
   uniform vec3 uDir;     // the way back along the travel, in the ring's frame (z > 0)
   varying vec3 vLocal;
   varying vec3 vRo;
@@ -125,6 +126,12 @@ const FRAG = /* glsl */ `
       // Dissolved near the camera: rings left behind pass the chase camera, and shouldn't
       // white out the screen (or cost a screenful of pixels) as they go by.
       th += smoothstep(3.5, 1.5, length(wp - cameraPosition));
+      // And dissolved where it stands between the camera and the car: a cone from the lens to
+      // the car's outline, up to just behind it. Smoke below knee height stays.
+      vec3 sight = uCar - cameraPosition, at = wp - cameraPosition;
+      float along = dot(at, sight) / max(dot(sight, sight), 0.01);
+      float off = length(at - sight * along) / max(along, 0.15);
+      th += smoothstep(1.9, 1.0, off) * smoothstep(0.92, 0.72, along) * step(0.0, along) * smoothstep(0.35, 0.8, wp.y - uGround);
       if (v < th) continue;
       vec3 paper = vec3(0.97, 0.97, 0.95), shade = vec3(0.80, 0.81, 0.82), ink = vec3(0.06, 0.06, 0.07);
       vec3 col = v < th + 0.04 ? ink : v < th + 0.17 ? shade : paper;
@@ -155,13 +162,14 @@ export function createSmokeRings(scene) {
       uT: { value: 0 }, uU: { value: 0 }, uSeed: { value: 0 },
       uBand: { value: RING.band }, uFront: { value: RING.front },
       uTwist: { value: RING.twist }, uSpin: { value: RING.spin }, uFlow: { value: RING.flow }, uDensity: { value: RING.density },
-      uBold: { value: RING.bold }, uFade: { value: RING.fade }, uSt: { value: 1 }, uGround: { value: 0 }, uDir: { value: new THREE.Vector3(0, 0, 1) },
+      uBold: { value: RING.bold }, uFade: { value: RING.fade }, uSt: { value: 1 }, uGround: { value: 0 }, uDir: { value: new THREE.Vector3(0, 0, 1) }, uCar: { value: new THREE.Vector3(0, -1e4, 0) },
     },
   });
   base.userData.outlineParameters = { visible: false };
   const pool = [];
   for (let i = 0; i < RING.max; i++) {
     const mat = base.clone(); // (same code: one shader compile for all)
+    mat.uniforms.uCar = base.uniforms.uCar; // (one value for all)
     mat.userData.outlineParameters = { visible: false };
     const m = new THREE.Mesh(geo, mat);
     m.visible = false; m.frustumCulled = false; m.matrixAutoUpdate = false; m.name = 'tyre-ring';
@@ -213,7 +221,9 @@ export function createSmokeRings(scene) {
     owed.set(key, Math.min(n, 1));
   }
 
-  function update(dt) {
+  // car: the driven car's root (the smoke keeps out of the camera's sight of it).
+  function update(dt, car) {
+    if (car) { const c = base.uniforms.uCar.value; car.getWorldPosition(c); c.y += 0.65; }
     const drag = Math.exp(-3 * dt);
     for (const m of pool) {
       const g = m.userData.ring;
@@ -234,5 +244,5 @@ export function createSmokeRings(scene) {
     }
   }
   function clear() { for (const m of pool) { m.userData.ring.live = false; m.visible = false; } owed.clear(); }
-  return { emitPair, update, clear, setLimit(low) { limit = low ? RING.max >> 1 : RING.max; }, pool };
+  return { emitPair, update, clear, setLimit(share) { limit = Math.round(RING.max * share); }, pool };
 }

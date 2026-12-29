@@ -79,7 +79,7 @@ export function createRoadMirror(renderer, scene, U, { scale = 0.35 } = {}) {
       // shader has faded the mirror out by FADE (far cars and props; tall hills stay).
       const h = camPos.y - planeY;
       scene.traverseVisible((o) => {
-        if (o.isLine) { hidden.push(o); return; }
+        if (o.isLine || o.userData.noMirror) { hidden.push(o); return; }
         if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.frustumCulled) return;
         const g = o.geometry;
         if (!g.boundingSphere) g.computeBoundingSphere();

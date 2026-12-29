@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { SUN_DIR, setClimate } from './world.js';
+import { SUN_DIR, setClimate, soaked } from './world.js';
+import { driveSky } from './sky.js';
+import { createWeather } from './weather.js';
 
 // Time of day, the season and the weather.
 //
@@ -90,41 +92,14 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
   const W = { ...WEATHER[weather] };           // the weather as it is now, easing toward `weather`
   let wet = W.rain, roadSnow = W.snow * 0.8, landSnow = seasonI === 3 ? 0.6 : 0;
   const seasonW = new THREE.Vector4(...SEASON_W[SEASONS[seasonI]]);
+  let iced = false;
   let flash = 0, nextBolt = 6, saveT = 0;
   let toast = null; // what changed, for the HUD to call out
   // Online, a guest follows the host's sky (adopt): its own locks and rolls are set aside
   // till the room closes. { run }: whether the host's clock is running.
   let remote = null;
 
-  // ---- falling rain and snow round the camera ----
-  const RAIN_N = 4200, SNOW_N = 3600, BOX = 56, TALL = 26;
-  const rainPos = new Float32Array(RAIN_N * 6);
-  const rainSeed = new Float32Array(RAIN_N * 3);
-  for (let k = 0; k < RAIN_N; k++) rainSeed.set([Math.random() * BOX, Math.random() * TALL, Math.random() * BOX], k * 3);
-  const rainGeo = new THREE.BufferGeometry();
-  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
-  const rainMat = new THREE.LineBasicMaterial({ color: 0xbcd0e6, transparent: true, opacity: 0.5, depthWrite: false, fog: false });
-  rainMat.userData.outlineParameters = { visible: false };
-  const rain = new THREE.LineSegments(rainGeo, rainMat);
-  rain.frustumCulled = false; rain.visible = false; rain.renderOrder = 6;
-  const snowPos = new Float32Array(SNOW_N * 3), snowSeed = new Float32Array(SNOW_N * 4);
-  for (let k = 0; k < SNOW_N; k++) snowSeed.set([Math.random() * BOX, Math.random() * TALL, Math.random() * BOX, Math.random() * 6.28], k * 4);
-  const snowGeo = new THREE.BufferGeometry();
-  snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-  const flake = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 32;
-    const g = c.getContext('2d');
-    const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
-    return new THREE.CanvasTexture(c);
-  })();
-  const snowMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.16, map: flake, transparent: true, depthWrite: false, sizeAttenuation: true, fog: false });
-  snowMat.userData.outlineParameters = { visible: false };
-  const snowPts = new THREE.Points(snowGeo, snowMat);
-  snowPts.frustumCulled = false; snowPts.visible = false; snowPts.renderOrder = 6;
-  scene.add(rain, snowPts);
-  let fallT = 0;
+  const air = createWeather(scene); // rain, snow, petals, mist, far showers and rays (weather.js)
 
   // ---- the mix of the day's looks at time t ----
   const look = {
@@ -157,17 +132,18 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
     look.sun.normalize();
     return { seg, b };
   }
+  let reachNow = 1, reachTo = 1;
   const grey = new THREE.Color();
   const greyed = (c, k, bright) => { grey.setRGB(1, 1, 1).multiplyScalar(c.r * 0.3 + c.g * 0.59 + c.b * 0.11).multiplyScalar(bright); return c.lerp(grey, k); };
 
-  const CALLS = { clear: 'CLEARING UP', cloudy: 'CLOUDING OVER', rain: 'RAIN · WET ROAD', storm: 'THUNDERSTORM · WET ROAD', fog: 'FOG ROLLING IN', snow: 'SNOW · SLIPPERY', blizzard: 'BLIZZARD · ICY ROAD' };
+  const CALLS = { clear: 'CLEARING UP', cloudy: 'CLOUDING OVER', rain: 'RAIN · WET ROAD', storm: 'THUNDERSTORM · WET ROAD', fog: 'FOG ROLLING IN', snow: 'SNOW · SLIPPERY', blizzard: 'BLIZZARD · PACKED SNOW' };
   function setWeather(w, why) {
     if (w === weather) return;
     weather = w;
     toast = why ?? null;
   }
 
-  function update(dt, { shade = 0, sky = null, camera = null, cover = null } = {}) {
+  function update(dt, { shade = 0, sky = null } = {}) {
     // The clock; a new day brings the next season.
     const before = Math.floor(t / (SEGMENT * 4)), segBefore = Math.floor(t / SEGMENT) % 4;
     const runs = remote ? remote.run : lock.time === 'cycle';
@@ -200,15 +176,24 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
     const lie = season === 'winter' ? 0.55 + 0.45 * Math.min(1, W.snow * 1.5) : 0;
     landSnow += (lie - landSnow) * Math.min(1, dt / (lie > landSnow ? 25 : 60));
     // The road: wet with the rain (and the melt), dries slowly; snow on it while it snows.
-    const wetTo = Math.max(W.rain, landSnow > 0.3 && season !== 'winter' ? 0.5 : 0);
+    const wetTo = Math.max(W.rain, roadSnow > 0.04 ? 0.35 : 0, // (the tyres melt a little of it)
+      landSnow > 0.3 && season !== 'winter' ? 0.5 : 0);
     wet += (wetTo - wet) * Math.min(1, dt / (wetTo > wet ? 14 : 70));
     roadSnow += (W.snow * 0.85 - roadSnow) * Math.min(1, dt / (W.snow > roadSnow ? 30 : 50));
-    const cold = season === 'winter' ? 0.03 : 0;
-    const grip = Math.max(0.55, 1 - 0.24 * wet - 0.42 * roadSnow - cold);
+    const grip = 1 - 0.26 * soaked(wet); // (at 60 km/h: with speed and depth it is drive.js's. Snow and ice are the tyre's own: world.js frostOf)
 
     // The light.
     dayMix();
     const night = weights[3];
+    // How warm the air is, °C, and the road's surface: tarmac in the sun runs well over the air, in the wet it doesn't.
+    // (Estimates for a Japanese pass, design/physics/132-snow-ice.md and 136-tyre-heat.md.)
+    const fine = seasonW.x * 15 + seasonW.y * 29 + seasonW.z * 16 + seasonW.w - 4 * weights[0] - 2.5 * weights[2] - 7 * night;
+    const airC = THREE.MathUtils.lerp(fine - 3 * W.rain, Math.min(fine, -3 - 5 * W.storm), W.snow);
+    // Black ice (ice.js): on a clear road in winter, once the air is under freezing; new snow hides it.
+    const ice = seasonW.w * THREE.MathUtils.smoothstep(-airC, 0.3, 2.2) * (1 - THREE.MathUtils.smoothstep(roadSnow, 0.12, 0.3));
+    if (!iced && ice > 0.5) { iced = true; toast ??= 'FREEZING · ICE BY BRIDGES AND TUNNELS'; } else if (iced && ice < 0.1) iced = false;
+    const beam = (0.35 * weights[0] + weights[1] + 0.55 * weights[2]) * (1 - 0.8 * W.cloud) * (1 - 0.8 * Math.max(wet, roadSnow));
+    const roadC = airC - 2 * night * (1 - W.cloud) + beam * (seasonW.x * 14 + seasonW.y * 22 + seasonW.z * 12 + seasonW.w * 5);
     const bright = 1 - 0.85 * night;
     const cl = W.cloud;
     for (const k of ['zenith', 'mid', 'horizon', 'glow', 'fog']) greyed(look[k], cl * 0.85, k === 'zenith' ? 0.75 : 0.95);
@@ -235,6 +220,8 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
       const f = Math.max(W.fog, mist);
       scene.fog.near = THREE.MathUtils.lerp(180, 12, f) * (1 - 0.35 * night);
       scene.fog.far = THREE.MathUtils.lerp(2100, 230, Math.pow(f, 0.7)) * (1 - 0.3 * night);
+      reachNow += (reachTo - reachNow) * Math.min(1, dt * 0.5); // (a slow machine's haze is closer: quality.js)
+      scene.fog.near *= reachNow; scene.fog.far *= reachNow;
       if (scene.background?.isColor) scene.background.copy(look.fog);
     }
     if (sky) {
@@ -246,54 +233,25 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
       sky.sunDir.value.copy(look.sun);
       if (sky.night) sky.night.value = night * (1 - cl);
       if (sky.cloud) sky.cloud.value = cl;
+      driveSky(sky, { dt, hours: weights, seasons: seasonW, W, days: day, flash, morningMist: weights[0] * (0.6 * seasonW.x + 0.35 * seasonW.y + 0.7 * seasonW.z + 0.45 * seasonW.w) });
     }
     const lamps = Math.max(look.lamps, Math.min(1, cl * W.fog * 0.6 + W.storm * 0.5));
+    // The wind: from the land out to sea, as the rain slants, wandering 20° or so. At a car it is about half the forecast's.
+    const here = 0.55 * (2 + 5 * Math.max(W.rain, W.snow) + 6 * Math.max(W.storm, THREE.MathUtils.clamp((W.snow - 0.55) / 0.45, 0, 1))), veer = 0.35 * Math.sin(Date.now() / 47000);
     setClimate({
-      season: [seasonW.x, seasonW.y, seasonW.z, seasonW.w], snow: landSnow, roadSnow, wet, grip,
-      lamps, petals: season === 'spring' || season === 'fall' ? season : 'none', sunShafts: weights[2] * (1 - cl),
+      wind: { x: here * Math.cos(veer), z: here * Math.sin(veer), gust: Math.min(1, here / 7) },
+      fog: scene.fog ? [scene.fog.near, scene.fog.far] : null,
+      season: [seasonW.x, seasonW.y, seasonW.z, seasonW.w], snow: landSnow, roadSnow, fresh: Math.min(1, W.snow * 1.5), ice, wet, grip, air: airC, road: roadC, rain: W.rain, dt,
+      lamps, petals: season === 'spring' || season === 'fall' ? season : 'none', sunShafts: (1 - cl) * (1 - W.fog * 0.5) * (weights[2] * 0.8 + weights[0] * (0.35 + 0.65 * Math.max(wet, 0.6 * seasonW.x + 0.7 * seasonW.z)) + weights[1] * (0.12 + 0.6 * wet)), // (they want damp air: a misty morning, after rain)
+      haze: Math.min(1, Math.max(W.fog, W.rain * 0.7, W.snow * 0.8)),
+      shaftTint: weights[2] > weights[0] + weights[1] ? 0xffd9a8 : 0xfff0dc,
     });
 
-    // Rain and snow round the camera.
-    if (camera) {
-      fallT += dt;
-      const cp = camera.position;
-      rain.visible = W.rain > 0.03;
-      if (rain.visible) {
-        const n = Math.floor(RAIN_N * Math.min(1, W.rain)), wind = 2 + W.storm * 5, sp = 17, len = 0.7;
-        for (let k = 0; k < n; k++) {
-          const s0 = rainSeed[k * 3], s1 = rainSeed[k * 3 + 1], s2 = rainSeed[k * 3 + 2];
-          const y = TALL - ((s1 + fallT * sp) % TALL);
-          const x = ((s0 + fallT * wind - cp.x) % BOX + BOX) % BOX - BOX / 2;
-          const z = ((s2 - cp.z) % BOX + BOX) % BOX - BOX / 2;
-          const o = k * 6;
-          if (cover?.(cp.x + x, cp.z + z)) { rainPos[o + 1] = rainPos[o + 4] = -1e5; continue; } // (under a tunnel's roof: none)
-          rainPos[o] = cp.x + x; rainPos[o + 1] = cp.y - 8 + y; rainPos[o + 2] = cp.z + z;
-          rainPos[o + 3] = cp.x + x - wind / sp * len; rainPos[o + 4] = cp.y - 8 + y + len; rainPos[o + 5] = cp.z + z;
-        }
-        rainGeo.setDrawRange(0, n * 2);
-        rainGeo.attributes.position.needsUpdate = true;
-        rainMat.opacity = 0.35 + 0.25 * W.rain;
-        rainMat.color.setRGB(0.74, 0.82, 0.9).multiplyScalar(0.35 + 0.65 * bright + fl);
-      }
-      snowPts.visible = W.snow > 0.03;
-      if (snowPts.visible) {
-        const n = Math.floor(SNOW_N * Math.min(1, W.snow)), wind = 0.6 + W.storm * 9, sp = 1.3 + W.storm * 2;
-        for (let k = 0; k < n; k++) {
-          const s0 = snowSeed[k * 4], s1 = snowSeed[k * 4 + 1], s2 = snowSeed[k * 4 + 2], ph = snowSeed[k * 4 + 3];
-          const y = TALL - ((s1 + fallT * sp) % TALL);
-          const x = ((s0 + fallT * wind + Math.sin(fallT * 0.9 + ph) * 0.8 - cp.x) % BOX + BOX) % BOX - BOX / 2;
-          const z = ((s2 + Math.cos(fallT * 0.7 + ph) * 0.8 - cp.z) % BOX + BOX) % BOX - BOX / 2;
-          snowPos[k * 3] = cp.x + x; snowPos[k * 3 + 1] = cover?.(cp.x + x, cp.z + z) ? -1e5 : cp.y - 8 + y; snowPos[k * 3 + 2] = cp.z + z;
-        }
-        snowGeo.setDrawRange(0, n);
-        snowGeo.attributes.position.needsUpdate = true;
-        snowMat.color.setRGB(1, 1, 1).multiplyScalar(0.4 + 0.6 * bright);
-      }
-    }
+    air.update(dt, { W, gale: here, wet, bright, flash: fl, hours: weights, morningMist: weights[0] * (0.6 * seasonW.x + 0.35 * seasonW.y + 0.7 * seasonW.z + 0.45 * seasonW.w) });
     audio?.ambience?.({ rain: W.rain * (1 - 0.85 * shade), wind: (W.storm * 0.7 + W.snow * W.storm) * (1 - 0.85 * shade) }); // (muffled in a tunnel)
 
     if (!remote && (saveT += dt) > 3) { saveT = 0; save(); } // (the host's sky isn't ours to keep)
-    view.cache = { season, weather, grip, night, wet, roadSnow, lamps, cloud: cl, sunVisible: (1 - cl) * (1 - night) };
+    view.cache = { season, weather, air: airC, road: roadC, grip, ice, night, wet, roadSnow, lamps, cloud: cl, sunVisible: (1 - cl) * (1 - night) };
   }
   function save() { localStorage.setItem(LOCK_KEY, JSON.stringify({ t, season: seasonI, weather, lock })); }
   function view() {
@@ -301,7 +259,7 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
     return { ...(view.cache ?? {}), segment: SEGMENTS[Math.floor(tt / SEGMENT)] };
   }
   return {
-    update, view,
+    update, view, warm: (on) => air.show(on), setView(k) { reachTo = k; },
     get lock() { return lock; },
     setLock(k, v) { lock[k] = v; if (k === 'time' && v !== 'cycle') t = SEGMENTS.indexOf(v) * SEGMENT + SEGMENT * 0.4; save(); },
     takeToast() { const x = toast; toast = null; return x; },

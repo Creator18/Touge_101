@@ -73,7 +73,7 @@ export function createBrain({ road }, opt = {}) {
   const cx = new Float64Array(N), cz = new Float64Array(N), nxA = new Float64Array(N), nzA = new Float64Array(N);
   const have = new Uint8Array(N);
   const n = new Float64Array(N);       // a free minimum-curvature line: the warm start for plans
-  let solvedTo = -1;
+  let solvedTo = -1, own = false;
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -272,11 +272,14 @@ export function createBrain({ road }, opt = {}) {
   }
 
   let gas = 0, foot = 0, hold = 0, aBs = 0, lastGear = 0, sinceShift = 9, armed = true;
+  let road_ = 1;
   const GEARS = [3.15, 2.18, 1.57, 1.19, 0.94, 0.76];
 
   return {
     get plan() { return { choice, pj, pn: Array.from(pn) }; },
     step(dt, s) {
+      if (s.can && !own) { own = true; for (const k of ['aLat', 'aLo', 'aHi']) if (o[k] != null) o[k] *= s.can.lat; o.aBrk *= s.can.brk; } // (plans from its own car's grip)
+      { const g = s.mu ?? 1; if (g !== road_) { for (const k of ['aLat', 'aLo', 'aHi', 'aBrk']) if (o[k] != null) o[k] *= g / road_; road_ = g; } } // (…on this road, as it is now)
       const m = s.metres;
       const j = Math.floor(m / DS);
       ensure(j);
@@ -337,7 +340,7 @@ export function createBrain({ road }, opt = {}) {
       if (o.fSlip > 0 && s.speed > 5) {
         // don't steer the fronts past their grip peak (more lock only scrubs)
         const fv = Math.atan2(s.slip + 1.25 * s.yaw, s.speed);
-        sr = clamp(sr, fv - o.fSlip, fv + o.fSlip);
+        const most = o.fSlip * (s.wide ?? 1); sr = clamp(sr, fv - most, fv + most); // (further on loose ground)
       }
       const steer = clamp(sr / 0.6, -1, 1);
 
@@ -354,7 +357,7 @@ export function createBrain({ road }, opt = {}) {
       const aCoast = o.aCoast[0] + o.aCoast[1] * along * along;
       const errB = err + o.vTol; // (the brake lets the speed sit vTol over the target: a band, not a knife edge)
       const aWant = clamp(1 - errB / 1.5, 0, 1) * aBind - o.kSpeed * errB; // m/s², + = slow down
-      let brake = aWant > aCoast ? clamp((aWant - aCoast) / (o.aBrk * G) * o.brakeGain, 0, o.brakeMax) : 0;
+      let brake = aWant > aCoast ? clamp((aWant - aCoast) / (o.aBrk * G * (s.bite ?? 1)) * o.brakeGain, 0, o.brakeMax) : 0;
       // ease the brake with cornering load and slide (the rear goes light)
       const latNow = (speed * Math.abs(s.yaw)) / G;
       brake *= clamp(1 - (latNow / (o.aLat * o.brakeFadeAt)) ** 2, o.brakeFloor, 1) * clamp(1 - (Math.abs(beta) * 57.3 - o.betaFade) / 8, 0.2, 1);
