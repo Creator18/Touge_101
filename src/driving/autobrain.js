@@ -6,6 +6,7 @@
 export const NAME = 'Auto Drive';
 
 import { createDriftPilot } from './driftpilot.js';
+import { createFeet } from './feet.js';
 
 const G = 9.81;
 const P = {
@@ -21,7 +22,7 @@ const P = {
   brakeGain: 1,
   brakeMax: 1,
   fSlip: 0.16,
-  heelToe: true, downRpm: 5500,
+  heelToe: true, downRpm: 5500, downShare: 0.74, // rpm a downshift may reach (share of the car's own redline)
   slipOk: 4, spinOk: 0.08,
   cs: 1,          // countersteer share of the slip angle
   yawGain: 0.15,  // rad of steer per rad/s of yaw-rate error
@@ -105,12 +106,14 @@ const REPLAN = 0.1;
 //            scripted suite otherwise identical; medium + high, 72 runs: contacts 20 → 24, within
 //            the noise (off with gapM/margin/relK nudged by 1–2 %: 26–27; rear-end 8 → ~6, head-on
 //            12–19 → 16–24 across 8 draws)
+//   runM     m more room to a car passed on the inside of a bend, at the grip limit (less, the easier it is taken)
+//   tuck     held by a car right in front: keep between where we are and its line (1: a moving one, 2: a stopped one too, 0: off)
 //   swing    pull round a stopped car from close up: 1 on, 0 off. A car x m short of it can be
 //            swingAt(x) m further across by the time it's alongside; with that much room and a
 //            plan that goes clear round, the last-resort brake lets it creep out at creepV m/s
 //            instead of pinning it there for being behind the car now
 //   wreckM   m of clear road kept to a stopped car (a wreck, or one coming that has stopped for us): room to steer round it without reversing
-export const TRAFFIC = { swing: 1, creepV: 3, wreckM: 5.5, calmM: 200, oncT: 0, aSw: 0, wid: 1.85, margin: 0.45, grow: 0.12, oncM: 0.4, gapM: 2, relK: 0.22, stepK: 3.5, wDev: 0.15, wOnc: 1.2, wSwitch: 1.5, wNarrow: 2, aFol: 0.3, towLat: 0, bendP: 1 };
+export const TRAFFIC = { tuck: 1, runM: 0.6, swing: 1, creepV: 3, wreckM: 5.5, calmM: 200, oncT: 0, aSw: 0, wid: 1.85, margin: 0.45, grow: 0.12, oncM: 1, gapM: 2, relK: 0.22, stepK: 3.5, wDev: 0.15, wOnc: 1.2, wSwitch: 1.5, wNarrow: 2, aFol: 0.3, towLat: 0, bendP: 1 };
 
 export function createBrain({ road }, opt = {}) {
   const o = { ...P, ...opt };
@@ -370,7 +373,9 @@ export function createBrain({ road }, opt = {}) {
             const Lc = LEN + T.gapM + T.relK * Math.abs(vq[q] - va) + (a.vm < -0.5 ? (T.oncT + (Y ? Y.oncT * clamp((speed - 8) / 6, 0, 1) : 0)) * (vq[q] - a.vm) : 0);
             if (Math.abs(ma - mq) >= Lc) continue;
             const half = T.wid + T.margin + T.grow * Math.min(tq[q], 4) + (a.vm < -0.5 ? T.oncM : 0);
-            if (nb < KB) { bl[nb] = a.lat - half; bh[nb] = a.lat + half; bAg[nb] = a; nb++; }
+            // (passing it on the inside of a bend taken near the grip limit, the car runs a little wide of its plan: more room there)
+            const vHere = Math.min(vq[q], DS / Math.max(0.05, tq[q] - tq[q - 1])), wideBy = T.runM * Math.min(1, (vHere * vHere * Math.abs(kq[q])) / (aLatAt(vHere) * G)) ** 2;
+            if (nb < KB) { bl[nb] = a.lat - half - (kq[q] < 0 ? wideBy : 0); bh[nb] = a.lat + half + (kq[q] > 0 ? wideBy : 0); bAg[nb] = a; nb++; }
           }
           // complement of the blocks within the road
           let k = 0, x = -W0;
@@ -433,6 +438,9 @@ export function createBrain({ road }, opt = {}) {
       }
       // held up: stay in the gap we're in past the block (not back across onto the car ahead)
       if (blockedAt > 0 && qTo >= 2) for (let q = qTo + 1; q <= PL; q++) { const g0 = gl[qTo * KI + ch[qTo]], g1 = gh[qTo * KI + ch[qTo]]; lo[q] = Math.max(lo[q], g0); hi[q] = Math.min(hi[q], g1); if (lo[q] > hi[q]) { lo[q] = g0; hi[q] = g1; } }
+      // shut right in front of us: no gap to be in, so nothing kept the plan off the other lane, and the free line took it there.
+      // Tuck in behind the car we're held by.
+      if (T.tuck && blockedAt > 0 && qTo < 2 && blocker && blocker.vm > (T.tuck > 1 ? -0.5 : 1)) for (let q = 2; q <= PL; q++) { lo[q] = Math.max(-W, Math.min(s.lateral, blocker.lat) - 0.2); hi[q] = Math.min(W, Math.max(s.lateral, blocker.lat) + 0.2); }
       choice = blockedAt > 0 ? 'held' : 'weave';
       // Held behind a car going our way: sit in its wake, within towLat of its line — its
       // slipstream (less drag: the throttle that holds the gap is lighter, and there's more in
@@ -450,7 +458,8 @@ export function createBrain({ road }, opt = {}) {
   }
 
   let gas = 0, foot = 0, hold = 0, aBs = 0, dbgV = 0, dbgA = 0, lastGear = 0, sinceShift = 9, armed = true;
-  const GEARS = [3.15, 2.18, 1.57, 1.19, 0.94, 0.76];
+  const GEARS = [3.15, 2.18, 1.57, 1.19, 0.94, 0.76]; // (the GT86's: only if the car doesn't give its own)
+  const feet = createFeet(o.feet);
 
   return {
     // nose up against a stopped car (a wreck, or one coming that has stopped for us) with too
@@ -506,6 +515,7 @@ export function createBrain({ road }, opt = {}) {
         drifts = pilot.state !== 'grip' || !!slideAt?.go;
       }
       if (calm && drifts) { vt = Math.min(vt, pilot.vCap(roadAt, speed)); vtN = Math.min(vtN, pilot.vCap((d) => roadAt(d + hAhead), speed)); }
+      if (s.water && !o.feet?.none) { vt = Math.min(vt, s.water(0)); vtN = Math.min(vtN, s.water(hAhead)); } // (no faster into standing water than its tyres can clear it)
       aBs += (Math.max(0, (vt * vt - vtN * vtN) / (2 * hAhead)) - aBs) * Math.min(1, dt / 0.08); // (smoothed: the caps are sampled every few m)
       let aBind = aBs; // m/s²
       const lineAt = (d) => { const qq = qc + frac + d / DS, i = clamp(Math.floor(qq), 0, PL), f = clamp(qq - i, 0, 1); return [X(pn, i) * (1 - f) + X(pn, i + 1) * f, Z(pn, i) * (1 - f) + Z(pn, i + 1) * f]; };
@@ -610,6 +620,8 @@ export function createBrain({ road }, opt = {}) {
       // a foot, not a switch: on in ~0.12 s, off in ~0.2 s
       brake = brake > foot ? Math.min(brake, foot + o.brakeOn * dt) : Math.max(brake, foot - o.brakeOff * dt);
       if (brake < 0.02) brake = 0;
+      const L = o.feet?.none ? null : s.limits; feet.step(dt, L, s.abs);
+      brake = feet.brake(brake, leadNow && aWant > 4);
       foot = brake;
       const rd = Math.max(3, (s.wheelSpeeds[0] + s.wheelSpeeds[1]) / 2);
       const spin = ((s.wheelSpeeds[2] + s.wheelSpeeds[3]) / 2 - rd) / rd;
@@ -618,9 +630,11 @@ export function createBrain({ road }, opt = {}) {
       else hold = Math.max(0, hold - dt);
       if (along < 10) { most = 1; if (along < 6) rolling = false; } // (pulling away is no matter of style)
       let want = brake > 0 || aWant >= aCoast || rolling ? 0 : clamp(hold + o.kThr * err, 0, most);
-      want *= clamp(1 - (bDeg - o.slipOk) / 12, 0.1, 1) * clamp(1 - (spin - o.spinOk) / 0.12, 0.15, 1);
+      want *= clamp(1 - (bDeg - o.slipOk) / 12, 0.1, 1) * (L ? 1 : clamp(1 - (spin - o.spinOk) / 0.12, 0.15, 1));
+      want = feet.gas(want);
       // squeezed on (traction out of a bend), eased off; straight off for the brake
       gas = want > gas ? Math.min(want, gas + o.gasOn * dt) : Math.max(want, gas - o.gasOff * dt);
+      if (L) gas = feet.gas(gas); // (a wheel gone: the foot comes off at once)
       if (brake > 0) gas = 0;
 
       // Heel-toe with the automatic: on the brakes, a fresh blip asks it for the next
@@ -629,7 +643,8 @@ export function createBrain({ road }, opt = {}) {
       let thr = gas;
       if (s.gear !== lastGear) { sinceShift = 0; lastGear = s.gear; }
       sinceShift += dt;
-      const rpmFor = (g) => (rd / 0.34) * GEARS[g - 1] * 4.18 * 9.549;
+      const rpmFor = (L && s.rpmIn) || ((g) => (rd / 0.34) * GEARS[g - 1] * 4.18 * 9.549);
+      const downRpm = L ? Math.min(o.downShare * L.top, L.down) : o.downRpm;
       // (any braking for a bend: the pedal goes to at least 0.18 for the blip, as the gearbox
       // only takes a blip over 0.15 of brake as a downshift; a light brake alone stayed in gear)
       if (o.heelToe && brake > 0.03) {
@@ -637,7 +652,7 @@ export function createBrain({ road }, opt = {}) {
           // rev-match while the clutch is out (holding the throttle doesn't ask again)
           thr = sinceShift < 0.17 ? clamp(0.15 + (rpmFor(s.gear) - s.rpm) / 1500, 0.06, 1) : 0;
           if (thr > 0) brake = Math.max(brake, 0.18);
-        } else if (s.gear > 1 && rpmFor(s.gear - 1) < o.downRpm) {
+        } else if (s.gear > 1 && rpmFor(s.gear - 1) < downRpm && feet.settled && (!L || L.brake > 0.2)) {
           thr = armed ? 0.4 : 0;
           brake = Math.max(brake, 0.18);
         } else thr = 0;
@@ -664,7 +679,11 @@ export function createBrain({ road }, opt = {}) {
       // Clear road and a bend worth it: the drift pilot takes the wheel (driftpilot.js).
       if (drifts) {
         const d = pilot.step(dt, { s, speed, beta, vh, lineHead, latErr: s.lateral - lineOff, curvAt: roadAt, lineAt, calm: calm && choice === 'line', lock: 0.6 });
-        if (d) return d;
+        if (d) {
+          if (!d.handbrake) { d.throttle = feet.slide(d.throttle); d.brake = feet.brake(d.brake); }
+          if (L) gas = d.handbrake ? 0 : d.throttle; // (handing back, the foot comes off from where it is: a dropped throttle snaps the tail round)
+          return d;
+        }
       }
       return { throttle: thr, brake, steer, handbrake: 0, direct: true };
     },

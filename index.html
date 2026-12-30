@@ -155,6 +155,7 @@
     import { createCineCam } from './src/render/cinecam.js';
     import { createSmokeRings } from './src/effects/smokering.js';
     import { createWake } from './src/effects/wake.js';
+    import { createWheelspin } from './src/effects/wheelspin.js';
     import { createBlob } from './src/effects/blob.js';
     import { createHeadlights } from './src/effects/headlights.js';
     import { createWorld, SUN_DIR, REFL } from './src/world/world.js';
@@ -340,7 +341,6 @@
       spots.push(spot);
       // Turned three-quarters toward the camera in the showroom.
       car.rotation.y = carousel ? 0.7 : state.rotY?.[car.name] ?? 0;
-      addContactShadow(car);
       if (car.userData.tuning) setGlassEnvironment(car, envMap);
       for (const p of Object.values(car.userData.parts)) p.userData.home = p.position.clone();
     });
@@ -423,6 +423,8 @@
       });
     }
     const skids = driveCar ? createSkidMarks(scene) : null;
+    // Fast wheels: motion blur of the car's own rims in place of spokes that would seem to stand still or turn back (wheelspin.js).
+    const wheelspin = createWheelspin({ camera, renderer, scene });
     // Drift afterimages: frozen see-through copies of the car left behind while it drifts.
     const trail = driveCar ? createAfterimages(scene) : null;
     window.__trail = trail; // (dev)
@@ -677,9 +679,10 @@
       const want = list.filter(Boolean);
       for (const [c, b] of blobs) if (!want.includes(c)) { b.dispose(); blobs.delete(c); }
       const ground = onRoad && course?.ground ? (x, z) => course.ground(x, z) : null; // the showroom floor is y = 0
+      const sky = onRoad ? Math.min(1, Math.max(0, 1 - sun.intensity * (1 - (course?.shade ?? 0)) / 2.6)) : carousel ? -1 : 0.6; // how much of the light is sky light
       for (const c of want) {
         if (!blobs.has(c)) blobs.set(c, createBlob(scene, c));
-        blobs.get(c).update(ground);
+        blobs.get(c).update(ground, sky, onRoad ? sun : null);
         shadeUnderside(c);
       }
     }
@@ -1223,7 +1226,7 @@
       partsPanel.insertAdjacentHTML('beforeend', `<div style="opacity:.6;margin-top:4px">${parts.length} components</div>`);
     }
     // ---- the car select menu (showroom) ----
-    const MAKERS = { Tsubame: 'JP', Kitsune: 'JP', Akatsuki: 'JP', Shirasagi: 'JP', Kogarashi: 'JP', Vespertino: 'IT', Ardesia: 'IT', Brisant: 'FR', Ashcombe: 'GB', Falkner: 'DE', Ironside: 'US', Halvorsen: 'US', Norrsken: 'SE' }; // (made-up makers)
+    const MAKERS = { Tsubame: 'JP', Kitsune: 'JP', Akatsuki: 'JP', Shirasagi: 'JP', Kogarashi: 'JP', Vespertino: 'IT', Ardesia: 'IT', Brisant: 'FR', Ashcombe: 'GB', Falkner: 'DE', Ironside: 'US', Halvorsen: 'US', Norrsken: 'SE', Clairmont: 'FR', Sturmhof: 'DE', Sahra: 'AE' }; // (made-up makers)
     // Picking a car: the one on show is sketched out (rubbed back to pencil, then to paper),
     // the next one is put on the turntable and sketched in (lens.js's pencil-and-wash).
     let menu = null, shown = -1, showNext = -1, menuSketch = 0;
@@ -1264,7 +1267,7 @@
     }
     let going = false;
     // Driver names that start the drive in a zone.
-    const WARPS = { SAKANA: 'harbour', KONTENA: 'port', ZOSEN: 'shipyard', TOKYO: 'city', MACHI: 'town', MURA: 'village', MIYAKO: 'oldcap', UMI: 'causeway', MORI: 'forest', KOJO: 'industry', CHA: 'tea', SEAWALL: 'shore', BOULEVARD: 'boulevard', COTSWOLD: 'cotswold', MOOR: 'moor' };
+    const WARPS = { SAKANA: 'harbour', KONTENA: 'port', ZOSEN: 'shipyard', TOKYO: 'city', MACHI: 'town', MURA: 'village', MIYAKO: 'oldcap', UMI: 'causeway', MORI: 'forest', KOJO: 'industry', CHA: 'tea', SEAWALL: 'shore', BOULEVARD: 'boulevard', COTSWOLD: 'cotswold', MOOR: 'moor', DOWNS: 'downs', GORGE: 'gorge', HOLLOWAY: 'holloway', COVE: 'cove', LAKE: 'lake', MARKET: 'market', MILL: 'mill' };
     async function driveSelected() {
       if (going || !selected?.userData.tuning) return;
       going = true;
@@ -1300,31 +1303,6 @@
       const car = cars.find((c) => c === hit.object || c.getObjectById(hit.object.id));
       if (car) select(car, true);
     });
-
-    // Soft dark patch right under each car so it sits on the ground.
-    function addContactShadow(target) {
-      const size = new THREE.Box3().setFromObject(target).getSize(new THREE.Vector3());
-      const c = document.createElement('canvas');
-      c.width = c.height = 128;
-      const ctx = c.getContext('2d');
-      const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 64);
-      grad.addColorStop(0, 'rgba(0,0,0,0.75)');
-      grad.addColorStop(0.55, 'rgba(0,0,0,0.45)');
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 128, 128);
-      const mat = new THREE.MeshBasicMaterial({
-        map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false,
-        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-      });
-      mat.userData.outlineParameters = { visible: false };
-      const blob = new THREE.Mesh(new THREE.PlaneGeometry(size.x * 1.25, size.z * 1.15), mat);
-      blob.rotation.x = -Math.PI / 2;
-      blob.position.y = 0.002;
-      blob.renderOrder = -1;
-      blob.raycast = () => {};
-      target.add(blob);
-    }
 
     // ---- input ----
     let steer = 0;
@@ -1378,7 +1356,7 @@
         }
       }
       if (state.driving) {
-        if (e.code === 'KeyN' && !mp?.linking && !mp?.racing) { buildRoad(1 + Math.floor(Math.random() * 99999), true); saveView(); }
+        if (e.code === 'KeyN' && !mp?.linking && !mp?.racing) { buildRoad(1 + Math.floor(Math.random() * 99999), true); const m = randomStart(); if (m != null) startFrom(m); saveView(); }
         if (e.code === 'KeyC') skids.clear();
         // Shifting by hand is for the manual box (set in the pause menu's assists).
         if (!driver.state.auto && e.code === 'KeyE') driver.shift(+1);
@@ -1535,13 +1513,7 @@
       const px = (1.5 / (2 * dist * Math.tan((camera.fov * Math.PI) / 360))) * frame.h;
       const fx = (v.x * 0.5 + 0.5) * frame.w, fy = (-v.y * 0.5 + 0.5) * frame.h, kind = autoOn?.cam.lines ?? 'focus';
       if (kind === 'none') return speedLines.update(dt, 0, 0, 0, 0);
-      let level = null;
-      if (kind === 'level') { // along the car's way across the picture
-        const q = driver.state.vel, n = 2 / Math.max(1, q.length());
-        v.copy(driveCar.position); v.x += q.x * n; v.y += 0.6; v.z += q.y * n; v.project(camera);
-        level = Math.atan2((-v.y * 0.5 + 0.5) * frame.h - fy, (v.x * 0.5 + 0.5) * frame.w - fx);
-      }
-      speedLines.update(dt, kmh, fx, fy, Math.max(70, px), { level });
+      speedLines.update(dt, kmh, fx, fy, Math.max(70, px));
     }
     renderer.setAnimationLoop((now) => {
       // Frame-rate cap: skip display frames until a frame is due. The schedule steps on by
@@ -1698,7 +1670,7 @@
           // Into a town or a village: its name called out.
           const reg = course.regionAt?.(metresNow());
           const regKey = reg ? reg.kind + reg.stretch : null;
-          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.old ? 'OLD CAPITAL' : reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT', causeway: 'SEA ROAD', forest: 'FOREST TRACK', industry: 'INDUSTRIAL BAY', tea: 'TEA TERRACES', shore: 'SHORE ROAD', boulevard: 'BOULEVARD', cotswold: 'VILLAGE', moor: 'FELL PASS' })[reg.kind]}`); lastRegion = regKey; }
+          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.old ? 'OLD CAPITAL' : reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT', causeway: 'SEA ROAD', forest: 'FOREST TRACK', industry: 'INDUSTRIAL BAY', tea: 'TEA TERRACES', shore: 'SHORE ROAD', boulevard: 'BOULEVARD', cotswold: 'VILLAGE', moor: 'FELL PASS', downs: 'CHALK DOWNS', gorge: 'LIMESTONE GORGE', mill: 'MILL VALLEY', holloway: 'SUNKEN LANE', cove: 'FISHING COVE', lake: 'LAKESIDE', market: 'MARKET TOWN' })[reg.kind]}`); lastRegion = regKey; }
           const lamps = Math.min(1, cv.night * 1.1 + (1 - cv.sunVisible) * 0.35 + (course.shade ?? 0) * 0.5);
           headlight?.forEach((l) => { l.intensity = 35 * lamps; });
           nightNow = nightPaper(lamps);
@@ -1750,7 +1722,7 @@
         const off = ds.surfaces.filter((n) => !['asphalt', 'dirt', 'loose', 'turf'].includes(n)); // (a forest track is still the road)
         speedoDrift.textContent = auto?.label ? auto.label : ds.hit > 0 ? 'CONTACT' : off.length >= 2 ? off[0].toUpperCase() : kmh > 15 && angle > 7 ? `DRIFT ${Math.round(angle)}°` : '';
         if (leftPanel === 'weight') showWeight(driver.state); else gearboxView.update(dt, driver.state, driver.spec);
-        trail?.update(paused ? 0 : dt, driveCar, !paused && !!points?.drifting, camera);
+        trail?.update(paused ? 0 : dt, driveCar, !paused && !!points?.drifting, camera, blobs.get(driveCar)?.mesh);
         steerView.update(dt, { angle: ds.steer, ratio: driver.spec.steerRatio, light: ds.speed > 5 ? ds.light : 0, counter: ds.counterLatch });
         roamT += dt;
         if (!autoOn && !intro.on && !paused) firstDrive?.update(dt, { kmh, steer: ds.input?.steer ?? 0, handbrake: (ds.input?.handbrake ?? 0) > 0.1, menu: menuSeen });
@@ -1766,6 +1738,7 @@
             if (skyGrip.textContent !== `GRIP ${g}%`) { skyGrip.textContent = `GRIP ${g}%`; skyGrip.classList.toggle('low', g < 90); }
           }
         }
+        if (!paused) wheelspin.update(dt, [driveCar, ...(window.__otherCars ?? []), ...(traffic?.cars ?? [])]); // (last: after everything that turns a wheel)
         lap?.('hud');
         renderDriving(dt, driver.state.vel.length() * 3.6);
         lap?.('render');
@@ -1801,7 +1774,7 @@
           p.position.copy(p.userData.home).addScaledVector(p.userData.explode, explodeT);
         }
         for (const p of car.userData.frontPivots) p.rotation.y = steer;
-        for (const w of car.userData.wheels) w.rotation.x += dt * 4;
+        wheelspin.rest(car); for (const w of car.userData.wheels) w.rotation.x += dt * 4;
       }
 
       if (!carousel) controls.update();
@@ -1862,15 +1835,30 @@
       course.setBudget?.(24); // (the car's held and the page blank till it's all built: more than when driving)
       traffic?.prepare().then(() => { intro.cars = true; }, () => { intro.cars = true; });
     }
-    // Special driver names start the drive in a zone (the first one ahead on this road).
-    if (state.driving && state.warp && course) {
-      const kind = state.warp;
+    // Every load, and every new drive, starts in a zone picked at random; a special driver name picks the zone itself (the first
+    // one ahead on this road). Only the dev server's own reload after a file is saved keeps the car's place.
+    if (state.driving && course && !window.__split && (state.warp || !state.keepPlace)) {
+      const m = (state.warp ? zoneStart(state.warp) : null) ?? randomStart();
+      if (m != null) startFrom(m);
       state.warp = null;
-      const m = zoneStart(kind);
-      if (m != null) placeAt(m, 1.8);
       saveView(false);
     }
+    state.keepPlace = false;
     if (intro.on && soloDrive()) setAuto(true); // (the loading sketch plays in auto drive)
+    // The drive's own start, in the left lane at m metres: RESTART comes back here.
+    function startFrom(m) { const p = course.at(m, 1.8); course.start = { x: p.x, z: p.z, heading: p.heading }; placeAt(m, 1.8); }
+    // A random kind of zone within 40 km, never the kind of the last drive; then any one of that kind. The open mountain road
+    // between the zones is one of the kinds. (Math.random: where you start is not part of the road.)
+    function randomStart() {
+      if (state.trackStyle === 'drift') return null;
+      const KEY = 'touge101-startzone', L = course.regions(0, 20000), by = new Map(), put = (k, m) => by.set(k, [...(by.get(k) ?? []), m]);
+      L.forEach((q, n) => {
+        if (q.to - q.from > 300) put(q.kind === 'town' ? (q.old ? 'oldcap' : q.city ? 'city' : 'town') : q.kind, q.from + 150);
+        const next = L[n + 1], m = next ? q.to + (next.from - q.to) * 0.4 : 0; if (next && next.from - q.to > 900 && !course.regionAt(m) && [-60, 0, 60, 120].every((d) => !course.inTunnel(m + d))) put('pass', m);
+      });
+      const kinds = [...by.keys()].filter((k) => by.size < 2 || k !== localStorage.getItem(KEY)); if (!kinds.length) return null;
+      const kind = kinds[Math.floor(Math.random() * kinds.length)], at = by.get(kind); localStorage.setItem(KEY, kind); return at[Math.floor(Math.random() * at.length)];
+    }
     function zoneStart(kind) {
       const DS = 2, BLOCK = 5000; // samples per scan step (10 km), up to 200 km ahead
       for (let a = 0; a < 100000; a += BLOCK) {
@@ -1894,7 +1882,7 @@
         const t = await (await fetch('/__mtime', { cache: 'no-store' })).text();
         if (stamp === null) { stamp = t; live.textContent = '● live reload on'; }
         else if (t !== stamp) {
-          saveView();
+          state.keepPlace = true; saveView();
           location.reload();
         }
       } catch { live.textContent = ''; }

@@ -1,3 +1,4 @@
+import { WATER, WATER_GLSL } from './water.js';
 import * as THREE from 'three';
 import { toon, canvasSign, COL } from './track.js';
 import { Solid } from './solid.js';
@@ -60,7 +61,7 @@ function streakTexture(random) {
 }
 
 export function createWaterfalls({ S, DS, HALF, MTN, VAL, SEA, landPt, section, heightAt, hash, ch, random, geo }) {
-  const U = { uT: { value: 0 }, uNight: { value: 0 }, uWinter: { value: 0 }, uStreak: { value: streakTexture(random) } };
+  const U = { ...WATER, uT: { value: 0 }, uNight: { value: 0 }, uWinter: { value: 0 }, uStreak: { value: streakTexture(random) } };
 
   // ---- the water: one material, one mesh a fall ----
   // aW: x across (m), y downstream (seconds of falling, so the streaks stretch and speed up as
@@ -72,10 +73,15 @@ export function createWaterfalls({ S, DS, HALF, MTN, VAL, SEA, landPt, section, 
     sh.vertexShader = 'attribute vec4 aW; attribute vec2 aK; varying vec4 vW; varying vec2 vK;\n'
       + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vW = aW; vK = aK;');
     sh.fragmentShader = /* glsl */ `
-      uniform float uT, uNight, uWinter; uniform sampler2D uStreak; varying vec4 vW; varying vec2 vK;
-      const vec3 W_WHITE = vec3(0.91, 0.98, 1.0), W_LIGHT = vec3(0.30, 0.66, 0.78), W_THIN = vec3(0.07, 0.33, 0.55), // (the world's water, surf.js: hard bands, shallow, light, foam)
-        W_INK = vec3(0.012, 0.042, 0.08);
-      const vec3 P_DEEP = vec3(0.02, 0.15, 0.27), P_POOL = vec3(0.045, 0.28, 0.42), P_RING = vec3(0.34, 0.64, 0.74);
+      ${WATER_GLSL}
+      uniform float uNight, uWinter; uniform sampler2D uStreak; varying vec4 vW; varying vec2 vK;
+      #define W_WHITE (uFoam * vec3(0.98, 1.0, 1.0))
+      #define W_LIGHT mix(uLight, uFoam, 0.12)
+      #define W_THIN uShallow
+      #define W_INK (uDeep * vec3(0.5, 0.35, 0.26))
+      #define P_DEEP uDeep
+      #define P_POOL mix(uDeep, uShallow, 0.6)
+      #define P_RING mix(uLight, uFoam, 0.15)
       float glowK = 0.0;
       vec3 fallColour() {
         if (vK.x > 1.5) { // the pool: foam at the foot, rings going out, two flat tones

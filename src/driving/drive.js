@@ -271,6 +271,7 @@ export function createDriver(car, pose = {}) {
   // This car's own figures (mass, engine, gearing, drive layout...): specs.js.
   const SPEC = parts.spec ?? BASE_SPEC;
   const T = SPEC.tyre;
+  parts.settle?.(); // (off another driver's springs first: what this one starts from is the car standing level)
   const body = parts.parts.body ?? null;
   const baseRot = body ? body.rotation.clone() : null;
   let shownHeave = 0; // how far the body has been moved up/down from where it was
@@ -441,6 +442,14 @@ export function createDriver(car, pose = {}) {
     const damp = q.damp ?? 0; if (!(damp > 0) && !(q.pool > 0)) return q.grip;
     const deep = Math.max(damp * Math.max(FILM, filmOf(rainOf(sky().rain ?? 0), 100 * Math.hypot(slope.gx, slope.gz))), q.pool ?? 0), up = deep > 0.05 ? touching(V, floatAt(deep, T.tread ?? 1, nominal, H.width[0], H.bar)) : 1;
     return q.grip * wetPace(damp, V) * (1 - (1 - (T.wet ?? 1)) * damp) * (0.3 + 0.7 * up);
+  };
+  // The speed (m/s) at which these tyres start to float on the water there (keep: the share of their print still wanted down);
+  // g: the ground there (world.ground), as rain lies deeper on the flat. Infinity: no water to speak of.
+  const floatsAt = (q, g, keep = 0.75) => {
+    const damp = q.frost ? 0 : q.damp ?? 0; if (!(damp > 0) && !(q.pool > 0)) return Infinity;
+    const deep = Math.max(damp * Math.max(FILM, filmOf(rainOf(sky().rain ?? 0), 100 * Math.hypot(g?.gx ?? 0, g?.gz ?? 0))), q.pool ?? 0); if (!(deep > 0.05)) return Infinity;
+    let a = 0, b = 1; for (let i = 0; i < 12; i++) { const c = (a + b) / 2; if (1 - c * c * (3 - 2 * c) > keep) a = c; else b = c; }
+    return (0.6 + 0.45 * a) * Math.min(...[0, 1].map((i) => floatAt(deep, T.tread ?? 1, nominal, H.width[i], H.bar)));
   };
   function feelHeat(t) {
     t.warm = heatGrip(t.skin, t.core, H);
@@ -887,6 +896,7 @@ export function createDriver(car, pose = {}) {
       const latShare = (an * an) / (rho * rho + 1e-9);
       const into = t.lean * (an > 0 ? -1 : 1);
       grip *= Math.max(0.8, latShare * (1 - T.camberLoss * (into - T.bestLean) ** 2) + (1 - latShare) * (1 - 15 * t.lean * t.lean));
+      t.holds = grip * long; // (the most it could push along, now: limits())
       let y = latShare * sideCurve.at(rho) + (1 - latShare) * lengthCurve.at(rho), dy = latShare * sideCurve.rise(rho) + (1 - latShare) * lengthCurve.rise(rho);
       const fall = t.fall * t.slick;
       if (rho > 1 && fall !== 1) { y = 1 - (1 - y) * fall; dy *= fall; }
@@ -1560,6 +1570,32 @@ export function createDriver(car, pose = {}) {
     return { lat: lat / 1.05, brk: brk / 1.19 }; // (against the GT86 the AI drivers' plans were tuned on)
   })();
 
+  parts.settle = release;
+  // What the pedals can ask of the tyres just now, for an AI driver's feet (feet.js), as a driver knows it from the seat:
+  // hard: the brake with nothing taken off for the bend (an emergency);
+  // loose: the pedal that would spin them with none of it taken off (what a slide is held with);
+  // gas, brake: the pedal that takes the driven tyres / the first axle to lock to their peak, with what the bend uses taken
+  // off (over 1: they'll take all of it); spin, lock: the slip of the worse axle against its peak; rpmIn(g): the revs gear g
+  // would have at this road speed (s.vel, as the automatic reckons it).
+  function limits() {
+    const v = Math.abs(s.speed), g = Math.abs(ratio(s.gear)), E = SPEC.engine, left = (t) => (t.holds ?? t.load) * Math.sqrt(Math.max(0.04, 1 - Math.min(1, t.an * t.an || 0)));
+    let push = 0, all = 0, spin = 0, lock = 0;
+    for (const t of tyres) { if (t.driven) { push += left(t); all += t.holds ?? t.load; } }
+    // (by the load each carries: an inside wheel with little on it can lock or spin and the car hardly knows)
+    const gone = (ts, sign) => { let a = 0, n = 0; for (const t of ts) { const x = sign * (t.kn || 0); n += t.load; if (x > 0 && Math.abs(t.u - t.v) > 0.5) a += t.load * Math.min(3, x); } return n > 0 ? a / n : 0; };
+    for (const ts of [fronts, rears]) { if (ts[0]?.driven) spin = Math.max(spin, gone(ts, 1)); if (v > 3) lock = Math.max(lock, gone(ts, -1)); }
+    const drag = -engineTorque(E, s.rpm, 0), full = engineTorque(E, Math.min(s.rpm, E.redline), 1);
+    const pedal = (F) => (g > 0 && full > 0 ? ((F * radius) / (g * SPEC.efficiency) + drag) / (full + drag) : 1), gas = pedal(push);
+    const held = g > 0 && s.shifting <= 0 ? (drag * g) / radius : 0; // (the engine's own braking)
+    const all_ = (t) => t.holds ?? t.load; let brake = Infinity, hard = Infinity;
+    for (const [ts, share, driven] of [[fronts, brakeFront, frontShare], [rears, 1 - brakeFront, 1 - frontShare]]) {
+      if (!ts.length || !(share > 0)) continue;
+      const pedal = (f) => (Math.max(0, (ts.reduce((a, t) => a + f(t), 0) + Math.min(...ts.map(f)) * ts.length) / 2 - held * driven) * radius) / (SPEC.brakeTorque * share * (ts[0].bite || 1));
+      brake = Math.min(brake, pedal(left)); hard = Math.min(hard, pedal(all_));
+    }
+    return { gas, loose: pedal(all), brake, hard, spin, lock, stop: (SPEC.brakeTorque / radius / m), top: SPEC.engine.redline, down: SPEC.upshiftRpm - 300 };
+  }
+  const rpmIn = (g) => (s.vel.length() / radius) * ratio(g) * RPM;
   const water = () => [...fronts, ...rears].map((t) => t.touch); // (for water-lab.js)
-  return { can, wetAhead, water, spec: SPEC, aero, frontSlip, update, reset, roll, release, shift, setWorld, setStart, toggleTC: () => { s.tc = !s.tc; }, toggleABS: () => { s.abs = !s.abs; }, toggleRevMatch: () => { s.revMatch = !s.revMatch; }, cycleRpmCap: () => { const i = SPEC.rpmCaps.indexOf(s.rpmCap); s.rpmCap = SPEC.rpmCaps[(i + 1) % SPEC.rpmCaps.length]; return s.rpmCap; }, toggleSteerMode: () => { s.steerMode = s.steerMode === 'feel' ? 'direct' : 'feel'; }, setSetup, setAuto: (v) => { autoPref = s.auto = !!v; }, toggleSetup: () => setSetup(s.setup === 'oversteer' ? 'balanced' : 'oversteer'), balanceAt, state: s, pose: pose_ };
+  return { can, limits, rpmIn, floatsAt, wetAhead, water, spec: SPEC, aero, frontSlip, update, reset, roll, release, shift, setWorld, setStart, toggleTC: () => { s.tc = !s.tc; }, toggleABS: () => { s.abs = !s.abs; }, toggleRevMatch: () => { s.revMatch = !s.revMatch; }, cycleRpmCap: () => { const i = SPEC.rpmCaps.indexOf(s.rpmCap); s.rpmCap = SPEC.rpmCaps[(i + 1) % SPEC.rpmCaps.length]; return s.rpmCap; }, toggleSteerMode: () => { s.steerMode = s.steerMode === 'feel' ? 'direct' : 'feel'; }, setSetup, setAuto: (v) => { autoPref = s.auto = !!v; }, toggleSetup: () => setSetup(s.setup === 'oversteer' ? 'balanced' : 'oversteer'), balanceAt, state: s, pose: pose_ };
 }

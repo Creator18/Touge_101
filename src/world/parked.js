@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { openModel } from '../cars/cars.js';
+import { openModel, defaultConfigFor } from '../cars/cars.js';
 import { toon } from './track.js';
 
 // Parked cars: the game's own (cars/cars.js), in lay-bys, carports, shops' lots, cities and harbours.
@@ -73,13 +73,14 @@ async function boil(id) {
   const { scene, base, src } = await openModel(id), pos = [], col = [], c = new THREE.Color(), is = (r, g, b, q) => Math.abs(r - q[0]) + Math.abs(g - q[1]) + Math.abs(b - q[2]) < 6;
   await rest();
   scene.updateMatrixWorld(true);
-  const v = new THREE.Vector3(), box = new THREE.Box3();
+  const v = new THREE.Vector3(), box = new THREE.Box3(), hub = new THREE.Vector3(), { wheelScale: size = 1, rideHeight: ride = 0 } = defaultConfigFor(id);
   scene.traverse((o) => {
     if (!o.isMesh || o.material.name === 'Car_Glass') return; // (that: a shell over the lamps)
+    const turns = /^Wheel_/.test(o.name) || /^Wheel_/.test(o.parent?.name ?? ''); if (turns) hub.setFromMatrixPosition(o.matrixWorld); // (its own wheel size and ride height, as when driven)
     const p = o.geometry.attributes.position, uv = o.geometry.attributes.uv, ix = o.geometry.index?.array, n = ix ? ix.length : p.count, flip = o.matrixWorld.determinant() < 0;
     for (let t = 0; t < n; t += 3) {
       let U = 0, V = 0;
-      for (const k of flip ? [0, 2, 1] : [0, 1, 2]) { const a = ix ? ix[t + k] : t + k; v.fromBufferAttribute(p, a).applyMatrix4(o.matrixWorld); pos.push(v.x, v.y, v.z); box.expandByPoint(v); U += uv.getX(a) / 3; V += uv.getY(a) / 3; }
+      for (const k of flip ? [0, 2, 1] : [0, 1, 2]) { const a = ix ? ix[t + k] : t + k; v.fromBufferAttribute(p, a).applyMatrix4(o.matrixWorld); if (turns) { v.sub(hub).multiplyScalar(size).add(hub); v.y -= hub.y * (1 - size); } else v.y += ride; pos.push(v.x, v.y, v.z); box.expandByPoint(v); U += uv.getX(a) / 3; V += uv.getY(a) / 3; }
       const q = (Math.min(base.height - 1, Math.max(0, Math.floor(V * base.height))) * base.width + Math.min(base.width - 1, Math.max(0, Math.floor(U * base.width)))) * 4, [r, g, b] = [base.data[q], base.data[q + 1], base.data[q + 2]];
       const e = is(r, g, b, src.paint) ? PAINT : is(r, g, b, src.windows) ? [TINT.r, TINT.g, TINT.b] : c.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace).toArray();
       col.push(...e, ...e, ...e);
@@ -127,7 +128,7 @@ export function parkedCars({ look }) {
   const mats = new Map(), line = new THREE.LineBasicMaterial({ color: 0x000000 }); line.userData.outlineParameters = { visible: false };
   function matOf(paint, bold) {
     const key = paint * 2 + (bold ? 1 : 0); let m = mats.get(key); if (m) return m;
-    m = toon({ vertexColors: true }); delete m.defines.INKED; // (a car's shade is in dots, like the one you drive)
+    m = toon({ vertexColors: true }); delete m.defines.INKED; m.side = THREE.DoubleSide; /* (wings, sills, a truck's bed are single sheets) */ // (a car's shade is in dots, like the one you drive)
     m.userData.outlineParameters = bold ? { visible: true, thickness: 0.009 } : { visible: false };
     const own = { value: new THREE.Color(paint) };
     m.onBeforeCompile = (s) => { s.uniforms.uPaint = own; s.vertexShader = 'uniform vec3 uPaint;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  if (color.r > 0.99 && color.g < 0.01 && color.b > 0.99) vColor = uPaint;'); };

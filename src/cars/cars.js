@@ -57,7 +57,7 @@ export const MODELS = [
       front: { radius: 0.401, rimRadius: 0.29, width: 0.27 }, rear: { radius: 0.404, rimRadius: 0.29, width: 0.27 } } }),
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: null,
-    config: { paint: '#f4f1e8', rims: '#c9ccd2' }, // white, silver wheels
+    config: { paint: '#f4f1e8', rims: '#c9ccd2', wheelScale: 0.88, rideHeight: -0.06 }, // white, silver wheels; a size smaller than the model's own, the body down over them
     physics: { likeTrack: 1.81 }, // drive like the F599 the handling was tuned on (drive.js)
   },
   {
@@ -314,6 +314,90 @@ export const MODELS = [
     paint: [110, 15, 31], rims: [138, 141, 145],
     mirrors: null,
     config: { paint: '#f2701e', rims: '#2a2c30' }, // papaya orange, dark wheels
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // W Motors Lykan HyperSport (2015; Ddiaz Design, CC BY-NC-SA 4.0), its own wheels kept.
+    // 2.63 m wheelbase. Red, as the film car.
+    id: 'w-motors-lykan', name: 'Sahra Dhib',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/w-motors-lykan/lykan_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#d21414', rims: '#33363b' },
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Bugatti Atlantic concept (2015; Ddiaz Design, CC BY-NC-SA 4.0), its own wheels kept. Deep French blue.
+    id: 'bugatti-atlantic', name: 'Clairmont Atoll',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/bugatti-atlantic/atlantic_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#1f3a5f', rims: '#c4c8ce' },
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Dodge Challenger SRT Hellcat with the LB-Works wide body (2015; Ddiaz Design, CC BY-NC-SA 4.0).
+    // 2.95 m wheelbase. Sublime green, black wheels.
+    id: 'dodge-challenger-hellcat', name: 'Ironside Havoc Wide',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/dodge-challenger-hellcat/hellcat_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#8fdc1e', rims: '#25262b' },
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Mazda RX-7 with the VeilSide C-II kit (1993; Ddiaz Design, CC BY-NC-SA 4.0), its silver splash cut into the
+    // paint's own facets. 2.43 m wheelbase.
+    id: 'mazda-rx7-veilside', name: 'Kitsune Hibana Comet',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/mazda-rx7-veilside/rx7vs_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#d3161b', rims: '#a9acb2' },
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Mazda RX-7 with the VeilSide Fortune body (uzb_rx7, CC BY 4.0). Orange over black.
+    id: 'mazda-rx7-fortune', name: 'Kitsune Hibana Ember',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/mazda-rx7-fortune/rx7han_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#f26a12', rims: '#d8dade' },
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Porsche 911 (964) with the RWB wide body (1991; Ddiaz Design, CC BY-NC-SA 4.0). 2.27 m wheelbase. Gold wheels.
+    id: 'porsche-911-rwb', name: 'Falkner Heron Rauh',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/porsche-911-rwb/rwb964_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#e33a1c', rims: '#b08a2a' },
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Mercedes-Benz SLS AMG (2010; Dave Love, CC BY 4.0). 2.68 m wheelbase. Silver.
+    id: 'mercedes-sls', name: 'Falkner Gull',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/mercedes-sls/sls_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#b9bdc2', rims: '#8d9096' },
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Koenigsegg One:1 (2014; Ddiaz Design, CC BY-NC-SA 4.0). 2.66 m wheelbase. Silver over carbon.
+    id: 'koenigsegg-one1', name: 'Norrsken Paragon',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/koenigsegg-one1/one1_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#b9bbbe', rims: '#33363b' },
+    physics: { likeTrack: 1.81 },
+  },
+  {
+    // Apollo Project EVO (2022; OUTPISTON, CC BY-NC-SA 4.0). About 2.7 m wheelbase. Burnt orange.
+    id: 'apollo-evo', name: 'Sturmhof Zenith',
+    url: './assets/models/ferrari-f599/source/ferrari-f599.glb', build: buildLowPoly('./assets/models/apollo-evo/apollo_lp.glb'),
+    paint: [110, 15, 31], rims: [138, 141, 145],
+    mirrors: null,
+    config: { paint: '#c9551a', rims: '#8d9096' },
     physics: { likeTrack: 1.81 },
   },
   {
@@ -622,6 +706,7 @@ export async function loadCar(id, config = defaultConfigFor(id)) {
 // Applies a (partial) config to a car from loadCar(). Cheap enough to call every
 // time a slider moves; parts and bodywork only rebuild when their settings change.
 export function applyConfig(car, config) {
+  car.userData.settle?.(); // (being driven: level first, drive.js; its springs lift it again on the next step)
   const t = car.userData.tuning;
   const c = { ...defaultConfigFor(car.userData.model.id), ...config };
   // Its figures with these parts, for the next driver made for it (drive.js).

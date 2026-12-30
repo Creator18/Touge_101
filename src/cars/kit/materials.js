@@ -3,6 +3,16 @@ import * as THREE from 'three';
 // The picture's height in pixels, for the scenery's pen strokes (index.html sets it each frame).
 export const TONE = new Float32Array([720]);
 
+// How far the scenery's colours lean to anime cel painting (design/anime-colour.md): 0 as mixed, 1 full.
+export const ANIME = new Float32Array([1]);
+
+// The scenery's shading by strokes (design/manga-lines/stroke-shading.md): how much of the light a stroke takes (0 none), its width in px at
+// 720 lines in the lightest shade and in the darkest, the least room between two, m from the eye where they start to go and are gone.
+export const HATCH = { ink: 0.66, thin: 1.7, thick: 3.4, gap: 10, near: 90, far: 260 };
+const HATCH_U = [new Float32Array(3), new Float32Array(3)]; // (what the shaders read: plain arrays, three.js would copy vectors for each material)
+export function setHatch(o = {}) { Object.assign(HATCH, o); HATCH_U[0].set([HATCH.ink, HATCH.thin, HATCH.thick]); HATCH_U[1].set([HATCH.near, HATCH.far, HATCH.gap]); }
+setHatch();
+
 // Three-band light ramp shared by every cel material.
 export const GRADIENT = (() => {
   const t = new THREE.DataTexture(new Uint8Array([90, 170, 255]), 3, 1, THREE.RedFormat);
@@ -55,9 +65,9 @@ const UNDER_Y = 0.3; // m: the body below this is underside (diffuser, exhaust, 
   // Scenery (INKED: world/track.js toon): pen strokes in the shade, down the slope of each facet and turned a little
   // from one to the next. They lie on the thing itself, so they never slide as the camera moves; every other stroke
   // fades out as they close up with distance, so they stay about as far apart on the screen and as wide. Half shade is
-  // struck in patches, deep shade and cast shadows all over, a second way across in places. Lit faces stay clean.
+  // struck in bundles with gaps, thickened with a second layer in deep shade and cast shadows, crossed in patches in the darkest (HATCH). Lit faces stay clean.
   // INKED 1: buildings and things, faint. 2: no marks (water). 3: rock and earth, a few ticks on its lit faces too. 4: leaves.
-  THREE.ShaderLib.toon.uniforms.uInkH = { value: TONE };
+  THREE.ShaderLib.toon.uniforms.uInkH = { value: TONE }; THREE.ShaderLib.toon.uniforms.uAnime = { value: ANIME }; THREE.ShaderLib.toon.uniforms.uHatchA = { value: HATCH_U[0] }; THREE.ShaderLib.toon.uniforms.uHatchB = { value: HATCH_U[1] };
   C.project_vertex = C.project_vertex + `
 #if defined( INKED )
 	vInkW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
@@ -70,16 +80,31 @@ const UNDER_Y = 0.3; // m: the body below this is underside (diffuser, exhaust, 
 `;
   C.lights_toon_pars_fragment = C.lights_toon_pars_fragment + `
 #if defined( INKED ) && INKED != 2
-	uniform float uInkH[ 1 ];
+	uniform float uInkH[ 1 ], uAnime[ 1 ]; uniform float uHatchA[ 3 ], uHatchB[ 3 ];
+	#define uHatch vec3( uHatchA[ 0 ], uHatchA[ 1 ], uHatchA[ 2 ] )
+	#define uHatchFar vec3( uHatchB[ 0 ], uHatchB[ 1 ], uHatchB[ 2 ] )
+	// Anime cel colour: hues cleaner (mud turns to green or ochre, true greys stay grey), light a little brighter, and shade a
+	// colour of its own, cooler and as rich as the light, never only darker.
+	vec3 animeTone( vec3 c, float lit ) {
+		float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), top = max( c.r, max( c.g, c.b ) ), sat = ( top - min( c.r, min( c.g, c.b ) ) ) / max( top, 1e-4 );
+		float gr = c.g / max( c.r, 1e-4 ), rich = smoothstep( 0.25, 0.6, sat ), leaf = rich * smoothstep( 0.78, 1.14, gr ) * step( c.b, c.g ); // (greens, and the mud between green and brown)
+		vec3 q = c * mix( vec3( 1.0 ), vec3( 0.78, 1.03, 1.5 ), leaf );
+		float m = dot( q, vec3( 0.2126, 0.7152, 0.0722 ) ); q = max( vec3( 0.0 ), mix( vec3( m ), q, 1.0 + 0.22 * smoothstep( 0.04, 0.2, sat ) * ( 1.0 - smoothstep( 0.72, 0.95, sat ) ) ) );
+		float shade = lit > 0.6667 ? 0.0 : lit > 0.3333 ? 0.5 : 1.0;
+		q *= mix( vec3( 1.08 ), vec3( 0.9, 1.04, 1.5 ), shade );
+		return mix( c, q, uAnime[ 0 ] );
+	}
 	float inkHash( float a, float b ) { return fract( sin( mod( a, 719.0 ) * 12.9898 + mod( b, 523.0 ) * 78.233 ) * 43758.5453 ); }
 	float inkPatch( vec2 p ) { vec2 i = floor( p ), f = p - i; f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( inkHash( i.x, i.y ), inkHash( i.x + 1.0, i.y ), f.x ), mix( inkHash( i.x, i.y + 1.0 ), inkHash( i.x + 1.0, i.y + 1.0 ), f.x ), f.y ); }
-	// Strokes along v, set across u (both m); mpp: m to a pixel across them.
-	float inkStrokes( float u, float v, float mpp, float S ) {
-		const float base = 0.02; float k = ceil( log2( max( 6.5 * S * mpp / base, 1.0 ) ) ), sp = base * exp2( k ), px = sp / mpp, i = floor( u / sp + 0.5 );
-		float id = i * exp2( k ), h1 = inkHash( id, 3.0 ), len = 1.1 + 1.5 * inkHash( id, 11.0 ), at = v / len + h1 * 7.0, q = fract( at ), n = floor( at );
-		float keep = mix( 1.0, smoothstep( 6.5 * S, 10.5 * S, px ), step( 0.5, mod( i, 2.0 ) ) );
-		float wide = 0.62 * S * ( 0.7 + 0.6 * inkHash( id, n ) ) * smoothstep( 0.0, 0.1, q ) * smoothstep( 1.0, 0.72, q ) * keep;
-		return clamp( wide + 0.5 - abs( u / sp - i + ( inkHash( n, id ) - 0.5 ) * 0.22 ) * px, 0.0, 1.0 ) * min( 1.0, wide * 3.0 );
+	// One layer of strokes along v, set across u (both m); mpp: m to a pixel across them; wpx: their width, px; cover: how much of
+	// the place they fill (bundles with bare gaps between, ends that do not line up); seed: another layer, other strokes.
+	float inkStrokes( float u, float v, float mpp, float S, float wpx, float cover, float seed ) {
+		const float base = 0.02; float k = ceil( log2( max( uHatchFar.z * S * mpp / base, 1.0 ) ) ), sp = base * exp2( k ), px = sp / mpp, i = floor( u / sp + 0.5 );
+		float id = i * exp2( k ) + seed * 57.0, h1 = inkHash( id, 3.0 ), long1 = sp * ( 11.0 + 15.0 * inkHash( id, 11.0 ) ), at = v / long1 + h1 * 7.0, q = fract( at ), n = floor( at );
+		float keep = mix( 1.0, smoothstep( uHatchFar.z * S, uHatchFar.z * 1.7 * S, px ), step( 0.5, mod( i, 2.0 ) ) );
+		float there = smoothstep( 0.0, 0.12, cover - ( 0.72 * inkPatch( vec2( u / ( sp * 9.0 ) + seed * 13.0, v / ( sp * 21.0 ) ) ) + 0.28 * inkHash( id, n + 5.0 ) ) );
+		float wide = 0.5 * wpx * S * ( 0.75 + 0.5 * inkHash( id, n ) ) * smoothstep( 0.0, 0.07, q ) * smoothstep( 1.0, 0.55, q ) * keep * there;
+		return clamp( wide + 0.5 - abs( u / sp - i + ( inkHash( n, id ) - 0.5 ) * 0.3 ) * px, 0.0, 1.0 ) * min( 1.0, wide * 3.0 );
 	}
 #endif
 `;
@@ -88,18 +113,28 @@ const UNDER_Y = 0.3; // m: the body below this is underside (diffuser, exhaust, 
   // diagonal hatching. Fully lit faces stay clean paper-white colour.
   C.opaque_fragment = `#if defined( TOON ) && defined( INKED ) && INKED != 2
 	{
+		outgoingLight = animeTone( outgoingLight, mangaLit );
 		vec3 inkN = inverseTransformDirection( normal, viewMatrix ); float inkD = distance( vInkW, cameraPosition ), S = max( uInkH[ 0 ] / 720.0, 0.6 );
 		vec3 run = inkN.y > 0.93 ? vec3( 0.0, 0.0, 1.0 ) : normalize( vec3( 0.0, -1.0, 0.0 ) + inkN * inkN.y ), across = normalize( cross( inkN, run ) );
-		float turn = ( inkN.y > 0.93 ? 0.12 : 0.34 ) * sin( dot( inkN, vec3( 31.0, 17.0, 23.0 ) ) ), c = cos( turn ), s = sin( turn );
-		float u0 = dot( vInkW, across ), v0 = dot( vInkW, run ), u = u0 * c + v0 * s, v = v0 * c - u0 * s, mpp = max( length( vec2( dFdx( u ), dFdy( u ) ) ), 1e-4 );
-		float half0 = 1.0 - step( 0.6667, mangaLit ), deep = 1.0 - step( 0.3333, mangaLit ), near = 1.0 - smoothstep( 45.0, 150.0, inkD );
-		#if INKED == 3
-		if ( half0 < 0.5 && inkN.y < 0.75 && near > 0.01 && mpp < 0.6 ) outgoingLight *= 1.0 - 0.36 * near * smoothstep( 0.68, 0.76, inkPatch( vec2( u0, v0 ) * 0.6 + 40.0 ) ) * inkStrokes( u, v, mpp, S );
-		#endif
-		if ( half0 * near > 0.01 && mpp < 0.6 ) {
-			float spot = smoothstep( 0.46, 0.6, inkPatch( vec2( u0, v0 ) * 0.45 ) ), a = inkStrokes( u, v, mpp, S ) * mix( 0.8 * spot, 1.0, deep );
-			if ( deep > 0.5 && spot > 0.0 ) { float u2 = u0 * cos( turn + 0.7 ) + v0 * sin( turn + 0.7 ), v2 = v0 * cos( turn + 0.7 ) - u0 * sin( turn + 0.7 ); a = max( a, inkStrokes( u2 + 0.37, v2, mpp, S ) * spot ); }
-			outgoingLight *= 1.0 - ( INKED == 1 ? 0.24 : 0.42 ) * a * near; // (plaster, boards and concrete stay nearly blank; rock and leaves take the full stroke)
+		float turn = ( inkN.y > 0.93 ? 0.12 : 0.34 ) * sin( dot( inkN, vec3( 31.0, 17.0, 23.0 ) ) ), u0 = dot( vInkW, across ), v0 = dot( vInkW, run );
+		float near = 1.0 - smoothstep( uHatchFar.x, uHatchFar.y, inkD ), tone = clamp( ( 0.6667 - mangaLit ) / 0.5, 0.0, 1.0 ), flat1 = smoothstep( 0.9, 0.96, inkN.y ), ink = uHatch.x * near * ( INKED == 1 ? 0.7 : 1.0 ) * mix( 1.0, 0.62, flat1 ); // (level ground, the road above all, stays calm: one way across, fewer, paler. tone: 0 where the shade begins, 1 in the darkest)
+		if ( ink > 0.01 ) {
+			float a = 0.0; vec2 w = uHatch.yz;
+			// as a pen builds tone: one way across leads, in all shade, fuller and thicker the deeper; more strokes nearly along it, in patches, thicken it;
+			// only in the darkest a few patches cross it. (Two ways across all over read as wire netting.)
+			for ( int L = 0; L < 3; L ++ ) {
+				float from = L == 0 ? 0.0 : L == 1 ? 0.25 : 0.55, d = clamp( ( tone - from ) / ( 1.0 - from ), 0.0, 1.0 ), lit = step( 0.6667, mangaLit );
+				#if INKED == 3
+				if ( ( L > 0 && tone <= from ) || inkN.y > 0.8 && lit > 0.5 ) continue;
+				#else
+				if ( tone <= from ) continue;
+				#endif
+				if ( L == 2 && flat1 > 0.5 ) continue;
+				float t = turn + ( L == 0 ? 0.0 : L == 1 ? 0.13 : 0.66 ), c = cos( t ), s = sin( t ), u = u0 * c + v0 * s, v = v0 * c - u0 * s, mpp = max( length( vec2( dFdx( u ), dFdy( u ) ) ), 1e-4 );
+				if ( mpp > 0.8 ) continue;
+				a = 1.0 - ( 1.0 - a ) * ( 1.0 - inkStrokes( u, v, mpp, S, mix( w.x, w.y, tone ) * ( L == 0 ? 1.0 : 0.7 ), lit > 0.5 ? 0.3 : L == 0 ? mix( 0.66 + 0.55 * d, 0.1 + 0.55 * d, flat1 ) : L == 1 ? mix( 0.42 + 0.3 * d, 0.3 * d, flat1 ) : 0.3 + 0.2 * d, float( L ) ) );
+			}
+			outgoingLight *= ( 1.0 + 0.07 * step( 0.001, tone ) * near ) * ( 1.0 - ink * a ); // (the shade's own colour a little lighter: the strokes carry the dark)
 		}
 	}
 #endif

@@ -82,7 +82,7 @@ export function createTunnels({ S, DS, HALF, TW, VAL, MTN, ptF, landPt, heightAt
       const top = kind === 'grit' ? 8.35 : kind === 'stone' ? 8.3 : 9.1 + 0.7 * hash(key, t.a, 22 + e), cut = {}; for (const s of [-1, 1]) cut[s] = kind === 'wall' && open[s] && hash(key, t.a, 24 + e * 2 + s) < 0.7 ? 2.3 + 0.8 * hash(key, t.a, 30 + e) : 0;
       return { e, i, f, dir: e ? 1 : -1, english, open, kind, top, cut, half: kind === 'arch' ? WA : WE, sub: ['grand', 'named', 'plain'][Math.floor(h(3) * 2.999)], face: english ? 'grass' : h(5 + e) < 0.42 && kind !== 'arch' && kind !== 'stone' ? 'lattice' : 'rock' };
     };
-    const low = ['town', 'village', 'tea', 'cotswold', 'boulevard', 'shore', 'harbour', 'port', 'industry', 'causeway'].reduce((s, k) => Math.max(s, (regionW(t.a, k) + regionW(t.b, k)) / 2), 0);
+    const low = ['town', 'village', 'tea', 'cotswold', 'downs', 'mill', 'holloway', 'cove', 'market', 'lake', 'boulevard', 'shore', 'harbour', 'port', 'industry', 'causeway'].reduce((s, k) => Math.max(s, (regionW(t.a, k) + regionW(t.b, k)) / 2), 0);
     const p = { n, t, L, h, ends: [mouth(0), mouth(1)], crest: mix(24, 18, low) + 4 * (h(4) - 0.5), inside: stone ? 'stone' : wood ? 'bare' : 'panel', stripe: h(6) < 0.3, light: city && h(7) < 0.5 ? 'white' : wood || h(7) < 0.2 ? 'stagger' : 'pair' };
     plans.set(n, p);
     return p;
@@ -295,7 +295,8 @@ export function createTunnels({ S, DS, HALF, TW, VAL, MTN, ptF, landPt, heightAt
     const p = plan(n), leaves = { pos: [], rgb: [] }, meshes = [], own = [], wash = new Wash(), signs = new Signs();
     hill(p, land, leaves); for (const m of p.ends) portal(p, m, { land, kit, lamps }, meshes, own); lining(p, { bore, lamps, kit, wash, signs });
     const mesh = (pos, extra, mat, order) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); for (const [k, v, s] of extra) g.setAttribute(k, new THREE.Float32BufferAttribute(v, s)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.userData.keepNormals = true; if (order) m.renderOrder = order; meshes.push(m); };
-    if (wash.p.length) mesh(wash.p, [['color', wash.c, 3]], washMat, 4); if (signs.p.length) mesh(signs.p, [['uv', signs.u, 2]], signMat);
+    if (wash.p.length) mesh(wash.p, [['color', wash.c, 3]], washMat, 0.9); // (before the cars' shadows: blob.js)
+    if (signs.p.length) mesh(signs.p, [['uv', signs.u, 2]], signMat);
     return { leaves: leaves.pos.length ? leaves : null, meshes, own };
   }
   const marks = () => tunnels.map((t, n) => { const p = plan(n); return { n, m: t.a * DS, to: (t.b + 1) * DS, L: p.L, crest: Math.round(p.crest), inside: p.inside, light: p.light, ends: p.ends.map((m) => `${m.kind}${m.english ? `/${m.sub}` : ''} ${m.face} open${m.open[-1] ? ' mtn' : ''}${m.open[1] ? ' sea' : ''}`) }; });

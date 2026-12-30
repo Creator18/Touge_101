@@ -149,3 +149,5 @@ Hard points, K&C sheets, or roll-centre heights for any car in the list; Toyota'
 - Auto drive in traffic: 84 paired runs, 26 contacts against 22 before; stuck in 12 against 13. The getting stuck was there already (list item 155).
 - **Left out:** toe under braking (no figure found), front bush give felt through the keys (the steering corrects it away).
 - **Not tried:** driving by hand, races, multiplayer.
+
+**29 Dec 2026:** the share of squat the rear links carry went from .25 to .5 (.4 with the engine behind): see the end of sheet 137.

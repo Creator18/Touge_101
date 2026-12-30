@@ -158,3 +158,29 @@ Weighed unsprung masses for any car in the list, stock spring or damper data for
 (After item 145 the kerb lab misses 23.)
 
 **Not done:** roll centres, camber and toe by kind (138). Not tested: wheel hop by tapping one wheel (13 Hz worked out, not measured), a bumpy road (129), races, multiplayer, split screen.
+
+## Nose lift under power (29 Dec 2026)
+
+The owner saw the front sitting high. At rest and at a steady speed every car is level (0 to .3 deg), and the bodies are drawn level: it was the squat. On full throttle, which is most of the time on a keyboard, noses stood 30-79 mm up and pitched up to 4.8 deg per g (A110).
+
+**Real figures found**
+- Squat carried by the rear links: stock GT86/BRZ about 57 % (a parts maker's sum from CAD: fdfraceshop.com); C4 Corvette 51 % in 1984-85, 62 % in 1986-88, anti-dive 46 % (book figures quoted on corvetteforum.com). The game had 25 %.
+- Springs, front / rear: 996 Carrera 25.5-29.5 / 35.5-40 N/mm (911uk, Rennlist), about 1.7 Hz in front [D, strut taken as 1:1]; NSX 1.6 / 1.5 Hz; Elise 1.4-1.8; GR86 1.38 / 1.50; S2000 1.3 / 1.4 (forum lists). Cars with the engine behind are stiff in front for their weight.
+- Pitch under power: 2.0-2.25 deg per g as a design target (course work, not a measured car). No measured car was found, no figure for a driven front axle, none for the A110's road springs.
+
+**Changed** (specs.js `RIDES`): squat carried .25 to .5 on sports, hatch and super; new kind `tail` (996, Cayman, NSX-R, Elise, 4C) at 1.7 / 1.6 Hz and .4; A110 1.2 / 1.35 to 1.5 / 1.4 Hz [E].
+
+| Nose up, full throttle from rest | Before | Now |
+|---|---|---|
+| A110 at 2 s, 5 s | 76, 53 mm | 47, 25 mm |
+| 996 at 1 s, 5 s | 79, 35 | 64, 27 |
+| Elise at 1 s | 69 | 52 |
+| RX-7 at 1 s, pitch | 1.79 deg | 1.46 deg |
+| Handling matrix | 68 of 68 | 68 of 68 |
+| Wet and snow with ABS, A110 and RX-7 | 6 fails | the same 6 |
+| Kerb lab, 5 of the changed cars | 4 lines | the same, 4C by a hair instead of the Elise's second |
+
+In a front-engined car the links hold the tail up, not the nose down: its nose still rises 20-45 mm in the low gears, as the weight leaving the front springs says it must. **Not done:** links on driven front axles (no figure), AI traffic lab, driving by hand.
+
+
+**And it comes back down (29 Dec 2026).** Off the throttle the nose is down in .1 to .7 s, dips a little the other way and stands level once stopped (0 mm, 0 deg, 34 cars). But a car could be left nose-up for good: a new driver made while the nose was up (new parts in the garage, or a race's car swapped in and back) took that tilt as level, up to 2.3 deg and 65 mm. New paint did the reverse and left the body 50 to 65 mm low. Now whatever takes a car over first puts it level (`userData.settle`, drive.js and `applyConfig`). Check: `scripts/nose-lab.js`.

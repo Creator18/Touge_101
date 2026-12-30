@@ -54,7 +54,7 @@ export function gate(box, planes, numbers) {
     <path class="gp gk" transform="${TILT}" d="${slot}"/>
     <g clip-path="url(#${id})"><rect class="gp" x="-160" y="-60" width="320" height="120"/>${strokes(Array.from({ length: 84 }, (_, i) => [-150 + i * 3.6, -60, -150 + i * 3.6, 60, 0.75]))}<path class="gi" transform="translate(1.5 7.5) ${TILT}" d="${slot}"/></g>
     <path class="gl gn" transform="${TILT}" d="${slot}"/>
-    ${numbers.map(({ gear, name, x, far }) => { const [X, Y] = onPlate(x, far ? -THROW - 21 : THROW + 21); return `<g class="gb-num" data-g="${gear}" transform="translate(${f1(X + (far ? 8 : -4))} ${f1(Y + (far ? 1 : -1))})"><ellipse rx="11.5" ry="9.5"/><text y="6.2">${name}</text></g>`; }).join('')}`;
+    ${numbers.map(({ gear, name, x, far }) => { const [X, Y] = onPlate(x, far ? -THROW - 21 : THROW + 21); return `<g class="gb-num" data-g="${gear}" transform="translate(${f1(X + (far ? 12 : -8))} ${f1(Y + (far ? 1 : -1))})"><ellipse rx="11.5" ry="9.5"/><text y="6.2">${name}</text></g>`; }).join('')}`;
 }
 
 // ---- knobs: 0,0 is the middle of the head, the stalk goes down from it ----
@@ -71,26 +71,42 @@ const metalBall = (r, chrome) => `${HALO(ORB(r))}<path class="gp gk" d="${ORB(r)
   <path class="gi" d="M${f1(r * 0.93)} ${f1(-r * 0.3)}A${r} ${r} 0 0 1 ${f1(-r * 0.5)} ${f1(r * 0.86)}A${f1(r * 1.25)} ${f1(r * 1.25)} 0 0 0 ${f1(r * 0.93)} ${f1(-r * 0.3)}Z"/>
   ${chrome ? `<path class="gi" d="M${f1(-r * 0.86)} ${f1(r * 0.12)}Q${f1(-r * 0.2)} ${f1(-r * 0.22)} ${f1(r * 0.66)} ${f1(-r * 0.08)}Q${f1(-r * 0.1)} ${f1(r * 0.2)} ${f1(-r * 0.74)} ${f1(r * 0.42)}Z"/>` : arcHatch(0, 0, r * 0.72, -15, 115, 9, r * 0.36, 1.1)}
   ${strokes([[-r * 0.3, r * 0.84, r * 0.72, r * 0.42, 1.1, 3]], 'gp')}`;
+// How far under the middle of its head each knob ends: the shaft is screwed in there.
+const NECK = { ball: 18, wood: 18, polished: 17, titan: 19.5, leather: 20, collar: 20, pear: 20, tall: 25, drop: 19, barrel: 23 };
 const KNOBS = {
-  ball: () => `${ring(17, 5)}${HALO(ORB(19))}<path class="gi" d="${ORB(19)}"/><path class="gp" d="M-13.5 -5.5C-12 -12 -6 -15.5 .5 -15C-4 -12.5 -7.5 -9.5 -9 -4.5C-10 -2 -14 -2.5 -13.5 -5.5Z"/>${strokes([[-3, 15.5, 14, 7.5, 1.3, 4], [4.5, -14, 9.5, -11, 1.1, -1]], 'gp')}`,
-  wood: () => `${ring(17, 5)}${metalBall(19)}<path class="gl" d="M-17 -5Q-6 -13 11 -9M-17.500 1Q-4 -7 15 -3M-16 7Q-5 0 9 3M-6 -12Q0 -15 7 -13"/>`,
-  polished: () => `${ring(17, 5, 7)}${metalBall(18, true)}`,
-  titan: (n) => `${ring(18, 6)}${metalBall(20.5)}${cut(n, -7.5, 'gl gl2', 0.8)}`,
-  leather: (n) => `${skin('M-7 38C-7 27 -9 19 -14 12C-20 4 -20 -8 -13 -14Q0 -21 13 -14C20 -8 20 4 14 12C9 19 7 27 7 38Z', [[-16, -5, -13, 8, 2], [-12, -1, -9, 13, 1.4], [-6.5, 17, -5, 35, 1.3], [14, 6, 8, 18, 0.9]])}<path class="gw gs" d="M2 0Q3.500 20 2.500 38"/>${disc(-10, 12.5, 6.6)}${cut(n, -10, 'gl gt', 0.5)}`,
-  collar: (n) => `${KNOBS.leather(n)}${ring(34, 9.5, 6)}`,
-  pear: (n) => `${skin('M-8 38C-9 26 -12 19 -17 11C-23 1 -21 -11 -13 -16Q0 -22 13 -16C21 -11 23 1 17 11C12 19 9 26 8 38Z', [[-19, -4, -15, 9, 2.2], [-14.5, 0, -10, 15, 1.4], [-7.5, 20, -6, 35, 1.3], [17, 5, 10, 18, 1]])}<path class="gw gs" d="M-1 0Q1 20 0 38"/>${disc(-11, 14.5, 7.6)}<ellipse class="gi" cy="-11" rx="12" ry="5.900"/>${cut(n, -11, 'gw gt', 0.5)}`,
-  tall: (n) => `${skin('M-6.500 44C-6.500 32 -7 22 -11 13C-17 4 -17 -8 -11 -13Q0 -19 11 -13C17 -8 17 4 11 13C7 22 6.500 32 6.500 44Z', [[-13.5, -4, -10.5, 9, 1.9], [-6.5, 14, -5, 40, 1.6], [11.5, 7, 7, 20, 0.9]])}<path class="gw gs" d="M2 0Q3 22 2.500 44"/>${disc(-9.5, 10.5, 5.6)}${cut(n, -9.5, 'gl gt', 0.45)}`,
-  drop: (n) => { const d = 'M-6 30C-7 20 -10 15 -14 9C-20 0 -17 -11 -10 -15Q0 -19 10 -15C17 -11 20 0 14 9C10 15 7 20 6 30Z'; return `${HALO(d)}<path class="gp gk" d="${d}"/><path class="gi" d="M15.500 -8C18 0 14 8 11 12C8 17 6 22 6 30H1C2 18 11 12 12.500 -3Z"/>${strokes([[8, 6, 0, 17, 1.2], [6, 3, -3, 14, 1], [-13, 0, -7, 14, 1.2, -2]])}${disc(-10.5, 10.5, 5.2, true)}${cut(n, -10.5, 'gw gt', 0.45)}`; },
+  ball: () => `${HALO(ORB(19))}<path class="gi" d="${ORB(19)}"/><path class="gp" d="M-13.5 -5.5C-12 -12 -6 -15.5 .5 -15C-4 -12.5 -7.5 -9.5 -9 -4.5C-10 -2 -14 -2.5 -13.5 -5.5Z"/>${strokes([[-3, 15.5, 14, 7.5, 1.3, 4], [4.5, -14, 9.5, -11, 1.1, -1]], 'gp')}`,
+  wood: () => `${metalBall(19)}<path class="gl" d="M-17 -5Q-6 -13 11 -9M-17.500 1Q-4 -7 15 -3M-16 7Q-5 0 9 3M-6 -12Q0 -15 7 -13"/>`,
+  polished: () => `${metalBall(18, true)}`,
+  titan: (n) => `${metalBall(20.5)}${cut(n, -7.5, 'gl gl2', 0.8)}`,
+  leather: (n) => `${skin('M-7.500 21C-8.500 17 -11 15 -14 12C-20 4 -20 -8 -13 -14Q0 -21 13 -14C20 -8 20 4 14 12C11 15 8.500 17 7.500 21Q0 24 -7.500 21Z', [[-16, -5, -13, 8, 2], [-12, -1, -7, 17, 1.4], [14, 6, 8, 17, 0.9]])}<path class="gw gs" d="M2 0Q3.500 12 2.500 22"/>${disc(-10, 12.5, 6.6)}${cut(n, -10, 'gl gt', 0.5)}`,
+  collar: (n) => `${KNOBS.leather(n)}${ring(15, 10, 4)}`,
+  pear: (n) => `${skin('M-8 21C-10 17 -13 16 -17 11C-23 1 -21 -11 -13 -16Q0 -22 13 -16C21 -11 23 1 17 11C13 16 10 17 8 21Q0 24 -8 21Z', [[-19, -4, -15, 9, 2.2], [-14.5, 0, -8.5, 17, 1.4], [17, 5, 10, 17, 1]])}<path class="gw gs" d="M-1 0Q1 12 0 22"/>${disc(-11, 14.5, 7.6)}<ellipse class="gi" cy="-11" rx="12" ry="5.900"/>${cut(n, -11, 'gw gt', 0.5)}`,
+  tall: (n) => `${skin('M-7 26C-7 21 -8 18 -11 13C-17 4 -17 -8 -11 -13Q0 -19 11 -13C17 -8 17 4 11 13C8 18 7 21 7 26Q0 29 -7 26Z', [[-13.5, -4, -10.5, 9, 1.9], [-8.5, 12, -5, 24, 1.5], [11.5, 7, 7, 20, 0.9]])}<path class="gw gs" d="M2 0Q3 14 2.500 27"/>${disc(-9.5, 10.5, 5.6)}${cut(n, -9.5, 'gl gt', 0.45)}`,
+  drop: (n) => { const d = 'M-7 20C-8 17 -11 14 -14 9C-20 0 -17 -11 -10 -15Q0 -19 10 -15C17 -11 20 0 14 9C11 14 8 17 7 20Q0 23 -7 20Z'; return `${HALO(d)}<path class="gp gk" d="${d}"/><path class="gi" d="M15.500 -8C18 0 14 8 11 12C8 16 7 18 7 20Q4 22 1 21.500C3 15 11 11 12.500 -3Z"/>${strokes([[8, 6, 0, 17, 1.2], [6, 3, -3, 14, 1], [-13, 0, -7, 14, 1.2, -2]])}${disc(-10.5, 10.5, 5.2, true)}${cut(n, -10.5, 'gw gt', 0.45)}`; },
   barrel: (n) => { const d = 'M-12 22Q0 28 12 22V12L14.500 9V-8Q14 -13 10 -15Q0 -19 -10 -15Q-14 -13 -14.500 -8V9L-12 12Z'; return `${HALO(d)}<path class="gp gk" d="${d}"/><path class="gi" d="M7 25Q10 24 12 22V12L14.500 9V-8L10 -12L8 2Z"/><path class="gl" d="M-14.500 6Q0 12.500 14.500 6M-14.500 9.500Q0 16 14.500 9.500M-12 13Q0 19 12 13"/>${strokes([[4.5, -5, 4, 8, 1.1], [1, -4, 0.5, 8, 0.8], [-11, -8, -11, 5, 1.2]])}${disc(-11, 11.5, 5.2, true)}${cut(n, -11, 'gw gt', 0.45)}`; },
 };
+// The shaft: a lever milled from one flat bar, as race shifters are (design/ui/152-gearbox-panel.md). It tapers from
+// its foot (0,0) to its top (0,-T); half as wide as `a` at the foot and `b` at the top. Bare metal in front with its
+// edges cut at a slant, the bar's thickness black down the right, pockets milled right through, a bolt at the foot,
+// a threaded collar and a lock nut under the knob.
+function shaft(T, a = 6.6, b = 4.9, knob = '') {
+  const n = T - 9.5, w = (y) => a + ((b - a) * Math.max(0, y)) / n, P = (k, y) => `${f1(k * w(y))} ${f1(-y)}`, D = 3, s0 = n > 26 ? 8 : 5, s1 = n - 4, gap = 4.5, m = s1 - s0 > 38 ? 3 : s1 - s0 > 17 ? 2 : 1, each = (s1 - s0 - gap * (m - 1)) / m;
+  const front = `M${P(-1, -5)}L${P(-1, n)}H${f1(w(n))}L${P(1, -5)}Q0 9 ${P(-1, -5)}Z`, back = `M${P(1, -5)}L${P(1, n)}l${D} 1.500L${f1(a + D)} 3.500Z`;
+  // A pocket with round ends, leaning in with the taper; through it the dark, and the far edge's thickness catching light.
+  const pocket = (y0, y1, k, dx = 0) => { const q0 = w(y0) * k, q1 = w(y1) * k; return `M${f1(dx - q0)} ${f1(-y0 - q0 * 0.7)}A${f1(q0)} ${f1(q0)} 0 0 0 ${f1(dx + q0)} ${f1(-y0 - q0 * 0.7)}L${f1(dx + q1)} ${f1(-y1 + q1 * 0.7)}A${f1(q1)} ${f1(q1)} 0 0 0 ${f1(dx - q1)} ${f1(-y1 + q1 * 0.7)}Z`; };
+  const holes = Array.from({ length: m }, (_, i) => { const y0 = s0 + i * (each + gap), y1 = y0 + each; return `<path class="gi" d="${pocket(y0, y1, 0.5)}"/>${strokes([[w(y0) * 0.34, -y0 - 2.4, w(y1) * 0.34, -y1 + 2.4, 0.9]], 'gp')}`; }).join('');
+  return `<path class="gh" style="stroke-width:4" d="M${f1(-a)} 5L${f1(-w(n))} ${f1(-T)}H${f1(w(n) + D)}L${f1(a + D)} 5Z"/>${knob}<path class="gi gk" d="${back}"/><path class="gp gk" d="${front}"/>
+    <path class="gl" d="M${f1(w(0) * 0.76)} 4L${f1(w(n) * 0.76)} ${f1(-n)}"/>${strokes([[-w(2) * 0.77, -2, -w(n) * 0.77, -n + 2, 1.1]])}${holes}
+    <circle class="gi" cx=".5" cy="-.6" r="3.200"/><circle class="gp" cy="-1.100" r="2.300"/><path class="gl" d="M-1.200 0L1.200 -2.200"/>
+    <path class="gp gk" d="M${f1(-b - 2)} ${f1(-n)}H${f1(b + 2)}V${f1(-n - 4.5)}H${f1(-b - 2)}Z"/><path class="gi" d="M${f1(b * 0.3)} ${f1(-n)}H${f1(b + 2)}V${f1(-n - 4.5)}H${f1(b * 0.3)}Z"/>
+    <path class="gp gk" d="M${f1(-b + 0.6)} ${f1(-n - 4.5)}H${f1(b - 0.6)}V${f1(-T - 0.5)}H${f1(-b + 0.6)}Z"/><path class="gl" d="M${f1(-b + 0.6)} ${f1(-n - 6.4)}L${f1(b - 0.6)} ${f1(-n - 7.2)}M${f1(-b + 0.6)} ${f1(-n - 8.6)}L${f1(b - 0.6)} ${f1(-n - 9.4)}"/>`;
+}
 // A lever standing in its slot: 0,0 is where it goes through the plate.
 export function lever(box, numbers) {
-  const L = box.long, b = box.bend ?? 0, w = box.thin ? 3.4 : 4.6, line = b ? `M0 6C0 ${-L * 0.3} ${b * 1.5} ${-L * 0.4} ${b} ${-L * 0.72}T0 ${-L}` : `M0 6L0 ${-L}`;
+  const L = box.long, thin = box.thin ? 0.92 : 1;
   return `<g data-shade>${strokes([[3, 4, 34, 15, 1.1], [7, 2.500, 36, 12.500, 0.9], ...[0, 1, 2, 3, 4, 5].map((i) => [33 + i * 4.4, 21 - Math.abs(i - 2.5) * 1.6, 38 + i * 4.4, 10 + Math.abs(i - 2.5) * 1.2, 1.2])])}</g>
-    <ellipse class="gi" cy="2" rx="${w + 4}" ry="${(w + 4) * 0.6}"/>
-    <g data-stalk><path class="gst" d="${line}" stroke-width="${w * 2 + 4.5}"/><path class="gsi" d="${line}" stroke-width="${w * 2}"/><path class="gsp" transform="translate(${-w * 0.42} 0)" d="${line}" stroke-width="${w * 0.8}"/>
-    ${box.sleeve ? `<path class="gi" d="M-11 4Q0 11 11 4L6 -19Q0 -16 -6 -19Z"/>${strokes([[-8, 2, -5, -15, 1.3], [-9, -2, 5, 1, 0.9, -3], [-7, -10, 5, -8, 0.8, -2]], 'gp')}` : ''}
-    <g transform="translate(0 ${-L})">${KNOBS[box.knob](numbers)}</g></g>`;
+    <ellipse class="gi" cx="1.500" cy="3" rx="11.500" ry="6.800"/>
+    <g data-stalk>${shaft(L - NECK[box.knob], 6.6 * thin, 4.9 * thin, `<g transform="translate(0 ${-L})">${KNOBS[box.knob](numbers)}</g>`)}</g>`;
 }
 
 // ---- the counter: the gears on a drum, turning behind a window ----
@@ -111,7 +127,7 @@ export function stick(box, gears) {
   const x = box.hand ? 84 : 96;
   return `${base(x, 96)}${box.hand ? base(156, 40) : ''}
     <path class="gi" transform="translate(${x - 78} 0)" d="M46 117h12v3.500h-12ZM35 136h12v3.500h-12ZM39.250 131.750h3.500v12h-3.500Z"/>
-    <g transform="translate(${x} 130)"><g data-stick><path class="gst" d="M0 0V-82" stroke-width="14"/><path class="gsi" d="M0 0V-82" stroke-width="9.500"/><path class="gsp" d="M-2 0V-82" stroke-width="3.600"/><g transform="translate(0 -88)">${KNOBS.ball()}</g></g></g>
+    <g transform="translate(${x} 130)"><g data-stick><g transform="translate(0 -14)">${shaft(56, 7, 5.2, `<g transform="translate(0 -74)">${KNOBS.ball()}</g>`)}</g></g></g>
     ${bellows(x, 136, 1)}
     ${box.hand ? `<g transform="translate(156 132)"><g data-hand><path class="gst" d="M0 0V-70" stroke-width="10"/><path class="gsi" d="M0 0V-70" stroke-width="6.500"/><path class="gsp" d="M-1.300 0V-70" stroke-width="2.500"/><path class="gh" d="${rr(-7.5, -112, 15, 46, 7)}"/><path class="gi" d="${rr(-7.5, -112, 15, 46, 7)}"/>${strokes([[-4.5, -108, -4.5, -70, 1.8], ...[0, 1, 2, 3, 4].map((i) => [-6, -102 + i * 7.5, 6, -101 + i * 7.5, 0.9, -2])], 'gp')}</g></g>${bellows(156, 136, 0.55)}` : ''}
     ${drum(box.hand ? 219 : 208, 96, gears)}`;

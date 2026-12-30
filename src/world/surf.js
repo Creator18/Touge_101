@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { SKY, SKY_GLSL } from './sky.js';
+import { WATER, WATER_GLSL } from './water.js';
 
-// The world's water: opaque toon water in hard bands, deep → shallow → light → foam. (Waterfalls: waterfall.js, same bands.)
+// The world's water, all on the one core in water.js: opaque, in hard bands, deep → shallow → light → foam. (Waterfalls: waterfall.js; flooded fields: paddies.js; same core.)
 //
 //   sea        the open sea: slow facets of chop drifting in to the land, a whitecap here and there; plain far off
 //   lap        the edge of the sea along everything that is not a beach: quays, sea walls, rocks, causeways
@@ -40,18 +41,12 @@ function profiles() {
   return out;
 }
 
-const COMMON = /* glsl */ `
-  uniform float uT, uDull; uniform vec3 uDeep, uShallow, uLight, uFoam, uSheen;
-  float corner(vec2 p) { p = mod(p, 289.0); float h = fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); return 0.5 + 0.5 * sin(6.2832 * h + uT * (0.35 + 0.4 * h)); }
-  float facets(vec2 p) { // 0 … 1, flat triangles between the corners of a lattice
-    p += (p.x + p.y) * 0.366; vec2 i = floor(p), f = p - i;
-    return f.x > f.y ? corner(i) * (1.0 - f.x) + corner(i + vec2(1.0, 0.0)) * (f.x - f.y) + corner(i + 1.0) * f.y : corner(i) * (1.0 - f.y) + corner(i + vec2(0.0, 1.0)) * (f.y - f.x) + corner(i + 1.0) * f.x;
-  }`;
+const COMMON = WATER_GLSL;
 const smoother = 'float smoother(float a, float b, float x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * x * (x * (x * 6.0 - 15.0) + 10.0); }';
 
 export function surfMaterials(toon) {
-  const C = (r, g, b) => ({ value: new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace) });
-  const U = { uT: { value: 0 }, uDeep: C(0.12, 0.38, 0.6), uShallow: C(0.2, 0.6, 0.76), uLight: C(0.42, 0.78, 0.82), uFoam: C(0.96, 0.99, 1), uSheen: C(0.78, 0.93, 1), uDull: SKY.dull, uProf: { value: profiles() } };
+  const U = { ...WATER, uT: { value: 0 }, uProf: { value: profiles() } };
+  const lakeMap = { high: { value: null }, hue: { value: null }, box: { value: new THREE.Vector4(0, 0, 1, 1) }, lamps: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) } }; // (lakeview.js fills it)
   const make = (key, opt, vert, begin, frag) => {
     const m = toon({ marks: 2, vertexColors: true, ...opt }); m.userData.outlineParameters = { visible: false };
     m.onBeforeCompile = (sh) => {
@@ -59,7 +54,7 @@ export function surfMaterials(toon) {
       sh.vertexShader = vert + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${begin}`);
       sh.fragmentShader = frag[0] + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${frag[1]}\n    { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, l * vec3(0.86, 1.0, 1.04), 0.6 * uDull); } // (under a grey sky the blue goes out of it)`);
       if (frag[2]) sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', frag[2]);
-      if (key === 'surf-sea') Object.assign(sh.uniforms, SKY);
+      if (key === 'surf-sea' || key === 'surf-lake') Object.assign(sh.uniforms, SKY); if (key === 'surf-lake') Object.assign(sh.uniforms, { uHigh: lakeMap.high, uHue: lakeMap.hue, uBox: lakeMap.box, uLamp: lakeMap.lamps });
     };
     m.customProgramCacheKey = () => key;
     return m;
@@ -99,8 +94,7 @@ export function surfMaterials(toon) {
       float chop = 0.65 * facets(vec2(vA * 0.55, vP * 0.9 - uT * 1.1)) + 0.35 * mix(0.5, facets(vec2(vA * 1.3 + 7.0, vP * 1.9 - uT * 2.0)), near); // (up the back and over the lip)
       vec3 c;
       if (vP < tip - 1.0) {
-        float lvl = floor(clamp(vY * 0.75 + (chop - 0.5) * 0.9, 0.0, 0.99) * 3.0);
-        c = lvl < 0.5 ? uDeep : lvl < 1.5 ? uShallow : uLight;
+        c = water(vY * 0.75 + (chop - 0.5) * 0.9, 0.333, 0.667, 2.0, vec3(1.0), 0.0);
         if (abs(dot(normal, normalize(vViewPosition))) < 0.3) c = mix(c, uSheen, 0.22); // (sky in it, at a glance)
       } else { // under the lip: water falling
         float fall = 0.6 * facets(vec2(vA * 1.3, vP * 0.45 - uT * 1.7)) + 0.4 * mix(0.45, facets(vec2(vA * 3.1 + 3.0, vP * 0.7 - uT * 2.6)), near);
@@ -113,9 +107,18 @@ export function surfMaterials(toon) {
       diffuseColor.rgb = c;
       normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.35, 1.0, 0.0, 0.0)).xyz), c == uFoam ? 1.0 : 0.6)); // (foam is flat white, whichever way it faces)
     }`]);
-  // aK: what (0 flat colour, 1 shallows, 2 swash), metres (1: bands, 0 at the edge … 1 at their end; 2: up the sand), phase, metres along; aG: the three waves' strength.
+  // aK: what (0 flat colour, 1 shallows, 2 swash, 3 lapping, 4 chalk, 5 a cove's harbour), metres (1: bands, 0 at the edge … 1 at their end; 2: up the sand), phase, metres along; aG: the three waves' strength.
   const sheet = make('surf-sheet', { transparent: true, depthWrite: false }, 'attribute vec4 aK; attribute vec3 aG; varying vec4 vK; varying vec3 vG;\n', 'vK = aK; vG = aG;', [`${COMMON}\nvarying vec4 vK; varying vec3 vG;\n`, `
-    if (vK.x > 2.5) { // lapping at a wall or a rock: vK.y m out from it
+    if (vK.x > 4.5) { // a small harbour's water, green and still (cove.js): vK.y 0 … 1 at its outer edge, vK.z m out, vK.w m along
+      float n = 0.6 * facets(vec2(vK.w * 0.05, vK.z * 0.055 + uT * 0.02)) + 0.4 * facets(vec2(vK.w * 0.17 + 5.0, vK.z * 0.2 - uT * 0.05)), e = facets(vec2(vK.w * 0.3 + 3.0, vK.z * 1.5 + uT * 0.12));
+      if (vK.y + (n - 0.5) * 0.5 > 0.93) discard;
+      diffuseColor.rgb = water(n, 0.36, 0.64, 2.0, vec3(0.17, 0.62, 0.5), 0.86); if (e > 0.9 && n > 0.46) diffuseColor.rgb = mix(diffuseColor.rgb, uLight, 0.35); // (green with weed)
+      if (vK.y > 0.72 + (e - 0.5) * 0.3) diffuseColor.rgb = mix(diffuseColor.rgb, uShallow, 0.5);
+    } else if (vK.x > 3.5) { // white with chalk off a cliff's foot: vK.y 0 at the foot … 1 at its outer edge
+      float n = facets(vec2(vK.w * 0.03, vK.y * 1.7 + uT * 0.02)), e = facets(vec2(vK.w * 0.12 + 7.0, vK.y * 5.0 + uT * 0.09)), b = vK.y + (n - 0.5) * 0.7 + (e - 0.5) * 0.14;
+      if (b > 0.94) discard;
+      diffuseColor.rgb = b < 0.2 ? vec3(0.66, 0.74, 0.63) : b < 0.46 ? vec3(0.4, 0.66, 0.6) : b < 0.72 ? mix(uShallow, uLight, 0.75) : mix(uShallow, uLight, 0.25);
+    } else if (vK.x > 2.5) { // lapping at a wall or a rock: vK.y m out from it
       float n = facets(vec2(vK.w * 0.16, vK.y * 0.3 + uT * 0.1)), e = facets(vec2(vK.w * 0.55 + 9.0, vK.y * 0.7 + uT * 0.35)), d = vK.y * vG.x + (n - 0.5) * 2.6;
       float heave = 0.5 + 0.5 * sin(uT * 0.9 + vK.w * 0.05 + n * 3.0);
       if (d > 4.6) discard;
@@ -158,6 +161,7 @@ export function surfMaterials(toon) {
       seaTone += farther * (b > 0.6 ? 0.075 : b < 0.38 ? -0.075 : 0.0);
       if (wind > 0.35 && away < 900.0) { float c = facets(q * vec2(0.09, 0.028) + 21.0); if (c > 1.0 - 0.09 * wind + 0.08 * smoothstep(400.0, 900.0, away)) seaFoam = true; }
     }
+    if (near > 0.0) { float n = 0.62 * facets(q * vec2(0.05, 0.022)) + 0.38 * facets(q * vec2(0.13, 0.06) + 40.0); diffuseColor.rgb = mix(diffuseColor.rgb, water(n, 0.4, 0.66, 2.0, vec3(1.0), 0.0), 0.4 * near); }
     diffuseColor.rgb = seaFoam ? uFoam : diffuseColor.rgb * (1.0 + seaTone);`, `
     {
       vec3 to = vec3(vXZ.x, 0.0, vXZ.y) - vec3(cameraPosition.x, 0.0, cameraPosition.z); float flatD = length(to.xz), drop = max(cameraPosition.y - ${(-44.6).toFixed(1)}, 1.0), e = drop / max(flatD, 1.0); // (e: how far below the horizon, as a slope)
@@ -194,10 +198,71 @@ export function surfMaterials(toon) {
     float slow = 0.6 * facets(vec2(vR.x * 0.4, v * 0.13 - uT * 0.3)) + 0.4 * facets(vec2(vR.x * 1.0 + 5.0, v * 0.3 - uT * 0.72));
     float fast = 0.6 * facets(vec2(vR.x * 0.9, v * 0.11 - uT * 0.62)) + 0.4 * mix(0.5, facets(vec2(vR.x * 1.9 + 5.0, v * 0.24 - uT * 1.4)), near);
     float n = steep > 0.5 ? fast : slow, bank = vR.z - 0.9 * n, foam = mix(0.95, 0.56, steep);
-    vec3 c = n < 0.38 && vR.z > 0.8 ? mix(uDeep, uShallow, 0.35) : n < mix(0.74, 0.6, steep) ? uShallow : uLight;
-    if (n > foam || bank < mix(-0.4, -0.12, steep)) c = uFoam;
-    else if (steep > 0.5 && n > foam - 0.05) c = uDeep * 0.6; // (inked under the white)
+    vec3 c = bank < mix(-0.4, -0.12, steep) ? uFoam : water(n, vR.z > 0.8 ? 0.36 : 0.0, mix(0.74, 0.6, steep), foam, vec3(1.0), 0.0);
     diffuseColor.rgb = c; normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);`]);
+  // A canal (mill.js): still, brown-green, the sky lying in it in long flat pieces, what stands on the far bank in it upside down.
+  // aR: metres across, metres along, m from the far bank, how dark what stands there is.
+  const canal = make('surf-canal', { side: THREE.DoubleSide }, 'attribute vec4 aR; varying vec4 vR;\n', 'vR = aR;', [`${COMMON}\nvarying vec4 vR;\n`, `
+    float n = 0.65 * facets(vec2(vR.x * 0.35 + 3.0, vR.y * 0.09 + uT * 0.03)) + 0.35 * facets(vec2(vR.x * 1.1, vR.y * 0.33 - uT * 0.07)), e = facets(vec2(vR.y * 0.42, vR.x * 0.5 + uT * 0.05));
+    float shade = vR.w * step(vR.z, 4.6 + 2.2 * (e - 0.5)); vec3 c = water(n, 0.34, 0.66, 2.0, vec3(0.32, 0.45, 0.33), 0.88); // (its stain: peat and dye)
+    if (n > 0.8 && shade < 0.3) c = vec3(0.4, 0.48, 0.47);
+    c *= 1.0 - 0.42 * shade; if (vR.z < 0.16 || (n > 0.9 && e > 0.6)) c *= 1.2;
+    diffuseColor.rgb = c; normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);`]);
+  // A lake (lake.js, lakeview.js): the ray off the water is followed through uHigh, the land's height over the water, to what it
+  // meets there (uHue: its colour, turned by the season as the land is; world.js puts that in at SEASON); past the land, the sky.
+  // Down close you see into it, dark; the wind lies on it in long lanes with no mirror in them. No surf, no tide.
+  const lake = make('surf-lake', {}, 'attribute vec2 aE; varying vec2 vE; varying vec3 vW;\n', 'vE = aE; vW = (modelMatrix * vec4(transformed, 1.0)).xyz;', [`${SKY_GLSL}${COMMON}\nuniform sampler2D uHigh, uHue; uniform vec4 uBox, uLamp[6]; uniform float wind, glint, mist, moon, cloud; uniform vec3 disc, lit; varying vec3 vW; varying vec2 vE; float hitT = -1.0, ruffle = 0.0, eUp = 0.1, nDash = 0.5;\n`, `
+    vec2 toW = vW.xz - cameraPosition.xz; float away = max(length(toW), 0.5), e0 = max(cameraPosition.y - vW.y, 0.2) / away; vec2 dirW = toW / away;
+    float lane = 0.62 * facets(vec2(vW.x * 0.017 + uT * 0.012, vW.z * 0.0042 + uT * 0.02)) + 0.38 * facets(vec2(vW.x * 0.06 + 9.0, vW.z * 0.013 + uT * 0.05));
+    ruffle = step(mix(0.66, 0.18, clamp(wind * 1.05 + 0.7 * mist, 0.0, 1.0)), lane);
+    nDash = facets(vec2(atan(dirW.x, dirW.y) * 46.0, log(away) * 21.0 + uT * 0.16));
+    eUp = max(e0 * (1.0 + (nDash - 0.5) * 0.3) + (nDash - 0.5) * 0.016, 0.004);
+    if (ruffle < 0.5) {
+      float t = 2.5, was = 0.0;
+      for (int n = 0; n < LAKE_STEPS; n++) {
+        vec2 uv = (vW.xz + dirW * t - uBox.xy) * uBox.zw; if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
+        if (textureLod(uHigh, uv, 0.0).r > t * eUp) { hitT = t; break; } was = t; t = t * LAKE_GROW + 1.0;
+      }
+      if (hitT > 0.0) for (int n = 0; n < 4; n++) { float m = 0.5 * (was + hitT); if (textureLod(uHigh, (vW.xz + dirW * m - uBox.xy) * uBox.zw, 0.0).r > m * eUp) hitT = m; else was = m; }
+    }
+    normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); diffuseColor.rgb = vec3(0.1);
+    if (hitT > 0.0) { diffuseColor.rgb = textureLod(uHue, (vW.xz + dirW * (hitT + 1.0) - uBox.xy) * uBox.zw, 0.0).rgb;
+      /*SEASON*/
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), 0.2) * 0.86 + 0.012; }`, `
+    {
+      vec2 toW = vW.xz - cameraPosition.xz; float away = max(length(toW), 0.5); vec2 dir = toW / away; float e = max(cameraPosition.y - vW.y, 0.2) / away;
+      vec3 sky = min(skyAt(normalize(vec3(dir.x, eUp + 0.02, dir.y))), vec3(1.0)), above = min(skyAt(normalize(vec3(dir.x, 0.7, dir.y))), vec3(1.0)); float day = dot(skyAt(normalize(vec3(dir.x, 0.06, dir.y))), vec3(0.3, 0.59, 0.11)); above = mix(above, vec3(0.56, 0.69, 0.79) * day, 0.75); sky = mix(sky, mix(vec3(0.60, 0.74, 0.83), vec3(0.95, 1.0, 1.02), smoothstep(0.3, 0.02, eUp)) * day, 0.6); // (water greys what it shows)
+      // the water's own colour: the same hard bands as all the rest, deep, shallow, light, foam; they travel with the wind
+      float dark = 1.0 - smoothstep(0.1, 0.42, day); vec3 bd[4]; bd[0] = water(0.0, 0.3, 0.6, 2.0, vec3(0.8, 1.05, 1.15), 0.35 + 0.4 * uDull); bd[1] = water(0.5, 0.3, 0.6, 2.0, vec3(0.8, 1.05, 1.15), 0.35 + 0.4 * uDull); bd[2] = water(0.9, 0.3, 0.6, 2.0, vec3(0.8, 1.05, 1.15), 0.3 + 0.4 * uDull); bd[3] = uFoam; // (its stain: slate)
+      for (int n = 0; n < 4; n++) bd[n] = pow(bd[n], vec3(0.4545)) * (0.17 + 0.93 * day) + vec3(0.012, 0.035, 0.085) * dark; // (this runs after the colour is made ready for the screen)
+      float shore = min(vE.x, vE.y), chop = 0.6 * facets(vW.xz * vec2(0.2, 0.085) + vec2(uT * 0.22, uT * 0.05)) + 0.4 * facets(vW.xz * vec2(0.52, 0.2) + vec2(uT * 0.4, uT * 0.1) + 7.0), in2 = shore + (chop - 0.5) * 5.0;
+      vec3 own = in2 < 2.2 ? bd[2] : in2 < 7.0 ? bd[1] : chop > 0.66 ? mix(bd[0], bd[1], 0.45) : bd[0];
+      vec3 deep = own, img = hitT > 0.0 ? mix(gl_FragColor.rgb, gl_FragColor.rgb * vec3(0.7, 0.95, 1.4) + vec3(0.01, 0.024, 0.06), dark) : sky * 0.92;
+      vec3 hazeC = skyAt(normalize(vec3(dir.x, 0.012, dir.y)));
+      #ifdef USE_FOG
+        if (hitT > 0.0) img = mix(img, hazeC, smoothstep(fogNear, fogFar, vFogDepth + hitT) * mix(0.55, 1.0, mist));
+      #endif
+      float see = away * (0.75 + 0.5 * nDash), k = see < 13.0 ? 0.22 : see < 34.0 ? 0.52 : 0.93;
+      if (ruffle > 0.5) { // where the wind lies on it: no mirror, its own bands, the sky's sheen on the backs of the ripples
+        float c = away < 90.0 ? facets(vW.xz * vec2(0.42, 0.16) + vec2(uT * 0.5, uT * 0.12)) : facets(vec2(atan(dir.x, dir.y) * 40.0, log(away) * 26.0 + uT * 0.2));
+        img = in2 < 7.0 && c < 0.6 ? own : c > 0.66 ? mix(bd[1], sky, 0.42) : c > 0.4 ? mix(bd[0], bd[1], 0.6) : bd[0]; k = 1.0;
+        if (wind > 0.45 && away < 500.0 && facets(vW.xz * vec2(0.3, 0.1) + vec2(uT * 0.8, 0.0)) > 1.02 - 0.1 * wind) img = bd[3]; }
+      if (away < 260.0 && shore < 0.22 + 0.5 * step(0.55, facets(vW.xz * 0.5 + uT * 0.25)) + 0.3 * wind) { img = bd[3]; k = away < 90.0 ? 0.9 : 0.6; } // (a thin lap of foam along the stones)
+      gl_FragColor.rgb = mix(deep, img, k);
+      if (hitT > 0.0 && hitT < 5.0 && away > 70.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.84, 0.87, 0.85) * (0.15 + 0.85 * day), 0.5); // (the pale line at the foot of the far wood)
+      if (glint > 0.02 && hitT < 0.0) {
+        vec2 sd = normalize(sunDir.xz); float az = atan(dir.x * sd.y - dir.y * sd.x, dot(dir, sd)), high = smoothstep(0.1, 0.75, sunDir.y), wide = mix(0.045, 0.11, high) * (0.7 + 2.6 * min(e, 0.5)) * (1.0 + 0.8 * ruffle), g = 1.0 - abs(az) / wide - high * abs(e - 0.35) * 1.5;
+        if (g > -0.35) { float f = facets(vec2(az * 70.0, log(away) * 17.0 + uT * 0.1)), on = g * 0.75 + (f - 0.5) * 1.2; vec3 tone = mix(glow, disc, mix(0.45, 0.6, moon)) * mix(1.0, 0.75, moon); if (on > 0.12) gl_FragColor.rgb = mix(gl_FragColor.rgb, tone, glint * (on > 0.42 ? 0.85 : 0.42) * (1.0 - 0.45 * high) * mix(1.0, smoothstep(30.0, 110.0, away), high)); }
+      }
+      if (dark > 0.05) for (int n = 0; n < 6; n++) { // the lights along the shore, each drawn out towards you in broken level dashes
+        vec4 L = uLamp[n]; if (L.w <= 0.0) continue; vec2 to = L.xy - cameraPosition.xz; float D = length(to), left = D - away; if (left < 0.5) continue;
+        float az = (dir.x * to.y - dir.y * to.x) / D, tall = log2(max(L.z / left, 1e-4) / e), len = 1.0 - abs(tall) / 2.6, wide = (0.0035 + 0.45 / D) * (0.7 + 0.9 * len) * (1.0 + 0.7 * ruffle);
+        if (len > 0.0 && abs(az) < wide) { float f = facets(vec2(dir.x * 26.0, log(away) * 34.0 + uT * 0.35)); if (f + 0.45 * len - 0.4 * abs(az) / wide > 0.52) gl_FragColor.rgb = mix(gl_FragColor.rgb, len > 0.62 ? vec3(1.0, 0.9, 0.62) : vec3(0.95, 0.7, 0.36), L.w * dark * (len > 0.3 ? 0.9 : 0.5)); } }
+      #ifdef USE_FOG
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeC, smoothstep(fogNear, fogFar, vFogDepth) * mix(0.45, 1.0, mist));
+      #endif
+    }`]);
+  lake.defines = { ...lake.defines, LAKE_STEPS: 34, LAKE_GROW: '1.16' };
   // The river at a bridge's pier (bridge.js). aR: m across from the pier's middle, m down from its nose, half its width, its length.
   // Only what the pier does to the water is drawn; the river shows everywhere else.
   const pier = make('surf-pier', { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'attribute vec4 aR; varying vec4 vR;\n', 'vR = aR;', [`${COMMON}\nvarying vec4 vR;\n`, `
@@ -211,7 +276,7 @@ export function surfMaterials(toon) {
     if (v < 3.4 && off < 0.1 + 0.42 * (1.0 - smoothstep(-0.5, 3.4, v)) * (0.45 + 1.1 * m)) { c = uFoam; on = true; }
     if (!on) discard;
     diffuseColor.rgb = c; normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);`]);
-  return { wave, sheet, sea, river, pier, all: [wave, sheet, sea, river, pier], tick: (t) => { U.uT.value = t % 3575; } }; // (a whole number of waves)
+  return { wave, sheet, sea, river, canal, pier, lake, lakeMap, all: [wave, sheet, sea, river, canal, pier, lake], tick: (t) => { U.uT.value = t % 3575; } }; // (a whole number of waves)
 }
 
 // Facets for samples i0 … i1. on(i): drawn over i … i+1; at(i, d): the point d m out from the water's edge (d < 0: on the

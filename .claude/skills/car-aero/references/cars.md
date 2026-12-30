@@ -45,6 +45,15 @@ Collected 2026-12-17.
 | alfa-romeo-4c | 0.335 | 0.05 | 0.5 | Alfa: Cd 0.335, "negative lift" ([spec PDF](https://www.alfaromeousa.com/content/dam/alfausa/pdf/techsheet/usa/4ccoupe/2015_AR_4C_4CSpider_SP.pdf)) | P |
 | honda-s2000 (AP1) | 0.33 | 0 | 0.5 | Honda press kit: Cd 0.33 roof up, flat underbody with near-zero lift both ends (as quoted in period road tests, not checked against the press kit) | P? |
 | mclaren-765lt | 0.36 | 0.9 | 0.4 | McLaren: 25 % more downforce than the 720S, active rear wing; absolute figure, Cd and split estimated (~260 kg @ 250 km/h) | P / E |
+| w-motors-lykan | 0.31 | 0.05 | 0.45 | No figures given; Cd set toward the claimed 395 km/h (lab 377) | E |
+| bugatti-atlantic | 0.35 | 0.1 | 0.45 | Show car, nothing published | E |
+| dodge-challenger-hellcat (LB kit) | 0.41 | 0.25 | 0.5 | Kit splitter and boot wing | E |
+| mazda-rx7-veilside (C-II) | 0.34 | 0.2 | 0.35 | FD with kit and wing | E |
+| mazda-rx7-fortune | 0.36 | 0.15 | 0.4 | Wider body and wing | E |
+| porsche-911-rwb (964) | 0.40 | 0.41 | 0.35 | ~80 kg @ 200 from the big rear wing | E |
+| mercedes-sls | 0.36 | -0.1 | 0.55 | Mercedes: Cd 0.36; wing up at 120 km/h | Cd P, lift E |
+| koenigsegg-one1 | 0.43 | 1.87 | 0.42 | Koenigsegg: 610 kg @ 260 km/h | DF P, Cd E |
+| apollo-evo | 0.55 | 3.1 | 0.42 | Apollo: 1350 kg @ 300 km/h | DF P, Cd E |
 
 Ride-height gain (1/m):
 - 5: GT3s

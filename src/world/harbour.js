@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { drawMarketSigns } from './marketsigns.js';
+import { SHOPS } from './markethouses.js';
 import { Solid } from './solid.js';
 import { parkCar, next } from './parked.js';
 
@@ -15,7 +17,7 @@ const dim = (hex, k) => { const f = (s) => Math.min(255, Math.round(((hex >> s) 
 export const YEL = 0xe0b92c, INK = 0x2b2b2d, IRON = 0x3c3f44, RUBBER = 0x232325, CONC = [0xb9b2a6, 0xb1aa9e, 0xbfb8ac, 0xaaa398], WETC = 0x4b463f, RUST = 0x8a5a3c, WEED = 0x3b4747, WHITE = 0xecebe4;
 const pick = (a, q) => a[Math.min(a.length - 1, Math.floor(q * a.length))];
 
-// ---- one picture for all lettering (1024 x 1024; every name is invented) ----
+// ---- one picture for all lettering (1024 x 2048, the lower half England's market town: marketsigns.js; every name is invented) ----
 const NAMES = ['第三海栄丸', '第八幸進丸', '宝漁丸', '磯風丸', '清潮丸', '第一汐見丸', '大黒丸', '朝凪丸'], LINES = ['TOUMI LINE', 'SHIRANE', 'NORTH ARC', 'KAZEHAYA', 'BLUE KITE', 'OKITSU'], WALLS = ['潮見漁業協同組合', '製氷冷凍工場', '東海倉庫', '港湾運送', '第二上屋', '潮見造船', '安全第一', '共同荷捌所'];
 export const SIGN = { name: (k) => [0, k * 64, 384, 64], line: (k) => [384, k * 96, 640, 96], wall: (k) => [(k % 2) * 512, 576 + (k >> 1) * 80, 512, 80], no: [0, 512, 96, 60], warn: [100, 512, 60, 60], clock: [170, 512, 60, 60], num: (k) => [240 + k * 28, 512, 28, 60], blank: [8, 920, 40, 40], boat: (k) => [80 + k * 200, 912, 190, 100] };
 function drawSigns(g) {
@@ -28,7 +30,7 @@ function drawSigns(g) {
 }
 
 export function createDocks({ toon }) {
-  const uT = { value: 0 }, tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 1024; drawSigns(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
+  const uT = { value: 0 }, tex = (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = 2048; drawSigns(c.getContext('2d')); drawMarketSigns(c.getContext('2d'), SHOPS); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
   const signs = toon({ map: tex, vertexColors: true }); signs.userData.outlineParameters = { visible: false };
   // What shines by night: its colour then in `color`, by day in `aDay` (z of aBlink > 0: a harbour light, on for a third of its beat).
   const lit = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); lit.userData.outlineParameters = { visible: false };
@@ -41,7 +43,7 @@ export function createDocks({ toon }) {
     // Four corners counter-clockwise from the front.
     function glow(a, b, c, d, day = 0xd8d6cc, night = 0xfff2d0, blink = null, k = 1) { push(L, [a, b, c, a, c, d]); C.set(night); const n = [C.r * k, C.g * k, C.b * k]; C.set(day); for (let q = 0; q < 6; q++) { L.c.push(...n); L.d.push(C.r * 0.8, C.g * 0.8, C.b * 0.8); L.b.push(...(blink ?? [0, 0])); } }
     const glowBox = (u0, u1, v0, v1, w0, w1, day, night, blink, k) => { glow([u0, v0, w1], [u1, v0, w1], [u1, v1, w1], [u0, v1, w1], day, night, blink, k); glow([u1, v0, w0], [u0, v0, w0], [u0, v1, w0], [u1, v1, w0], day, night, blink, k); glow([u0, v0, w0], [u0, v0, w1], [u0, v1, w1], [u0, v1, w0], day, night, blink, k); glow([u1, v0, w1], [u1, v0, w0], [u1, v1, w0], [u1, v1, w1], day, night, blink, k); };
-    function sign([x, y, w, h], a, b, c, d, tint = 0xffffff) { push(Q, [a, b, c, a, c, d]); const U = [x / 1024, (x + w) / 1024, 1 - (y + h) / 1024, 1 - y / 1024]; Q.uv.push(U[0], U[2], U[1], U[2], U[1], U[3], U[0], U[2], U[1], U[3], U[0], U[3]); C.set(tint); for (let q = 0; q < 6; q++) Q.c.push(C.r, C.g, C.b); }
+    function sign([x, y, w, h], a, b, c, d, tint = 0xffffff) { push(Q, [a, b, c, a, c, d]); const U = [x / 1024, (x + w) / 1024, 1 - (y + h) / 2048, 1 - y / 2048]; Q.uv.push(U[0], U[2], U[1], U[2], U[1], U[3], U[0], U[2], U[1], U[3], U[0], U[3]); C.set(tint); for (let q = 0; q < 6; q++) Q.c.push(C.r, C.g, C.b); }
     const flat = (k, u0, u1, v0, v1, w, tint) => sign(k, [u0, v0, w], [u1, v0, w], [u1, v1, w], [u0, v1, w], tint);
     const pool = (u, v, w, a, b, k = 1) => { const p = B.F(u, v, w), c = Math.cos(B.yaw ?? 0), s = Math.sin(B.yaw ?? 0); pools.push([p, [a * c, 0, -a * s], [b * s, 0, b * c], k]); };
     const rope = (a, b, sag, n = 4, t = 0.05, hex = 0xcabfa4) => { let p = a; for (let q = 1; q <= n; q++) { const f = q / n, e = [0, 1, 2].map((k) => mix(a[k], b[k], f)); e[1] -= sag * 4 * f * (1 - f); B.bar(p, e, t, t, hex); p = e; } };

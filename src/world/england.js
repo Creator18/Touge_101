@@ -15,6 +15,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon } from './track.js';
 import { englishKit } from './english.js';
+import { coveWorks } from './coveworks.js';
+import { marketWorks } from './marketworks.js';
+import { lakeWorks } from './lakeworks.js';
+import { millWorks } from './millworks.js';
 
 const GRID = 12; // samples per site cell (24 m)
 // Palette (design/zones/england.md, sampled from the reference photos)
@@ -35,8 +39,8 @@ function obbOverlap(a, b, grow = 0) {
 }
 
 export function createEngland(ctx) {
-  const { S, DS, HALF, VAL, MTN, pt, landPt, liftY, landHeightXZ, heightAt, nearest, limit, regionW, eng, random, hash, ch, tunnelNear, absK, noise } = ctx;
-  const KINDS = ['boulevard', 'cotswold', 'moor', 'shore'];
+  const { chalk, lime, mill, holl, cove, market, lake, hillAt, S, DS, HALF, VAL, MTN, pt, landPt, liftY, landHeightXZ, heightAt, nearest, limit, regionW, eng, random, hash, ch, tunnelNear, absK, noise } = ctx;
+  const KINDS = ['boulevard', 'cotswold', 'moor', 'shore', 'downs', 'gorge', 'mill', 'holloway', 'cove', 'market', 'lake'];
   const cache = new Map(), churchCache = new Map();
   const TERRACE = new Set(['georgian', 'victorian', 'villa', 'row']);
   // Field walls: one straight out from the verge every FIELD samples (clear of the poles,
@@ -118,6 +122,13 @@ export function createEngland(ctx) {
       else if (u < 0.3) { type = 'barn'; w = 9 + r() * 3; d = 6; offF = HALF + 8 + r() * 6; H = 8; }
     } else if (kind === 'moor') {
       if (u < 0.07) { type = 'barn'; w = 8 + r() * 3; d = 5.6; offF = HALF + 9 + r() * 22; H = 7; }
+    } else if (kind === 'downs') { // (coastguards' cottages above the sea, flint barns under the hill)
+      if (side === MTN && ((k % 34) + 34) % 34 === 17) { type = 'coastguard'; w = 20.8 + 10.4 * Math.floor(r() * 2); d = 7.6; offF = HALF + 9; H = 10; }
+      else if (side === MTN && u < 0.05) { type = 'barn'; w = 12 + r() * 4; d = 6.4; offF = HALF + 10 + r() * 7; H = 8; }
+    } else if (kind === 'gorge') { // (a few houses where the gorge opens out: white ones and rubble barns, all under clay tiles)
+      if (lime.own(i - 9) && lime.own(i + 9) && lime.deep(i) < 0.004 && lime.deep(i + 9) < 0.03 && lime.deep(i - 9) < 0.03 && u < 0.8) { if (r() < 0.6) { type = 'coastguard'; w = 10.4 + 5.2 * Math.floor(r() * 2); d = 6.6; offF = HALF + 5.5 + r() * 2; H = 10; } else { type = 'barn'; w = 9 + r() * 4; d = 6; offF = HALF + 6 + r() * 4; H = 8; } }
+    } else if (kind === 'holloway') { // (white cottages in the hedged part, set back over the bank)
+      if (holl.own(i - 8) && holl.own(i + 8) && holl.part(i).hedge > 0.98 && holl.part(i - 6).hedge > 0.98 && holl.part(i + 6).hedge > 0.98 && holl.hold(i) >= 1 && u < 0.3) { type = 'coastguard'; w = 10.4; d = 6.6; offF = HALF + 6.6 + r() * 3; H = 9; }
     } else if (kind === 'shore') {
       // the huts in one row along the shingle, a gap at the cell's end for the steps down
       if (side === VAL) { if (u < 0.86 && noise('hutRun', i, 62) > -0.12) { // (in runs, with open beach between them)
@@ -143,10 +154,11 @@ export function createEngland(ctx) {
       if (up > (kind === 'cotswold' ? 0.9 : 1.7) || down > 2.8) return null;
     }
     // (a seafront villa stands on the foot of the bank: its floor at the front, its back dug in)
-    if (type !== 'church' && hi - lo > (type === 'barn' || type === 'cottage' || type === 'row' ? 2.2 : type === 'huts' ? 1.2 : type === 'villa' ? 6 : 1.6)) return null;
+    if (type !== 'church' && hi - lo > (type === 'barn' || type === 'coastguard' || type === 'cottage' || type === 'row' ? 2.2 : type === 'huts' ? 1.2 : type === 'villa' ? 6 : 1.6)) return null;
     const [x, z] = at(0, 0);
     const doorX = (r() - 0.5) * Math.max(0, w - 3); // (a cottage's door: the verge wall opens opposite it)
-    return { k, i, side, kind, type, w, d, offF, H, yard, frame: at, x, z, yaw: at.yaw, hw: ww / 2, hd: d / 2 + front / 2, lo, pad: type === 'villa' ? lo : type === 'huts' ? landHeightXZ(Math.round(x), Math.round(z), side, i) : hi, // (the huts: on the shingle as lift() will find it, to the metre)
+    const dug = kind === 'downs' ? lo + (type === 'coastguard' ? 0.12 : 0.3) * (hi - lo) : hi; // (on a down a house is dug into the slope behind, not propped up in front)
+    return { k, i, side, kind, type, w, d, offF, H, yard, frame: at, x, z, yaw: at.yaw, hw: ww / 2, hd: d / 2 + front / 2, lo, pad: type === 'villa' ? lo : type === 'huts' ? landHeightXZ(Math.round(x), Math.round(z), side, i) : dug, // (the huts: on the shingle as lift() will find it, to the metre)
       doorX, seed: r() };
   }
 
@@ -215,7 +227,10 @@ export function createEngland(ctx) {
       } else if (s.type === 'cottage' || s.type === 'row') {
         const doors = doorsOf(s), n = doors.length, w = W / n, out = F + s.offF - HALF - 1.45;
         doors.forEach((doorU, b) => { const u = -W / 2 + (b + 0.5) * w, first = b === 0, last = b === n - 1; if (n > 1) { level(u - w / 2, u + w / 2, F); const lo = low(u - w / 2, u + w / 2, -F, F); if (lo < -0.05) B.box(u - w / 2 - 0.05, u + w / 2 + 0.05, lo - 0.4, 0, -F - 0.05, F + 0.05, 0x8b8579); } E.cottage({ u, W: w, D: d, r, ends: [first && free[0], last && free[1]], stacks: [first && free[0], true], doorU, ground, out, drop: 0.55 * r(), row: n > 1 }); for (const [a, c] of [[u - w / 2 + 0.3, doorU - 0.95], [doorU + 0.95, u + w / 2 - 0.3]]) if (c - a > 0.7 && r() < 0.75) { const f = [0xd98aa8, 0xe9e4ee, 0xa98fd0, 0xe6c76a][Math.floor(r() * 4)]; green(a, c, F + 0.42, { d: 0.5, h: 0.42, rough: 0.22, hex: 0x567a40, bloom: (k) => (hash(ch('bed'), s.k * 9 + b, k) < 0.24 ? f : null) }); } });
-      } else if (s.type === 'barn') E.barn({ W, D: d, r, moor: s.kind === 'moor', ground });
+      } else if (s.type === 'coastguard' && s.kind === 'downs') { const out = s.offF - HALF - 3.5; terrace(10.4, (o, c) => E.coastguard({ ...o, D: d, r })); level(-W / 2, W / 2, F + out); E.plot({ W, F, out, r, n: Math.round(W / 5.2), ground });
+      } else if (s.type === 'coastguard') E.coastguard({ W, D: d, r, ground, tile: s.kind === 'gorge' || s.kind === 'holloway' });
+      else if (s.type === 'barn') E.barn({ W, D: d, r, moor: s.kind === 'moor', flint: s.kind === 'downs' || s.kind === 'gorge', ground });
+      if (s.type === 'barn' && s.kind === 'downs') E.fold({ W, F, out: Math.min(7, s.offF - HALF - 3.6), r, ground });
       else if (s.type === 'huts') {
         E.huts({ W, D: d, r });
         // the steps down from the promenade to the shingle, in the gap at the row's end (anchored on the promenade, so they move with the road where it dips
@@ -240,6 +255,26 @@ export function createEngland(ctx) {
       if (a.tun >= 0 || b.tun >= 0 || a.br >= 0 || b.br >= 0) continue;
       const kind = kindOf(i);
       if (!kind || kindOf(j) !== kind || tunnelNear(i, 2)) continue;
+      if (kind === 'gorge' || kind === 'mill' || kind === 'holloway' || kind === 'cove' || kind === 'market' || kind === 'lake') continue; // (limestone.js, mill.js)
+      if (kind === 'downs') { // a low turf bank along the verge, worn to the chalk in places; posts and two wires on it, now and then left out
+        flatOn(); const turn = (S(i + 2).h - S(i - 2).h);
+        for (const side of [VAL, MTN]) {
+          const lay = side === VAL ? S(i).lay : 0, layJ = side === VAL ? S(j).lay : 0, sc = (q) => hash(ch('downBank'), q, side), grown = (q) => { for (let n = 1; n <= 7; n++) for (const e of [-n, n]) if (kindOf(q + e) !== 'downs' || S(q + e).tun >= 0 || S(q + e).br >= 0 || tunnelNear(q + e, 2)) return (n - 1) / 7; return 1; }, hgt = (q) => (0.46 + 0.16 * noise(`downBankH${side}`, q, 9)) * grown(q), row = (q, l) => [[1.02, -0.1], [1.32, 0.86], [1.85, 1], [2.55, -0.1]].map(([o, v]) => { const p = along(q, side, HALF + o + l); return [p[0], p[1] + v * hgt(q), p[2]]; }), A = row(i, lay), Bz = row(j, layJ), ref = [(A[0][0] + Bz[3][0]) / 2, A[0][1] - 3, (A[0][2] + Bz[3][2]) / 2], bare = noise(`downBare${side}`, i, 11) > 0.42;
+          const turf = (q) => [0x7f9450, 0x8c9d56, 0x96a55b][Math.floor(sc(i * 4 + q) * 3)], mid = (u, v, t) => u.map((e, n) => e + (v[n] - e) * t);
+          for (let q = 1; q < 3; q++) B.quad(A[q], Bz[q], Bz[q + 1], A[q + 1], turf(q), ref);
+          if (!bare) B.quad(A[0], Bz[0], Bz[1], A[1], turf(0), ref);
+          else { // (worn through: a ragged white patch under a lip of turf, its edge never level)
+            const lipAt = (q) => 0.3 + 0.55 * hash(ch('downScrape'), q, side), U = mid(A[0], A[1], lipAt(i)), V = mid(Bz[0], Bz[1], lipAt(j)), k = 0.35 + 0.3 * sc(i * 4 + 6), Lm = mid(A[0], Bz[0], k), Um = mid(U, V, k), pick = (n) => (hash(ch('downScrape'), i * 4 + n, side + 9) < 0.62 ? [0xe3dccb, 0xd8d0bc, 0xcdc4ad][Math.floor(sc(i * 9 + n) * 3)] : turf(0));
+            B.quad(U, V, Bz[1], A[1], turf(0), ref); B.tri(A[0], Lm, U, pick(0), ref); B.tri(Lm, Um, U, pick(1), ref); B.tri(Lm, Bz[0], Um, pick(2), ref); B.tri(Bz[0], V, Um, pick(3), ref);
+          }
+          if (hash(ch('downFence'), i >> 6, side) < 0.2) continue;
+          const post = (q, l) => { const p = along(q, side, HALF + 1.6 + l); return [p[0], p[1] + hgt(q) * 0.92, p[2]]; }, a0 = post(i, lay), b0 = post(j, layJ), wood = [0x8f8676, 0x857c6c, 0x9a9180][Math.floor(sc(i * 4 + 3) * 3)], tall = 1.02 + 0.1 * sc(i * 4 + 5);
+          B.box(a0[0] - 0.055, a0[0] + 0.055, a0[1] - 0.3, a0[1] + tall, a0[2] - 0.055, a0[2] + 0.055, wood);
+          for (const h of [0.5, 0.92]) B.bar([a0[0], a0[1] + h, a0[2]], [b0[0], b0[1] + h, b0[2]], 0.018, 0.018, 0x6d6c68);
+          if (Math.abs(turn) > 0.04 && i % 4 === 0 && Math.sign(turn) === -side) { const p = along(i, side, HALF + 1.15 + lay); B.box(p[0] - 0.07, p[0] + 0.07, p[1] - 0.2, p[1] + 1.0, p[2] - 0.05, p[2] + 0.05, 0xf1eee5); B.box(p[0] - 0.075, p[0] + 0.075, p[1] + 0.62, p[1] + 0.82, p[2] - 0.055, p[2] + 0.055, 0x26282a); } // (a marker post on the outside of a bend)
+        }
+        continue;
+      }
       for (const side of [VAL, MTN]) {
         if (kind === 'shore' && side === VAL) {
           // the promenade railings: two rails on cast-iron standards every 2 m, open where steps go down
@@ -316,11 +351,27 @@ export function createEngland(ctx) {
     // trees and rocks off the road: oaks in the village's fields (never two crowns in one), a lone
     // thorn and crags on the moor (clear of the walls)
     yield 'england fields';
+    yield* valley(); yield* lane(); yield* harbour(); yield* town(); yield* shoreside();
+    for (let k = Math.floor(i0 / chalk.SIGHT) - 1; k <= Math.floor(i1 / chalk.SIGHT); k++) { // a clump of beeches on the brow of a down
+      const s = chalk.sight(k); if (!s || s.kind !== 'clump' || s.X < i0 || s.X >= i1) continue; const put = [];
+      for (let q = 0; q < 34; q++) { const h = (n) => hash(ch('beech'), k * 64 + q, n), a = h(0) * 6.283, t = Math.sqrt(h(1)) * 23, p = hillAt(s.X + (Math.cos(a) * t) / DS, s.d + Math.sin(a) * t * 0.8); if (put.some((e) => Math.hypot(e[0] - p[0], e[1] - p[2]) < 5.2)) continue; put.push([p[0], p[2]]); const z = (1.25 + 0.35 * h(2)) * (1.12 - 0.4 * (t / 23) ** 2); grove.put('oak', h(3), p[0], p[1] - 0.3, p[2], h(4) * 6.28, z, z * 1.12, [0x5c7a3c, 0x66843f, 0x547038][Math.floor(h(5) * 3)], 0.9 + 0.1 * h(6)); }
+    }
+    for (let i = i0; i < i1; i++) if (kindOf(i) === 'gorge' && lime.own(i)) for (const side of [VAL, MTN]) for (let t = 0; t < 4; t++) { // the gorge: yews, ashes and whitebeams, thick in the clefts, few along the ledges
+      const s = lime.shelf(i, side, t), h = (n) => hash(ch(`limeTree${side}`), i * 4 + t, n); if (!s || (side === VAL && lime.gap(i) > 0.3 && h(8) < 0.9) || h(0) > (s.cleft ? 0.62 : t ? 0.13 : 0.05) || (t === 0 && s.o < 6.8) || lime.deep(i) < 0.05 && h(9) < 0.8) continue;
+      const kind = h(1) < 0.36 ? 'yew' : h(1) < 0.78 ? 'ash' : 'beam', z = (t ? 0.34 : 0.42) + 0.3 * h(2) + (kind === 'ash' ? 0.1 : 0), p = s.p; if (!clearOfSites(p[0], p[2], 3.5)) continue;
+      const big = t === 0 && h(6) < 0.45, k = big ? (kind === 'yew' ? 1.7 : 1) : 1.55; grove.put(big ? (kind === 'yew' ? 'yew' : 'oak') : 'ledge', h(3), p[0], p[1] - 0.25, p[2], h(4) * 6.28, k * z * (kind === 'yew' ? 1.15 : 0.95), k * z * (kind === 'yew' ? 0.85 : 1.2), kind === 'yew' ? [0x35513a, 0x3e5b40][h(5) < 0.5 ? 0 : 1] : kind === 'ash' ? [0x7d9c48, 0x8aa651, 0x6f8f45][Math.floor(h(5) * 3)] : [0x93a874, 0x87a06a][h(5) < 0.5 ? 0 : 1], kind === 'yew' ? 0.35 : 0.9);
+    }
+    for (let i = i0; i < i1; i++) if (kindOf(i) === 'downs' && chalk.own(i)) for (const side of [VAL, MTN]) { // thorns, bent by the wind off the sea, few; scrub crowded in the hollows of the hill
+      const h = (n) => hash(ch(`downThorn${side}`), i, n);
+      if (side === MTN) for (let q = 0; q < 9; q++) { const g = (n) => hash(ch('downScrub'), i * 16 + q, n), d = 6 + 190 * g(0) ** 1.2, e = i + g(1), deep = chalk.hollow(e, d); if (deep + 0.34 * noise('downScrubAt', i + d * 0.8, 17) + 0.2 * noise('downScrubB', i * 3 - d, 11) < 0.5) continue; const p = hillAt(e, d), z = 1.1 + 2.1 * g(2) ** 1.5; if (clearOfSites(p[0], p[2], 3)) grove.put('dome', g(3), p[0], p[1] - 0.25 * z, p[2], g(4) * 6.28, z, z * (0.7 + 0.3 * g(5)), [0x476034, 0x3f562f, 0x557040, 0x5f7844][Math.floor(g(6) * 4)], g(7) < 0.4 ? -1 : 0.96); }
+      if (h(0) > 0.012 + 0.03 * Math.max(0, noise('downThorns', i, 40))) continue; const o = side === VAL ? 8 + h(1) * (chalk.wide(i) - 18) : 8 + 60 * h(1) ** 1.4, p = side === VAL ? chalk.spot(i, o) : o < 20 ? along(i, side, HALF + o) : hillAt(i, o - 20); if (!p || !clearOfSites(p[0], p[2], 3)) continue;
+      const z = 0.6 + 0.4 * h(2); grove.put('thorn', h(3), p[0], p[1] - 0.35 * z, p[2], (h(4) - 0.5) * 0.5, z, z, [0x55693a, 0x5f7340, 0x4d6035][Math.floor(h(5) * 3)], 0.9); if (h(6) < 0.7) grove.put('dome', h(7), p[0] - 0.4, p[1] - 0.2, p[2] + 0.3, h(8) * 6, 0.8 * z, 0.6 * z, 0x4a6136, 0.96);
+    }
     const oaks = [];
     for (const side of [VAL, MTN]) {
       for (let n = 0; n < 9; n++) {
         const i = i0 + Math.floor(rand() * (i1 - i0)), kind = kindOf(i), r0 = rand(), o = rand(), sz = 0.5 + rand() * 1.3;
-        if (!kind || kind === 'boulevard' || kind === 'shore' || tunnelNear(i, 4)) continue;
+        if (!kind || kind === 'boulevard' || kind === 'shore' || kind === 'downs' || kind === 'gorge' || kind === 'mill' || kind === 'holloway' || kind === 'cove' || kind === 'market' || kind === 'lake' || tunnelNear(i, 4)) continue;
         const off = HALF + 4 + o * (side === VAL ? 44 : 15), Ob = BACK(side), [x, y1, z] = out(i, side, off), y = y1 - 0.2;
         if (!clearOfSites(x, z, 4)) continue;
         const R = kind === 'cotswold' ? 1.2 : r0 < 0.12 ? 0.8 : sz * 1.3 + 0.3; // (the trunk, or the crag's reach)
@@ -333,6 +384,60 @@ export function createEngland(ctx) {
       }
     }
 
+    // The sunken lane and the beech wood (holloway.js): its trees and its clipped banks.
+    function* lane() {
+      let c = 0; for (const t of holl.trees(i0, i1)) { const [x, y, z] = t.p; if (!clearOfSites(x, z, ({ oak: 7, plain: 5, arch: 7, beech: 6, beechFar: 6, pollard: 7 }[t.kind] ?? 2.5) * t.z)) continue; grove.put(t.kind, t.q, x, y - 0.3, z, t.yaw, t.z, t.zy, t.hex, t.mh); if (++c % 40 === 0) yield 'beech wood'; }
+      for (const Q of holl.hedges(i0, i1)) grove.hedge(Q, { d: 1.15, h: 1.25, hex: 0x587a3c, rough: 0.16 });
+      const seen = new Set(); for (let i = i0; i < i1; i += 4) { const P = holl.own(i) ? holl.plan(i) : null; if (!P || seen.has(P)) continue; seen.add(P);
+        for (const [n, g] of holl.gates(P.st).entries()) { const X = P.flip ? P.b - (g.u * (P.b - P.a)) / 625 : P.a + (g.u * (P.b - P.a)) / 625, i2 = Math.round(X); if (i2 < i0 || i2 >= i1) continue; // a field gate in each gap in the banks, a fingerpost by the first
+          const A = along(i2 - 1, g.side, HALF + 2.3), Z = along(i2 + 1, g.side, HALF + 2.3); kit.place(A[0], (A[1] + Z[1]) / 2, A[2], Math.atan2(-(Z[2] - A[2]), Z[0] - A[0])); E.gate({ L: Math.hypot(Z[0] - A[0], Z[2] - A[2]), metal: n === 1, stone: 0x6a5a48, r: seed(i2 * 3 + 2) }); if (n === 0) street(i2 + 4, -g.side, 'finger'); } }
+    }
+    // The fishing cove (cove.js lays it out, coveworks.js builds it).
+    function* harbour() {
+      yield* cove.ready(i0, i1); const Vs = cove.near(i0, i1); if (!Vs.length) return; const W = coveWorks(kit, E, cove), rs = (n) => random(Math.floor(hash(ch('coveWork'), n) * 4294967296) | 0), here = (X) => X >= i0 && X < i1; let n = 0;
+      for (const V of Vs) { const id = V.P.st * 4096;
+        for (const s of V.houses) if (here(s.X)) { W.frame(s); (W[s.kind] ?? W.house)(s, rs(id + s.k)); if (++n % 4 === 0) yield 'cove house'; }
+        for (const g of W.terraces(V, i0, i1)) yield g;
+        for (const g of W.walls(V, i0, i1)) yield g;
+        for (const [q, p] of V.piers.entries()) for (let k = 0; k + 1 < p.line.length; k++) if (here(cove.along(V.P, p.line[k][1]))) { W.pier(V.P, p, k, rs(id + 3000 + q * 100 + k)); if (k % 6 === 5) yield 'cove pier'; }
+        for (const b of V.boats) if (here(b.X)) { W.boat(b, rs(id + 3500 + b.seed)); if (++n % 4 === 0) yield 'cove boat'; }
+        for (const g of W.gear(V, i0, i1, rs(id + 3900))) yield g;
+      }
+      let c = 0; for (const t of cove.trees(i0, i1)) { const [x, y, z] = t.p; grove.put(t.kind, t.q, x, y - 0.3, z, t.yaw, t.z, t.zy, t.hex, t.mh); if (++c % 50 === 0) yield 'cove scrub'; }
+    }
+    // The lakeside (lake.js lays it out, lakeworks.js builds it).
+    function* shoreside() {
+      const Ps = lake.near(i0, i1); if (!Ps.length) return; const W = lakeWorks(kit, E, lake), rs = (n) => random(Math.floor(hash(ch('lakeWork'), n) * 4294967296) | 0), here = (X) => X >= i0 && X < i1;
+      for (const P of Ps) { const V = lake.things(P), id = P.st * 512; for (const g of W.walls(P, i0, i1)) yield g; for (const g of W.crag(P, i0, i1)) yield g; for (const [k, what] of ['boathouse', 'hotel', 'jetty'].entries()) if (here(V[what].X)) { W[what](V[what], rs(id + k)); yield 'lake ' + what; } for (const [k, b] of V.boats.entries()) if (here(b.X)) { W.boat(b, rs(id + 20 + k)); yield 'lake boat'; } W.bits(P, here, rs(id + 60)); yield 'lake bits'; }
+      let c = 0; for (const t of lake.trees(i0, i1)) { const [x, y, z] = t.p; grove.put(t.kind, t.q, x, y - 0.25, z, t.yaw, t.z, t.zy, t.hex, t.mh); if (++c % 25 === 0) yield 'lake trees'; }
+    }
+    // The market town (market.js lays it out, marketworks.js builds it).
+    function* town() {
+      yield* market.ready(i0, i1); const Vs = market.near(i0, i1); if (!Vs.length) return; const W = marketWorks(kit, E, market), here = (X) => X >= i0 && X < i1, rs = (n) => random(Math.floor(hash(ch('markWork'), n) * 4294967296) | 0); let n = 0;
+      for (const V of Vs) for (const s of V.lots) if (here(s.X)) { W.frame(s); W[s.kind](s, rs(V.P.st * 4096 + s.k)); if (++n % 4 === 0) yield 'market house'; }
+      for (const V of Vs) { for (const g of V.gaps) if (here(g.X)) W.gap(g, rs(V.P.st * 4096 + Math.round(g.X))); W.yardWall(V, i0, i1); } yield 'market walls';
+      let c = 0; for (const t of market.trees(i0, i1)) { const [x, y, z] = t.p; grove.put(t.kind, t.q, x, y - 0.25, z, t.yaw, t.z, t.zy, t.hex, t.mh); if (++c % 40 === 0) yield 'market trees'; }
+      for (const Q of market.hedges(i0, i1)) grove.hedge(Q, { d: 0.75, h: 1.25, hex: 0x4c6f38, rough: 0.1 });
+    }
+    // The mill valley (mill.js lays it out, millworks.js builds it).
+    function* valley() {
+      const Ps = mill.near(i0, i1); if (!Ps.length) return; const W = millWorks(kit, E, { drop: mill.drop }), rs = (n) => random(Math.floor(hash(ch('millWork'), n) * 4294967296) | 0), here = (X) => X >= i0 && X < i1;
+      for (const V of Ps) {
+        let n = 0; for (const s of V.houses) if (here(s.X)) { W.frame(s); W.house(s, rs(s.seed)); if (++n % 6 === 0) yield 'mill terrace'; }
+        for (const q of V.blocks) if (q.front && here(q.front.X)) { W.frame(q.front); W.mill(q.front, rs(V.st * 512 + q.k)); yield 'mill'; }
+        for (const s of V.steps ?? []) if (here(s.X)) { W.frame(s); W.steps(s); }
+        for (const l of V.lots) if (l.W && here(l.X)) { W.frame(l); if (l.kind === 'mill') W.mill(l, rs(V.st * 512 + 100 + l.k)); else W.shed(l, rs(V.st * 512 + 100 + l.k)); yield 'mill'; }
+        for (const l of V.locks) if (here(l.X)) { const a = mill.flat(l.X - 6, VAL, 0), b = mill.flat(l.X + 6, VAL, 0), g = Math.sign(l.up), L = Math.hypot(b[0] - a[0], b[2] - a[2]), t = [(b[0] - a[0]) / L * g, (b[2] - a[2]) / L * g], c = mill.flat(l.X, VAL, (mill.GATE[0] + mill.GATE[1]) / 2); W.frame({ x: c[0], z: c[2], Y: l.lo, u: t, w: [-g, 0] }); W.lock({ L: L / 2, W: mill.GATE[1] - mill.GATE[0], up: l.hi - l.lo, full: l.full, tight: V.lots.some((q) => q.kind !== 'trees' && Math.abs(q.X - l.X) < q.half + 8) ? -g : 0 }); }
+        for (const b of V.bridges) if (here(b.X)) { const c = mill.flat(b.X, VAL, 13), x0 = c[0] - 13, g = mill.roadY(b.X), f = mill.at(b.X, VAL, 31), end = mill.real(f); W.bridge({ x: c[0], z: c[2], x0, water: b.W, P: [[2.95, g + 0.22], [8, b.W + 3.75], [13, b.W + 4.15], [18, b.W + 3.7], [31, end + 0.08]], foot: (o) => { const p = mill.at(b.X, VAL, Math.max(2.5, o)); return mill.real(p); } }); }
+        for (const b of V.boats) if (here(b.X)) { const c = mill.flat(b.X, VAL, b.o), d = b.L / 2 / DS, p = mill.flat(b.X - d, VAL, b.o), q = mill.flat(b.X + d, VAL, b.o), L = Math.hypot(q[0] - p[0], q[2] - p[2]), r = rs(b.seed), g = r() < 0.5 ? 1 : -1, u = [(q[0] - p[0]) / L * g, (q[2] - p[2]) / L * g]; W.frame({ x: (p[0] + q[0]) / 2 * 0.5 + c[0] * 0.5, z: c[2], Y: b.W, u, w: [-u[1], u[0]] }); W.boat(b.L, r); }
+      }
+      yield 'mill valley';
+      // the wall along the road: by the water all the way, up the hill's side between the terraces
+      for (let i = i0; i < i1; i++) { const V = mill.own(i) ? mill.stand(mill.plan(i)) : null; if (!V || tunnelNear(i, 2)) continue; for (const side of [VAL, MTN]) { if (side === MTN && (mill.blockAt(V, i + 0.5) || mill.blockAt(V, i) || mill.blockAt(V, i + 1))) continue; if (side === VAL && V.bridges.some((b) => Math.abs(b.X - i - 0.5) < 1.6 / Math.cos(S(i).h))) continue; const A = mill.at(i, side, 2.62), Q = mill.at(i + 1, side, 2.62); if (!A || !Q) continue; const l = Math.hypot(Q[0] - A[0], Q[2] - A[2]) || 1, n = [-(Q[2] - A[2]) / l, (Q[0] - A[0]) / l], g = Math.sign((S(i).x - A[0]) * n[0] + (S(i).z - A[2]) * n[1]) || 1; (side === VAL && mill.railed(V, i + 0.5) ? W.railing : W.parapet)(A, Q, [n[0] * g, n[1] * g], i * 2 + (side > 0 ? 1 : 0), { h: side === VAL ? 1.0 : 1.15 }); } }
+      for (let i = i0; i < i1; i++) if (mill.lit(i)) { if (((i % 170) + 170) % 170 === 61) street(i, MTN, 'pillar'); if (((i % 230) + 230) % 230 === 97) street(i, MTN, 'phone'); }
+      B.k = 1; kit.place(0, 0, 0, 0); let c = 0;
+      for (const t of mill.trees(i0, i1)) { const V = mill.plan(Math.max(i0, Math.min(i1 - 1, i0))) ?? Ps[0], [x, y, z] = t.p; if (!mill.clear(x, z, t.near ? 3.6 : 3, V)) continue; if (t.near) grove.put('oak', t.q, x, y - 0.25, z, t.yaw, t.z * 0.62, t.zy * 0.72, t.hex, 0.9); else grove.put('plain', t.q, x, y - 0.4, z, t.yaw, t.z, t.zy, t.hex, 0.9); if (++c % 60 === 0) yield 'mill woods'; }
+    }
     // A tree: trunk and a crown of faceted puffs (plane: a tall clean stem, its crown lifted
     // over the lamps, pruned narrow along the street; oak: broad; thorn: small and bent with
     // the wind off the sea).
@@ -359,7 +464,7 @@ export function createEngland(ctx) {
       const s = site(k, side);
       if (s) out.push({ src: 'england', kind: s.type, x: s.x, z: s.z, yaw: s.yaw, hw: s.hw, hd: s.hd, y0: s.lo, y1: s.pad + s.H, margin: 0, side, i: s.i });
     }
-    return out;
+    out.push(...mill.footprints(a, b)); return out;
   }
   // Is (x, z), near sample i, clear of the plots and the field walls by r metres? (moor.js: its stones and sheep)
   function clear(i, side, x, z, r) {

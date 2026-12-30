@@ -116,3 +116,14 @@ More marks: **(K)** general knowledge, no page read. All H-gates have 1st up on 
 - Looked at: all 34 at rest; 18 in mid-shift; day and night; 1280 x 720 and 1920 x 1080.
 
 **Not done:** the glance test with a person (test 1), snow, races, multiplayer, a hand-driven run. Unsourced shapes: wheel and blade outlines are drawn in the kind of each car, not traced from it.
+
+## The shaft, redrawn (29 December 2026)
+
+Asked for: a more modern stick shaft. Photos: `refs/stick/` (25 from Commons' "Gear sticks"; the race levers 16, 19 and 25 settled it).
+What modern levers have that ours lacked: a flat bar rather than a round rod, tapering upwards; slots milled right through it;
+edges cut at a slant; a bolt at the foot; a bare thread and a lock nut under the knob.
+
+- `shaft()` in gearbox-art.js draws it once for every H-gate lever and both sequential sticks: bare metal in front, the bar's
+  thickness black down the right, one to three pockets by its length, 2D ink like the rest.
+- The knobs' long leather necks were cut from about 38-44 to 20-25, so the shaft shows. Rubber sleeves and the '67 Mustang's bent rod are gone.
+- A thin paper edge along the shaft (4, not 9), and the numbers moved 4 px aside, so the gear you are in can be read beside it.

@@ -74,6 +74,8 @@ techniques and sources, `references/research.md`.
 
 ## Traps
 
+- **Test every car, not the GT86** (`scripts/car-matrix.js`): the driver must know the car from `driver.limits()`, `can`, `rpmIn`, never from fixed figures.
+
 - **Lab agents must follow traffic.js.** Traffic stops for the player when the player
   is in its lane ahead; oncoming cars brake. If traffic.js rules change, change the lab's
   agents too, or the numbers lie.

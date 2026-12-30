@@ -125,7 +125,7 @@ export function createAsphalt({ S, HALF, VAL, DS, path, regionW, eng, dirtW, abs
 
   const cover = memo((k) => {                                                   // a cover in the lane's middle, in the towns
     const i = k * 17 + Math.floor(hash(cM, k) * 9), L = length(i), r = hash(cM, k, 1), sd = hash(cM, k, 2) < 0.5 ? 1 : -1;
-    const odds = L.kind === 'town' ? 0.75 : L.kind === 'dock' ? 0.4 : regionW(i, 'village') > 0.5 ? 0.3 : regionW(i, 'boulevard') > 0.5 ? 0.5 : 0;
+    const odds = L.kind === 'town' ? 0.75 : L.kind === 'dock' ? 0.4 : regionW(i, 'village') > 0.5 ? 0.3 : regionW(i, 'boulevard') > 0.5 ? 0.5 : regionW(i, 'market') > 0.5 ? 0.75 : 0;
     return r < odds && !patchAt(i, sd, 2) && !patchAt(i, sd, 1) && same(i, i + 1) ? { i, sd, s: i + 0.5, o: sd * 2.25 } : null;
   });
 

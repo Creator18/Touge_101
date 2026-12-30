@@ -11,7 +11,7 @@
 //   menu.askName(n)    ask the driver's name (resolves with it, or null)
 //   menu.confirm()     play the "go" wipe; resolves when the screen is covered
 
-const COUNTRY = { JP: 'JAPAN', IT: 'ITALY', DE: 'GERMANY', FR: 'FRANCE', GB: 'BRITAIN', US: 'U.S.A.', SE: 'SWEDEN' };
+const COUNTRY = { JP: 'JAPAN', IT: 'ITALY', DE: 'GERMANY', FR: 'FRANCE', GB: 'BRITAIN', US: 'U.S.A.', SE: 'SWEDEN', AE: 'U.A.E.' };
 // The country in kanji (old-style names, as a manga would letter them) for the vertical strip.
 // The made-up makers in katakana.
 const DRIVEN = { FWD: 'FRONT-WHEEL DRIVE', RWD: 'REAR-WHEEL DRIVE', AWD: 'FOUR-WHEEL DRIVE' };

@@ -4,6 +4,8 @@
 // and steering inputs.
 export const NAME = 'Apex Hunter';
 
+import { createFeet } from '../driving/feet.js';
+
 const G = 9.81;
 const P = {
   aLat: 1.1, aLo: 1.15, aHi: 1.1,     // g used for the corner-speed limit
@@ -16,7 +18,7 @@ const P = {
   brakeGain: 1,
   brakeMax: 1,
   fSlip: 0.16,
-  heelToe: true, downRpm: 5500,
+  heelToe: true, downRpm: 5500, downShare: 0.74,
   slipOk: 4, spinOk: 0.08,
   cs: 1,          // countersteer share of the slip angle
   yawGain: 0.15,  // rad of steer per rad/s of yaw-rate error
@@ -273,7 +275,8 @@ export function createBrain({ road }, opt = {}) {
 
   let gas = 0, foot = 0, hold = 0, aBs = 0, lastGear = 0, sinceShift = 9, armed = true;
   let road_ = 1;
-  const GEARS = [3.15, 2.18, 1.57, 1.19, 0.94, 0.76];
+  const GEARS = [3.15, 2.18, 1.57, 1.19, 0.94, 0.76]; // (the GT86's: only if the car doesn't give its own)
+  const feet = createFeet(o.feet); // (auto drive's: driving/feet.js)
 
   return {
     get plan() { return { choice, pj, pn: Array.from(pn) }; },
@@ -304,7 +307,7 @@ export function createBrain({ road }, opt = {}) {
       let vt = vtPlan(0);
       const vtN = vtPlan(hAhead);
       aBs += (Math.max(0, (vt * vt - vtN * vtN) / (2 * hAhead)) - aBs) * Math.min(1, dt / 0.08); // (smoothed: the profile is sampled every 6 m)
-      let aBind = aBs; // m/s²
+      let aBind = aBs, leadNow = false; // m/s²
       const lineOff = pn[at(qc)] + (pn[at(qc + 1)] - pn[at(qc)]) * frac;
 
       // Lined up behind the other car: closing no faster than I could shed at kFollow g
@@ -318,7 +321,7 @@ export function createBrain({ road }, opt = {}) {
           const aL = C.kFollow * G;
           const vL = room >= 0 ? op.speed + Math.sqrt(2 * aL * room) : op.speed + 1.5 * room;
           // (its curve falls at aL × closing / (vL − its speed): aL when on it)
-          if (vL < vt) { vt = vL; aBind = room >= 0 ? Math.min(1.5 * aL, aL * Math.max(0, speed - op.speed) / Math.max(0.5, vL - op.speed)) : aL; }
+          if (vL < vt) { leadNow = true; vt = vL; aBind = room >= 0 ? Math.min(1.5 * aL, aL * Math.max(0, speed - op.speed) / Math.max(0.5, vL - op.speed)) : aL; }
         }
         if (o.debug && (o.debug.n = (o.debug.n ?? 0) + 1) % 30 === 0) o.debug.push(`${s.t.toFixed(1)} gap${gap.toFixed(0)} ${choice} line${lineOff.toFixed(1)} lat${s.lateral.toFixed(1)} vt${(vt * 3.6).toFixed(0)} v${(speed * 3.6).toFixed(0)} op${(op.speed * 3.6).toFixed(0)}@${op.lateral.toFixed(1)}`);
       }
@@ -364,6 +367,8 @@ export function createBrain({ road }, opt = {}) {
       // a foot, not a switch: on in ~0.12 s, off in ~0.2 s
       brake = brake > foot ? Math.min(brake, foot + o.brakeOn * dt) : Math.max(brake, foot - o.brakeOff * dt);
       if (brake < 0.02) brake = 0;
+      const L = o.feet?.none ? null : s.limits; feet.step(dt, L, s.abs);
+      brake = feet.brake(brake, leadNow && aWant > 4);
       foot = brake;
       const rd = Math.max(3, (s.wheelSpeeds[0] + s.wheelSpeeds[1]) / 2);
       const spin = ((s.wheelSpeeds[2] + s.wheelSpeeds[3]) / 2 - rd) / rd;
@@ -371,9 +376,11 @@ export function createBrain({ road }, opt = {}) {
       if (brake === 0 && aWant < aCoast) hold = clamp(hold + o.kHoldI * err * dt, 0, o.holdMax);
       else hold = Math.max(0, hold - dt);
       let want = brake > 0 || aWant >= aCoast ? 0 : clamp(hold + o.kThr * err, 0, 1);
-      want *= clamp(1 - (bDeg - o.slipOk) / 12, 0.1, 1) * clamp(1 - (spin - o.spinOk) / 0.12, 0.15, 1);
+      want *= clamp(1 - (bDeg - o.slipOk) / 12, 0.1, 1) * (L ? 1 : clamp(1 - (spin - o.spinOk) / 0.12, 0.15, 1));
+      want = feet.gas(want);
       // squeezed on (traction out of a bend), eased off; straight off for the brake
       gas = want > gas ? Math.min(want, gas + o.gasOn * dt) : Math.max(want, gas - o.gasOff * dt);
+      if (L) gas = feet.gas(gas);
       if (brake > 0) gas = 0;
 
       // Heel-toe with the automatic: on the brakes, a fresh blip asks it for the next
@@ -382,7 +389,8 @@ export function createBrain({ road }, opt = {}) {
       let thr = gas;
       if (s.gear !== lastGear) { sinceShift = 0; lastGear = s.gear; }
       sinceShift += dt;
-      const rpmFor = (g) => (rd / 0.34) * GEARS[g - 1] * 4.18 * 9.549;
+      const rpmFor = (L && s.rpmIn) || ((g) => (rd / 0.34) * GEARS[g - 1] * 4.18 * 9.549);
+      const downRpm = L ? Math.min(o.downShare * L.top, L.down) : o.downRpm;
       // (any braking for a bend: the pedal goes to at least 0.18 for the blip, as the gearbox
       // only takes a blip over 0.15 of brake as a downshift; a light brake alone stayed in gear)
       if (o.heelToe && brake > 0.03) {
@@ -390,7 +398,7 @@ export function createBrain({ road }, opt = {}) {
           // rev-match while the clutch is out (holding the throttle doesn't ask again)
           thr = sinceShift < 0.17 ? clamp(0.15 + (rpmFor(s.gear) - s.rpm) / 1500, 0.06, 1) : 0;
           if (thr > 0) brake = Math.max(brake, 0.18);
-        } else if (s.gear > 1 && rpmFor(s.gear - 1) < o.downRpm) {
+        } else if (s.gear > 1 && rpmFor(s.gear - 1) < downRpm && feet.settled && (!L || L.brake > 0.2)) {
           thr = armed ? 0.4 : 0;
           brake = Math.max(brake, 0.18);
         } else thr = 0;

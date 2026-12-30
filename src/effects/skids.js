@@ -18,7 +18,7 @@ const MAX_QUADS = 8000;
 const TREAD = 0.22;      // tyre tread width, metres
 const PATCH = 0.2;       // contact patch length, metres
 const MIN_STEP = 0.1;    // metres between ribbon points
-const Y = 0.034;         // above the road (0.02) and its paint (0.028)
+const Y = 0.044;         // above the road (0.02) and its paint (0.028, laid at 0.04), under the cars' shadows (blob.js)
 
 export function createSkidMarks(scene) {
   const pos = new Float32Array(MAX_QUADS * 4 * 3);

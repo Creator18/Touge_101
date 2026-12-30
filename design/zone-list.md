@@ -1,0 +1,82 @@
+# New zones: England, then the Riviera
+
+Asked for by the owner on 2026-12-29: survey what more European or English places the road
+could have, then research and build them one by one down this list. Built the same way as
+`design/upgrade-list.md`: deep research first (its own sheet in `design/zones/`), then build,
+audit, measure, look, "As built" in the sheet, tick.
+
+## What there is (measured over the first 40 km of 30 roads)
+
+| Zone | km in 40 | |
+|---|---|---|
+| Boulevard town | 5.2 | the first and the last-but-one stretch of every visit to England |
+| Moor pass | 5.0 | |
+| Shore road (both kinds of end) | 11.7 | the only way between countries |
+| Stone village | 0.95 | 7 of the 30 roads have none |
+
+## What the road can and cannot do
+
+- Its heading stays within 0.95 rad (54°) of the coast's line: one bend turns up to about 109°, down to 14 m
+  radius. **No true hairpin that doubles back above itself.**
+- Grades to about 10 %. One side rises, the other falls to the sea (45 m below, 50–170 m out).
+- A new English zone reuses the realm, shore road, backdrop, bridges and portals. A new country needs the
+  realm layer (`realmOf`, `englandView`, tunnel names, the `eng()` gates) to know three countries, not two.
+
+## England
+
+- [x] **E1. Chalk downs and white cliffs.** Smooth bare grass, a row of white cliffs, a striped lighthouse in the
+  sea, a hilltop windmill. Fast open sweeps. Chalk is the largest kind of English country we lack.
+- [x] **E2. Limestone gorge.** Blind bends between a sheer pale wall and a steep grassy one. The tightest driving
+  of the list. Must not look like the Japanese cliff: pale blocky rock, ledge trees, no nets or concrete.
+- [x] **E3. Mill valley and canal.** Chimneys, long mills, stepped soot-dark terraces, locks, narrowboats. England's only industry.
+- [x] **E4. Sunken lane into beech wood.** Hedge banks close on both sides, then tall grey trunks. Short, opening on a view.
+- [x] **E5. Fishing cove.** White and slate cottages stacked in a cleft over a small curved pier. Must not repeat the Japanese harbour.
+- [x] **E6. Half-timbered market town.** A second street style for the boulevard town: leaning upper floors, saw-tooth gables, a market hall on posts.
+- [x] **E7. Lakeside.** A one-sided kind of moor: a lake wall, a boathouse, a wooded island.
+- [x] **E8. How often each comes up.** With every new zone: a fair share each, no kind missing for long, the stone village more often.
+  As built (29 December 2026, `hand()` in world.js): dealt two visits to England at a time. The stone village is in every visit (20 % of the five country
+  places), each other kind 11.4 %, none away for more than two visits (counted over 3,000 roads). A town still stands at either end.
+
+### The upgrade pass (asked for 2026-12-29)
+
+A zone's first build is not its finish. Each main part then gets its own photo research, close look, fault list and rework,
+to the standard of `upgrade-list.md`: houses and how they stand on their ground, walls, planting, water, small things.
+
+- [x] E5 fishing cove: houses and their ground, quay, walls, sand, water (boats wait for the owner's models)
+- [x] E1 chalk downs
+- [ ] E2 limestone gorge
+- [ ] E3 mill valley (terraces and mills on the slope first)
+- [ ] E4 sunken lane and beech wood
+
+## The Riviera and the Maritime Alps (a third country)
+
+- [ ] **R0. Three countries.** The realm layer, the backdrop and the checks.
+- [ ] **R1. Red-rock corniche.** Red crags, umbrella pines, stone parapet, an arched rail viaduct over a cove.
+- [ ] **R2. Perched village and olive terraces.** Tiled houses stacked on a spur under one bell tower; cypresses.
+- [ ] **R3. Red gorge.** Short raw-rock tunnels one after another.
+- [ ] **R4. Forest pass.** Tall conifers, a rally road.
+- [ ] **R5. High pass.** Guard stones, snow peaks, long 9 % sweeps instead of stacked hairpins; hairpins only as far scenery.
+
+## Looked at and left out
+
+| Place | Why |
+|---|---|
+| Fen, heath | flat like the shore road; moor without hills |
+| Welsh pass, country estate | too near the moor; the house stands too far from the road (lodge gates and a lime avenue could dress another zone) |
+| Scottish glen | wants its own skyline, clashing with the Tor: a country of its own one day |
+| Dolomites, Transylvania | nothing without stacked hairpins |
+| Black Forest, Mosel vineyards | too near our forest track; too near our tea terraces |
+| Tuscany | rolling land with no uphill wall or drop; on none of seven lists of great roads |
+| Norway's Atlantic road | fine bridges but gentle bends; one or two stretches at most |
+
+## Where this comes from
+
+Two surveys (2026-12-29). England: 76 entries in four lists of great British drives
+([Goodwood](https://www.goodwood.com/grr/road/news/the-best-uk-driving-roads/),
+[Countryfile](https://www.countryfile.com/go-outdoors/britains-top-10-country-roads),
+[Time Out](https://www.timeout.com/uk/news/these-are-the-top-driving-routes-in-the-uk-according-to-national-geographic-031723),
+[Boundless](https://www.boundless.co.uk/ideas-and-inspiration/digital-reads/motoring/50-best-uk-road-trips)) sorted by
+landscape: moor 22, hedged farmland 11, Scottish 10, chalk 6, clifftop 6, others 3 or fewer; and the 159
+[National Character Areas](https://en.wikipedia.org/wiki/National_Character_Area). Europe: 40 mentions in seven lists:
+high Alps 20, Mediterranean coast 5, Maritime Alps 4, Carpathians 4, fjords 3. The sorting is ours. Photos: `refs/europe-survey/`.
+Not found in writing, to be measured from photos: bend radii and most road widths.

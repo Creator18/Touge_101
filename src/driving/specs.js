@@ -374,6 +374,99 @@ export const CARS = {
       { name: 'M840T + tune & downpipes', l: 4, hp: 820, at: 7500, nm: 880, from: 4500, to: 6500, redline: 8500, turbo: [1.1, 0.5] },
     ],
   },
+  'w-motors-lykan': {
+    // carbon body, Ruf flat six behind the seats, 7-speed twin clutch (the 997 Turbo's own ratios: W Motors gives none)
+    d: 'RWD', m: 1400, fw: 0.42, r: [3.91, 2.29, 1.58, 1.18, 0.94, 0.79, 0.62], fd: 3.44, grip: 1.08, stagger: 1.15, brake: 1.2, cdA: 0.7, clA: 0.05,
+    diff: 'onehalf', diffs: ['open', 'onehalf', 'twoway', 'active'], tyre: 'Pirelli P Zero 255/35 R19 · 335/30 R20',
+    engines: [
+      { name: 'Ruf 3.75 flat-6 twin-turbo', l: 3.75, hp: 740, at: 7100, nm: 960, from: 4000, to: 4500, redline: 7500, turbo: [1.4, 0.45] },
+      { name: 'Ruf 3.75 Clubsport tune', l: 3.75, hp: 766, at: 7100, nm: 980, from: 4000, to: 4700, redline: 7500, turbo: [1.4, 0.45] },
+      { name: 'Ruf 3.75, bigger turbos', l: 3.75, hp: 900, at: 7200, nm: 1050, from: 4500, to: 5500, redline: 7600, kg: 5, turbo: [1.7, 0.4] },
+    ],
+  },
+  'bugatti-atlantic': {
+    // front-mid V8 and a transaxle, as shown; no figures were given for the engine, so it has the VW group's 4.0 of that year
+    // and the AMG GT's gears
+    d: 'RWD', m: 1650, fw: 0.47, r: [3.40, 2.19, 1.63, 1.29, 1.03, 0.84, 0.63], fd: 3.67, grip: 1.06, stagger: 1.12, brake: 1.2, cdA: 0.7, clA: 0.1,
+    diff: 'active', diffs: ['active', 'onehalf', 'twoway'], tyre: 'Michelin Pilot Super Sport 265/35 R20 · 305/30 R21',
+    engines: [
+      { name: '4.0 V8 twin-turbo', l: 4, hp: 542, at: 5900, nm: 770, from: 1960, to: 4500, redline: 6800, turbo: [1.1, 0.5] },
+      { name: '4.0 V8 (Turbo S tune)', l: 4, hp: 621, at: 6000, nm: 820, from: 2300, to: 5000, redline: 6800, turbo: [1.2, 0.5] },
+      { name: '4.0 V8 stage 2', l: 4, hp: 685, at: 6100, nm: 991, from: 2800, to: 4700, redline: 6800, turbo: [1.3, 0.45] },
+      { name: '4.0 V8, bigger turbos', l: 4, hp: 800, at: 6500, nm: 1050, from: 3500, to: 5200, redline: 7000, kg: 5, turbo: [1.6, 0.42] },
+    ],
+  },
+  'dodge-challenger-hellcat': {
+    // supercharged V8, six-speed Tremec by hand, plate LSD; wide body and wide tyres
+    d: 'RWD', m: 2038, fw: 0.57, r: [2.26, 1.58, 1.19, 1.00, 0.77, 0.63], fd: 3.70, grip: 1, stagger: 1.12, brake: 1.1, cdA: 0.95, clA: 0.25,
+    diff: 'onehalf', diffs: ['open', 'onehalf', 'twoway'], tyre: 'Pirelli P Zero 275/35 R20 · 345/30 R20',
+    engines: [
+      { name: '6.2 supercharged HEMI V8', l: 6.2, hp: 707, at: 6000, nm: 881, from: 4000, to: 4800, redline: 6200, blown: true },
+      { name: 'HPE850: smaller pulley, headers', l: 6.2, hp: 852, at: 6200, nm: 1146, from: 4200, to: 4800, redline: 6500, blown: true },
+      { name: 'HPE1000: 4.5 l supercharger', l: 6.2, hp: 1032, at: 6500, nm: 1338, from: 4500, to: 5000, redline: 6700, kg: 15, blown: true },
+    ],
+  },
+  'mazda-rx7-veilside': {
+    d: 'RWD', m: 1300, fw: 0.5, r: [3.483, 2.015, 1.391, 1.0, 0.719], fd: 4.1, grip: 1, stagger: 1.05, brake: 1.05, cdA: 0.62, clA: 0.2,
+    diff: 'helical', diffs: ['open', 'helical', 'oneway', 'onehalf', 'twoway'], tyre: 'Toyo Proxes T1 235/40 R18 · 255/40 R18',
+    engines: [
+      { name: '13B-REW single turbo', l: 2.6, hp: 370, at: 7000, nm: 400, from: 4800, to: 6200, redline: 8000, turbo: [1.6, 0.45], rotary: true },
+      { name: '13B-REW twin-turbo (stock)', l: 2.6, hp: 255, at: 6500, nm: 294, from: 5000, to: 5000, redline: 8000, turbo: [1.2, 0.6], rotary: true, second: 4500 },
+      { name: '13B street-port, S366 single', l: 2.6, hp: 480, at: 7300, nm: 500, from: 5000, to: 6700, redline: 8500, kg: 5, turbo: [2, 0.42], rotary: true },
+      { name: '13B bridge-port, EFR, E85', l: 2.6, hp: 580, at: 7800, nm: 590, from: 5200, to: 6800, redline: 8800, kg: 5, turbo: [2, 0.42], rotary: true },
+    ],
+  },
+  'mazda-rx7-fortune': {
+    d: 'RWD', m: 1330, fw: 0.5, r: [3.483, 2.015, 1.391, 1.0, 0.719], fd: 4.1, grip: 1.02, stagger: 1.1, brake: 1.15, cdA: 0.68, clA: 0.15,
+    diff: 'helical', diffs: ['open', 'helical', 'oneway', 'onehalf', 'twoway'], tyre: 'Pirelli P Zero Nero 255/30 R19 · 315/25 R19',
+    engines: [
+      { name: '13B-REW, T04Z single turbo', l: 2.6, hp: 395, at: 7000, nm: 430, from: 4900, to: 6300, redline: 8000, turbo: [1.8, 0.45], rotary: true },
+      { name: '13B-REW twin-turbo (stock)', l: 2.6, hp: 261, at: 6500, nm: 294, from: 5000, to: 5000, redline: 8000, turbo: [1.2, 0.6], rotary: true, second: 4500 },
+      { name: '13B bridge-port, T04Z', l: 2.6, hp: 503, at: 7600, nm: 510, from: 5200, to: 6900, redline: 8600, kg: 5, turbo: [2, 0.42], rotary: true },
+    ],
+  },
+  'porsche-911-rwb': {
+    // air-cooled 964 Carrera 2, five-speed G50, on tyres a class wider than it left the factory with
+    d: 'RWD', m: 1320, fw: 0.39, r: [3.50, 2.06, 1.41, 1.09, 0.87], fd: 3.44, grip: 1.05, stagger: 1.18, brake: 1.05, cdA: 0.75, clA: 0.4,
+    diff: 'helical', diffs: ['open', 'helical', 'onehalf', 'twoway'], tyre: 'Pirelli P Zero 265/35 R18 · 335/30 R18',
+    engines: [
+      { name: 'M64 3.6 flat-6', l: 3.6, hp: 247, at: 6100, nm: 310, from: 4800, to: 4800, redline: 6900 },
+      { name: 'M64 3.8 kit, cams, exhaust', l: 3.8, hp: 300, at: 6500, nm: 350, from: 5000, to: 5200, redline: 7100 },
+      { name: 'M64 3.6 supercharged', l: 3.6, hp: 350, at: 6200, nm: 400, from: 4500, to: 5400, redline: 6900, kg: 15, blown: true },
+      { name: 'M64 3.8 supercharged', l: 3.8, hp: 400, at: 6400, nm: 498, from: 4600, to: 5300, redline: 7000, kg: 18, blown: true },
+    ],
+  },
+  'mercedes-sls': {
+    // dry-sump V8 behind the front axle, seven-speed twin clutch at the back, plate LSD
+    d: 'RWD', m: 1620, fw: 0.47, r: [3.40, 2.19, 1.63, 1.29, 1.03, 0.84, 0.72], fd: 3.67, grip: 1.03, stagger: 1.08, brake: 1.15, cdA: 0.75, clA: -0.1,
+    diff: 'onehalf', diffs: ['open', 'onehalf', 'twoway'], tyre: 'Continental SportContact 5 P 265/35 R19 · 295/30 R20',
+    engines: [
+      { name: 'M159 6.2 V8', l: 6.2, hp: 563, at: 6800, nm: 650, from: 4750, to: 4900, redline: 7200 },
+      { name: 'M159 + tune, headers, exhaust', l: 6.2, hp: 606, at: 6900, nm: 697, from: 4700, to: 5000, redline: 7400 },
+      { name: 'M159 supercharged, stage 1', l: 6.2, hp: 750, at: 6900, nm: 887, from: 3800, to: 5000, redline: 7200, kg: 45, blown: true },
+      { name: 'M159 supercharged, stage 2', l: 6.2, hp: 825, at: 7000, nm: 896, from: 4000, to: 5600, redline: 7300, kg: 45, blown: true },
+    ],
+  },
+  'koenigsegg-one1': {
+    // one metric horsepower a kilogram; seven-speed twin clutch, electronic diff (gears estimated from its speed in each)
+    d: 'RWD', m: 1360, fw: 0.44, r: [3.13, 2.10, 1.52, 1.17, 0.95, 0.81, 0.711], fd: 3.45, grip: 1.12, stagger: 1.2, brake: 1.2, cdA: 0.9, clA: 1.87,
+    diff: 'active', diffs: ['active', 'onehalf', 'twoway'], tyre: 'Michelin Pilot Sport Cup 2 265/35 R19 · 345/30 R20',
+    engines: [
+      { name: '5.0 V8 twin-turbo, E85', l: 5, hp: 1341, at: 7500, nm: 1371, from: 5800, to: 6200, redline: 8250, turbo: [1.5, 0.5] },
+      { name: '5.0 V8, more boost', l: 5, hp: 1430, at: 7600, nm: 1430, from: 5500, to: 6500, redline: 8250, turbo: [1.6, 0.5] },
+      { name: '5.0 V8, bigger turbos', l: 5, hp: 1578, at: 7800, nm: 1500, from: 5500, to: 6900, redline: 8500, kg: 5, turbo: [1.8, 0.45] },
+    ],
+  },
+  'apollo-evo': {
+    // racing chassis, V12 without turbos, six-speed sequential on paddles (gears estimated from its top speed)
+    d: 'RWD', m: 1380, fw: 0.45, r: [2.80, 2.00, 1.55, 1.27, 1.08, 0.94], fd: 3.62, grip: 1.14, stagger: 1.14, brake: 1.3, cdA: 1, clA: 3.1,
+    diff: 'onehalf', diffs: ['onehalf', 'twoway'], tyre: 'Michelin Pilot Sport Cup 2 R 265/35 R20 · 325/30 R21',
+    engines: [
+      { name: '6.3 V12', l: 6.3, hp: 800, at: 8300, nm: 765, from: 6500, to: 6900, redline: 8500 },
+      { name: '6.3 V12 + open exhaust & tune', l: 6.3, hp: 830, at: 8400, nm: 780, from: 6500, to: 7100, redline: 8700 },
+      { name: '6.3 V12 race build', l: 6.3, hp: 880, at: 8600, nm: 790, from: 6700, to: 7400, redline: 9000 },
+    ],
+  },
 };
 
 // Aero, the real car's: [cd, length m, clA m², front share, ride-height gain 1/m].
@@ -417,6 +510,16 @@ const AERO = {
   'alfa-romeo-4c':          [0.335, 3.99, 0.05, 0.5, 0],   // Cd .335, "negative lift" P; size E
   'honda-s2000':            [0.33, 4.135, 0, 0.5, 0],      // AP1 roof up: Cd .33 P?; Honda's "zero lift" flat floor P?
   'mclaren-765lt':          [0.36, 4.6, 0.9, 0.4, 2],      // active long-tail wing, 25 % over the 720S P; ~260 kg @ 250, Cd, split E
+  // The nine of December 2026 (design/cars/new-cars.md):
+  'w-motors-lykan':         [0.31, 4.495, 0.05, 0.45, 1],  // no figures given: E (Cd set toward its 395 km/h)
+  'bugatti-atlantic':       [0.35, 0, 0.1, 0.45, 1],    // a show car: all E
+  'dodge-challenger-hellcat': [0.41, 5.017, 0.25, 0.5, 1], // the kit's splitter and boot wing: all E
+  'mazda-rx7-veilside':     [0.34, 4.33, 0.2, 0.35, 0],    // FD with kit and wing: E
+  'mazda-rx7-fortune':      [0.36, 4.35, 0.15, 0.4, 0],    // wider still: E
+  'porsche-911-rwb':        [0.4, 4.25, 0.41, 0.35, 1],    // big rear wing: ~80 kg @ 200 E
+  'mercedes-sls':           [0.36, 4.638, -0.1, 0.55, 0],  // Cd P; lift E
+  'koenigsegg-one1':        [0.43, 4.5, 1.87, 0.42, 4],    // 610 kg @ 260 P; Cd, split E
+  'apollo-evo':             [0.55, 0, 3.1, 0.42, 5],       // 1350 kg @ 300 P; Cd, split E
 };
 // Wings that move (design/physics/144-aerodynamics.md): m/s it goes up and down at, s it takes, what it adds: rear m², drag m².
 // brake: stands on end under braking. Speeds: owners' and makers' figures for the 911; the rest estimates.
@@ -424,6 +527,7 @@ const WINGS = {
   'porsche-911-996': { up: 33.3, down: 16.7, time: 3, rear: 0.07, drag: 0.005 },
   'porsche-cayman': { up: 33.3, down: 22, time: 3, rear: 0.05, drag: 0.005 },
   'porsche-panamera': { up: 25, down: 16.7, time: 3, rear: 0.04, drag: 0.005 },
+  'mercedes-sls': { up: 33.3, down: 22, time: 3, rear: 0.1, drag: 0.005 },
   'mclaren-765lt': { up: 27.8, down: 14, time: 0.35, rear: 0.5, drag: 0.35, brake: true },
 };
 const FLOOR = { 'ferrari-488-gt3': 0.06, 'mercedes-amg-gt3': 0.06, 'dodge-viper': 0.07 }; // m of air under the splitter at rest (estimates)
@@ -489,13 +593,16 @@ const GRIP = {
   'porsche-cayman': [0.991, 0.789], 'toyota-supra': [1.002, 0.791], 'audi-r8': [0.952, 0.757], 'corvette-stingray': [0.973, 0.807], 'porsche-panamera': [0.938, 0.832], 'ford-focus-rs': [1.041, 0.79], // E
   'alfa-romeo-4c': [0.923, 0.937], 'honda-nsx-r': [0.983, 0.845], 'mazda-rx7': [1.005, 0.886], 'lotus-elise': [0.962, 0.8], 'nissan-idx': [1.009, 0.872], 'toyota-gr86-widebody': [1.005, 0.749], // E
   'ferrari-daytona-sp3': [0.954, 0.804], 'dodge-viper': [0.996, 0.804], 'koenigsegg-jesko': [0.978, 0.773], 'ford-mustang-hoonicorn': [1, 0.782], 'ferrari-488-gt3': [1.001, 0.793], 'mercedes-amg-gt3': [1.005, 0.799], // E
+  'w-motors-lykan': [1.005, 0.709], 'bugatti-atlantic': [0.951, 0.808], 'dodge-challenger-hellcat': [0.843, 0.893], 'mazda-rx7-veilside': [1.014, 0.818], 'mazda-rx7-fortune': [0.944, 0.884], // E
+  'porsche-911-rwb': [1.011, 0.725], 'mercedes-sls': [0.952, 0.849], 'koenigsegg-one1': [0.994, 0.778], 'apollo-evo': [1.015, 0.741], // E
 };
 
 // Steering box: turns of the wheel for one of the road wheels (design/physics/140-steering.md). 996, S2000 and GT-R
 // published by owners or makers, the rest estimates by kind. The hands' speed goes through it.
 const RATIO = { 'toyota-gt86': 13, 'toyota-gr86': 13, 'toyota-gr86-widebody': 13, 'toyota-ae86': 18, 'alpine-a110': 16, 'mazda-rx7': 15, 'lotus-elise': 16, 'porsche-911-996': 16.9, 'porsche-cayman': 15, 'porsche-panamera': 14,
   'nissan-gtr': 15, 'honda-civic-type-r': 12, 'mitsubishi-evo': 13, 'suzuki-carry-truck': 18, 'suzuki-carry-van': 18, 'ferrari-f599': 12, 'ferrari-daytona-sp3': 12, 'mclaren-765lt': 12, 'koenigsegg-jesko': 12, 'ferrari-488-gt3': 12, 'mercedes-amg-gt3': 12,
-  'ford-mustang-hoonicorn': 12, 'dodge-viper': 16, 'corvette-c7': 14, 'corvette-stingray': 14, 'ford-mustang-67': 20, 'honda-s2000': 13.9, 'honda-nsx-r': 16, 'ford-focus-rs': 13, 'nissan-fairlady-z-s30': 17, 'nissan-idx': 14, 'toyota-supra': 14, 'audi-r8': 15, 'alfa-romeo-4c': 15 };
+  'ford-mustang-hoonicorn': 12, 'dodge-viper': 16, 'corvette-c7': 14, 'corvette-stingray': 14, 'ford-mustang-67': 20, 'honda-s2000': 13.9, 'honda-nsx-r': 16, 'ford-focus-rs': 13, 'nissan-fairlady-z-s30': 17, 'nissan-idx': 14, 'toyota-supra': 14, 'audi-r8': 15, 'alfa-romeo-4c': 15,
+  'w-motors-lykan': 13.8, 'bugatti-atlantic': 13.5, 'dodge-challenger-hellcat': 14.4, 'mazda-rx7-veilside': 16.6, 'mazda-rx7-fortune': 16, 'porsche-911-rwb': 18.5, 'mercedes-sls': 13.6, 'koenigsegg-one1': 13, 'apollo-evo': 12.5 };
 
 // Brakes (design/physics/143-brakes.md): each front disc's weight, kg (the GT86's 6.9 is published, the rest estimates
 // by size), and what is on it. A pad loses its bite over its knee, down to `low` across `span`, and gets it back as the
@@ -503,14 +610,16 @@ const RATIO = { 'toyota-gt86': 13, 'toyota-gr86': 13, 'toyota-gr86-widebody': 13
 const DISC = { 'suzuki-carry-truck': 3.6, 'suzuki-carry-van': 3.6, 'alpine-a110': 4, 'toyota-ae86': 4.6, 'lotus-elise': 5, 'nissan-fairlady-z-s30': 5.5, 'toyota-gt86': 6.9, 'toyota-gr86': 7.2, 'toyota-gr86-widebody': 7.5,
   'honda-s2000': 7, 'mazda-rx7': 7.5, 'ford-mustang-67': 7.5, 'nissan-idx': 7, 'alfa-romeo-4c': 7, 'honda-nsx-r': 7.5, 'porsche-911-996': 8.5, 'mitsubishi-evo': 9, 'corvette-c7': 9, 'corvette-stingray': 9, 'ford-focus-rs': 9.5,
   'honda-civic-type-r': 9.5, 'porsche-cayman': 9, 'toyota-supra': 10, 'audi-r8': 11, 'dodge-viper': 11, 'nissan-gtr': 11.5, 'porsche-panamera': 13, 'ford-mustang-hoonicorn': 11,
-  'ferrari-f599': 11, 'ferrari-daytona-sp3': 11, 'mclaren-765lt': 11, 'koenigsegg-jesko': 12, 'ferrari-488-gt3': 12, 'mercedes-amg-gt3': 12 }; // (carbon-ceramic: 7 kg that holds as much heat as 11 of iron)
+  'ferrari-f599': 11, 'ferrari-daytona-sp3': 11, 'mclaren-765lt': 11, 'koenigsegg-jesko': 12, 'ferrari-488-gt3': 12, 'mercedes-amg-gt3': 12,
+  'w-motors-lykan': 11, 'bugatti-atlantic': 11, 'dodge-challenger-hellcat': 13, 'mazda-rx7-veilside': 7.5, 'mazda-rx7-fortune': 9, 'porsche-911-rwb': 9, 'mercedes-sls': 12, 'koenigsegg-one1': 12, 'apollo-evo': 12 }; // (carbon-ceramic: 7 kg that holds as much heat as 11 of iron)
 const PADS = {
   drum: { knee: 230, span: 200, low: 0.5, cold: 1 }, road: { knee: 330, span: 250, low: 0.55, cold: 1 },
   sport: { knee: 480, span: 250, low: 0.7, cold: 1 }, race: { knee: 650, span: 250, low: 0.8, cold: 0.92 },
 };
 const PADS_OF = { 'suzuki-carry-truck': ['road', 'drum'], 'suzuki-carry-van': ['road', 'drum'], 'ford-mustang-67': ['road', 'drum'], 'ferrari-488-gt3': ['race', 'race'], 'mercedes-amg-gt3': ['race', 'race'], 'ford-mustang-hoonicorn': ['race', 'race'],
-  'ferrari-f599': ['sport', 'sport'], 'ferrari-daytona-sp3': ['sport', 'sport'], 'mclaren-765lt': ['sport', 'sport'], 'koenigsegg-jesko': ['sport', 'sport'], 'nissan-gtr': ['sport', 'sport'], 'dodge-viper': ['sport', 'sport'] };
-const OLD_ABS = new Set(['mazda-rx7', 'honda-nsx-r', 'porsche-911-996', 'honda-s2000', 'suzuki-carry-van', 'lotus-elise', 'toyota-ae86', 'alpine-a110', 'ford-mustang-67', 'suzuki-carry-truck', 'nissan-fairlady-z-s30']);
+  'ferrari-f599': ['sport', 'sport'], 'ferrari-daytona-sp3': ['sport', 'sport'], 'mclaren-765lt': ['sport', 'sport'], 'koenigsegg-jesko': ['sport', 'sport'], 'nissan-gtr': ['sport', 'sport'], 'dodge-viper': ['sport', 'sport'],
+  'w-motors-lykan': ['sport', 'sport'], 'bugatti-atlantic': ['sport', 'sport'], 'dodge-challenger-hellcat': ['sport', 'sport'], 'mazda-rx7-fortune': ['sport', 'sport'], 'mercedes-sls': ['sport', 'sport'], 'koenigsegg-one1': ['sport', 'sport'], 'apollo-evo': ['sport', 'sport'] };
+const OLD_ABS = new Set(['mazda-rx7', 'mazda-rx7-veilside', 'mazda-rx7-fortune', 'porsche-911-rwb', 'honda-nsx-r', 'porsche-911-996', 'honda-s2000', 'suzuki-carry-van', 'lotus-elise', 'toyota-ae86', 'alpine-a110', 'ford-mustang-67', 'suzuki-carry-truck', 'nissan-fairlady-z-s30']);
 function brakesOf(id, grade) {
   const kg = (DISC[id] ?? 7) * ({ bbk: 1.5, race: 1.7 }[grade] ?? 1);
   const own = PADS_OF[id] ?? ['road', 'road'], [f, r] = grade === 'race' ? ['race', 'race'] : grade === 'pads' || grade === 'bbk' ? own.map((k) => (k === 'race' ? k : 'sport')) : own;
@@ -521,7 +630,8 @@ function brakesOf(id, grade) {
 // engine's twist leans the body at full throttle, ° (engines that lie along the car, in front).
 const LOUD = { kei: 1.4, muscle: 1.3, classic: 1.3, light: 1.3, hachi: 1.3, race: 1.4 }, HUSHED = new Set(['ferrari-f599', 'porsche-panamera']);
 const ROCK = { 'ford-mustang-67': 0.4, 'ford-mustang-hoonicorn': 0.8, 'dodge-viper': 0.6, 'nissan-fairlady-z-s30': 0.5, 'corvette-c7': 0.4, 'corvette-stingray': 0.4, 'toyota-gt86': 0.25, 'toyota-gr86': 0.25, 'toyota-gr86-widebody': 0.25,
-  'mazda-rx7': 0.25, 'nissan-idx': 0.3, 'ferrari-f599': 0.3, 'toyota-supra': 0.3, 'honda-s2000': 0.3, 'nissan-gtr': 0.3, 'porsche-panamera': 0.2, 'mercedes-amg-gt3': 0.3 };
+  'mazda-rx7': 0.25, 'nissan-idx': 0.3, 'ferrari-f599': 0.3, 'toyota-supra': 0.3, 'honda-s2000': 0.3, 'nissan-gtr': 0.3, 'porsche-panamera': 0.2, 'mercedes-amg-gt3': 0.3,
+  'dodge-challenger-hellcat': 0.5, 'mazda-rx7-veilside': 0.25, 'mazda-rx7-fortune': 0.25, 'mercedes-sls': 0.3, 'bugatti-atlantic': 0.3 };
 
 // The driven tyre's rolling radius, m, from its real size (the model's wheels may be drawn a little bigger or smaller:
 // the gearing must still give the real car's speed in each gear). Sizes that don't say it outright:
@@ -535,7 +645,8 @@ export function rollingOf(id) {
 // Gearboxes (design/physics/142-gearbox-and-diffs.md): [s with the clutch open, s for it to come back in].
 // (auto: ZF's eight-speed, about .2 s in all; it holds the drive on through the change, as a twin clutch does)
 const BOXES = { auto: [0.045, 0.15], manual: [0.22, 0.22], old: [0.28, 0.25], slow: [0.35, 0.3], twin: [0.03, 0.08], paddle: [0.1, 0.12], race: [0.05, 0.06] };
-const BOX_OF = { 'toyota-ae86': 'old', 'alpine-a110': 'old', 'mazda-rx7': 'old', 'nissan-fairlady-z-s30': 'old', 'ford-mustang-67': 'slow', 'suzuki-carry-truck': 'slow', 'suzuki-carry-van': 'slow',
+const BOX_OF = { 'w-motors-lykan': 'twin', 'bugatti-atlantic': 'twin', 'mercedes-sls': 'twin', 'koenigsegg-one1': 'twin', 'apollo-evo': 'race', 'mazda-rx7-veilside': 'old', 'mazda-rx7-fortune': 'old', 'porsche-911-rwb': 'old', // (the Hellcat: manual)
+  'toyota-ae86': 'old', 'alpine-a110': 'old', 'mazda-rx7': 'old', 'nissan-fairlady-z-s30': 'old', 'ford-mustang-67': 'slow', 'suzuki-carry-truck': 'slow', 'suzuki-carry-van': 'slow',
   'toyota-supra': 'auto', 'nissan-idx': 'auto', // (the Supra's ZF; the IDx's CVT with six set steps)
   'nissan-gtr': 'twin', 'mclaren-765lt': 'twin', 'porsche-cayman': 'twin', 'porsche-panamera': 'twin', 'alfa-romeo-4c': 'twin', 'ferrari-daytona-sp3': 'twin', 'koenigsegg-jesko': 'twin',
   'ferrari-f599': 'paddle', 'audi-r8': 'paddle', 'ferrari-488-gt3': 'race', 'mercedes-amg-gt3': 'race', 'ford-mustang-hoonicorn': 'race' };
@@ -568,22 +679,27 @@ const WEIGHTS = {
   'nissan-idx': [0.5, 0.25], 'nissan-gtr': [0.495, 0.25], 'nissan-fairlady-z-s30': [0.49, 0.22], 'honda-civic-type-r': [0.53, 0.27], 'ford-focus-rs': [0.54, 0.27], 'mitsubishi-evo': [0.52, 0.27],
   'dodge-viper': [0.47, 0.24], 'corvette-c7': [0.45, 0.24], 'corvette-stingray': [0.45, 0.24], 'ford-mustang-67': [0.53, 0.21], 'ford-mustang-hoonicorn': [0.45, 0.25],
   'suzuki-carry-truck': [0.55, 0.24], 'suzuki-carry-van': [0.6, 0.26],
+  'w-motors-lykan': [0.45, 0.22], 'bugatti-atlantic': [0.46, 0.24], 'dodge-challenger-hellcat': [0.53, 0.25], 'mazda-rx7-veilside': [0.46, 0.23], 'mazda-rx7-fortune': [0.46, 0.23],
+  'porsche-911-rwb': [0.47, 0.25], 'mercedes-sls': [0.47, 0.24], 'koenigsegg-one1': [0.43, 0.22], 'apollo-evo': [0.42, 0.22],
 };
-const TALL = new Set(['suzuki-carry-truck', 'suzuki-carry-van', 'porsche-panamera', 'honda-civic-type-r', 'ford-focus-rs', 'mitsubishi-evo', 'ford-mustang-67']); // (more of the weight at the sides: saloons, hatches, vans)
+const TALL = new Set(['suzuki-carry-truck', 'suzuki-carry-van', 'porsche-panamera', 'honda-civic-type-r', 'ford-focus-rs', 'mitsubishi-evo', 'ford-mustang-67', 'dodge-challenger-hellcat']); // (more of the weight at the sides: saloons, hatches, vans)
 const DRIVER = 75, SEAT = 0.1; // kg; how far a seated driver's middle is over the car's
 
 // How each kind of car rides (design/physics/137-suspension.md): hz: bounce, front and rear; damping, of critical; gap, droop: m of travel
 // to the stops, squashed and hanging; wheel: kg of one wheel and what moves with it, front and rear (under 1: × the car's quarter);
-// tyre: N/m of the tyre as a spring.
+// tyre: N/m of the tyre as a spring. anti: share of the dive the front links carry, of the tail's rise in braking, and of its
+// squat under power (a stock GT86 57 %, a C4 Corvette 51-62 %).
 const RIDES = {
   kei: { hz: [1.5, 1.9], damping: 0.3, gap: 0.06, droop: 0.06, wheel: [22, 30], tyre: 157e3, anti: [0.2, 0.2, 0.2] },
   muscle: { hz: [1.2, 1.35], damping: 0.28, gap: 0.07, droop: 0.08, wheel: [38, 60], tyre: 200e3, anti: [0.2, 0.2, 0.4] }, // (a live axle: heavy behind)
   classic: { hz: [1.2, 1.35], damping: 0.28, gap: 0.07, droop: 0.08, wheel: [32, 34], tyre: 180e3, anti: [0.2, 0.25, 0.2] },
-  light: { hz: [1.2, 1.35], damping: 0.28, gap: 0.07, droop: 0.08, wheel: [22, 26], tyre: 165e3, anti: [0.2, 0.1, 0.1] },
+  light: { hz: [1.5, 1.4], damping: 0.28, gap: 0.07, droop: 0.08, wheel: [22, 26], tyre: 165e3, anti: [0.2, 0.1, 0.1] },
   hachi: { hz: [1.3, 1.5], damping: 0.32, gap: 0.06, droop: 0.08, wheel: [27, 42], tyre: 190e3, anti: [0.2, 0.2, 0.4] },
-  sports: { hz: [1.5, 1.65], damping: 0.35, gap: 0.05, droop: 0.07, wheel: [0.105, 0.105], tyre: 210e3, anti: [0.25, 0.3, 0.25] },
-  hatch: { hz: [1.55, 1.7], damping: 0.38, gap: 0.05, droop: 0.07, wheel: [0.11, 0.11], tyre: 260e3, anti: [0.2, 0.3, 0.25] },
-  super: { hz: [1.8, 2.0], damping: 0.42, gap: 0.04, droop: 0.055, wheel: [0.108, 0.108], tyre: 273e3, anti: [0.3, 0.3, 0.25] },
+  sports: { hz: [1.5, 1.65], damping: 0.35, gap: 0.05, droop: 0.07, wheel: [0.105, 0.105], tyre: 210e3, anti: [0.25, 0.3, 0.5] },
+  // (the engine behind: a light nose needs the stiffer springs, or it stands up under power. A 996's front works out at 1.7, an NSX's at 1.6)
+  tail: { hz: [1.7, 1.6], damping: 0.35, gap: 0.05, droop: 0.07, wheel: [0.105, 0.105], tyre: 210e3, anti: [0.25, 0.3, 0.4] },
+  hatch: { hz: [1.55, 1.7], damping: 0.38, gap: 0.05, droop: 0.07, wheel: [0.11, 0.11], tyre: 260e3, anti: [0.2, 0.3, 0.5] },
+  super: { hz: [1.8, 2.0], damping: 0.42, gap: 0.04, droop: 0.055, wheel: [0.108, 0.108], tyre: 273e3, anti: [0.3, 0.3, 0.5] },
   race: { hz: [2.8, 3.0], damping: 0.55, gap: 0.025, droop: 0.035, wheel: [38, 42], tyre: 305e3, anti: [0.4, 0.4, 0.4] },
 };
 const RIDE_OF = {
@@ -591,6 +707,8 @@ const RIDE_OF = {
   'honda-civic-type-r': 'hatch', 'mitsubishi-evo': 'hatch', 'ford-focus-rs': 'hatch', 'nissan-gtr': 'hatch', 'porsche-panamera': 'hatch',
   'ferrari-daytona-sp3': 'super', 'ferrari-f599': 'super', 'audi-r8': 'super', 'mclaren-765lt': 'super', 'corvette-c7': 'super', 'corvette-stingray': 'super', 'ford-mustang-hoonicorn': 'super', 'toyota-gr86-widebody': 'super',
   'ferrari-488-gt3': 'race', 'mercedes-amg-gt3': 'race', 'koenigsegg-jesko': 'race', 'dodge-viper': 'race',
+  'porsche-911-996': 'tail', 'porsche-cayman': 'tail', 'honda-nsx-r': 'tail', 'lotus-elise': 'tail', 'alfa-romeo-4c': 'tail', 'porsche-911-rwb': 'tail',
+  'w-motors-lykan': 'super', 'bugatti-atlantic': 'super', 'dodge-challenger-hellcat': 'super', 'mercedes-sls': 'super', 'koenigsegg-one1': 'race', 'apollo-evo': 'race',
 }; // (the rest: sports)
 // How each axle's links hold its wheels (design/physics/138-suspension-geometry.md; estimates placed by the sources there).
 // rc: roll centre, m up. gain: camber taken back, of the body's roll. roll: toe-in of the wheel pressed up, ° per ° of
@@ -614,9 +732,10 @@ const AXLES = { // front, rear (the rest: wishbones in front, multi-link or wish
   'mitsubishi-evo': ['strut', 'multi'], 'ford-focus-rs': ['strut', 'multi'], 'honda-civic-type-r': ['strut', 'multi'], 'porsche-911-996': ['strut', 'strut'], 'porsche-cayman': ['strut', 'strut'],
   'nissan-fairlady-z-s30': ['strut', 'strut'], 'alfa-romeo-4c': ['wish', 'strut'], 'toyota-ae86': ['strut', 'live'], 'suzuki-carry-truck': ['strut', 'leaf'], 'suzuki-carry-van': ['strut', 'leaf'],
   'ford-mustang-67': ['wish', 'leaf'], 'alpine-a110': ['wish', 'swing'], 'ferrari-488-gt3': ['race', 'race'], 'mercedes-amg-gt3': ['race', 'race'], 'koenigsegg-jesko': ['race', 'race'], 'dodge-viper': ['race', 'race'],
+  'w-motors-lykan': ['strut', 'multi'], 'porsche-911-rwb': ['strut', 'strut'], 'koenigsegg-one1': ['race', 'race'], 'apollo-evo': ['race', 'race'],
 };
 // Standing camber, ° (− leans in at the top), and rear toe-in, ° a wheel.
-const STAND = { kei: [0, 0], muscle: [0, 0], classic: [0, -0.5], light: [0, -2], hachi: [-0.5, 0], sports: [-1, -1.5], hatch: [-1, -1.3], super: [-1, -1.5], race: [-3, -2.5] };
+const STAND = { kei: [0, 0], muscle: [0, 0], classic: [0, -0.5], light: [0, -2], hachi: [-0.5, 0], sports: [-1, -1.5], tail: [-1, -1.5], hatch: [-1, -1.3], super: [-1, -1.5], race: [-3, -2.5] };
 const axlesOf = (id) => { const [f, r] = AXLES[id] ?? ['wish', 'multi'], st = STAND[RIDE_OF[id] ?? 'sports']; return [{ ...FRONTS[f], camber: st[0], toe: 0 }, { ...REARS[r], camber: st[1], toe: REARS[r].live ? 0 : 0.12 }]; };
 const rideOf = (id, mass) => { const r = RIDES[RIDE_OF[id] ?? 'sports']; return { ...r, wheel: r.wheel.map((w) => (w < 1 ? Math.min(52, Math.max(26, (w * mass) / 4)) : w)) }; };
 

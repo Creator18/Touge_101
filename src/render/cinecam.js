@@ -6,7 +6,7 @@
 //   const cam = createCineCam(camera, car, course, blockers, { seed, others });
 //       blockers: groups that can hide the car; others(): other cars' roots, to share the picture with
 //   cam.update(dt, speed, driver.state)   places and aims the camera
-//   cam.fov (the lens), cam.lines ('focus' | 'level' | 'none': the speed lines that suit it), cam.stretch (0..1: the edge stretch)
+//   cam.fov (the lens), cam.lines ('focus' | 'none': speed lines closing in on the car, or none), cam.stretch (0..1: the edge stretch)
 //
 // Planted shots (the camera stands still and the car comes, passes and goes, never zoomed after):
 //   hill, from above and off the road; apex, low on the inside of a bend; head, low outside its exit.
@@ -21,15 +21,15 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), rad = Math.PI / 180;
 // size: how much of the picture the car fills (1 place, 2 car, 3 detail); len: s, shortest and longest.
 export const SHOTS = {
   hill: { size: 1, len: [4, 6], planted: true, lines: 'none', gap: 1.4 },
-  apex: { size: 2, len: [3, 5], planted: true, lines: 'level', fov: 40, gap: 1 },
+  apex: { size: 2, len: [3, 5], planted: true, lines: 'focus', fov: 40, gap: 1 },
   head: { size: 2, len: [2, 4], planted: true, lines: 'none', fov: 20, neutral: true, gap: 1 },
-  side: { size: 2, len: [3, 4], lines: 'level', fov: 38 },
+  side: { size: 2, len: [3, 4], lines: 'focus', fov: 38 },
   front: { size: 2, len: [2.5, 4], lines: 'focus', fov: 42 },
   chase: { size: 2, len: [3, 4], lines: 'focus', fov: 55, neutral: true },
   drone: { size: 1, len: [5, 7], lines: 'none', fov: 50, neutral: true },
   orbit: { size: 2, len: [5, 8], lines: 'none', fov: 50, neutral: true },
-  wheel: { size: 3, len: [1.2, 2], lines: 'level', fov: 62 },
-  nose: { size: 3, len: [1.2, 2], lines: 'level', fov: 50 },
+  wheel: { size: 3, len: [1.2, 2], lines: 'focus', fov: 62 },
+  nose: { size: 3, len: [1.2, 2], lines: 'focus', fov: 50 },
 };
 const PHRASE = ['place', 'car', 'car', 'detail', 'car', 'car'];   // …and again: about 20 s
 const SLIDE = 16;                 // degrees: a drift worth filming

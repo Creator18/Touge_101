@@ -28,7 +28,7 @@ const GRIT = [0x8b8579, 0x7d776b, 0x979083, 0x726c61], LIME = [0xb3ad9d, 0xa7a19
 const PASTURE = [0x6f9a45, 0x82ac50, 0x628e40, 0x8cae58, 0x779f4a, 0x84a453], HAY = [0xa3ae5c, 0xb0b768];
 const WALL = [0x8a8274, 0x7c7567, 0x968e7e], COTS = [0xc2a878, 0xb59b6c, 0xccb486];
 
-export function createMoor({ S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section, ringY, ringPoint, valley, ravine, regionW, eng, liftY, elevation, clear, hash, ch }) {
+export function createMoor({ market, mere, downs, chalk, lime, mill, holl, cove, S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section, ringY, ringPoint, valley, ravine, regionW, eng, liftY, elevation, clear, hash, ch }) {
   const memo = (max, f) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const n2 = (name, x, y, sx, sy) => { // smooth noise over a plane, -1 … 1
     const c = ch(name), u = x / sx, v = y / sy, a = Math.floor(u), b = Math.floor(v), s = ease(0, 1, u - a), t = ease(0, 1, v - b);
@@ -38,8 +38,9 @@ export function createMoor({ S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section,
   const drop = (Y, z) => { const e = elevation(z); return Y >= e ? Y - e : Y <= SEA ? Y : SEA + ((Y - SEA) * -SEA) / Math.max(1, e - SEA); }; // (what lift() will make Y of)
   const up = (p, dy) => [p[0], drop(liftY(p[1], p[2]) + dy, p[2]), p[2]];
   const lifted = (p) => [p[0], liftY(p[1], p[2]), p[2]];
-  const wild = (i) => regionW(Math.round(i), 'moor'), tame = (i) => regionW(Math.round(i), 'cotswold');
-  const land = memo(40000, (i) => wild(i) + tame(i) > 0.999);
+  const wild = (i) => regionW(Math.round(i), 'moor'), tame = (i) => regionW(Math.round(i), 'cotswold'), down = (i) => regionW(Math.round(i), 'downs'), deep = (i) => regionW(Math.round(i), 'gorge'), lane = (i) => regionW(Math.round(i), 'holloway'), port = (i) => regionW(Math.round(i), 'cove'), mart = (i) => regionW(Math.round(i), 'market'), tarn = (i) => regionW(Math.round(i), 'lake'), vale = (i) => regionW(Math.round(i), 'mill') + lane(i) + port(i) + mart(i) + tarn(i); // (vale: the mill valley, mill.js, the same way) (deep: the limestone gorge; its walls are limestone.js, the hill behind them is here)
+  const theirs = (i) => (deep(i) > 0.5 && lime().own(i)) || (vale(i) > 0.5 && (mill().own(i) || holl().own(i) || cove().own(i) || market().own(i) || mere().own(i))); // (down: the chalk's land side; its sea side is chalk.js)
+  const land = memo(40000, (i) => wild(i) + tame(i) + down(i) + deep(i) + vale(i) > 0.999);
   const hill = memo(8000, (m) => { for (let n = 0; n <= S_CAP; n++) if (eng(m * S_CAP + n) < 0.999) return false; return true; }); // (behind England's towns and its shore road too)
   const cell = memo(20000, (q) => { for (let n = 0; n <= CELL; n++) { const i = q * CELL + n; if (!land(i) || S(i).tun >= 0 || ravine(i) > 0) return false; } return hill(Math.floor((q * CELL) / S_CAP)); });
   const own = (i) => cell(Math.floor(i / CELL));
@@ -55,6 +56,7 @@ export function createMoor({ S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section,
   });
   const swell = (i, side, o) => { // what the land does on top of that
     const w = wild(i), x = i * DS;
+    if (side === MTN && down(i) + deep(i) + vale(i) > 0.5) return ease(3, 12, o) * 0.35 * n2('downSwell', x, o, 38, 26);
     if (side === MTN) return ease(3, 12, o) * (mix(0.7, 1.3, w) * n2('moorRoll', x, o, 34, 26) + mix(0.12, 0.35, w) * n2('moorLump', x, o, 9, 7));
     return ease(3, 14, o) * (1 - ease(78, 94, o)) * (mix(1.5, 2.2, w) * n2('moorRollV', x, o, 52, 30) + mix(0.15, 0.5, w) * n2('moorLumpV', x, o, 11, 8) + ease(48, 60, o) * w * 1.6 * n2('moorLedge', x, o + 5 * n2('moorLedge2', x, o, 30, 30), 26, 6));
   };
@@ -68,7 +70,7 @@ export function createMoor({ S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section,
   const edge = memo(3000, (k) => {
     const h = (q) => hash(ch('moorEdge'), k, q); if (h(0) > 0.8) return null;
     const i = k * SLOT + 40 + 70 * h(1), L = 16 + 24 * h(2), w = wild(Math.round(i));
-    for (let q = Math.floor((i - L) / S_CAP) - 3; q <= Math.ceil((i + L) / S_CAP) + 2; q++) if (!hill(q) || valley(q * S_CAP) > 0) return null;
+    for (let q = Math.floor((i - L) / S_CAP) - 3; q <= Math.ceil((i + L) / S_CAP) + 2; q++) if (!hill(q) || valley(q * S_CAP) > 0 || down(q * S_CAP) + deep(q * S_CAP) + vale(q * S_CAP) > 0) return null;
     return { k, i, L, d: mix(150, 46, w) + mix(50, 62, w) * h(3), H: 8 + 7 * h(4), lime: w < 0.5 };
   });
   const edgesNear = (i) => { const k = Math.floor(i / SLOT); return [edge(k), i % SLOT < 0 || i - k * SLOT < 10 ? edge(k - 1) : null].filter((e) => e && Math.abs(i - e.i) < e.L); };
@@ -89,17 +91,21 @@ export function createMoor({ S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section,
   };
   const ringAt = (d, R) => { let r = 0; while (r < R.length - 1 && d > R[r]) r++; const a = r ? R[r - 1] : 0; return [r, clamp((d - a) / (R[r] - a))]; };
   const RING = [30, 75, 140, 230, 380, 950];
+  // A down doesn't stop at its last tunnel: the hill beyond it starts as low as the down and climbs away over the next 340 m.
+  const downNear = memo(20000, (i) => { let v = 0; for (let q = -170; q <= 170; q += 10) if (Math.abs(q) < 170 && down(i + q) > 0) v = Math.max(v, down(i + q) * (1 - Math.abs(q) / 170)); return v; });
   const rise = memo(12000, (i) => { // the hill's column at sample i: every row of D
     const foot = own(i) || own(i - 1) ? net(i, MTN).at(-1) : (() => { const s = section(i, MTN).at(-1); return landPt(i, MTN, s[0], s[1]); })();
     let xs = 0, zs = 0, n = 0; for (let q = -8; q <= 8; q += 2) { const p = landPt(i + q, MTN, base(i, MTN) + FOOT, 0); xs += p[0]; zs += p[2]; n++; }
     const dales = []; for (let q = -48; q <= 48; q += 3) if (valley(i + q) > 0) dales.push(q); // (a bridge's valley runs up into the hill: its sides no steeper than this)
     const m = Math.floor(i / S_CAP), w = wild(i), v = valley(i), open = [0.62, 0.72, 0.84, 0.94, 1, 1], ys = RING.map((_, r) => { let y = ringY(i, r, foot[1]); for (const q of dales) y = Math.min(y, ringY(i + q, r, foot[1]) + Math.abs(q) * DS * 1.05); return y > foot[1] ? foot[1] + (y - foot[1]) * mix(1, open[r], w) : y; }); // (a moor climbs less steeply than Japan's mountain)
     let seam = 0; for (let q = m - 3; q <= m + 3; q++) if (!hill(q)) seam = Math.max(seam, 1 - clamp((i < q * S_CAP ? q * S_CAP - i : i > (q + 1) * S_CAP ? i - (q + 1) * S_CAP : 0) / 16));
+    let dale = v; for (const q of dales) dale = Math.max(dale, 1 - ease(10, 48, Math.abs(q))); const c = Math.max(down(i), downNear(i)) * (1 - dale), pit = deep(i) + vale(i), high = deep(i) > 0 ? lime().top(i) : pit > 0 ? (tarn(i) > 0 ? mere().top(i) : mart(i) > 0 ? market().top(i) : port(i) > 0 ? cove().top(i) : lane(i) > 0 ? holl().top(i) : mill().top(i)) : 0;
     const line = (d) => { const [r, t] = ringAt(d, RING); return mix(r ? ys[r - 1] : foot[1], ys[r], t); };
     return D.map((d) => {
       if (d === 0) return foot;
       const g = Math.min(d * 0.45, 28), t = ease(0, 26, d);
-      let p = [mix(foot[0], xs / n, t) - d, (line(d - g) + line(d) + line(Math.min(950, d + g))) / 3 + relief(i, d, w) * (1 - v * (1 - ease(120, 330, d))), mix(foot[2], zs / n, t)];
+      let p = [mix(foot[0], xs / n, t) - d, c >= 1 ? foot[1] + downs.up(i, d) : mix((line(d - g) + line(d) + line(Math.min(950, d + g))) / 3 + relief(i, d, w) * (1 - v * (1 - ease(120, 330, d))), foot[1] + downs.up(i, d), c), mix(foot[2], zs / n, t)];
+      if (pit > 0) p[1] = mix(p[1], foot[1] + high * (0.45 * ease(0, 130, d) + 0.55 * clamp(d / 130)) + (12 * n2('limeBack', i * DS, d, 260, 240) + 3 * n2('limeRoll', i * DS, d, 60, 50)) * ease(60, 240, d) - 30 * ease(520, 950, d), pit * (1 - dale));
       if (seam > 0) { // (beside the plain facets: their own line)
         const f = i / S_CAP - m, q = (s) => { if (s < 0) return foot; const a = ringPoint(m, s); if (!f) return a; const b = ringPoint(m + 1, s); return [0, 1, 2].map((k) => mix(a[k], b[k], f)); };
         const [r, u] = ringAt(d, RING), a = q(r - 1), b = q(r), s = seam >= 1 ? 1 : ease(0, 1, seam); p = [0, 1, 2].map((k) => mix(p[k], mix(a[k], b[k], u), s));
@@ -129,6 +135,7 @@ export function createMoor({ S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section,
   const offWalls = (i, side, o, r) => { if (side !== MTN || o < 17 || tame(i) < 0.5) return true; const n = fieldOf(i, side); return Math.abs(o - DYKE(i)) > r + 1.5 && (o > DYKE(i) || Math.min(Math.abs(i - lineAt(n).i), Math.abs(i - lineAt(n + 1).i)) * DS > r + 1.5); }; // (clear of the hill's own walls by r m?)
   const tint = (list, a, b, by = 0.07) => new THREE.Color(list[Math.floor(hash(ch('moorHue'), a, b) * list.length)]).multiplyScalar(1 - by / 2 + by * hash(ch('moorTone'), a, b));
   function sort(i, side, o) { // the plant at (i, o)
+    if (down(i) + deep(i) > 0.5) return 'turf';
     const x = i * DS, w = wild(i), d = side === MTN ? o - FOOT : 0, fine = 0.3 * n2('heathFine', x, o, 15, 9);
     if (w < 0.5 + 0.35 * n2('moorMarch', x, o, 40, 30) && !(side === MTN && o > DYKE(i))) return 'pasture';
     if (w > 0.5 && o < 5.2 + 2 * n2('moorVerge', x, 0, 14, 1)) return 'sward';
@@ -142,7 +149,8 @@ export function createMoor({ S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section,
   const KIND = { heather: HEATHER, bloom: BLOOM, bracken: BRACKEN, sward: SWARD, rush: RUSH, bent: BENT };
   function colour(i, side, o, a, b, c, id, om) { // (om: the middle of its row)
     const A = lifted(a), B = lifted(b), C = lifted(c), ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, flat = Math.abs(ny) / (Math.hypot(nx, ny, nz) || 1), x = i * DS;
-    const s = sort(i, side, o), low = side === VAL ? (A[1] + B[1] + C[1]) / 3 - SEA : 99, bare = 0.17 * n2('moorBare', x, o, 21, 24);
+    const s = sort(i, side, o); if (s === 'turf') return downs.turf(i, side, o, flat, id, id % 40, om);
+    const low = side === VAL ? (A[1] + B[1] + C[1]) / 3 - SEA : 99, bare = 0.17 * n2('moorBare', x, o, 21, 24);
     if (low < 7 + 4 * n2('moorShore', x, 0, 20, 1) || flat < (side === VAL ? 0.44 : 0.46) + bare) { const L = s === 'pasture' && side === MTN ? LIME : GRIT; return new THREE.Color(L[Math.floor(clamp(0.5 + 0.7 * n2('rockHue', x, A[1] + B[1] + C[1], 22, 26), 0, 0.99) * L.length)]).multiplyScalar(0.95 + 0.1 * hash(ch('moorTone'), id, 1)); }
     if (side === MTN) for (const e of edgesNear(i)) { const q = o - FOOT - edgeD(e, i), H = edgeH(e, i); if (H > 2 && q > -4 - H * (1.1 + 0.9 * n2('screeAt', x, e.k * 30, 13, 9)) && q < 3) return tint(e.lime ? LIME : SCREE, id, 2, 0.16); }
     if (s === 'pasture') {
@@ -191,7 +199,7 @@ export function createMoor({ S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section,
   // Outcrops: a stack or two of slabs with others lying round it, half sunk.
   const TOR = 22;
   const tor = memo(8000, (key) => {
-    const side = key & 1 ? VAL : MTN, k = key >> 1, h = (q) => hash(ch(`moorTor${side}`), k, q), i = k * TOR + 3 + 15 * h(0), w = wild(Math.round(i)); if (!own(Math.floor(i)) || free(Math.round(i)) < 0.5 || h(1) > mix(0.22, 0.72, w)) return null;
+    const side = key & 1 ? VAL : MTN, k = key >> 1, h = (q) => hash(ch(`moorTor${side}`), k, q), i = k * TOR + 3 + 15 * h(0), w = wild(Math.round(i)); if (down(i) > 0 || deep(i) + vale(i) > 0 || !own(Math.floor(i)) || free(Math.round(i)) < 0.5 || h(1) > mix(0.22, 0.72, w)) return null;
     const lime = w < 0.5, o = lime ? (side === MTN ? 40 + 60 * h(2) : 52 + 26 * h(2)) : side === MTN ? 7 + 62 * h(2) ** 1.4 : 10 + 58 * h(2), size = lime ? 0.55 + 0.4 * h(3) : 0.8 + 1.1 * h(3) ** 1.6, p = spot(i, side, o);
     return clear(i, side, p[0], p[2], 2.6 * size) && offWalls(i, side, o, 2 * size) ? { i, side, o, size, lime, k, p } : null;
   });
@@ -224,7 +232,7 @@ export function createMoor({ S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section,
     const square = (A, B, i, step, k, hue) => { const a = [i, A[k]], b = [i + step, B[k]], d = [i, A[k + 1]], e = [i + step, B[k + 1]]; for (const [t, near] of cut(i, k) ? [[[a, b, e], true], [[a, e, d], false]] : [[[a, b, d], true], [[b, e, d], false]]) T.tri(t[0][1], t[1][1], t[2][1], hue(...t, (t[0][0] + t[1][0] + t[2][0]) / 3, near)); };
     for (let i = i0; i < i1; i += CELL) {
       if (!own(i)) continue;
-      for (const side of [VAL, MTN]) {
+      for (const side of theirs(i) ? [] : down(i) + deep(i) > 0.5 ? [MTN] : [VAL, MTN]) {
         const Q = OUT[side], K = Q.length - 1, line = (k, step) => seq(i, i + CELL, step, (c) => net(c, side)[k]);
         zip(T, line(0, 1), line(1, COL), tinter(side, Q[0], Q[1], 0)); // (every sample along the verge)
         for (let c = i; c < i + CELL; c += COL) { const A = net(c, side), B = net(c + COL, side); for (let k = 1; k < (side === VAL ? K - 1 : K); k++) square(A, B, c, COL, k, tinter(side, Q[k], Q[k + 1], k)); }
@@ -235,9 +243,9 @@ export function createMoor({ S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section,
     for (let m = i0 / S_CAP; m < i1 / S_CAP; m++) {
       if (!hill(m)) continue;
       const a = m * S_CAP, line = (k, step, lo, hi) => seq(lo, hi, step, (c) => rise(c)[k]);
-      for (let c = a; c < a + S_CAP; c += CELL) { const w = own(c); zip(T, line(0, w ? COL : 1, c, c + CELL), line(1, COL, c, c + CELL), tinter(MTN, FOOT, FOOT + D[1], 40)); }
-      for (let c = a; c < a + S_CAP; c += COL) { const A = rise(c), B = rise(c + COL); for (let k = 1; k < COARSE - 1; k++) square(A, B, c, COL, k, tinter(MTN, FOOT + D[k], FOOT + D[k + 1], 40 + k)); }
-      zip(T, line(COARSE - 1, COL, a, a + S_CAP), line(COARSE, 4, a, a + S_CAP), tinter(MTN, FOOT + D[COARSE - 1], FOOT + D[COARSE], 60));
+      for (let c = a; c < a + S_CAP; c += CELL) { if (theirs(c)) continue; const w = own(c); zip(T, line(0, w ? COL : 1, c, c + CELL), line(1, COL, c, c + CELL), tinter(MTN, FOOT, FOOT + D[1], 40)); }
+      for (let c = a; c < a + S_CAP; c += COL) { if (theirs(c)) continue; const A = rise(c), B = rise(c + COL); for (let k = 1; k < COARSE - 1; k++) square(A, B, c, COL, k, tinter(MTN, FOOT + D[k], FOOT + D[k + 1], 40 + k)); }
+      for (let c = a; c < a + S_CAP; c += CELL) if (!theirs(c)) zip(T, line(COARSE - 1, COL, c, c + CELL), line(COARSE, 4, c, c + CELL), tinter(MTN, FOOT + D[COARSE - 1], FOOT + D[COARSE], 60));
       for (let c = a; c < a + S_CAP; c += 4) { const A = rise(c), B = rise(c + 4); for (let k = COARSE; k < D.length - 1; k++) square(A, B, c, 4, k, tinter(MTN, FOOT + D[k], FOOT + D[k + 1], 60 + k)); }
       if (m % 4 === 3) yield;
     }
@@ -262,8 +270,23 @@ export function createMoor({ S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section,
     for (let q = 0; q < N; q++) { const f = (q + 1) % N; for (let n = 0; n < R.length - 1; n++) { const C = n || (far && (q & 1)) ? tip : dark, k = n ? 0.9 : 1; T.tri(R[n][q], R[n][f], R[n + 1][q], c(C, k, q + n * 16), mid, -1); T.tri(R[n][f], R[n + 1][f], R[n + 1][q], c(C, k * 1.04, q + n * 16 + 8), mid, -1); } T.tri(R.at(-1)[q], R.at(-1)[f], top, c(tip, 1.1, q + 32), mid, -1); }
     if (!far) tussock(T, up(p, high * 0.62), r * 0.8, tip.clone().multiplyScalar(1.12), key + 5e7); // (its sprigs)
   }
+  // Gorse: two or three lumps grown into one bush, dark and prickly below, the flower thick on the shoulders and the crown.
+  function gorse(T, p, r, key, far, bloom) {
+    const h = (q) => hash(ch('gorseBit'), key, q), GREEN = [0x44592f, 0x3b4f2b, 0x506637, 0x4a5f31], GOLD = [0xf0c22e, 0xe6b423, 0xf6d04a], n = far ? 2 : 3, turn = h(0) * 6.283;
+    for (let k = 0; k < n; k++) {
+      const a = turn + k * 2.2 + h(1 + k), z = r * (k ? 0.62 + 0.2 * h(5 + k) : 1), o = k ? r * (0.55 + 0.25 * h(9 + k)) : 0, c = [p[0] + Math.cos(a) * o, p[1], p[2] + Math.sin(a) * o], high = z * (0.78 + 0.24 * h(13 + k)), N = far ? 6 : 8, mid = up(c, high * 0.3), lean = -0.16 * z;
+      const R = (far ? [[0.98, -0.25], [1, 0.42], [0.52, 0.88]] : [[0.9, -0.3], [1.05, 0.26], [0.86, 0.66], [0.42, 0.93]]).map(([w, y], m) => Array.from({ length: N }, (_, q) => { const g = turn + ((q + 0.5 * m + 0.7 * (h(q + m * 9 + k * 40 + 20) - 0.5)) / N) * 6.283, d = z * w * (0.82 + 0.36 * h(q + m * 9 + k * 40 + 60)); return up([c[0] + Math.cos(g) * d + lean * y, c[1], c[2] + Math.sin(g) * d], y * high * (0.86 + 0.28 * h(q + m * 9 + k * 40 + 100))); })), crown = up([c[0] + lean * 1.1, c[1], c[2]], high * (1 + 0.1 * h(17 + k)));
+      const hue = (m, q) => { const v = h(q * 3 + m * 31 + k * 50 + 140), y = m / (R.length - 1); return v < bloom * (y < 0.2 ? 0.06 : y < 0.6 ? 0.55 : 0.85) ? new THREE.Color(GOLD[Math.floor(h(q + m * 17 + 300) * 3)]) : new THREE.Color(GREEN[Math.floor(h(q + m * 17 + 300) * 4)]).multiplyScalar(0.86 + 0.3 * y); };
+      const sprig = (e, f, g, col, q) => { const m = [0, 1, 2].map((t) => (e[t] + f[t] + g[t]) / 3), x = [0, 1, 2].map((t) => mix(m[t], mid[t], -0.24 - 0.2 * h(q + 400))), w = 0.34; T.tri([0, 1, 2].map((t) => mix(m[t], e[t], w)), [0, 1, 2].map((t) => mix(m[t], f[t], w)), x, col, mid, -1); T.tri([0, 1, 2].map((t) => mix(m[t], g[t], w)), [0, 1, 2].map((t) => mix(m[t], e[t], w)), x, col.clone().multiplyScalar(0.9), mid, -1); };
+      for (let m = 0; m < R.length - 1; m++) for (let q = 0; q < N; q++) { const f = (q + 1) % N, A = [R[m][q], R[m][f], R[m + 1][q]], Z = [R[m][f], R[m + 1][f], R[m + 1][q]], c1 = hue(m, q * 2), c2 = hue(m, q * 2 + 1); T.tri(...A, c1, mid, -1); T.tri(...Z, c2, mid, -1); if (!far && m) { if (h(q + m * 9 + 500) < 0.7) sprig(...A, c1, q + m * 20); if (h(q + m * 9 + 560) < 0.7) sprig(...Z, c2, q + m * 20 + 9); } }
+      for (let q = 0; q < N; q++) T.tri(R.at(-1)[q], R.at(-1)[(q + 1) % N], crown, hue(R.length - 1, q), mid, -1);
+    }
+  }
   function tussock(T, p, r, col, key, far) { // a fountain of long grass
     for (let q = 0, N = far ? 4 : 8; q < N; q++) { const h = (n) => hash(ch('tussock'), key, q * 8 + n), a = ((q + h(0)) * 6.283) / N, w = (far ? 0.24 : 0.17) * r, l = r * (0.7 + 0.5 * h(1)), x = Math.cos(a), z = Math.sin(a), y = r * (0.75 + 0.5 * h(2)); T.tri(up([p[0] - z * w, p[1], p[2] + x * w], -0.05), up([p[0] + z * w, p[1], p[2] - x * w], -0.05), up([p[0] + x * l, p[1], p[2] + z * l], y), col.clone().multiplyScalar(0.92 + 0.2 * h(3)), [p[0], p[1] - 9, p[2]], -1); }
+  }
+  function bents(T, p, r, col, key, far) { // the downs' long grass gone to straw: thin blades, nearly upright, all leaning from the sea
+for (let q = 0, N = far ? 5 : 10; q < N; q++) { const h = (n) => hash(ch('bents'), key, q * 8 + n), a = h(0) * 6.283, d = r * 0.3 * Math.sqrt(h(1)), x = p[0] + Math.cos(a) * d, z = p[2] + Math.sin(a) * d, w = (far ? 0.075 : 0.045) * (0.8 + 0.5 * h(7)), t = h(4) * 3.14, l = r * (0.15 + 0.35 * h(2)), y = r * (0.55 + 0.6 * h(3)), g = col.clone().multiplyScalar(0.84 + 0.3 * h(6)), foot = [up([x - Math.cos(t) * w, p[1], z - Math.sin(t) * w], -0.12), up([x + Math.cos(t) * w, p[1], z + Math.sin(t) * w], -0.12)], spread = (h(5) - 0.5) * 0.7 * r; T.tri(...foot, up([x - l + Math.cos(a) * 0.2 * r, p[1], z + spread], y), g, [x, p[1] - 9, z], -1); }
   }
   function sheep(T, p, yaw, key, dark) {
     const c = Math.cos(yaw), s = Math.sin(yaw), h = (q) => hash(ch('sheepBit'), key, q), wool = new THREE.Color(0xddd7c6).multiplyScalar(0.92 + 0.12 * h(0)), face = new THREE.Color(dark ? 0x2b2725 : 0xc9bfa9), eats = h(1) < 0.68, P = (u, v, y) => up([p[0] + s * u + c * v, p[1], p[2] + c * u - s * v], y);
@@ -277,7 +300,17 @@ export function createMoor({ S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section,
   function* dress(i0, i1, T) {
     for (const side of [VAL, MTN]) {
       for (let i = i0; i < i1; i++) {
-        if (!own(i) || free(i) < 0.3) continue;
+        if (!own(i) || free(i) < 0.3 || deep(i) + vale(i) > 0.5) continue; // (limestone.js and mill.js dress their own)
+        if (down(i) > 0.5) { // the downs: gorse in clumps with grass between, long pale grass along the bank
+          for (let q = 0; q < 8; q++) {
+            const key = i * 16 + q + (side > 0 ? 9e6 : 0), h = (n) => hash(ch('downDress'), key, n), wide = side === VAL ? chalk.wide(i) - 3 : 30, o = q < 5 ? 3.1 + 3.4 * h(0) : 7 + 26 * h(0), j = i + h(1); if (o > wide) continue;
+            const p = side === VAL ? chalk.spot(j, o) : spot(j, side, o); if (!p || !clear(j, side, p[0], p[2], 0.9)) continue;
+            const g = n2('gorse', j * DS, o + (side > 0 ? 300 : 0), 17, 9) + 0.5 * n2('gorseRun', j * DS, side * 50, 120, 50);
+            if (g > 0.66 && o > 4.6 && q < 7) gorse(T, p, 0.55 + 0.75 * h(2) ** 1.4, key, o > 14, h(5) < 0.7 ? 0.95 : 0.25);
+            else if (h(3) < (o < 6.6 ? 0.8 : 0.25)) bents(T, p, 0.34 + 0.34 * h(2), tint([0xb9b076, 0xaeaa68, 0xc4bb84, 0x9da562], key, 5, 0.12), key, o > 9);
+          }
+          if (i % 16 === 0) yield; continue;
+        }
         for (let q = 0; q < 10; q++) {
           const key = i * 16 + q + (side > 0 ? 9e6 : 0), h = (n) => hash(ch('moorDress'), key, n), o = 3.9 + 26 * h(0) ** 1.5, j = i + h(1), s = sort(j, side, o), p = spot(j, side, o); let r = 0;
           if (s === 'heather' || s === 'bloom') { r = 0.4 + 0.55 * h(2); if (clear(j, side, p[0], p[2], r)) hummock(T, p, r, r * (0.72 + 0.3 * h(4)), tint(TWIG, key, 6), tint(s === 'bloom' && h(5) < 0.7 ? BLOOM : TIP, key, 5, 0.12), key, o > 11); }
@@ -287,13 +320,13 @@ export function createMoor({ S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section,
         if (i % 16 === 0) yield;
       }
       for (let k = Math.floor(i0 / 30); k * 30 < i1; k++) { // sheep: a few together, or none
-        const h = (q) => hash(ch(`flock${side}`), k, q), f = k * 30 + 30 * h(0); if (f < i0 || f >= i1 || h(1) > 0.62) continue; const moorish = wild(Math.floor(f)) > 0.5, o0 = side === VAL ? 12 + 30 * h(2) : 9 + 42 * h(2), n = moorish ? 1 + Math.floor(3 * h(3)) : 3 + Math.floor(6 * h(3));
+        const h = (q) => hash(ch(`flock${side}`), k, q), f = k * 30 + 30 * h(0); if (f < i0 || f >= i1 || h(1) > 0.62 || (side === VAL && down(f) > 0) || vale(f) > 0) continue; const moorish = wild(Math.floor(f)) > 0.5, o0 = side === VAL ? 12 + 30 * h(2) : 9 + 42 * h(2), n = moorish ? 1 + Math.floor(3 * h(3)) : 3 + Math.floor(6 * h(3));
         for (let q = 0; q < n; q++) { const g = (m) => hash(ch(`sheepAt${side}`), k * 16 + q, m), i = f + (g(0) - 0.5) * (moorish ? 6 : 13), o = o0 + (g(1) - 0.5) * 14; if (o < 5 || !own(Math.floor(i)) || (side === VAL && o > 60)) continue; const p = spot(i, side, o), u = spot(i, side, o + 1); if (Math.abs(liftY(u[1], u[2]) - liftY(p[1], p[2])) > 0.75 || !clear(i, side, p[0], p[2], 0.9) || !offWalls(i, side, o, 0.5)) continue; const t = side === MTN || side === VAL ? tor(Math.floor(i / TOR) * 2 + (side === VAL ? 1 : 0)) : null; if (t && Math.hypot(t.p[0] - p[0], t.p[2] - p[2]) < 6 * t.size + 1) continue; sheep(T, p, g(2) < 0.75 ? h(4) * 6.28 + 1.2 * (g(3) - 0.5) : g(3) * 6.28, k * 16 + q + (side > 0 ? 5e5 : 0), moorish); }
       }
       yield;
     }
   }
-  const verge = (i, side) => straw(tint(wild(i) > 0.5 ? SWARD : PASTURE, i * 2 + (side > 0 ? 1 : 0), 9)); // (the turf behind the road's wall, 1.2 to 2.4 m out)
+  const verge = (i, side) => straw(tint(wild(i) > 0.5 || down(i) > 0.5 ? SWARD : PASTURE, i * 2 + (side > 0 ? 1 : 0), 9)); // (the turf behind the road's wall, 1.2 to 2.4 m out)
   const marks = (a, b) => { const out = []; for (let k = Math.floor(a / SLOT) - 1; k * SLOT < b; k++) { const e = edge(k); if (e && e.i >= a && e.i < b) out.push({ kind: 'edge', m: Math.round(e.i * DS), d: Math.round(e.d), long: Math.round(e.L * 2 * DS), high: +e.H.toFixed(1) }); } for (const side of [VAL, MTN]) for (let k = Math.floor(a / TOR); k * TOR < b; k++) { const t = tor(k * 2 + (side === VAL ? 1 : 0)); if (t) out.push({ kind: 'tor', side, m: Math.round(t.i * DS), o: Math.round(t.o), size: +t.size.toFixed(1) }); } return out; };
-  return { hill, own, ground, at, build, dress, marks, verge, colour };
+  return { hill, own, ground, spot, kit: { hummock, gorse, bents, tussock, sheep, block, tint }, at, build, dress, marks, verge, colour };
 }

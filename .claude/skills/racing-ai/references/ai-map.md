@@ -6,6 +6,7 @@
 |---|---|
 | `src/driving/autodrive.js` | The wrapper: reads the car and traffic, runs the brain, the stuck timer and the back-out (no resets). Feeds the brain `mu`: the grip of the road 15 m ahead (`world.surface(...).grip` / dry asphalt: wet, snow, dirt, puddles), smoothed over 1.5 s. `PUSH` (clear-road slide settings). |
 | `src/driving/autobrain.js` | The brain, a fork of `race/brain-a.js`: line solver, speed profile, tracker, plus the traffic corridor. `TRAFFIC` knobs. |
+| `src/driving/feet.js` | The feet (auto drive and the race rival): no more pedal than the car says its tyres can take (`driver.limits()` in drive.js), eased when an axle spins or locks. `FEET` knobs. |
 | `src/driving/driftpilot.js` | The drift pilot: takes the wheel through clear corners (grip → entry → hold → exit → recover). `DRIFT` knobs. |
 | `src/driving/turnround.js` | Turning round when it faces the wrong way: plans full-lock moves inside the barriers and round stopped cars, drives one, plans again (`TURN` knobs; `design/driving/157-turning-round.md`). |
 | `src/driving/style.js` | How the owner drives: learns their habits, turns them into brain settings (`opt.style`; `design/driving/156-drives-like-you.md`). No style = plain auto drive, input for input. |
@@ -96,13 +97,13 @@ scripted 0 contacts except towOncoming 1 (6.5 km/h).
 
 ## Knobs (current)
 
-`TRAFFIC = { calmM: 200, oncT: 0, aSw: 0, wid: 1.85, margin: 0.45, grow: 0.12, oncM: 0.4, gapM: 2, relK: 0.22, stepK: 3.5, wDev: 0.15, wOnc: 1.2, wSwitch: 1.5, wNarrow: 2, aFol: 0.3, towLat: 0 }`
+`TRAFFIC = { calmM: 200, oncT: 0, aSw: 0, wid: 1.85, margin: 0.45, grow: 0.12, oncM: 1, gapM: 2, relK: 0.22, stepK: 3.5, wDev: 0.15, wOnc: 1.2, wSwitch: 1.5, wNarrow: 2, aFol: 0.3, towLat: 0, runM: 0.6, tuck: 1 }`
 
 Pedals (`P`): `aCoast [0.5, 0.00035], kSpeed 1.2, vTol 0.8, brakeOn 8, brakeOff 5, kThr 0.4, kHoldI 0.25, holdMax 0.9, gasOn 2.5, gasOff 4`.
 
 `PUSH = { aLat: 1.2, aLo: 1.22, aHi: 1.2, slipOk: 12, slideFrom: 10, slideSpan: 18 }` (grip `P`: 1.1 / 1.15 / 1.1, 4, 4, 10)
 
-`DRIFT` (driftpilot.js): `aD 0.9, aDwet 1.7, aApp 0.35, beta 0.38, betaMin 0.2, hbMin 0.4, hbMax 0.45, kPath 3, kR 0.5, kBeta 1, kLine 4, kBrake 0.25, kEntryThr 0.3`; `P.driftMargin` 2.5 m.
+`DRIFT` (driftpilot.js): `aD 0.9, aDwet 1.7, aApp 0.35, beta 0.38, betaMin 0.2, hbMin 0.4, hbMax 0.45, kPath 3, kR 0.5, kBeta 1, kLine 4, kBrake 0.25, kEntryThr 0.3, farSee 1, hbYaw 0.5, again 0.9`; `P.driftMargin` 2.5 m.
 
 Ablations kept as comments in autobrain.js. Tried and dropped:
 - `aSw` 4 (reach clip): medium 3→4 contacts.
@@ -113,6 +114,10 @@ Ablations kept as comments in autobrain.js. Tried and dropped:
   wall), capping the fronts at peak slip, lower `aD` (0.55–0.65), `aApp` 0.2: all within
   noise or worse. `beta` 0.5: slides reach the 0.6 rad lock and snap back.
 - `PUSH` `aLat` 1.3: spins; `aLat` 1.25 + slipOk 12: oncoming slower, a reset; `slipOk` 16: slow 102→94 km/h, a reset.
+
+## Every car, every part
+
+`scripts/car-matrix.js`: `await M.start({ rows, froms, cars, opts, autodrive })`, `M.table()`, `M.worst(row, 'spinS')`, `await M.why(row, carId, from)` (what led to the spin). Ten builds and roads × 43 cars × 3 stretches takes ~5 min. Before and after: `design/driving/159-auto-drive-every-car.md`. `opts: { push: { ...PUSH, feet: { none: true } }, drift: { farSee: 0 }, pools: { bend: 9, film: -1 } }` is close to the old driver.
 
 ## Lab
 

@@ -53,13 +53,14 @@ export const SCENARIOS = {
 let carCache = null;
 const results = [];
 
-export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1, carId = 'toyota-gt86', trace = false, autodrive = '/src/driving/autodrive.js', opts = {}, dumpAt = null, road = LAB_ROAD, grip = 1, wet = 0, snow = 0, fresh = 0, ice = 0, air = snow || ice ? -4 : 15, winter = false, wind = 0, draft, watch = null } = {}) {
+export async function run({ scenario = 'slow', from = 0, seconds = 60, seed = 1, carId = 'toyota-gt86', trace = false, autodrive = '/src/driving/autodrive.js', opts = {}, dumpAt = null, road = LAB_ROAD, grip = 1, wet = 0, snow = 0, fresh = 0, ice = 0, air = snow || ice ? -4 : 15, winter = false, wind = 0, draft, watch = null, parts = null } = {}) {
   const course = roadFor(road);
   if (!course) throw new Error('no road: drive first for road \'screen\'');
   const { createAutoDrive } = await import(autodrive + (autodrive.includes('?') ? '' : `?lab=${Date.now()}`));
   carCache ??= {};
   const car = (carCache[carId] ??= await loadCar(carId));
-  SEASONAL.winter = winter; const spec = ((car.userData.labSpecs ??= {})[winter] ??= buildSpec(carId, car.userData.config)); car.userData.spec = globalThis.__labSpec ? { ...spec, ...__labSpec } : spec; // (figures changed for one run, as the handling lab)
+  SEASONAL.winter = winter; const spec = ((car.userData.labSpecs ??= {})[winter + JSON.stringify(parts)] ??= buildSpec(carId, { ...car.userData.config, ...parts })); // (parts: garage parts, { engine: 'e2', tyreGrade: 'slick', … })
+  car.userData.spec = globalThis.__labSpec ? { ...spec, ...__labSpec } : spec; // (figures changed for one run, as the handling lab)
   const driver = createDriver(car);
   // Dry grip: the tyres' grip is global and follows the live weather and season (rain, snow,
   // winter cold take it down to 0.55), which would change the numbers with the clock. The run

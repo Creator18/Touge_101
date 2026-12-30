@@ -256,8 +256,29 @@ then built and looked at in motion.
 - [~] 156. Auto drive based on the owner's own driving style: it learns their habits (how hard they brake and corner, their line, when they drift, how they pass) from their own driving (developer only, not for players), keeps learning as they play, and still only uses the pedals and wheel and doesn't crash. Research first: `design/driving/156-drives-like-you.md`
 - [x] 157. Auto drive turning round after a crash or spin (asked for by the user, 2026-12-29): left facing the wrong way it turns back to the right direction as a driver would, in several moves where the road is narrow, looking for traffic first. Research first: `design/driving/157-turning-round.md`
 
+### T. Shadows round the cars (asked for by the user, 2026-12-29)
+
+- [x] 158. The soft shadow round every vehicle (player, rivals, traffic, other players): today two patches lie on top of each other: a hard-edged dark one under the body (`src/effects/blob.js`, asked for earlier, keep: always on) and an older blurred grey one 1.25 times the car's size (`addContactShadow` in `index.html`) that spreads over the road past the car and does not belong to the inked look. Research first: how real cars darken the road under and beside them by day, overcast, at night under lamps and in the wet, and how manga and cel animation ink it. Check it with the sun shadow, on slopes, in slides and in the air. **Do it right after the fishing cove.**
+
 Not in this list: the cars (models of their own) and the other driving effects (skid marks,
 headlights). Each has its own guide or skill.
+
+### U. Auto drive in every car (asked for by the user, 2026-12-29)
+
+- [x] 159. Auto drive must properly control **every car with every combination of performance parts**, not only stock ones: engine, gearbox, diff, brakes, tyres, weight, suspension, aids, on dry, wet and snow. Research first (how a driver model takes a car's limits from the car itself). Then measure all cars and parts in the lab (`racing-ai` with `car-physics`): spins, contacts, barrier time, lost drifts, pace. Fix causes from each car's own figures, never one car at a time. Pedals and wheel only. **Done 2026-12-30:** `design/driving/159-auto-drive-every-car.md`.
+
+### V. A road that forgets, and forks (asked for by the user, 2026-12-30)
+
+First research and plan for all three: [design/world/160-living-road.md](world/160-living-road.md). To be done after the English zones' upgrade passes (E2–E4) and before the third country (R0).
+
+- [ ] 160. Only the vicinity is kept: road far behind is dropped (cut only inside tunnels, out of sight), and going back far enough gives a different road. The start point moves along, so nothing trembles far out
+- [ ] 161. Forking roads: both arms kept while in the vicinity; past it, gone or different. Chosen by where you drive
+- [ ] 162. The minimap shows the road coming up whichever way you travel, and forks, never past the vicinity, so no change is ever seen on it
+
+### W. Fast wheels and stroke shading (asked for by the user, 2026-12-30)
+
+- [x] 163. Fast wheels look fast at any frame rate: no slow, frozen or backwards spokes. Plain motion blur on the rims (the owner's choice). `src/effects/wheelspin.js`, sheet `design/effects/163-fast-wheels.md`
+- [x] 164. More shading built from many strokes, as in the car's striped shadow: layers of bold pen strokes in the shade of rock, trees, walls and buildings. `design/manga-lines/stroke-shading.md`
 
 ## How each one is done
 

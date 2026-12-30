@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 const mix = (a, b, t) => a + (b - a) * t;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const BARK = { oak: 0x6a5a4a, pale: 0x8a8174, cherry: 0x463631, sugi: 0x7a5542, sugiOld: 0x6f5a4c, english: 0x6b6152, thorn: 0x5c5348, twig: 0x6e6055 };
+const BARK = { oak: 0x6a5a4a, pale: 0x8a8174, cherry: 0x463631, sugi: 0x7a5542, sugiOld: 0x6f5a4c, english: 0x6b6152, thorn: 0x5c5348, twig: 0x6e6055, beech: 0xa6a99c };
 const PLANE = [0xb9b095, 0x8d8a6c, 0x9a8f7a, 0xc9c1a6];
 
 // ---- the shapes ----
@@ -132,7 +132,9 @@ function kit() {
     return tree(W, crown(L, { lo: 0.8 }));
   };
   // The same wood from farther in: one crown, a stem, no limbs.
-  const plain = () => tree([limb([[0, -0.7, 0, 0.24], [0.1, 4.5, 0, 0.17], [0.2, 8, 0.1, 0.08]], BARK.oak, 4)], crown([lobe([0.2, 8.3, 0], [2.5, 2.4, 2.5], 7), lobe([1.0, 6.4, -1.1], [1.9, 1.9, 2.0]), lobe([-0.7, 6.0, 1.2], [2.0, 2.0, 2.0])]));
+  const plain = () => tree([limb([[0, -0.7, 0, 0.24], [0.1, 4.5, 0, 0.17], [0.2, 8, 0.1, 0.08]], BARK.oak, 4),
+    // (boughs and their forks: all that is left of it in winter)
+    ...[[4.2, 0.3, 2.0, 2.3], [5.0, 2.5, 1.9, 2.4], [5.7, 4.4, 1.7, 2.3], [6.5, 1.4, 1.4, 2.2], [7.2, 3.5, 1.1, 2.0], [7.9, 5.6, 0.7, 1.9]].flatMap(([y, a, o, up]) => { const c = Math.cos(a), s = Math.sin(a), k = 0.55, m = [0.12 + c * o * k, y + up * 0.42, s * o * k]; return [limb([[0.12, y, 0, 0.075], [...m, 0.05], [0.12 + c * o, y + up, s * o, 0.015]], BARK.oak, 3), limb([[...m, 0.04], [0.12 + Math.cos(a + 0.7) * o * 0.95, y + up * 0.95, Math.sin(a + 0.7) * o * 0.95, 0.012]], BARK.oak, 3)]; })], crown([lobe([0.2, 8.3, 0], [2.5, 2.4, 2.5], 7), lobe([1.0, 6.4, -1.1], [1.9, 1.9, 2.0]), lobe([-0.7, 6.0, 1.2], [2.0, 2.0, 2.0])]));
 
   // Cherry: black limbs run out nearly level from a low fork, a wide low cloud hangs on their ends.
   const cherry = (wide) => {
@@ -235,7 +237,41 @@ function kit() {
     L.push(lobe([0.1, 4.7, 0], [0.95, 1.05, 0.95], 7, 0.24));
     return tree(W, [], crown(L, { lo: 0.66 }));
   };
+  // A tree rooted in a crack of a cliff: a stem that leans out and turns up, a few loose heads of leaves. Light: many are seen at once.
+  const ledge = (k) => {
+    const x = r2(0.5, 1.3), H = r2(4.6, 6), W = [limb([[-0.3, -0.7, 0, 0.2], [0.25 * x, 0.9, 0, 0.16], [0.7 * x, H * 0.45, r2(-0.2, 0.2), 0.12], [0.75 * x, H * 0.8, 0, 0.06]], BARK.english, 4)], L = [];
+    for (const [u, y, z, r] of [[0.75 * x, H * 0.88, 0, 1.55], [0.7 * x + 1.2, H * 0.6, 0.6, 1.15], [0.7 * x - 1.15, H * 0.66, -0.5, 1.2], [0.6 * x, H * 0.52, -1.0, 0.9]].slice(0, 3 + (k & 1))) L.push(lobe([u + r2(-0.2, 0.2), y, z], [r, r * 0.78, r * 0.95], 5, 0.36));
+    return tree(W, crown(L, { lo: 0.76 }));
+  };
+  // A beech in a wood: a smooth pale stem, clear for half its height, limbs that rise and spread, a flat-bottomed roof of leaves.
+  const beech = (k) => {
+    const H = r2(19, 21.5), f = r2(8.5, 10.5), a0 = R() * 6.28, bx = r2(-0.3, 0.3), bz = r2(-0.3, 0.3), W = [limb([[0, -0.8, 0, 0.62], [0, 0.35, 0, 0.42], [bx * 0.3, 2.4, bz * 0.3, 0.33], [bx, f, bz, 0.26], [bx * 1.5, H - 4, bz * 1.5, 0.12]], BARK.beech, 6)], L = [];
+    for (const [q, g] of W[0].entries()) if (q % 12 < 3) g.c = g.c.map((v, n) => v * [0.72, 0.8, 0.68][n]); // (one shaded side, gone green)
+    for (let q = 0; q < 5; q++) { const a = a0 + q * 1.257 + r2(-0.3, 0.3), o = r2(2.8, 3.9), y = H - (q & 1 ? r2(8, 9.6) : r2(5, 6.6)), x = Math.cos(a) * o, z = Math.sin(a) * o; if (q < 3) W.push(limb([[bx, f - 0.6 + q * 0.9, bz, 0.15], [x * 0.45, (f + y) / 2 + 0.4, z * 0.45, 0.1], [x * 0.9, y, z * 0.9, 0.05]], BARK.beech, 3)); L.push(lobe([x, y, z], [r2(2.7, 3.4), r2(2.1, 2.7), r2(2.7, 3.4)], 6, 0.3)); }
+    L.push(lobe([bx, H - 3, bz], [3.6, 3.2, 3.6], 7, 0.26)); tufts(L, 5, 1.3); W.push(fan([bx, H - 7, bz], [bx, H - 3.5, bz], [3.6, 2.4, 3.6], 5)); return tree(W, crown(L, { lo: 0.7, gone: 0.97 }));
+  };
+  // The same from farther in: a stem and one spread of leaves.
+  const beechFar = () => { const H = r2(18.5, 21.5), x = r2(-0.4, 0.4); return tree([limb([[0, -0.8, 0, 0.5], [0, 0.6, 0, 0.36], [x, 9, 0, 0.27], [x * 1.4, H - 3, 0, 0.12]], BARK.beech, 4), ...[[0, 0.42, 3, 6], [2.2, 0.5, 3.4, 6.4], [4.3, 0.58, 3, 5.6], [1.1, 0.68, 2.2, 4.4], [3.6, 0.76, 1.6, 3.6]].map(([a, t, o, up]) => limb([[x, H * t, 0, 0.12], [x + Math.cos(a) * o, H * t + up, Math.sin(a) * o, 0.03]], BARK.beech, 3))], crown([lobe([x + 0.6, H - 4, 0.3], [4.0, 3.9, 4.0], 7, 0.3), lobe([x - 1.9, H - 7.4, -0.9], [3.0, 2.4, 3.2], 6, 0.3), lobe([x + 1.5, H - 8, 2], [2.5, 2, 2.6], 5, 0.32)], { lo: 0.7, gone: 0.97 })); };
+  // An old pollard: a short fat bole, a ring of poles straight up from where it was cut.
+  const pollard = () => { const W = [limb([[0, -0.8, 0, 1.15], [0, 0.4, 0, 0.85], [0.1, 1.5, 0, 0.72], [0, 2.4, 0.1, 0.85], [0, 2.8, 0, 0.4]], BARK.beech, 8)], L = [], a0 = R() * 6.28; for (let q = 0; q < 7; q++) { const a = a0 + q * 0.898, o = r2(2, 3.6), y = r2(10, 14), x = Math.cos(a), z = Math.sin(a); W.push(limb([[x * 0.5, 2.2, z * 0.5, 0.24], [x * 1.2, 4.6, z * 1.2, 0.2], [x * o, y, z * o, 0.07]], BARK.beech, 4)); L.push(lobe([x * o, y + 0.8, z * o], [2.3, 1.9, 2.3], 6, 0.26)); } L.push(lobe([0, 14, 0], [2.8, 2.2, 2.8], 7)); return tree(W, crown(L, { lo: 0.7 })); };
+  // Hazel and ash on the lip of a sunken lane: out of the bank, over the road, its leaves a rough shelf. (+x: over the road)
+  const arch = () => {
+    const e = r2(6.6, 8.4), y = r2(4.1, 5), z = r2(-0.9, 0.9), W = [limb([[-0.5, -0.8, 0, 0.26], [0.2, 0.7, 0, 0.2], [1.5, y * 0.55, z * 0.2, 0.16], [e * 0.5, y * 0.92, z * 0.6, 0.11], [e, y + 0.3, z, 0.04]], BARK.english, 5), limb([[0.3, 0.8, 0, 0.14], [0.1, 3.6, -0.6, 0.09], [0.4, 6.6, -0.9, 0.04]], BARK.english, 4)], L = [];
+    for (const [u, h, w, r] of [[0.2, 6.2, -0.8, 2.3], [0.26 * e, y + 1.1, 0.5 * z + 1.1, 2.1], [0.52 * e, y + 1.5, z - 0.9, 2.2], [0.78 * e, y + 1.2, z + 0.7, 1.9], [e, y + 0.9, z - 0.3, 1.7], [0.12 * e, y - 0.6, 1.5, 1.7], [0.42 * e, y + 0.4, z + 1.9, 1.5], [0.66 * e, y + 0.5, z - 1.9, 1.4]]) L.push(lobe([u + r2(-0.3, 0.3), h + r2(-0.35, 0.35), w], [r, r * 0.6, r * r2(1, 1.2)], 6, 0.38));
+    for (const [u, w] of [[0.5, -0.8], [0.85, 0.6]]) W.push(fan([u * e * 0.8, y, w * 0.4], [u * e, y + 1.1, w], [2, 0.9, 2], 5)); return tree(W, crown(L, { lo: 0.7 }));
+  };
   const domes = (k) => { const L = []; for (let q = 0; q < 1 + (k % 3); q++) { const r = r2(0.42, 0.62) * (q ? 0.8 : 1), a = R() * 6.28; L.push(lobe([q ? Math.cos(a) * 0.75 : 0, r * 0.35, q ? Math.sin(a) * 0.75 : 0], [r, r * 0.8, r], 7, 0.1, true)); } return tree([], [], crown(L, { lo: 0.7, hi: 1.12 })); };
+
+  // By the lake (lake.js). A Scots pine: a tall bare stem, orange above, a few flat pads high up, all to one side or the other.
+  const scots = () => { const H = r2(14.5, 18), b = r2(-0.7, 0.7), W = [limb([[0, -0.8, 0, 0.42], [b * 0.3, H * 0.4, 0, 0.29]], 0x7d6a5c, 6), limb([[b * 0.3, H * 0.4, 0, 0.29], [b, H * 0.72, 0.2, 0.22], [b * 0.7, H * 0.95, 0, 0.08]], 0xb8744a, 6)], L = [], a0 = R() * 6.28;
+    for (let q = 0; q < 6; q++) { const a = a0 + q * 2.2, y = H * (0.66 + 0.055 * q), o = r2(1.5, 3) * (1 - q * 0.08), x = b + Math.cos(a) * o, z = Math.sin(a) * o; W.push(limb([[b * 0.9, y - 1.1, 0, 0.12], [x, y, z, 0.05]], 0xb8744a, 4)); L.push(lobe([x, y + 0.5, z], [r2(1.8, 2.5), r2(0.75, 1), r2(1.8, 2.5)], 6, 0.3)); }
+    L.push(lobe([b * 0.7, H + 0.2, 0], [2.3, 1.2, 2.2], 7, 0.28)); return tree(W, [], crown(L, { lo: 0.66, hi: 1.14 })); };
+  // A birch: a thin white stem or two, a light narrow crown hanging at its ends.
+  const birch = (k) => { const W = [], L = [], n = k % 3 ? 1 : 2; for (let e = 0; e < n; e++) { const H = r2(9, 12), s = n > 1 ? (e ? 1 : -1) : 0, tip = s * 1.9 + r2(-0.5, 0.5), z0 = r2(-0.3, 0.3); W.push(limb([[s * 0.25, -0.6, 0, 0.17], [s * 0.8, H * 0.4, z0, 0.12], [tip, H * 0.95, z0, 0.03]], 0xdcd8cc, 5));
+      for (const [y, o, r] of [[0.42, 1, 1.25], [0.56, 1.25, 1.5], [0.7, 0.9, 1.45], [0.84, 0.45, 1.15], [0.97, 0, 0.8]]) for (let q = 0; q < (o > 0.6 ? 2 : 1); q++) { const a = R() * 6.28 + q * 3.1, x = s * 0.8 + (tip - s * 0.8) * y + Math.cos(a) * o, z = z0 + Math.sin(a) * o; L.push(lobe([x, H * y, z], [r * 0.95, r * 1.25, r * 0.95], 5, 0.36)); if (q === 0) W.push(fan([tip * y * 0.8, H * y - 0.8, z0], [x, H * y, z], [r, r * 1.2, r], 5, 0x7a6660)); } }
+    return tree(W, crown(L, { lo: 0.78, hi: 1.12 })); };
+  // A larch: a spire of drooping tiers that goes gold and then bare.
+  const larch = () => { const H = r2(15, 19), W = [limb([[0, -0.8, 0, 0.34], [0, H * 0.5, 0, 0.2], [0, H, 0, 0.03]], 0x7a6455, 6)], L = []; for (let q = 0; q < 8; q++) { const t = 0.17 + q * 0.105, r = (1 - t) * 3.3 + 0.3; L.push(lobe([r2(-0.3, 0.3), H * t, r2(-0.3, 0.3)], [r, 1.5 + 0.9 * (1 - t), r], 6, 0.62)); if (q < 6 && q % 2) { const a = R() * 6.28; L.push(lobe([Math.cos(a) * r * 0.62, H * t - 0.3, Math.sin(a) * r * 0.62], [r * 0.6, 1.1, r * 0.6], 5, 0.5)); } W.push(fan([0, H * t, 0], [0, H * t, 0], [r, 0.7, r], 6, 0x7a6455)); } L.push(lobe([0, H * 0.99, 0], [0.4, 1.1, 0.4], 4)); return tree(W, crown(L, { lo: 0.72, hi: 1.12 })); };
 
   return {
     yew: many(3, yew), niwaki: many(4, niwaki), dome: many(6, domes),
@@ -243,6 +279,7 @@ function kit() {
     cherry: many(4, () => cherry(true)), smallCherry: many(3, () => cherry(false)), wildCherry: many(3, wildCherry),
     cedar: many(5, () => cedar(15.5 + R() * 1.5, 7.6 + R(), 1.75)), edgeCedar: many(4, () => cedar(15.5 + R() * 1.5, 7.2 + R(), 1.8, 2.4)), youngCedar: many(3, () => cedar(6.2 + R(), 0.9, 1.45)), giant: many(2, giant),
     oak: many(4, oak), plane: many(4, plane), thorn: many(4, thorn),
+    ledge: many(5, ledge), beech: many(5, beech), beechFar: many(5, beechFar), pollard: many(2, pollard), arch: many(6, arch), scots: many(4, scots), birch: many(6, birch), larch: many(3, larch), // (last, so that nothing drawn before it changes)
   };
 }
 // Facets into flat arrays: { wood: { v, c }, leaves: { v, s, d }, green: { v, s } }.

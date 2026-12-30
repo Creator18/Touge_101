@@ -34,7 +34,37 @@ export function roadGrip(course, world, driver, metres, v) {
   return g;
 }
 
-export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tune, drift, style = null } = {}) {
+// Standing water on the road ahead: how fast this car may be at each point for its tyres to reach the road through it
+// (drive.js floatsAt: their tread, width and load), slowing for it gently, as grip is short there. Read every 12 m, and
+// again every few seconds as the rain changes.
+export const WATER = { keep: 0.5, film: 0.3, bend: 1 / 250 }; // share of the tyres' print wanted on the road: where it turns tighter than `bend` (1/m), pools and all; on the straight, in the rain lying between them
+export function createWaterWatch(course, world, driver, { keep, film, bend } = WATER) {
+  const CELL = 12, FAR = 22, EASY = 2.2, seen = new Map(); let now = 0, m0 = 0, wet = false; // (EASY: m/s² it slows for it at)
+  const at = (i) => {
+    let c = seen.get(i);
+    if (!c || now - c.t > 4) {
+      let v = Infinity;
+      // (pools are a few metres long: straight across one is nothing much, turning on it is; the film between them has no end)
+      const turns = Math.abs(wrapA(course.at((i + 1) * CELL, 0).heading - course.at((i - 1) * CELL, 0).heading)) / (2 * CELL) > bend;
+      for (const o of [-0.75, 0.75]) { const p = course.at(i * CELL, OWN + o), q = world.surface(p.x, p.z); v = Math.min(v, driver.floatsAt(turns ? q : { ...q, pool: 0 }, world.ground?.(p.x, p.z), turns ? keep : film)); }
+      seen.set(i, c = { t: now, v: Math.max(12, v) });
+      if (seen.size > 200) for (const k of seen.keys()) if (k < i - FAR - 5 || seen.size > 400) seen.delete(k);
+    }
+    return c.v;
+  };
+  return {
+    step(dt, metres) { now += dt; m0 = metres; wet = (world.sky?.()?.wet ?? 0) > 0.02 || (world.sky?.()?.pool ?? 0) > 0; },
+    // the speed for d m further on
+    speed(d) {
+      if (!wet) return Infinity;
+      let v = Infinity; const i0 = Math.floor((m0 + d) / CELL);
+      for (let i = i0; i <= i0 + FAR; i++) { const f = at(i); if (f < Infinity) v = Math.min(v, Math.sqrt(f * f + 2 * EASY * Math.max(0, i * CELL - m0 - d))); }
+      return v;
+    },
+  };
+}
+
+export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tune, drift, pools, style = null } = {}) {
   if (style) drift = { ...drift, beta: DRIFT.beta * style.beta, betaMin: DRIFT.betaMin * style.beta, aD: DRIFT.aD * style.aD };
   const road = {
     at: (m, lane = 0) => course.at(m, lane),
@@ -42,7 +72,10 @@ export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tun
     half: HALF, step: STEP,
   };
   const world = course.forCar();
+  const water = createWaterWatch(course, world, driver, { ...WATER, ...pools });
   const brain = Brain.createBrain({ road }, { ...push, traffic: tune, drift, style });
+  // (backing out again at the same spot — two cars each waiting for the other: further each time, until the other can go by)
+  let tries = 0, lastOut = -1e9; const again = (m) => { tries = Math.abs(m - lastOut) < 30 ? Math.min(3, tries + 1) : 0; lastOut = m; return 3.5 * (1 + tries); };
   let stuck = 0, back = 0, box = 0, nose = null, unsticks = 0, mu = -1;
   const from = { x: 0, z: 0 }, round = createTurnRound({ course, car, driver });
 
@@ -68,14 +101,14 @@ export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tun
       // Nose up against a stopped car without the room to steer round it: waiting won't make any,
       // so back up at once, only as far as gives that room (aligned with it, ~5.5 m clear).
       box = brain.boxed && v < 1 && Math.cos(s.heading - ctr.heading) > 0.45 ? box + dt : 0;
-      if (back <= 0 && box > 0.6) { box = stuck = 0; back = 3.5; nose = brain.boxed; unsticks++; from.x = p.x; from.z = p.z; }
-      if (back <= 0 && stuck > 3) { nose = null; stuck = 0; back = 3.5; unsticks++; from.x = p.x; from.z = p.z; }
+      if (back <= 0 && box > 0.6) { box = stuck = 0; back = again(metres); nose = brain.boxed; unsticks++; from.x = p.x; from.z = p.z; }
+      if (back <= 0 && stuck > 3) { nose = null; stuck = 0; back = again(metres); unsticks++; from.x = p.x; from.z = p.z; }
       if (back > 0) {
         back -= dt;
         const behind = agents.some((a) => a.m < metres && a.m > metres - 9 && Math.abs(a.lat - lateral) < 2.2);
         // (room enough to get across by what's still needed, and a third as much again in hand)
         const clear = nose && Brain.swingAt(nose.m - metres - 4.4 - 0.5) * 0.7 > 2.1 - nose.side * (lateral - nose.lat) + 0.2;
-        if (behind || clear || Math.hypot(p.x - from.x, p.z - from.z) > 7) back = 0;
+        if (behind || (clear && !tries) || Math.hypot(p.x - from.x, p.z - from.z) > 7 * (1 + tries)) back = 0;
         else {
           // (backing toward our own lane: nose turned away from it, so the tail and the car go
           // its way — stopped nose to nose in the other lane, the oncoming car waits for us)
@@ -93,10 +126,11 @@ export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tun
       // (under where its wheels will run, and with half of what loose ground piles up against them)
       const g = roadGrip(course, world, driver, metres, v);
       mu = mu < 0 ? g : mu + (g - mu) * Math.min(1, dt / 1.5);
+      water.step(dt, metres);
       const r = brain.step(dt, {
         x: p.x, z: p.z, heading: s.heading, vx: s.vel.x, vz: s.vel.y, speed: s.speed, slip: s.slip, yaw: s.yaw, steer: s.steer,
         gear: s.gear, rpm: s.rpm, redline: s.redline, wheelSpeeds: [...s.wheelSpeeds], surfaces: [...s.surfaces],
-        wide: s.wide, hit: s.hit, mu: mu * s.warmth, can: driver.can, bite: s.bite, metres, lateral, roadHeading: ctr.heading, draft: s.draft, agents,
+        wide: s.wide, hit: s.hit, mu: mu * s.warmth, can: driver.can, limits: driver.limits?.(), water: water.speed, rpmIn: driver.rpmIn, abs: s.abs, bite: s.bite, metres, lateral, roadHeading: ctr.heading, draft: s.draft, agents,
       });
       // (the brain's rev-match has no answer in reverse or neutral: no throttle then)
       if (!Number.isFinite(r.throttle)) r.throttle = 0;

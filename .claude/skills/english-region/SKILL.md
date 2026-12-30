@@ -13,6 +13,8 @@ building anything, and `references/research.md` for the sources and why the numb
 they are. This skill sits on top of **build-zone** (`.claude/skills/build-zone/`): its
 workflow, site-planner rules and audit all apply here.
 
+**Colour and water:** `design/anime-colour.md` and `design/zones/water.md` (one shared core) hold here too.
+
 ## Realm laws (the owner's; each is checked by `scripts/realm-lab.js`)
 
 | Law | Check | Bar |
@@ -45,6 +47,28 @@ workflow, site-planner rules and audit all apply here.
 6. **Look at it**: `shot()` in the lab renders a view from any metre mark (car-select
    showroom works; driving needs a login). Day, dusk, one non-spring season. Compare to
    the photos; fix what reads wrong at speed before polish.
+
+The five middle stretches of a visit are dealt by `DECK` in world.js (never two alike in a row). The chalk downs (`downs`) are
+`src/world/chalk.js`; sheet `design/zones/chalk-downs.md`; `course.chalkMarks(a, b)` lists points, lighthouses, mills, clumps
+and figures; `hole-test.js` has `chalk(a, b)` (stay inside what is loaded: about 100 m behind to 700 m ahead of the camera).
+The mill valley (`mill`) is `src/world/mill.js` (plan and land) and `millworks.js` (buildings, locks, boats); sheet
+`design/zones/mill-valley.md`; `course.millMarks(a, b)` lists canal, locks, mills, viaduct, bridges; `hole-test.js` has `mill(a, b)`.
+The fishing cove (`cove`) is `src/world/cove.js` (land, plan), `covehouses.js` (houses on slopes, shelves, stairs, alleys) and
+`coveworks.js` (the rest); sheets `design/zones/fishing-cove.md` and `cove-buildings.md`; `course.coveMarks(a, b)` counts what stands there.
+Its plan is worked out over many frames (`cove.ready`): anything new that reads it must `yield* cove.ready(i0, i1)` first.
+In the cove a lane runs on along both legs of the road (`shelf`); houses stand on it, not on stone boxes of their own.
+The market town (`market`) is `src/world/market.js` (land, plan, colour), `markethouses.js`, `marketworks.js`, `marketmarks.js` and `marketsigns.js`; sheet `design/zones/market-town.md`; `course.marketMarks(a, b)`.
+Below the road, turn a frame with covehouses.js's own `within`, never the kit's (that one loses the height correction).
+
+The sunken lane and beech wood (`holloway`) is `src/world/holloway.js`; sheet `design/zones/sunken-lane.md`;
+`course.hollMarks(a, b)` lists its parts, gates, tight bend and view; `hole-test.js` has `lane(a, b)`. Its trees' autumn colour is
+`mh` (0.42 to 0.78 orange, to 0.94 gold). `build-zone/scripts/tour.js` draws the driver's view at up to six places on one page.
+`clash-audit.js` cannot see things drawn with `Solid` (most of the world now: it reports 0 pieces, which is not a pass); use
+build-zone's `solid-clash.js`, calling its `arm()` before the world is built.
+The limestone gorge (`gorge`) is `src/world/limestone.js`, sheet `design/zones/limestone-gorge.md`; `course.limeMarks(a, b)`
+lists its narrow and wide places, gaps, caves, pinnacles, towers and kilns. Build-zone scripts for any zone: `find-zone.js` (where
+a kind lies on some seeds), `seasons.js` (one place in four lights), `back-test.js` (surfaces seen from behind, from the road).
+The zones still to come: `design/zone-list.md`.
 
 ## Complaint → look at
 

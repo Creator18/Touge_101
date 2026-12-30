@@ -1,6 +1,6 @@
 // Boils a detailed car model down to the game's low-poly style, offline:
 //
-//   node tools/lowpoly-convert.mjs <car>        (car: gt86 | sp3 | alpine | rx7 | lotus | cayman | idx | gtr | viper | evo | ae86 | supra | carry84 | carryvan | mustang67 | hoonicorn | r8 | c7 | jesko | f488gt3 | amggt3 | gr86 | gr86wb | p996 | nsxr | focusrs | s30 | alfa4c | s2000 | brz | mcl765, see CARS below)
+//   node tools/lowpoly-convert.mjs <car>        (car: gt86 | sp3 | alpine | rx7 | lotus | cayman | idx | gtr | viper | evo | ae86 | supra | carry84 | carryvan | mustang67 | hoonicorn | r8 | c7 | jesko | f488gt3 | amggt3 | gr86 | gr86wb | p996 | nsxr | focusrs | s30 | alfa4c | s2000 | brz | mcl765 | rx7vs | atlantic | hellcat | lykan | rwb964 | one1 | apollo | sls | rx7han, see CARS below)
 //
 // Needs @gltf-transform/core, @gltf-transform/extensions and meshoptimizer: npm i them in a
 // scratch folder and run a copy of this script from there (the game itself has no npm).
@@ -21,7 +21,7 @@ import { NodeIO, Document } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 
-const ROOT = 'C:/Users/HP/Documents/racing/';
+const ROOT = process.env.ROOT ?? 'C:/Users/HP/Documents/racing/'; // the repo, with a / at the end (ROOT=… node …)
 // Triangles per block (body) and per wheel part.
 const BUDGET = { paint: 2600, trim: 1500, glass: 320, metal: 420, head: 140, tail: 160, amber: 60, caliper: 60 };
 const WHEEL_BUDGET = { tyre: 110, rim: 220 };
@@ -795,6 +795,189 @@ const CARS = {
       return z > 1.4 ? 'head' : z < -1.6 ? 'tail' : 'amber';
     },
   },
+  // Six by Ddiaz Design (Sketchfab, CC BY-NC-SA 4.0; game rips laid out as the S2000, 1/100 units, nose +z). Each wheel is one
+  // material: tyre, rim and disc told apart on its texture (wheelSplit; the disc dropped: dark backing instead).
+  // Mazda RX-7 (FD, 1993) in VeilSide's Combat C-II kit, the red car of the first Fast & Furious film (174 k triangles).
+  rx7vs: {
+    lockBorder: ['paint', 'glass', 'head'], seen: true, weld: 0.002, errorCap: { default: 0.004, paint: 0.008, trim: 0.006 },
+    livery: { cell: 0.07, block: (r, g, b) => (g > 90 && b > 90 ? 'metal' : 'paint') }, // the silver splashes
+    src: 'assets/source/1993_veilside_c-ii_mazda_rx-7_fast__furious.glb', out: 'assets/models/mazda-rx7-veilside/rx7vs_lp.glb',
+    scale: 100,
+    wheelBudget: { tyre: 200, rim: 700, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 1800, caliper: 180, tail: 300, head: 240, paint: 2400 },
+    block(m) {
+      const n = m.getName().replace(/^F1Mazda_RX7F1_1993_?|_Material1$/g, '');
+      if (/Wheel1A/.test(n)) return 'rim';
+      return {
+        Paint: 'paint', Base: 'trim', Coloured: 'trim', TexturedA: 'trim', Carbon1: 'trim', phong2: 'trim', Grille1A: 'trim', Grille2A: 'trim', Grille3A: 'trim', Grille4A: 'trim',
+        ManufacturerPlateA: 'metal', Window: 'glass', LightA: 'lights', light_glass: 'lens', red_glass: 'tail', orange_glass: 'amber', CalliperGloss: 'caliper',
+      }[n] ?? null;
+    },
+    wheelSplit: (u, v, r) => (u > 0.26 && u < 0.65 && v > 0.35 && r < 0.55 ? null : u > 0.915 && v < 0.35 && r < 0.8 ? 'rim' : r > 0.62 ? 'tyre' : 'rim'),
+    retag(b, [x, y, z]) {
+      if (b === 'lights' || b === 'lens') return z > 1 ? (b === 'lens' || y > 0.5 ? 'head' : 'amber') : z < -1.6 ? 'tail' : null;
+      return b;
+    },
+  },
+  // Bugatti Atlantic (the 2015 concept that was never shown; 273 k triangles, luggage and all).
+  atlantic: {
+    lockBorder: ['paint', 'glass', 'head'], seen: true, ease: { paint: [4600, 0.0008] }, weld: 0.002, errorCap: 0.004,
+    src: 'assets/source/2015_bugatti_atlantic_-_concept_car.glb', out: 'assets/models/bugatti-atlantic/atlantic_lp.glb',
+    scale: 100,
+    wheelBudget: { tyre: 200, rim: 700, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2000, caliper: 240, tail: 300, head: 300, paint: 3000, metal: 700 },
+    block(m) {
+      const n = m.getName().replace(/^Bugatti_AtlanticConcept_2015_?|_Material$/g, '');
+      if (/Wheel1A/.test(n)) return 'rim';
+      return {
+        Paint: 'paint', Base: 'trim', Coloured: 'trim', TexturedA: 'trim', Carbon1M: 'trim', Grille1A: 'trim', Grille2A: 'trim', Grille3A: 'trim', Grille4A: 'trim', Grille5A: 'trim',
+        phong2: 'metal', BadgeA: 'metal', ManufacturerPlateA: 'metal', Window: 'glass', LightA: 'lights', RED_GLASS: 'tail', CallipersCalliperA_Zone: 'caliper',
+      }[n] ?? null;
+    },
+    wheelSplit: (u, v, r) => (u > 0.26 && u < 0.65 && v > 0.35 && r < 0.65 ? null : u > 0.955 && v < 0.35 && r < 0.85 ? 'rim' : r > 0.68 ? 'tyre' : 'rim'),
+    retag: (b, [, y, z]) => (b === 'glass' && z > 1.3 && y < 0.8 ? null : b !== 'lights' ? b : z > 1 ? 'head' : z < -1.6 ? 'tail' : null), // (the lamps' covers off)
+  },
+  // Dodge Challenger SRT Hellcat (2015) in Liberty Walk's LB-WORKS arches and wing (140 k triangles).
+  hellcat: {
+    lockBorder: ['paint', 'glass', 'head'], seen: true, ease: { paint: [4000, 0.0025] }, weld: 0.002, errorCap: { default: 0.004, paint: 0.008, trim: 0.006 },
+    src: 'assets/source/2015_dodge_challenger_srt_hellcat_lbworks.glb', out: 'assets/models/dodge-challenger-hellcat/hellcat_lp.glb',
+    scale: 100,
+    wheelBudget: { tyre: 200, rim: 700, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2000, caliper: 180, tail: 300, head: 300, paint: 3000 },
+    block(m) {
+      const n = m.getName().replace(/^(Hellcat)?Dodge_(LB)?ChallengerSRTHellcat_2015_?|_Material1$/g, '');
+      if (/3DWheel/.test(n)) return 'rim';
+      return {
+        Paint: 'paint', Base: 'trim', Coloured: 'trim', Carbon2: 'trim', Grille1A: 'trim', Grille2A: 'trim', Grille3A: 'trim', Grille4A: 'trim',
+        ManufacturerPlate_Geo_lodA: 'metal', Window: 'glass', LightA: 'lights', Glass_Light: 'lens', red_glass: 'tail', orange_glass: 'amber', CalliperGloss: 'caliper', Caliper_Color: 'caliper',
+      }[n] ?? null;
+    },
+    wheelSplit: (u, v, r) => (r < 0.6 && v > 0.35 && u > 0.26 && u < 0.65 ? null : r > 0.72 ? 'tyre' : 'rim'),
+    retag(b, [x, y, z]) {
+      if (b === 'lights' || b === 'lens') return z > 1.5 ? 'head' : z < -1.8 ? 'tail' : null;
+      return b;
+    },
+  },
+  // W Motors Lykan HyperSport (2015; 130 k triangles).
+  lykan: {
+    lockBorder: ['paint', 'glass', 'head'], seen: true, weld: 0.002, errorCap: { default: 0.004, paint: 0.008, trim: 0.006 },
+    src: 'assets/source/2015_w_motors_lykan_hypersport.glb', out: 'assets/models/w-motors-lykan/lykan_lp.glb',
+    scale: 100,
+    wheelBudget: { tyre: 200, rim: 700, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2300, caliper: 180, tail: 300, head: 300, paint: 2200 },
+    block(m) {
+      const n = m.getName().replace(/^WWMotors_LykanHyperSportRewardRecycled_2015_?|_Material1$/g, '');
+      if (/Wheel1A/.test(n)) return 'rim';
+      if (/^CalliperGloss/.test(n)) return 'caliper';
+      if (/^ManufacturerP/.test(n)) return 'metal';
+      return { Paint: 'paint', Base: 'trim', Coloured: 'trim', Carbon1: 'trim', Grille1A: 'trim', Grille2A: 'trim', Window: 'glass', LightA: 'lights', Red_glass: 'tail' }[n] ?? null;
+    },
+    wheelSplit: (u, v, r) => (u > 0.26 && u < 0.65 && v > 0.35 && r < 0.65 ? null : u > 0.8 && u < 0.905 && v < 0.2 && r < 0.86 ? 'rim' : r > 0.76 ? 'tyre' : 'rim'),
+    retag: (b, [, y, z]) => (b === 'glass' && z > 1.3 && y < 0.85 ? null : b !== 'lights' ? b : z > 1 ? 'head' : z < -1.4 ? 'tail' : null), // (the lamps' covers off)
+  },
+  // Porsche 911 (964, 1991) with RWB's riveted wide arches and wing (240 k triangles).
+  rwb964: {
+    lockBorder: ['paint', 'glass', 'head'], seen: true, ease: { paint: [5600, 0.0012] }, weld: 0.002, errorCap: 0.004,
+    src: 'assets/source/1991_rwb_porsche_911_964.glb', out: 'assets/models/porsche-911-rwb/rwb964_lp.glb',
+    scale: 100,
+    wheelBudget: { tyre: 200, rim: 700, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 2000, caliper: 180, tail: 300, head: 300, paint: 7000 },
+    block(m, node) {
+      const n = m.getName().replace(/^RWBPorsche_RWB964RewardRecycled_1991_?|_Material1$/g, '');
+      if (/Wheel2A/.test(n)) return 'rim';
+      if (/^CallipersCalliperA|^phong2/.test(n)) return 'caliper';
+      if (/SeatBelt/.test(node)) return null;
+      return {
+        Paint: 'paint', Base: 'trim', Coloured: 'trim', GrilleAlpha1A: 'trim', GrilleAlpha2A: 'trim', GrilleNoAlpha4A: 'trim', GrilleNoAlpha5A: 'trim', GrilleNoAlpha6A: 'trim',
+        GrilleNoAlpha7A: 'trim', GrilleNoAlpha8A: 'trim', GrilleNoAlpha9A: 'trim', ManufacturerPlateA: 'metal', Window: 'glass', LightA: 'lights', red_glass: 'tail',
+      }[n] ?? null;
+    },
+    wheelSplit: (u, v, r) => (u > 0.26 && u < 0.66 && v > 0.35 && r < 0.55 ? null : (u > 0.86 && v < 0.35 && r < 0.81) || r < 0.6 ? 'rim' : r > 0.7 ? 'tyre' : 'rim'),
+    retag(b, [x, y, z]) {
+      if (b === 'glass' && z > 1.2 && y < 0.85) return Math.abs(x) < 0.75 && y > 0.5 ? 'head' : 'amber'; // the covers of the round lamps and the bumper's indicators
+      if (b !== 'lights') return b;
+      return z > 1 ? (y > 0.5 ? 'head' : 'amber') : z < -1.6 ? 'tail' : null;
+    },
+  },
+  // Koenigsegg One:1 (2014; 140 k triangles). The hollow carbon spokes are the body's carbon, on nodes of their own (polySurfaceN).
+  one1: {
+    lockBorder: ['paint', 'glass', 'head'], seen: true, weld: 0.002, errorCap: { default: 0.004, paint: 0.008, trim: 0.006 },
+    src: 'assets/source/2014_koenigsegg_one-1.glb', out: 'assets/models/koenigsegg-one1/one1_lp.glb',
+    scale: 100,
+    wheelBudget: { tyre: 200, rim: 700, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 3500, caliper: 180, tail: 300, head: 300, paint: 2300 },
+    block(m, node) {
+      const n = m.getName().replace(/^(untitled)?Koenigsegg_One1_2014_?|_Material1?$/g, '');
+      if (/Wheel1A/.test(n) || (n === 'Carbon1' && /^polySurface/.test(node))) return 'rim';
+      if (/SeatBelt/.test(node)) return null;
+      return {
+        Paint: 'paint', Base: 'trim', Coloured: 'trim', Carbon1: 'trim', Grille1A: 'trim', Grille2A: 'trim', Grille3A: 'trim',
+        ManufacturerPlateA: 'metal', Window: 'glass', LightA: 'lights', red_glass: 'tail', CalliperGloss: 'caliper', phong2: 'caliper',
+      }[n] ?? null;
+    },
+    wheelSplit: (u, v, r) => (u > 0.26 && u < 0.65 && v > 0.35 && r < 0.62 ? null : r > 0.755 && !(u > 0.84 && v < 0.2) ? 'tyre' : 'rim'),
+    retag: (b, [, y, z]) => (b === 'glass' && z > 1.2 && y < 0.82 ? null : b !== 'lights' ? b : z > 1 ? 'head' : z < -1.4 && y < 0.95 ? 'tail' : null), // (the lamps' covers off)
+  },
+  // Apollo Project EVO (2022; OUTPISTON, Sketchfab, CC BY-NC-SA 4.0; 310 k triangles, on one skeleton: its skin stands it upright). Open at the back: the engine's
+  // hind end and the exhausts are kept.
+  apollo: {
+    lockBorder: ['paint', 'glass', 'head'], seen: true, ease: { paint: [6300, 0.0025] }, weld: 0.002, errorCap: { default: 0.004, paint: 0.008, trim: 0.006 },
+    src: 'assets/source/2022_apollo_project_evo.glb', out: 'assets/models/apollo-evo/apollo_lp.glb',
+    wheelBudget: { tyre: 200, rim: 700, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 6300, caliper: 180, tail: 300, head: 300, paint: 3600, metal: 450 },
+    brakes: /^Object_(39|40|43|44|47|48|51|52)$/,
+    block(m, node) {
+      const n = m.getName();
+      if (/^Object_(143|145|153|179|181|189)$/.test(node)) return null; // the seats
+      return {
+        Paint: 'paint', Base: 'trim', Coloured: 'trim', Carbon1: 'trim', TexturedA: 'trim', EngineA: 'engine', Grille1A: 'trim', Grille2A: 'trim', Grille3A: 'trim', Grille4A: 'trim', Grille5A: 'trim', Grille6A: 'trim', Grille7A: 'trim',
+        SpecularTintA: 'metal', ManufacturerPlateA: 'metal', GlassMtl: 'glass', LightA: 'lights', CaliperAZone: 'caliper', CaliperAZonePaint: 'caliper', Wheel1A: 'rim',
+      }[n] ?? null;
+    },
+    wheelSplit: (u, v, r) => (u > 0.26 && u < 0.65 && r < 0.57 && v < 0.65 ? null : r > 0.72 && !(u > 0.915 && v > 0.38 && v < 0.5) ? 'tyre' : 'rim'),
+    retag(b, [, y, z]) {
+      if (b === 'engine') return z < -1.45 ? 'trim' : null;
+      if (b === 'glass' && (z > 1.5 || z < -1.5)) return z > 0 ? 'head' : 'tail';
+      return b !== 'lights' ? b : z > 1 ? 'head' : z < -1.4 ? 'tail' : null;
+    },
+  },
+  // Mercedes-Benz SLS AMG (C197, 2010; Dave Love, Sketchfab, CC BY 4.0; 170 k triangles with its cabin, metres).
+  sls: {
+    lockBorder: ['paint', 'glass', 'head'], seen: true, weld: 0.002, errorCap: { default: 0.004, paint: 0.008, trim: 0.006 },
+    src: 'assets/source/2010_mercedes_sls_amg.glb', out: 'assets/models/mercedes-sls/sls_lp.glb',
+    wheelBudget: { tyre: 200, rim: 700, trim: 80 }, wheelBacking: true, clearWheels: true, budget: { trim: 1800, caliper: 180, tail: 300, head: 300, paint: 3400, metal: 650 },
+    block(m) {
+      const n = m.getName().replace(/\.\d+$/, '');
+      return {
+        Carpaint: 'paint', Plastic: 'trim', Mechanics: 'trim', Grid1: 'trim', Chrome: 'metal', Chrome2: 'metal', Grid2: 'metal', EXT_PLATE_plastic: 'metal', Mirror: 'metal',
+        Glass_Windows: 'glass', Lights_Front: 'head', Lights_Rear: 'tail', Glass_Clear: 'lens', Brake_Caliper: 'caliper', Rim: 'rim', Tyre: 'tyre',
+      }[n] ?? null;
+    },
+    retag(b, [, , z]) {
+      if (b === 'lens') return z > 1 ? 'head' : z < -1.4 ? 'tail' : null;
+      return b === 'head' && z < 1 ? 'amber' : b; // (the indicators in the mirrors)
+    },
+  },
+  // Han's Mazda RX-7 from the third Fast & Furious film: the FD in VeilSide's Fortune kit (uzb_rx7, Sketchfab, CC BY 4.0; 8 k
+  // triangles already, metres). Tyres and discs share the black parts' material: told apart by where they are.
+  rx7han: {
+    seen: true, weld: 0.001,
+    src: 'assets/source/hans_mazda_rx7.glb', out: 'assets/models/mazda-rx7-fortune/rx7han_lp.glb',
+    wheelBudget: { tyre: 400, rim: 480, trim: 80 }, wheelBacking: true, budget: { paint: 3000, trim: 4000, glass: 400, head: 200, tail: 300, amber: 200 },
+    block(m) {
+      const n = m.getName();
+      if (/Calipers/.test(n)) return 'caliper';
+      if (/Rims/.test(n)) return 'rim';
+      if (/_Body$/.test(n)) return 'paint';
+      if (/_Body2$/.test(n)) return 'trim';
+      if (/MatGeneral/.test(n)) return 'general';
+      if (/MatWM/.test(n)) return 'glass';
+      if (/BrakeLight/.test(n)) return 'tail';
+      if (/Blinker/.test(n)) return 'amber';
+      if (/HeadLights/.test(n)) return 'head';
+      return /Reverse/.test(n) ? 'metal' : null; // (the lamp covers: they'd hide the lamps)
+    },
+    pretag(b, [x, y, z], p) { // (raw, before the wheels are found; the arch liners reach behind the wheels: every corner is asked)
+      if (b === 'general') {
+        for (const h of [1.205, -1.25]) if (Math.abs(x) > 0.63 && [0, 3, 6].every((k) => Math.hypot(p[k + 1] - 0.32, p[k + 2] - h) < 0.345)) return Math.hypot(y - 0.32, z - h) > 0.21 ? 'tyre' : null;
+        return 'trim';
+      }
+      return b === 'head' && z < 0 ? 'metal' : b;
+    },
+  },
 };
 // The Evo's wheels, in car space (m): hubs at y, front and rear z, outboard of |x|, radius.
 const EVO_HUB = { y: 0.322, f: 1.30, r: -1.27, x: 0.6, r0: 0.34 };
@@ -808,6 +991,8 @@ const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read(path(car.
 // ---- every triangle, in world space: { p: [9], block, wheel (bone-based, alpine) } ----
 const mul = (m, p) => [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]];
 const tris = [];
+const pictures = new Map(), PNG = car.livery ? (await import('pngjs')).PNG : null; // (npm i pngjs too, for a car with a livery)
+const picture = (m) => { if (!pictures.has(m)) pictures.set(m, PNG.sync.read(Buffer.from(m.getBaseColorTexture().getImage()))); return pictures.get(m); };
 const skipped = new Set();
 const parentOf = new Map(); // (some exports name only the parent of each mesh node)
 for (const n of doc.getRoot().listNodes()) for (const c of n.listChildren()) parentOf.set(c, n);
@@ -822,7 +1007,8 @@ for (const node of doc.getRoot().listNodes()) {
     const block = mat ? car.block(mat, node.getName(), parentOf.get(node)?.getName() ?? '') : null;
     if (!block) { skipped.add(mat?.getName()); continue; }
     const pos = prim.getAttribute('POSITION'), idx = prim.getIndices();
-    const UV = car.uvBlock ? prim.getAttribute('TEXCOORD_0') : null, parent = parentOf.get(node)?.getName() ?? '';
+    const UV = car.uvBlock || car.wheelSplit ? prim.getAttribute('TEXCOORD_0') : null, parent = parentOf.get(node)?.getName() ?? '';
+    const pic = car.livery && block === 'paint' ? picture(mat) : null, TC = pic && prim.getAttribute('TEXCOORD_0');
     const J = prim.getAttribute('JOINTS_0'), W = prim.getAttribute('WEIGHTS_0');
     const n = idx ? idx.getCount() : pos.getCount();
     const vert = (i) => {
@@ -840,14 +1026,16 @@ for (const node of doc.getRoot().listNodes()) {
     };
     for (let t = 0; t < n; t += 3) {
       const a = [0, 1, 2].map((k) => vert(idx ? idx.getScalar(t + k) : t + k));
+      const skinUV = pic && [0, 1, 2].map((k) => TC.getElement(idx ? idx.getScalar(t + k) : t + k, [])); // (a livery on the paint's texture: laid on at the end)
       const bone = car.wheelBone ? a.map((x) => x.bone).find((b) => car.wheelBone.test(b)) ?? '' : '';
-      let b = block;
+      let b = block, uv = null;
       if (UV) { // lamps painted into a texture: picked out by where they sit on it
         let u = 0, v = 0;
         for (let k = 0; k < 3; k++) { const e = UV.getElement(idx ? idx.getScalar(t + k) : t + k, []); u += e[0] / 3; v += e[1] / 3; }
-        b = car.uvBlock(block, parent, u - Math.floor(u), v - Math.floor(v));
+        if (car.uvBlock) b = car.uvBlock(block, parent, u - Math.floor(u), v - Math.floor(v));
+        uv = [u - Math.floor(u), v - Math.floor(v)];
       }
-      if (b) tris.push({ p: a.flatMap((x) => x.v), block: b, bone, node: node.getName() });
+      if (b) tris.push({ p: a.flatMap((x) => x.v), block: b, bone, node: node.getName(), uv, pic, skinUV });
     }
   }
 }
@@ -860,6 +1048,8 @@ if (process.env.PROBE) { // where each block sits (raw), to set orientation and 
   for (const [b, a] of Object.entries(acc)) console.log(b.padEnd(8), a.n, 'mean', a.s.map((v) => (v / a.n).toFixed(2)).join(','), 'lo', a.lo.map((v) => v.toFixed(2)).join(','), 'hi', a.hi.map((v) => v.toFixed(2)).join(','));
 }
 
+if (car.pretag) { for (const t of tris) t.block = car.pretag(t.block, [0, 1, 2].map((k) => (t.p[k] + t.p[k + 3] + t.p[k + 6]) / 3), t.p); for (let i = tris.length - 1; i >= 0; i--) if (!tris[i].block) tris.splice(i, 1); }
+
 // ---- into car space: nose +z, metres, wheels on the ground, centred ----
 const box = (list) => {
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
@@ -870,11 +1060,11 @@ let scale = car.scale ?? 1;
 if (car.tyreDiameter) { const b = box(tris.filter((t) => t.block === 'tyre')); scale = car.tyreDiameter / (b.hi[1] - b.lo[1]); }
 for (const t of tris) for (let k = 0; k < 9; k += 3) {
   let [x, y, z] = [t.p[k] * scale, t.p[k + 1] * scale, t.p[k + 2] * scale];
-  if (car.flip) { x = -x; z = -z; }
+    if (car.flip) { x = -x; z = -z; }
   t.p[k] = x; t.p[k + 1] = y; t.p[k + 2] = z;
 }
 {
-  const all = box(tris), ground = box(tris.filter((t) => t.block === 'tyre' || t.bone)).lo[1];
+  const all = box(tris), ground = box(tris.filter((t) => t.block === 'tyre' || t.bone || (car.wheelSplit && t.block === 'rim'))).lo[1];
   const cx = (all.lo[0] + all.hi[0]) / 2, cz = (all.lo[2] + all.hi[2]) / 2;
   for (const t of tris) for (let k = 0; k < 9; k += 3) { t.p[k] -= cx; t.p[k + 1] -= ground; t.p[k + 2] -= cz; }
   const b = box(tris);
@@ -912,6 +1102,32 @@ if (car.outerOnly) {
 
 // Per-car fix-ups by position: retag(block, [x, y, z]) → block (null drops it).
 if (car.retag) for (const t of tris) if (t.block) t.block = car.retag(t.block, centre(t));
+
+// car.seen: instead of outerOnly's guess, look: the car is drawn (flat, in here) from all round, and only what shows in some
+// view is kept; what shows only its back is turned round. Finds the ledges, mirror backs and shut lines outerOnly throws away.
+if (car.seen) {
+  const N = car.seen === true ? 90 : car.seen, S = 0.004, W = 1400, zb = new Float32Array(W * W), who = new Int32Array(W * W), front = new Uint32Array(tris.length), back = new Uint32Array(tris.length);
+  const solid = tris.map((t, i) => i).filter((i) => tris[i].block && !WHEEL_BLOCKS.has(tris[i].block));
+  for (let v = 0; v < N; v++) {
+    const dy = -0.35 + (1.35 * (v + 0.5)) / N, a = v * 2.39996, h = Math.sqrt(1 - dy * dy), d = [h * Math.sin(a), dy, h * Math.cos(a)]; // toward the eye; a little from below, mostly from the side and above
+    const r = [d[2] / h, 0, -d[0] / h], u = [d[1] * r[2] - d[2] * r[1], d[2] * r[0] - d[0] * r[2], d[0] * r[1] - d[1] * r[0]];
+    zb.fill(-1e9); who.fill(-1);
+    for (const i of solid) {
+      const p = tris[i].p, X = [], Y = [], Z = [];
+      for (let k = 0; k < 9; k += 3) { const x = p[k], y = p[k + 1] - 0.6, z = p[k + 2]; X.push((x * r[0] + y * r[1] + z * r[2]) / S + W / 2); Y.push((x * u[0] + y * u[1] + z * u[2]) / S + W / 2); Z.push(x * d[0] + y * d[1] + z * d[2]); }
+      const A = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]); if (Math.abs(A) < 1e-6) continue;
+      const x0 = Math.max(0, Math.ceil(Math.min(...X) - 0.5)), x1 = Math.min(W - 1, Math.floor(Math.max(...X) - 0.5)), y0 = Math.max(0, Math.ceil(Math.min(...Y) - 0.5)), y1 = Math.min(W - 1, Math.floor(Math.max(...Y) - 0.5));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const px = x + 0.5, py = y + 0.5, b = ((px - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (py - Y[0])) / A, c = ((X[1] - X[0]) * (py - Y[0]) - (px - X[0]) * (Y[1] - Y[0])) / A; if (b < 0 || c < 0 || b + c > 1) continue;
+        const z = Z[0] + b * (Z[1] - Z[0]) + c * (Z[2] - Z[0]) + (A > 0 ? 0.0005 : 0), q = y * W + x; if (z > zb[q]) { zb[q] = z; who[q] = A > 0 ? i * 2 : i * 2 + 1; }
+      }
+    }
+    for (let q = 0; q < who.length; q++) if (who[q] >= 0) (who[q] & 1 ? back : front)[who[q] >> 1]++;
+  }
+  let gone = 0, turned = 0;
+  for (const i of solid) { const t = tris[i]; if (!front[i] && !back[i]) { t.block = null; gone++; } else if (back[i] > 3 * front[i]) { const p = t.p; t.p = [p[0], p[1], p[2], p[6], p[7], p[8], p[3], p[4], p[5]]; turned++; } }
+  console.log('never seen:', gone, 'triangles dropped;', turned, 'turned to face out');
+}
 
 // Layers modelled on top of the paint (same triangle, other material) z-fight once
 // simplified: the paint wins.
@@ -974,6 +1190,13 @@ if (car.straighten) for (const [k, list] of Object.entries(hubs)) {
     for (let i = 0; i < 3; i++) t.p[q + i] = c[i] + R[i][0] * d[0] + R[i][1] * d[1] + R[i][2] * d[2];
   }
   console.log(`straightened ${k}: camber ${(Math.atan2(uy, ux) * 180 / Math.PI).toFixed(1)}°, toe ${(Math.atan2(uz, ux) * 180 / Math.PI).toFixed(1)}°`);
+}
+// A wheel all of one material (tyre, rim and disc on one texture): told apart by where each triangle sits on the texture and how
+// far from the hub: wheelSplit(u, v, r) → 'tyre' | 'rim' | null, r: 0 the hub … 1 the tread.
+if (car.wheelSplit) for (const list of Object.values(hubs)) {
+  const b = box(list), y = (b.lo[1] + b.hi[1]) / 2, z = (b.lo[2] + b.hi[2]) / 2, R = (b.hi[2] - b.lo[2]) / 2;
+  for (const t of list) { const c = centre(t); t.block = car.wheelSplit(...t.uv, Math.hypot(c[1] - y, c[2] - z) / R); }
+  for (let i = list.length - 1; i >= 0; i--) if (!list[i].block) list.splice(i, 1);
 }
 const hubAt = Object.fromEntries(Object.entries(hubs).map(([k, list]) => { const b = box(list); return [k, b.lo.map((v, i) => (v + b.hi[i]) / 2)]; }));
 const SYM = !car.asymmetric;
@@ -1057,6 +1280,14 @@ function simplify(list, target, orient = false, seam = false, slack = 2.5, block
         : MeshoptSimplifier.simplify(I, P, 3, target * 3, cap, []);
       if (process.env.PROBE) console.log('  capped', J.length / 3);
     }
+    // A little coarser still (car.ease = { block: [triangles, how far an edge may move, a fraction of the part's size] }):
+    // on from the pinned result, so only its least needed edges go.
+    const ease = car.ease?.[block], few = ease && (seam ? ease[0] / 2 : ease[0]);
+    if (ease && J.length / 3 > few) {
+      [J] = lock
+        ? MeshoptSimplifier.simplifyWithAttributes(J, P, 3, new Float32Array(0), 0, [], lock, few * 3, ease[1], [])
+        : MeshoptSimplifier.simplify(J, P, 3, few * 3, ease[1], []);
+    }
     // Parts with open borders (panels modelled as separate shells) stall; let the borders
     // move too before giving up on quadric collapse.
     if (J.length / 3 > target * slack && car.looseBorders) [J] = quadric(J);
@@ -1121,7 +1352,7 @@ function write(name, block, { P, I }, at, from) {
 }
 function add(name, block, list, target, at = [0, 0, 0], mirrorAs = null) {
   if (!list.length) return;
-  const orient = block === 'paint' || block === 'glass';
+  const orient = !car.seen && (block === 'paint' || block === 'glass'); // (car.seen has turned them by looking)
   const body = !name.startsWith('Wheel_');
   // The surfaces you look at (paint, glass, lamps) keep a smooth result up to 3x their
   // budget rather than fall back to the crumpling one; dark trim and metal don't.
@@ -1130,8 +1361,33 @@ function add(name, block, list, target, at = [0, 0, 0], mirrorAs = null) {
     ? withMirror(simplify(clipHalf(list), Math.ceil(target / 2), orient, true, slack, block))
     : simplify(list, target, orient, false, slack, block);
   for (let i = 0; i < mesh.P.length; i += 3) { mesh.P[i] -= at[0]; mesh.P[i + 1] -= at[1]; mesh.P[i + 2] -= at[2]; }
+  if (car.livery && name === 'body_paint') { for (const [b, m] of livery(list, mesh)) write(b === 'paint' ? name : `body_${b}_livery`, b, m, at, list.length); return; }
   write(name, block, mesh, at, list.length);
   if (mirrorAs) write(mirrorAs.name, block, mirrored(mesh), mirrorAs.at, list.length);
+}
+// A livery (car.livery = { cell, block(r, g, b) }), laid on the paint once it is simplified, so that the shape is not touched: each facet
+// that has two colours on it is cut, down to `cell` m, and every piece takes the block of the picture's colour there.
+function livery(list, mesh) {
+  const G = 0.03, grid = new Map(), key = (p) => p.map((v) => Math.floor(v / G)).join(), at = (P, a, b, c) => [0, 1, 2].map((k) => P[k] * a + P[3 + k] * b + P[6 + k] * c);
+  for (const t of list) { // the picture as points, a centimetre apart, on the half that is kept
+    const P = t.p, m = Math.max(1, Math.ceil(Math.max(Math.hypot(P[3] - P[0], P[4] - P[1], P[5] - P[2]), Math.hypot(P[6] - P[0], P[7] - P[1], P[8] - P[2]), Math.hypot(P[6] - P[3], P[7] - P[4], P[8] - P[5])) / 0.01));
+    for (let i = 0; i < m; i++) for (let j = 0; i + j < m; j++) {
+      const b = (i + 1 / 3) / m, c = (j + 1 / 3) / m, q = at(P, 1 - b - c, b, c); if (q[0] < -0.01) continue;
+      const [u, v] = [0, 1].map((k) => { const w = t.skinUV[0][k] * (1 - b - c) + t.skinUV[1][k] * b + t.skinUV[2][k] * c; return w - Math.floor(w); }), o = (Math.min(t.pic.height - 1, Math.floor(v * t.pic.height)) * t.pic.width + Math.min(t.pic.width - 1, Math.floor(u * t.pic.width))) * 4;
+      const k = key(q); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([...q, car.livery.block(t.pic.data[o], t.pic.data[o + 1], t.pic.data[o + 2])]);
+    }
+  }
+  const look = (q) => { const p = [Math.abs(q[0]), q[1], q[2]], c = p.map((v) => Math.floor(v / G)); let best = 0.06, b = 'paint'; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) for (const e of grid.get([c[0] + i, c[1] + j, c[2] + k].join()) ?? []) { const d = Math.hypot(e[0] - p[0], e[1] - p[1], e[2] - p[2]); if (d < best) { best = d; b = e[3]; } } return b; };
+  const out = {}, put = (b, P) => (out[b] ??= []).push(...P);
+  const cut = (P) => {
+    const E = [0, 3, 6].map((a) => { const b = (a + 3) % 9; return Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]); }), L = Math.max(...E), m = Math.max(2, Math.ceil(L / 0.025)), n = {}; let all = 0;
+    for (let i = 0; i < m; i++) for (let j = 0; i + j < m; j++) { const b = (i + 1 / 3) / m, c = (j + 1 / 3) / m, k = look(at(P, 1 - b - c, b, c)); n[k] = (n[k] ?? 0) + 1; all++; }
+    const [top, k] = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+    if (k > 0.93 * all || L < car.livery.cell) return put(top, P);
+    const i = E.indexOf(L) * 3, j = (i + 3) % 9, h = (i + 6) % 9, A = P.slice(i, i + 3), B = P.slice(j, j + 3), C = P.slice(h, h + 3), M = A.map((v, q) => (v + B[q]) / 2); cut([...A, ...M, ...C]); cut([...M, ...B, ...C]);
+  };
+  for (let t = 0; t < mesh.I.length; t += 3) cut([0, 1, 2].flatMap((k) => [...mesh.P.slice(mesh.I[t + k] * 3, mesh.I[t + k] * 3 + 3)]));
+  return Object.entries(out).map(([b, P]) => [b, { P: new Float32Array(P), I: Uint32Array.from({ length: P.length / 3 }, (_, i) => i) }]);
 }
 const byBlock = {};
 for (const t of tris) if (!t.wheel && t.block) (byBlock[t.block] ??= []).push(t);

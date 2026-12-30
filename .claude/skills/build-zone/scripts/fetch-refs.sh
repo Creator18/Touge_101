@@ -30,7 +30,13 @@ rm -f "$out/$name.json"
 k=0
 while IFS=$'\t' read -r title url; do
   k=$((k+1))
-  curl -s -L -A "zone-refs/1.0" -o "$out/$name-$k.jpg" "${url%%\?*}"
-  sleep 1 # (be polite to Commons)
+  f="$out/$name-$k.jpg"
+  # (Commons answers with an error page when asked too fast: wait longer and ask again, then leave that one out.)
+  for try in 1 2 3; do
+    curl -s -L -m 60 -A "zone-refs/1.0" -o "$f" "${url%%\?*}" || true
+    file -b "$f" | grep -qi 'image' && break
+    rm -f "$f"; sleep $((try * 15))
+  done
+  sleep 3 # (be polite to Commons)
 done < "$out/$name.txt"
-echo "saved $k images to $out ($name-*.jpg, titles in $name.txt)"
+echo "saved $(ls "$out" | grep -c "^$name-[0-9]*\.jpg$" || true) of $k images to $out ($name-*.jpg, titles in $name.txt)"

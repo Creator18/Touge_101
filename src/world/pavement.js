@@ -28,7 +28,7 @@ const KINDS = { // tones of each band
   red: { edge: [0x9a8f86, 0x91867e], walk: [[0x9f7a68, 0xad8a75, 0xb59b85]], tact: [0xb49c6e, 0xab9366], h: 0.15 },
   old: { edge: [0x8f897d, 0x878175], walk: [[0x9c978c, 0x8b867c, 0xaba69a, 0x827c72]], h: 0.15 },
 };
-const ENG = { boulevard: [0xb1a593, 0xa89d8d, 0xb9ad9b, 0x9a9184], prom: [0xa99c88, 0x9d9484, 0xb2a48e, 0x918b7f] }, BRICK = [0x85604f, 0x7b5848, 0x8f6a57];
+const ENG = { boulevard: [0xb1a593, 0xa89d8d, 0xb9ad9b, 0x9a9184], prom: [0xa99c88, 0x9d9484, 0xb2a48e, 0x918b7f], market: [0xa09c91, 0x969288, 0xaaa59a, 0x89857b], mill: [0x9b9589, 0x8f897d, 0xa7a196, 0x857f73] }, BRICK = [0x85604f, 0x7b5848, 0x8f6a57];
 
 export function createPavement({ S, DS, HALF, MTN, VAL, OFFS, section, pt, landPt, regionW, path, tunnelNear, ravine, sites, noise, hash, ch }) {
   const memo = (f, max = 20000) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
@@ -37,10 +37,10 @@ export function createPavement({ S, DS, HALF, MTN, VAL, OFFS, section, pt, landP
 
   const city = memo((i) => regionW(i, 'town') > 0.99 && !!path.cityOf(S(i).st) && !tunnelNear(i, 2));
   const eng = memo((k) => { // at a sample: which of England's, on that side
-    const i = k >> 1, side = k & 1 ? VAL : MTN, kind = regionW(i, 'boulevard') === 1 ? 'boulevard' : regionW(i, 'shore') === 1 && side === VAL ? 'prom' : '';
+    const i = k >> 1, side = k & 1 ? VAL : MTN, kind = regionW(i, 'boulevard') === 1 ? 'boulevard' : regionW(i, 'shore') === 1 && side === VAL ? 'prom' : regionW(i, 'mill') === 1 ? 'mill' : regionW(i, 'market') === 1 ? 'market' : '';
     return kind && !tunnelNear(i, 1) && !(ravine(i) > 0) && section(i, side)[5][2] === 'prom' ? kind : '';
   });
-  const ROWS = { boulevard: OFFS[MTN].indexOf(7.2) + 1, prom: OFFS[VAL].indexOf(5.6) + 1 };
+  const ROWS = { boulevard: OFFS[MTN].indexOf(7.2) + 1, prom: OFFS[VAL].indexOf(5.6) + 1, mill: OFFS[MTN].indexOf(2.4) + 1, market: OFFS[MTN].indexOf(2.4) + 1 };
   function own(i, side) {
     if (city(i)) return city(i + 1) ? 6 : 0;
     const a = eng(id(i, side)); return a && a === eng(id(i + 1, side)) ? ROWS[a] : 0;
@@ -108,7 +108,7 @@ export function createPavement({ S, DS, HALF, MTN, VAL, OFFS, section, pt, landP
   // England: a broad granite kerb, then stones in courses square to it, their joints broken from course to course; along the
   // sea a brick edge under the railings.
   function flagged(i, side, land, kind) {
-    const face = facer(land, i, side), key = id(i, side), prom = kind === 'prom', end = prom ? 5.6 : 7.2, L = ENG[kind], per = (y) => (s) => { const j = Math.floor(s + 1e-7), f = s - j; return f < 1e-6 ? plain(j, side, y) : mix(plain(j, side, y), plain(j + 1, side, y), f); };
+    const face = facer(land, i, side), key = id(i, side), prom = kind === 'prom', end = prom ? 5.6 : kind === 'mill' || kind === 'market' ? 2.4 : 7.2, L = ENG[kind], per = (y) => (s) => { const j = Math.floor(s + 1e-7), f = s - j; return f < 1e-6 ? plain(j, side, y) : mix(plain(j, side, y), plain(j + 1, side, y), f); };
     const R = (s) => { const j = Math.floor(s + 1e-7), f = s - j; return mix(near(id(j, side)), near(id(f > 1e-6 ? j + 1 : j, side)), f); }, up = (o, y, end = null) => { const p = per(end ? (o < 0.1 ? 0.1 : 0.25) : o); return (s) => mix(p(s), y, R(s)); };
     const o1 = (s) => mix(0.1, 0.09, R(s)), o2 = (s) => mix(0.25, 0.11, R(s)); // (at a street's end the kerb's corners come onto the old ground's own: no gap)
     const damp = noise(`paveMoss${side}`, i, 14);

@@ -133,14 +133,14 @@ One view, so a cut costs nothing as such. Ray tests: today 4 rays 5 times a seco
 7. Take the car back in the middle of every kind of shot.
 
 ## As built (28 Dec 2026)
-Code: `src/render/cinecam.js` (the whole director), `manga.js` (level streaks). `.claude/skills/racing-ai/scripts/film-lab.js` counts and times the film.
+Code: `src/render/cinecam.js` (the whole director), `manga.js` (the speed lines). `.claude/skills/racing-ai/scripts/film-lab.js` counts and times the film.
 
 - **Ten shots**: planted hill, apex and head-on; moving side, front three-quarter, low chase, drone, orbit; details at the rear and front wheel.
 - **Knows the road**: looks up to about 2.4 s past the next cut for a bend under 60 m and is there first. Planted places are tested for a clear line as the car comes, is near and leaves.
 - **Knows the driving**: a slide over 16 degrees calls a wheel shot at its start and is not cut again until it is long or half a second over.
 - **One side of the road**, changed only after a neutral shot. Planted cameras stop turning once the car is past and let it go.
 - **Phrase**: place, car, car, detail, car, car. Chosen from the road's seed and the metre.
-- **Lines**: level streaks for side, apex and details; none for hill, head-on, drone. The edge stretch only with wide lenses.
+- **Lines**: focus lines closing in on the car, as when driving; none for hill, head-on, drone. (Level streaks for side, apex and details were built, then taken out on 29 December 2026: the owner does not want sideways stripes. The camera angles stay.) The edge stretch only with wide lenses.
 - **Other cars** within 15 m share the side, front and drone pictures.
 
 | 83 s of auto drive, seed 9 | |

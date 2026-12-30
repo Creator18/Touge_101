@@ -33,17 +33,21 @@ const INK = [0.067, 0.067, 0.067], WHITE = new THREE.Color(1, 1, 1);
 
 const VERT = /* glsl */`
   attribute float glow;
-  varying vec3 vN; varying vec3 vV; varying vec3 vC; varying float vG;
+  varying vec3 vN; varying vec3 vV; varying vec3 vC; varying float vG; varying vec3 vW;
   void main() {
-    vC = color; vG = glow;
+    vW = (modelMatrix * vec4(position, 1.0)).xyz; vC = color; vG = glow;
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
     gl_Position = projectionMatrix * mv;
   }`;
 const FRAG = /* glsl */`
-  uniform float opacity; uniform float rim; uniform float lift; uniform float glowA;
+  uniform float opacity; uniform float rim; uniform float lift; uniform float glowA; uniform mat4 patchInv; uniform vec2 patchSize; varying vec3 vW;
   varying vec3 vN; varying vec3 vV; varying vec3 vC; varying float vG;
   void main() {
+    if (patchSize.x > 0.0) { // the black patch under the real car stays black (blob.js): no ghost over it
+      vec3 o = (patchInv * vec4(cameraPosition, 1.0)).xyz, d = (patchInv * vec4(vW - cameraPosition, 0.0)).xyz; vec2 q = abs(o.xz - d.xz * (o.y / d.y)) / patchSize;
+      if (o.y > 0.0 && d.y < 0.0 && length(max(q - vec2(0.55), 0.0)) < 0.45) discard;
+    }
     float edge = 1.0 - abs(dot(normalize(vN), normalize(vV)));
     vec3 c = mix(vC, vec3(0.92, 0.9, 0.85), lift) * (1.0 + rim * step(0.62, edge)); // one flat rim band
     float a = opacity;
@@ -73,14 +77,16 @@ const texel = (d, u, v) => {
 };
 
 export function createAfterimages(scene) {
-  const depthMat = new THREE.MeshBasicMaterial({ colorWrite: false });
+  // (transparent: only so that it is drawn among the see-through things, in renderOrder, after the car's shadow (blob.js, 1). Among the
+  // solid ones it came first, and the shadow under the real car went missing behind the ghosts in every drift.)
+  const depthMat = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
   depthMat.userData.outlineParameters = { visible: false };
   let pieces = null, sig = '', car = null;   // the merged pieces of the current car
-  const pool = [];
+  const pool = [], patch = { patchInv: { value: new THREE.Matrix4() }, patchSize: { value: new THREE.Vector2() } };
   const parts = 5;
   for (let i = 0; i < AFTERIMAGE.max; i++) {
     const mat = new THREE.ShaderMaterial({
-      uniforms: { opacity: { value: 0 }, rim: { value: AFTERIMAGE.rim }, lift: { value: AFTERIMAGE.lift }, glowA: { value: AFTERIMAGE.glow } },
+      uniforms: { opacity: { value: 0 }, rim: { value: AFTERIMAGE.rim }, lift: { value: AFTERIMAGE.lift }, glowA: { value: AFTERIMAGE.glow }, ...patch },
       vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, vertexColors: true,
     });
     mat.userData.outlineParameters = { thickness: 0.004, color: INK, alpha: 0, visible: true };
@@ -202,7 +208,8 @@ export function createAfterimages(scene) {
     return [ramp(3.2, 5, d) * (1 - AFTERIMAGE.clear * between), ramp(2.5, 4, d)];
   }
   return {
-    update(dt, root, drifting, camera) {
+    update(dt, root, drifting, camera, blob = null) { // (blob: the real car's shadow patch, blob.js)
+      if (blob?.visible) { blob.updateMatrixWorld(); patch.patchInv.value.copy(blob.matrixWorld).invert(); patch.patchSize.value.copy(blob.material.uniforms.size.value); } else patch.patchSize.value.set(0, 0);
       if (!root) { clear(); hasLast = false; return; }
       if (car !== root) { car = root; hasLast = false; clear(); }
       const p = root.getWorldPosition(here);

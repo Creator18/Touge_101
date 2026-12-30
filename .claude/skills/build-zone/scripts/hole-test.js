@@ -6,6 +6,12 @@
 // causeway(a, b): the same for a causeway's two banks (armour.js), from the crown to just short of the water; { past: 40 } as above.
 // tea(a, b): the same for the tea fields (tea.js), 130 m in to the wood.
 // moor(a, b): the same for England's moor and pasture (moor.js), from 95 m down to 340 m up over the fell.
+// chalk(a, b): the same for the chalk downs (chalk.js), from the beach at the cliff's foot, over the cliff and road, 300 m up the down.
+// mill(a, b): the same for the mill valley (mill.js), from the ridge over the terraces, road and canal to the sea cliff.
+// lane(a, b): the same for the sunken lane and beech wood (holloway.js).
+// market(a, b): the same for the market town (market.js), its street, gardens and hill.
+// cove(a, b): the same for the fishing cove (cove.js), its quay, sand and hill.
+// lake(a, b): the same for the lakeside (lake.js), its hill, its shore and its bed.
 // shingle(a, b): the same from England's road down to the water, over its sea wall and beaches (shingle.js).
 //   const H = (await import('/.claude/skills/build-zone/scripts/hole-test.js')).default;  H(900, 1300)
 import { HALF } from '/src/world/track.js';
@@ -47,6 +53,12 @@ export const causeway = (a, b, o = {}) => village(a, b, { out: 0.31, ...o, inlan
 export const tea = (a, b, o = {}) => village(a, b, { ...o, inland: 130, foot: (c, i) => (c.teaOwn(i, 1) && c.teaOwn(i, -1) ? c.shoreEdge(i * 2 + 1) : null) });
 export const moor = (a, b, o = {}) => village(a, b, { ...o, inland: 340, foot: (c, i) => (c.moorOwn(i) && c.moorHill(i) ? HALF + 95 : null) });
 export const shingle = (a, b, o = {}) => village(a, b, { ...o, inland: 0, foot: (c, i) => (c.shingleOwn(i) ? HALF + Math.min(c.shingleEdge(i), c.shingleEdge(i + 1)) : null) });
+export const chalk = (a, b, o = {}) => village(a, b, { ...o, inland: 300, foot: (c, i) => (c.chalkOwn(i) && c.chalkOwn(i + 1) ? Math.min(c.chalkFoot(i), c.chalkFoot(i + 1)) : null) });
+export const mill = (a, b, o = {}) => village(a, b, { ...o, inland: 100, foot: (c, i) => (c.millOwn(i) && c.millOwn(i + 1) ? Math.min(c.millFoot(i), c.millFoot(i + 1), HALF + 140) : null) });
+export const lane = (a, b, o = {}) => village(a, b, { ...o, inland: 160, foot: (c, i) => (c.hollOwn(i) && c.hollOwn(i + 1) ? Math.min(c.hollFoot(i) ?? 99, c.hollFoot(i + 1) ?? 99) : null) });
+export const market = (a, b, o = {}) => village(a, b, { ...o, inland: 160, foot: (c, i) => (c.marketOwn(i) && c.marketOwn(i + 1) ? Math.min(c.marketFoot(i) ?? 999, c.marketFoot(i + 1) ?? 999) : null) });
+export const cove = (a, b, o = {}) => village(a, b, { ...o, inland: 160, foot: (c, i) => (c.coveOwn(i) && c.coveOwn(i + 1) ? Math.min(c.coveFoot(i) ?? 999, c.coveFoot(i + 1) ?? 999) : null) });
+export const lake = (a, b, o = {}) => village(a, b, { ...o, inland: 150, foot: (c, i) => (c.lakeOwn(i) && c.lakeOwn(i + 1) ? HALF + 95 : null) }); // (out over the lake's bed as well)
 export function village(a, b, { step = 0.61, out = 0.73, past = 0, inland = 100, foot: footAt = (c, i) => c.paddyFoot(i) } = {}) {
   const c = __dev.course(), t0 = performance.now(), z0 = c.at(a, 0).z, z1 = c.at(b, 0).z, bins = land(c, Math.min(z0, z1) - 8, Math.max(z0, z1) + 8), bad = []; let points = 0;
   for (let m = a; m < b; m += step) {

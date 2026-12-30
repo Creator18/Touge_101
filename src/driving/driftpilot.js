@@ -32,6 +32,7 @@ export const DRIFT = {
   aD: 0.9,         // g sideways a drift carries on dry (the entry speed comes from it; the owner's
                    // logged entries are fast: lift, stab, momentum. 12 runs dry: GT86 lost 14 → 10, S30 10 → 9)
   aDwet: 1.7,      // aD × grip^aDwet: the fast entry fades as grip drops (at 0.76 back to the old 0.75 × grip)
+  farSee: 1,       // look for the bend as far ahead as braking for it takes (0: 3 s)
   aApp: 0.35,      // g the approach braking is planned at (what the brakes give turning in, no ABS)
   vMin: 9,         // m/s: slower than this, no drift (and below 0.75 × it, it's given up)
   lead: 0.55,      // s before the bend starts that the entry begins
@@ -41,6 +42,8 @@ export const DRIFT = {
                    // a slide near 30° leaves the fronts nothing to countersteer with: it snaps back)
   hbMin: 0.4,      // s the handbrake tap lasts at least (the revs need it to build for the kick)
   hbMax: 0.45,     // s at most
+  hbYaw: 0.5,      // rad/s past the bend's own turning at which the tap ends whatever its time: it's round already
+  again: 0.9,      // s of bend still ahead for a slide that died to be kicked again (0: always)
   hbTill: 0.12,    // rad of slide that ends the tap after hbMin
   aTurn: 0,        // rad the fronts turn toward the bend on top of the line, turning in
   hbAway: 0.03,    // rad: the tap waits while the line asks to steer this far away from the bend
@@ -87,7 +90,9 @@ export function createDriftPilot(opt = {}) {
       const mu = this.mu;
       // no faster into a bend than the drift can carry: brake for it at aApp from here
       let v = Infinity;
-      for (let d = 0; d <= Math.max(60, speed * 3, far); d += 4) {
+      // (as far ahead as it takes to brake from this speed: 3 s of road was too little for a strong car, or any car in the rain)
+      const reach = K.farSee ? Math.min(420, (speed * speed) / (2 * (slow || K.aApp * mu * G))) : 0;
+      for (let d = 0; d <= Math.max(60, speed * 3, far, reach); d += d < 60 ? 4 : 8) {
         const k = Math.abs(curvAt(d));
         if (k < K.kIn * 0.8) continue;
         v = Math.min(v, Math.sqrt(K.aD * mu ** K.aDwet * G / k + 2 * (slow || K.aApp * mu * G) * d)); // (both scale with the road's grip)
@@ -149,7 +154,7 @@ export function createDriftPilot(opt = {}) {
           // rotates the car the wrong way, and it slides across the road)
           if (hbT === 0 && !linking && side * path < -K.hbAway) return out(turn, clamp(1 - K.kEntryThr * Math.max(0, over), 0.2, 1));
           hbT += dt;
-          const hb = !linking && hbT < K.hbMax && (hbT < K.hbMin || (bm < K.hbTill && side * s.yaw < K.hbRate * rWant));
+          const hb = !linking && hbT < K.hbMax && side * s.yaw < rWant + K.hbYaw && (hbT < K.hbMin || (bm < K.hbTill && side * s.yaw < K.hbRate * rWant));
           // (off the handbrake, swinging across or waiting for the tail: only as much power as
           // doesn't carry more speed into the bend than it takes)
           return out(turn, hb ? 1 : clamp(1 - K.kEntryThr * Math.max(0, over), 0.2, 1), hb ? 1 : 0);
@@ -158,7 +163,8 @@ export function createDriftPilot(opt = {}) {
       if (state === 'hold' || state === 'exit') {
         if (state === 'hold' && bendLeft < K.kOut) go('exit');
         dead = state === 'hold' && bm < 0.1 ? dead + dt : 0;
-        if (dead > 0.5) { dead = 0; I = 0; linking = false; hbT = 0; go('entry'); } // the slide died mid-bend: kick it again
+        if (dead > 0.5 && K.again > 0 && side * curvAt(speed * K.again) < K.kIn) { dead = 0; go('exit'); } // (too little of the bend left for another)
+        else if (dead > 0.5) { dead = 0; I = 0; linking = false; hbT = 0; go('entry'); } // the slide died mid-bend: kick it again
         if (state === 'exit' && bendLeft >= K.kIn) go('hold');
         // the next bend the other way: swing straight into it
         const turnsBack = Math.sign(kSoon) === -side && Math.abs(kSoon) >= K.kIn;

@@ -124,6 +124,7 @@ function observe(e, other, t, road) {
     metres,                             // distance along the road from the start line
     lateral,                            // m from the centre line (+ = left)
     roadHeading: ctr.heading,
+    limits: e.driver.limits?.(), rpmIn: e.driver.rpmIn, abs: s.abs, // what the pedals can ask of its tyres now (feet.js)
     can: e.driver.can, bite: s.bite,    // what this car can do round a bend and braking (drive.js can), and what its hot brakes have left
     draft: s.draft,                     // 0..1: how deep in the other car's wake (less drag)
     // The other car (it's solid: cars collide). lateral + = left of centre.

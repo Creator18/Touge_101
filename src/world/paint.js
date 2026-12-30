@@ -175,7 +175,7 @@ export function createPaint({ S, DS, HALF, VAL, path, regionW, eng, dirtW, absK,
   const bendy = (i) => absK(i, 12) > 1 / 110 || S(i).tun >= 0;
   const middle = memo((i) => {
     if (eng(i) <= 0.5) return bendy(i) ? 'orange' : crossNear(i, 16) !== null || railNear(i, 18) ? 'solid' : 'dash';
-    const town = regionW(i, 'boulevard') > 0.5 || regionW(i, 'cotswold') > 0.5;
+    const town = regionW(i, 'boulevard') > 0.5 || regionW(i, 'market') > 0.5 || regionW(i, 'cotswold') > 0.5;
     if (bendy(i)) return town && S(i).tun < 0 ? 'near' : 'double';
     let a = 99, b = 99; for (let d = 1; d <= 42; d++) { if (a > 42 && bendy(i + d)) a = d; if (b > 42 && bendy(i - d)) b = d; }
     if (town) return Math.min(a, b) < 20 ? 'near' : 'short';
@@ -201,7 +201,7 @@ export function createPaint({ S, DS, HALF, VAL, path, regionW, eng, dirtW, absK,
           }
         }
         // the edges
-        const lane = regionW(i, 'cotswold') > 0.5 && S(i).tun < 0, town = regionW(i, 'boulevard') > 0.5 && S(i).tun < 0, front = regionW(i, 'shore') > 0.5 && S(i).tun < 0;
+        const lane = regionW(i, 'cotswold') > 0.5 && S(i).tun < 0, town = regionW(i, 'boulevard') + regionW(i, 'market') > 0.5 && S(i).tun < 0, front = regionW(i, 'shore') > 0.5 && S(i).tun < 0;
         for (const s of [1, -1]) {
           if (lane) continue;
           if (town || (front && s === VAL)) { for (const o of [0.2, 0.42]) run(T, i, j, s * (HALF - o), 0.1, lemon, `yellow${s}${o}`); continue; }

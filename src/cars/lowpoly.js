@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { coreOf } from './core.js';
 
 // Cars boiled down to low poly by tools/lowpoly-convert.mjs (Toyota GT86, Ferrari Daytona
 // SP3, Alpine A110), brought into the garage's format. Each file holds, facing +z with
@@ -204,6 +205,13 @@ export const buildLowPoly = (url, opts = {}) => async function build(scene) {
     w.position.copy(hub);
     w.rotation.set(0, 0, 0);
     w.scale.set(1, 1, 1);
+  }
+  // The shell is empty: a dark solid inside it, behind the skin (core.js).
+  const on = [], wheelGeos = []; for (const [key, { hub }] of Object.entries(wheelParts)) { const g = wheels[`Wheel_${key}`].geometry; g.computeBoundingBox(); const b = g.boundingBox; on.push({ hub, radius: Math.max(b.max.y, -b.min.y), width: b.max.x - b.min.x, front: key[0] === 'F' }); wheelGeos.push(g.clone().translate(hub.x, hub.y, hub.z)); }
+  const pos = coreOf([body.geometry], wheelGeos, on); for (const g of wheelGeos) g.dispose();
+  if (pos.length) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: pos.length / 3 }, () => UV.trim).flat(), 2)); g.computeVertexNormals();
+    const all = mergeGeometries([body.geometry, g]); body.geometry.dispose(); g.dispose(); body.geometry = all; body.geometry.computeBoundingBox(); body.geometry.computeBoundingSphere();
   }
   body.parent.name = url.split('/').pop().replace('.glb', '');
   return scene;

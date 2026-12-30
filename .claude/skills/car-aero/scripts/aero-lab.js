@@ -35,6 +35,7 @@ export const REAL_VMAX = {
   'porsche-cayman': 283, 'nissan-gtr': 315, 'dodge-viper': 285, 'mitsubishi-evo': 242, 'toyota-supra': 250,
   'ford-mustang-67': 200, 'corvette-c7': 290, 'corvette-stingray': 290, 'porsche-911-996': 285, 'ford-focus-rs': 266,
   'nissan-fairlady-z-s30': 200, 'alfa-romeo-4c': 258, 'honda-s2000': 240, 'mclaren-765lt': 330, 'ferrari-f599': 330, 'honda-civic-type-r': 272,
+  'w-motors-lykan': 395, 'dodge-challenger-hellcat': 300, 'mercedes-sls': 317, 'koenigsegg-one1': 440, 'apollo-evo': 335, 'mazda-rx7-fortune': 270, 'porsche-911-rwb': 240,
 };
 
 // Straight line, wheel kept on the heading.

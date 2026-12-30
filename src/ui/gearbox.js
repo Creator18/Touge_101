@@ -19,16 +19,18 @@ const BOXES = {
   'toyota-gt86': gate('ul', 'soft', 'collar', 62), 'toyota-gr86': gate('ul', 'soft', 'collar', 62), 'toyota-gr86-widebody': gate('ul', 'race', 'collar', 62),
   'porsche-911-996': gate('ul', 'soft', 'tall', 68), 'ford-focus-rs': gate('ul', 'round', 'leather', 62),
   'honda-s2000': gate('dr', 'round', 'barrel', 48), 'honda-civic-type-r': gate('dr', 'soft', 'drop', 56), 'honda-nsx-r': gate('dr', 'round', 'titan', 54),
-  'toyota-ae86': gate('dr', 'square', 'ball', 68, { thin: true, sleeve: true }), 'nissan-fairlady-z-s30': gate('dr', 'soft', 'wood', 68, { thin: true, sleeve: true }),
+  'toyota-ae86': gate('dr', 'square', 'ball', 68, { thin: true }), 'nissan-fairlady-z-s30': gate('dr', 'soft', 'wood', 68, { thin: true }),
   'mazda-rx7': gate('dr', 'round', 'leather', 60), 'mitsubishi-evo': gate('dr', 'race', 'leather', 62), 'lotus-elise': gate('dr', 'race', 'polished', 62, { thin: true }),
-  'suzuki-carry-truck': gate('dr', 'square', 'ball', 70, { thin: true, sleeve: true }), 'suzuki-carry-van': gate('dr', 'square', 'ball', 70, { thin: true, sleeve: true }),
-  'corvette-c7': gate('dr', 'soft', 'pear', 60), 'corvette-stingray': gate('dr', 'soft', 'pear', 60), 'ford-mustang-67': gate('ul', 'square', 'ball', 68, { bend: 13 }),
+  'suzuki-carry-truck': gate('dr', 'square', 'ball', 70, { thin: true }), 'suzuki-carry-van': gate('dr', 'square', 'ball', 70, { thin: true }),
+  'corvette-c7': gate('dr', 'soft', 'pear', 60), 'corvette-stingray': gate('dr', 'soft', 'pear', 60), 'ford-mustang-67': gate('ul', 'square', 'ball', 68),
   'dodge-viper': gate('dr', 'round', 'leather', 58, { hide: true }), 'alpine-a110': gate('dr', 'square', 'ball', 66, { thin: true, hide: true }),
   'ford-mustang-hoonicorn': { face: 'stick', hand: true }, 'nissan-idx': { face: 'stick' },
   'ferrari-f599': paddles('long', 'round', 'round', 'three', { dial: true }), 'ferrari-daytona-sp3': paddles('long', 'flat', 'shield', 'three', { dial: true, mark: true }), 'nissan-gtr': paddles('long', 'round', 'round', 'wide'),
   'porsche-cayman': paddles('small', 'round', 'round', 'three'), 'porsche-panamera': paddles('small', 'round', 'shield', 'wide'), 'audi-r8': paddles('small', 'flat', 'round', 'three'),
   'alfa-romeo-4c': paddles('road', 'flat', 'shield', 'three'), 'toyota-supra': paddles('road', 'round', 'shield', 'wide'), 'koenigsegg-jesko': paddles('road', 'flat', 'round', 'thin', { mark: true }),
   'mclaren-765lt': paddles('horn', 'flat', 'round', 'thin'), 'ferrari-488-gt3': paddles('race', 'race'), 'mercedes-amg-gt3': paddles('race', 'race'),
+  'dodge-challenger-hellcat': gate('dr', 'soft', 'ball', 60), 'mazda-rx7-veilside': gate('dr', 'round', 'ball', 60), 'mazda-rx7-fortune': gate('dr', 'round', 'titan', 52), 'porsche-911-rwb': gate('ul', 'round', 'leather', 56),
+  'w-motors-lykan': paddles('road', 'round', 'shield', 'three'), 'bugatti-atlantic': paddles('long', 'flat', 'shield', 'three'), 'mercedes-sls': paddles('road', 'flat', 'round', 'three'), 'koenigsegg-one1': paddles('road', 'flat', 'shield', 'thin'), 'apollo-evo': paddles('race', 'race'),
 };
 
 const W = 290, H = 170;

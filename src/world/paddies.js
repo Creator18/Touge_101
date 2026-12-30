@@ -1,3 +1,4 @@
+import { WATER, WATER_GLSL } from './water.js';
 import * as THREE from 'three';
 import { straw } from './coast.js';
 import { planter } from './pine.js';
@@ -312,7 +313,7 @@ export function paddyMaterials(toon, CL) {
   const make = (side) => {
     const m = toon({ vertexColors: true, side }); m.userData.outlineParameters = { visible: false };
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uSeason: CL.uSeason, uSnow: CL.uSnow, uWet: CL.uWetLand, uT: T });
+      Object.assign(sh.uniforms, WATER, { uSeason: CL.uSeason, uSnow: CL.uSnow, uWet: CL.uWetLand, uT: T });
       // aQ: metres along the rows, across them, in from the bank, the field's own number. aG: how high (a share, or metres), what it is.
       sh.vertexShader = 'attribute vec4 aQ; attribute vec2 aG; uniform vec4 uSeason; uniform float uT; varying vec4 vQ; varying vec3 vG; varying vec3 vWp;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vQ = aQ; float cut = step(aQ.w, ${CUT}), bare = step(0.76, aQ.w), k = aG.y, H = 0.0;
@@ -322,7 +323,8 @@ export function paddyMaterials(toon, CL) {
         else if (k > 0.5) H = 0.74 * uSeason.y + 0.76 * uSeason.z * (1.0 - cut);
         if (k > 0.5) { transformed.y += aG.x * H; if (k < 2.5) transformed.xz += 0.09 * H * aG.x * sin(uT * 1.7 + position.x * 0.35 + position.z * 0.22); if (H < 0.04) transformed = vec3(0.0, -400.0, 0.0); } // (nothing there: folded away)
         vG = vec3(aG, H); vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
-      sh.fragmentShader = `uniform vec4 uSeason; uniform float uSnow, uWet, uT; varying vec4 vQ; varying vec3 vG; varying vec3 vWp;
+      sh.fragmentShader = `${WATER_GLSL}
+        uniform vec4 uSeason; uniform float uSnow, uWet; varying vec4 vQ; varying vec3 vG; varying vec3 vWp;
         float pCorner(vec2 p) { p = mod(p, 289.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         float pFacets(vec2 p) { p += (p.x + p.y) * 0.366; vec2 i = floor(p), f = p - i;
           return f.x > f.y ? pCorner(i) * (1.0 - f.x) + pCorner(i + vec2(1.0, 0.0)) * (f.x - f.y) + pCorner(i + 1.0) * f.y : pCorner(i) * (1.0 - f.y) + pCorner(i + vec2(0.0, 1.0)) * (f.y - f.x) + pCorner(i + 1.0) * f.x; }
@@ -341,8 +343,9 @@ export function paddyMaterials(toon, CL) {
             vec3 sky = mix(pSky(R), vec3(0.6, 0.65, 0.68), min(1.0, uWet * 2.2)), mud = mix(vec3(0.25, 0.185, 0.12), vec3(0.33, 0.25, 0.165), step(0.5, pFacets(vQ.xy * 0.45)));
             float rim = vQ.z + 0.35 * (pFacets(vQ.xy * vec2(0.8, 1.6)) - 0.5), row = abs(fract(vQ.y / 0.95) - 0.5) * 2.0, w = fwidth(vQ.y) * 2.1, hill = pFacets(vec2(vQ.x * 2.1, floor(vQ.y / 0.95) * 3.7));
             float line = (1.0 - smoothstep(0.2, 0.2 + w, row)) * step(0.36, hill) , far = smoothstep(14.0, 34.0, away) * (1.0 - smoothstep(0.5, 1.3, w));
-            vec3 water = mix(mix(sky, mud * 1.25, (0.12 + 0.3 * fract(h * 17.0)) * (0.55 + 0.6 * V.y)), vec3(0.13, 0.17, 0.1), 1.0 - smoothstep(0.2, 0.24, rim)); // (the bank, upside down along its foot)
-            vec3 spring = mix(water, vec3(0.3, 0.5, 0.17), (1.0 - bare) * step(0.2, vQ.z) * max(line * far * 0.85, 0.2 * smoothstep(0.3, 1.3, w)));
+            vec3 water3 = mix(mix(sky, mud * 1.25, (0.12 + 0.3 * fract(h * 17.0)) * (0.55 + 0.6 * V.y)), vec3(0.13, 0.17, 0.1), 1.0 - smoothstep(0.2, 0.24, rim)); // (the bank, upside down along its foot)
+            water3 = mix(water3, water(0.6 * facets(vWp.xz * vec2(0.16, 0.1) + uT * 0.05) + 0.4 * facets(vWp.xz * vec2(0.5, 0.34) + uT * 0.12), 0.38, 0.68, 2.0, vec3(0.9, 1.0, 0.95), 0.4), 0.3 * step(0.24, rim)); // (the world's water, thin over mud)
+            vec3 spring = mix(water3, vec3(0.3, 0.5, 0.17), (1.0 - bare) * step(0.2, vQ.z) * max(line * far * 0.85, 0.2 * smoothstep(0.3, 1.3, w)));
             vec3 summer = mix(vec3(0.085, 0.16, 0.045), sky * 0.55, step(0.66, pFacets(vQ.xy * 1.3)));
             float straws = (1.0 - smoothstep(0.3, 0.3 + w, row)) * step(0.3, hill); vec3 stub = mix(mud, vec3(0.62, 0.5, 0.27), max(straws * (1.0 - smoothstep(0.6, 1.4, w)), 0.5 * smoothstep(0.5, 1.4, w)));
             float pool = step(0.62, 0.6 * pFacets(vQ.xy * vec2(0.16, 0.28) + h * 40.0) + 0.4 * pFacets(vQ.xy * 0.6)) * step(0.25, rim);

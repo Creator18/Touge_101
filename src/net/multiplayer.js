@@ -256,7 +256,10 @@ export function createMultiplayer(ctx) {
     const p = rival.shown;
     c.position.set(p.x, p.y, p.z);
     c.rotation.set(lerp(s0.r[0], s1.r[0], u), p.ry, lerp(s0.r[2], s1.r[2], u));
-    c.userData.wheels.forEach((w, k) => { w.rotation.x = lerpA(s0.w[k] ?? 0, s1.w[k] ?? 0, u); });
+    // (50 ms apart, a fast wheel has gone round more than once: how many times, from the car's own speed)
+    { const T = s1.ts - s0.ts, go = s1.v[0] * Math.sin(s1.r[1]) + s1.v[1] * Math.cos(s1.r[1]); c.userData.wheels.forEach((w, k) => {
+      const a = s0.w[k] ?? 0, d = lerpA(0, (s1.w[k] ?? 0) - a, 1), R = c.userData.tuning?.wheelBase?.[k]?.radius ?? 0.32, full = T > 0 ? d + Math.PI * 2 * Math.round(((go * T) / R - d) / (Math.PI * 2)) : 0;
+      w.rotation.x = a + full * u; w.userData.turn = T > 0 ? (Math.abs(d) < 1e-3 && Math.abs(full) > 1 && s0.w[k] === s1.w[k] ? 0 : full / T) : w.userData.turn ?? 0; }); }
     c.userData.frontPivots.forEach((q, k) => { q.rotation.y = lerp(s0.st[k] ?? 0, s1.st[k] ?? 0, u); });
     if (rival.body && s1.b && s0.b) {
       rival.body.rotation.x = lerp(s0.b[0], s1.b[0], u);
@@ -281,7 +284,7 @@ export function createMultiplayer(ctx) {
       p: [r3(car.position.x), r3(car.position.y), r3(car.position.z)],
       r: [r3(car.rotation.x), r3(car.rotation.y), r3(car.rotation.z)],
       v: [r3(s.vel.x), r3(s.vel.y)], yw: r3(s.yaw),
-      w: car.userData.wheels.map((w) => r3(w.rotation.x)),
+      w: car.userData.wheels.map((w) => r3((w.userData.spin ?? w.rotation.x) % (Math.PI * 2))), // (its true turn, not the one drawn: wheelspin.js)
       st: car.userData.frontPivots.map((p) => r3(p.rotation.y)),
       b: body ? [r3(body.rotation.x), r3(body.rotation.z), r3(body.position.y)] : null,
       rpm: Math.round(s.rpm), g: s.gear, rl: s.redline ?? 8400, th: r3(s.input?.throttle ?? 0),

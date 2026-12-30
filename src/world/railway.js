@@ -46,7 +46,7 @@ export function createRailway(scene, { audio } = {}) {
     const hinge = new THREE.Group(); hinge.position.set(...shapes.hinge); hinge.add(mesh(shapes.arm));
     shapes.armLamps.forEach((x, k) => { for (const dir of [1, -1]) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.06, 8), lamps[k]); l.position.set(x, 0.07, dir * 0.052); if (dir < 0) l.rotation.y = Math.PI; hinge.add(l); } });
     G.add(hinge);
-    const pool = new THREE.Mesh(poolGeo, redPool()); pool.position.set(2.2, 0.06, 0); pool.renderOrder = 3; G.add(pool);
+    const pool = new THREE.Mesh(poolGeo, redPool()); pool.position.set(2.2, 0.06, 0); pool.renderOrder = 0.9; G.add(pool);
     return { g: G, hinge, lamps, pool };
   }
 
