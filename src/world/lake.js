@@ -30,7 +30,11 @@ export function lakeLegs(flip, r) {
     ['mouth', 70, 37], ['reed', [24, 100], 37], ['field', s(26), 37], ['oaks', [-34, 74], 36], ['wood', s(44), 35], ['woodout', [38, 60], 34], ['gap', s(36), 33.5], ['sweep', [-34, 212], 33], ['wall', s(190), 32.4],
     ['turn', [56, 45], 34], ['under', s(30), 35], ['crag', [-101, 28], 35.5], ['after', s(44), 35], ['bay', [62, 116], 32.6], ['bayend', s(60), 32.6], ['point', [-32, 75], 32.6], ['point2', [36, 48], 32.6], ['front', s(112), 33],
     ['climb', [20, 70], 35], ['rise', s(50), 38], ['shelf', [-60, 62], 42], ['shelf2', s(70), 42.6], ['last', [20, 97], 41.4], ['out', 74, 37]];
-  const K = [], at = {}, knots = [[0, LAKE_END]]; let h = 0;
+  return layLegs(L, flip, LAKE_END);
+}
+// Legs into samples (the red coast's too: redcoast.js); end: the road's height where they begin.
+export function layLegs(L, flip, end) {
+  const K = [], at = {}, knots = [[0, end]]; let h = 0;
   for (const [name, m, Y] of L) {
     const a = K.length;
     if (Array.isArray(m)) { const dh = Math.abs(m[0]) * RAD, g = Math.sign(m[0]), nr = Math.max(3, Math.min(12, Math.round((m[1] * 0.35) / 2))); let k = 1 / m[1]; if (dh < k * 2 * nr) k = dh / (2 * nr); const nc = Math.max(0, Math.round((dh - k * 2 * nr) / (k * 2))), k1 = dh / (2 * (nr + nc)); for (let j = 0; j < nr; j++) K.push((g * k1 * (j + 0.5)) / nr); for (let j = 0; j < nc; j++) K.push(g * k1); for (let j = nr - 1; j >= 0; j--) K.push((g * k1 * (j + 0.5)) / nr); h += g * dh; }

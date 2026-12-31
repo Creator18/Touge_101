@@ -285,13 +285,28 @@ function kit() {
   // A larch: a spire of drooping tiers that goes gold and then bare.
   const larch = () => { const H = r2(15, 19), W = [limb([[0, -0.8, 0, 0.34], [0, H * 0.5, 0, 0.2], [0, H, 0, 0.03]], 0x7a6455, 6)], L = []; for (let q = 0; q < 8; q++) { const t = 0.17 + q * 0.105, r = (1 - t) * 3.3 + 0.3; L.push(lobe([r2(-0.3, 0.3), H * t, r2(-0.3, 0.3)], [r, 1.5 + 0.9 * (1 - t), r], 6, 0.62)); if (q < 6 && q % 2) { const a = R() * 6.28; L.push(lobe([Math.cos(a) * r * 0.62, H * t - 0.3, Math.sin(a) * r * 0.62], [r * 0.6, 1.1, r * 0.6], 5, 0.5)); } W.push(fan([0, H * t, 0], [0, H * t, 0], [r, 0.7, r], 6, 0x7a6455)); } L.push(lobe([0, H * 0.99, 0], [0.4, 1.1, 0.4], 4)); return tree(W, crown(L, { lo: 0.72, hi: 1.12 })); };
 
+  // The Riviera (redcoast.js). An umbrella pine: bare for more than half its height, limbs fanned like the ribs, one flat dome over them.
+  const umbrella = () => { const H = r2(12.5, 16), b = r2(-0.9, 0.9), f = H * r2(0.5, 0.58), W = [limb([[0, -0.8, 0, 0.42], [b * 0.35, H * 0.28, 0.1, 0.31], [b, f, 0, 0.25]], 0x9a6a50, 6)], L = [], a0 = R() * 6.28, w = r2(4.1, 5);
+    for (let q = 0; q < 6; q++) { const a = a0 + q * 1.047 + r2(-0.2, 0.2), o = w * r2(0.6, 0.74), y = H * r2(0.83, 0.87), x = b + Math.cos(a) * o, z = Math.sin(a) * o; W.push(limb([[b, f - 0.2, 0, 0.17], [b + Math.cos(a) * o * 0.45, mix(f, y, 0.55), Math.sin(a) * o * 0.45, 0.11], [x, y, z, 0.04]], 0x8d6049, 4)); L.push(lobe([x, y + 0.2, z], [w * 0.52, r2(1, 1.3), w * 0.52], 7, 0.22)); }
+    L.push(lobe([b, H * 0.92, 0], [w * 0.72, 1.7, w * 0.72], 8, 0.16)); return tree(W, [], crown(L, { lo: 0.58, hi: 1.16 })); };
+  // The slopes' pine: leaning, open, clumps at the ends of its limbs.
+  const aleppo = () => { const H = r2(9, 13), b = r2(-1.4, 1.4), W = [limb([[0, -0.8, 0, 0.32], [b * 0.4, H * 0.42, 0.1, 0.22], [b, H * 0.9, 0, 0.06]], 0x8a6552, 5)], L = [], a0 = R() * 6.28;
+    for (let q = 0; q < 7; q++) { const t = 0.42 + q * 0.075, a = a0 + q * 2.3, o = (1.25 - t) * r2(2.6, 3.8), x = b * t + Math.cos(a) * o, z = Math.sin(a) * o, r = r2(1.3, 1.9); if (q % 2 === 0) W.push(limb([[b * t, H * t - 0.6, 0, 0.1], [x, H * t + 0.5, z, 0.04]], 0x8a6552, 3)); L.push(lobe([x, H * t + 0.8, z], [r, r * 0.66, r], 6, 0.3)); }
+    L.push(lobe([b, H * 0.97, 0], [1.9, 1.4, 1.9], 6, 0.26)); return tree(W, [], crown(L, { lo: 0.62, hi: 1.12 })); };
+  const cypress = () => { const H = r2(9, 12), L = [lobe([0, H * 0.24, 0], [0.95, H * 0.24, 0.95], 6, 0.16, true), lobe([r2(-0.1, 0.1), H * 0.52, 0], [0.9, H * 0.28, 0.9], 6, 0.16, true), lobe([0, H * 0.8, 0], [0.58, H * 0.22, 0.58], 5, 0.16, true)]; return tree([limb([[0, -0.7, 0, 0.2], [0, 1, 0, 0.14]], 0x7a6455, 4)], [], crown(L, { lo: 0.72, hi: 1.1 })); };
+  // A date palm: a stout ringed stem, fronds arched all round, each a folded blade.
+  const palm = () => { const H = r2(5.5, 8), b = r2(-0.3, 0.3), W = [limb([[0, -0.6, 0, 0.42], [0, 0.4, 0, 0.31], [b * 0.5, H * 0.5, 0, 0.26], [b, H, 0, 0.32], [b, H + 0.5, 0, 0.12]], 0x9b7a5c, 7)], G = [];
+    for (let q = 0; q < 17; q++) { const a = q * 2.4 + r2(-0.15, 0.15), up = 1.25 - (q / 17) * 1.35, l = r2(2.9, 3.6), cx = Math.cos(a), cz = Math.sin(a), P = [0, 0.34, 0.68, 1].map((t) => [b + cx * l * t * (1 - 0.18 * t), H + 0.35 + up * l * t * 0.75 - 1.9 * t * t, cz * l * t * (1 - 0.18 * t), [0.1, 0.42, 0.36, 0.02][Math.round(t * 3)]]);
+      for (let k = 0; k < 3; k++) { const A = P[k], B2 = P[k + 1], e = (p, g) => [p[0] - g * cz * p[3], p[1] - 0.34 * p[3] * 1.4, p[2] + g * cx * p[3]], under = [A[0], A[1] - 5, A[2]]; for (const g of [1, -1]) for (const t of [[A.slice(0, 3), B2.slice(0, 3), e(B2, g)], [A.slice(0, 3), e(B2, g), e(A, g)]]) G.push({ v: face(...t, under).v, s: (0.78 + 0.3 * (1 - q / 17)) * r2(0.93, 1.08) }); } }
+    return tree(W, [], G); };
+
   return {
     yew: many(3, yew), niwaki: many(4, niwaki), dome: many(6, domes),
     wall: many(6, wall), vase: many(4, vase), layered: many(4, layered), plain: many(5, plain),
     cherry: many(4, () => cherry(true)), smallCherry: many(3, () => cherry(false)), wildCherry: many(3, wildCherry),
     cedar: many(5, () => cedar(15.5 + R() * 1.5, 7.6 + R(), 1.75)), edgeCedar: many(4, () => cedar(15.5 + R() * 1.5, 7.2 + R(), 1.8, 2.4)), youngCedar: many(3, () => cedar(6.2 + R(), 0.9, 1.45)), giant: many(2, giant),
     oak: many(4, oak), plane: many(4, plane), thorn: many(4, thorn),
-    ledge: many(5, ledge), beech: many(5, beech), beechFar: many(5, beechFar), pollard: many(2, pollard), arch: many(6, arch), scots: many(4, scots), birch: many(6, birch), larch: many(3, larch), plainFar: many(5, plainFar), beechOver: many(5, beechOver), // (last, so that nothing drawn before it changes)
+    ledge: many(5, ledge), beech: many(5, beech), beechFar: many(5, beechFar), pollard: many(2, pollard), arch: many(6, arch), scots: many(4, scots), birch: many(6, birch), larch: many(3, larch), plainFar: many(5, plainFar), beechOver: many(5, beechOver), umbrella: many(5, umbrella), aleppo: many(6, aleppo), cypress: many(3, cypress), palm: many(4, palm), // (last, so that nothing drawn before it changes)
   };
 }
 // Facets into flat arrays: { wood: { v, c }, leaves: { v, s, d }, green: { v, s } }.

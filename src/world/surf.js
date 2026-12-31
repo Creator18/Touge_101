@@ -107,9 +107,14 @@ export function surfMaterials(toon) {
       diffuseColor.rgb = c;
       normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.35, 1.0, 0.0, 0.0)).xyz), c == uFoam ? 1.0 : 0.6)); // (foam is flat white, whichever way it faces)
     }`]);
-  // aK: what (0 flat colour, 1 shallows, 2 swash, 3 lapping, 4 chalk, 5 a cove's harbour), metres (1: bands, 0 at the edge … 1 at their end; 2: up the sand), phase, metres along; aG: the three waves' strength.
+  // aK: what (0 flat colour, 1 shallows, 2 swash, 3 lapping, 4 chalk, 5 a cove's harbour, 6 a turquoise inlet), metres (1: bands, 0 at the edge … 1 at their end; 2: up the sand), phase, metres along; aG: the three waves' strength.
   const sheet = make('surf-sheet', { transparent: true, depthWrite: false }, 'attribute vec4 aK; attribute vec3 aG; varying vec4 vK; varying vec3 vG;\n', 'vK = aK; vG = aG;', [`${COMMON}\nvarying vec4 vK; varying vec3 vG;\n`, `
-    if (vK.x > 4.5) { // a small harbour's water, green and still (cove.js): vK.y 0 … 1 at its outer edge, vK.z m out, vK.w m along
+    if (vK.x > 5.5) { // the Riviera's inlets, turquoise over pale sand (redcoast.js): vK.y 0 … 1 at its outer edge, vK.z m out, vK.w m along
+      float n = 0.6 * facets(vec2(vK.w * 0.045, vK.z * 0.06 + uT * 0.02)) + 0.4 * facets(vec2(vK.w * 0.15 + 5.0, vK.z * 0.21 - uT * 0.05)), e = facets(vec2(vK.w * 0.3 + 3.0, vK.z * 1.1 + uT * 0.12)), b = vK.y + (n - 0.5) * 0.5;
+      if (b > 0.9) discard;
+      diffuseColor.rgb = b < 0.16 ? vec3(0.22, 0.66, 0.58) : b < 0.52 ? vec3(0.07, 0.47, 0.5) : mix(vec3(0.04, 0.33, 0.45), uShallow, 0.35);
+      if (e > 0.9 && n > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, uLight, 0.5);
+    } else if (vK.x > 4.5) { // a small harbour's water, green and still (cove.js): vK.y 0 … 1 at its outer edge, vK.z m out, vK.w m along
       float n = 0.6 * facets(vec2(vK.w * 0.05, vK.z * 0.055 + uT * 0.02)) + 0.4 * facets(vec2(vK.w * 0.17 + 5.0, vK.z * 0.2 - uT * 0.05)), e = facets(vec2(vK.w * 0.3 + 3.0, vK.z * 1.5 + uT * 0.12));
       if (vK.y + (n - 0.5) * 0.5 > 0.93) discard;
       diffuseColor.rgb = water(n, 0.36, 0.64, 2.0, vec3(0.17, 0.62, 0.5), 0.86); if (e > 0.9 && n > 0.46) diffuseColor.rgb = mix(diffuseColor.rgb, uLight, 0.35); // (green with weed)
@@ -121,7 +126,7 @@ export function surfMaterials(toon) {
     } else if (vK.x > 2.5) { // lapping at a wall or a rock: vK.y m out from it
       float n = facets(vec2(vK.w * 0.16, vK.y * 0.3 + uT * 0.1)), e = facets(vec2(vK.w * 0.55 + 9.0, vK.y * 0.7 + uT * 0.35)), d = vK.y * vG.x + (n - 0.5) * 2.6;
       float heave = 0.5 + 0.5 * sin(uT * 0.9 + vK.w * 0.05 + n * 3.0);
-      if (d > 4.6) discard;
+      if (d > (vG.z > 0.5 ? 1.5 : 4.6)) discard; // (over clear water, only its foam)
       diffuseColor.rgb = vK.y < 0.2 + (0.35 + 0.9 * heave) * e || (e > 0.8 && d < 3.0) ? uFoam : d < 1.7 ? uLight : mix(uShallow, uLight, d < 3.1 ? 0.3 : 0.0);
     } else if (vK.x > 1.5) {
       float d = vK.y, n = facets(vec2(vK.w * 0.42, d * 0.5)) , front = -9.0, wet = -9.0, back = 0.0;
@@ -318,7 +323,7 @@ export function lapGeometry({ i0, i1, DS, side, edge, at, out = { p: [], k: [], 
   for (let i = i0; i < i1; i++) {
     const B = edge(i + 1);
     if (A && B && Math.abs(A.o - B.o) < 7) {
-      const v = (j, E, n) => { const d = D[n] * (E.wall ? 0.6 : 1); out.p.push(...at(j, E.o + d)); out.k.push(3, d, 0, j * DS + (side > 0 ? 0 : 400)); out.g.push(E.wall ? 1.2 : 0.7, 0, 0); };
+      const v = (j, E, n) => { const d = D[n] * (E.wall ? 0.6 : 1); out.p.push(...at(j, E.o + d)); out.k.push(3, d, 0, j * DS + (side > 0 ? 0 : 400)); out.g.push(E.wall ? 1.2 : 0.7, 0, E.clear ? 1 : 0); };
       for (let n = 0; n < D.length - 1; n++) { const f = [[i, A, n], [i + 1, B, n], [i + 1, B, n + 1], [i, A, n], [i + 1, B, n + 1], [i, A, n + 1]]; for (const q of side > 0 ? f : f.reverse()) v(...q); }
     }
     A = B;

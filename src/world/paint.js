@@ -43,7 +43,7 @@ const FINE = 0.085, G = { // letter: strokes, [pen]
 
 const FLAT = { S: 0.1, L: 0.1, W: 0.1, 4: 0.12 }; // (these are stretched further: their strokes across, thinner)
 
-export function createPaint({ memory, S, DS, HALF, VAL, path, regionW, eng, dirtW, absK, pt, tunnelNear, railNear, asphalt, hash, ch, noise, gone }) {
+export function createPaint({ memory, S, DS, HALF, VAL, path, regionW, eng, azur = () => 0, dirtW, absK, pt, tunnelNear, railNear, asphalt, hash, ch, noise, gone }) {
   const memo = (f, max = 20000) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const cW = ch('paintWear'), cB = ch('paintBend'), cX = ch('paintCross'), LANE = HALF / 2;
   const col = (hex) => new THREE.Color(hex), white = col(WHITE), orange = col(ORANGE), lemon = col(LEMON);
@@ -158,7 +158,7 @@ export function createPaint({ memory, S, DS, HALF, VAL, path, regionW, eng, dirt
     for (const [s, dir] of [[b, 1], [e, -1]]) {
       const q = hash(cB, b, dir), r = hash(cB, b, dir + 5), o = { s, dir, en, marks: null, word: null, at: 0 };
       const fits = (from, to) => { const a = s - dir * from, z = s - dir * to; if (!clear(a, z) || crossNear((a + z) / 2, 32 + Math.abs(a - z) / 2) !== null || !free((a + z) / 2, dir) || !free(a, dir) || !free(z, dir)) return false; for (let j = Math.floor(Math.min(a, z)); j <= Math.max(a, z); j++) if ((eng(j) > 0.5) !== en || Math.abs(S(j).k) > (en ? 1 / 60 : 1 / 45)) return false; return true; };
-      if (en) { if (q < 0.7 && fits(8, 11)) { o.word = 'SLOW'; o.at = s - dir * 11; } } else {
+      if (en) { if (q < 0.7 && !(azur(b) > 0.5) && fits(8, 11)) { o.word = 'SLOW'; o.at = s - dir * 11; } } else {
         if (fits(1, 13)) o.marks = q < 0.5 ? 'blocks' : q < 0.75 && ![2, 5, 8, 11].some((d) => asphalt.grip(s - dir * d)) ? 'arrows' : null;
         const gap = o.marks ? 14 : 8;
         for (const t of hair ? ['スピード落とせ', '急カーブ', '徐行'] : r < 0.4 ? ['急カーブ', '徐行'] : r < 0.6 ? ['徐行'] : []) if (fits(gap, gap + rows(t))) { o.word = t; o.at = s - dir * (gap + rows(t)); break; }

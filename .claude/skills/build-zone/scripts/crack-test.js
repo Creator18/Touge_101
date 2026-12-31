@@ -8,8 +8,8 @@ export default function cracks(a, b, { from = 0, to = 3, step = 0.13, n = 14, de
   const c = __dev.course(), bins = new Map(), bad = [], runs = c.vergeRuns(a - 10, b + 10), t0 = performance.now();
   const A0 = c.at(a, 0), B0 = c.at(b, 0), z0 = Math.min(A0.z, B0.z) - 12 - to, z1 = Math.max(A0.z, B0.z) + 12 + to; let points = 0;
   c.group.updateMatrixWorld();
-  c.group.traverse((o) => { // (the land and the road only: props have an anchor, blades are two-sided)
-    const G = o.geometry?.attributes; if (!o.isMesh || o.isInstancedMesh || !G.color || G.uv || G.anchor || o.material.side === 2) return;
+  c.group.traverse((o) => { // (the land and the road only: props have an anchor; plants go by name: since the see-through fix the land is two-sided too)
+    const G = o.geometry?.attributes; if (!o.isMesh || o.isInstancedMesh || !G.color || G.uv || G.anchor || G.aFar || /^(trees|roadside|reflection|grass|blades|reeds)$/.test(o.name)) return;
     const P = G.position.array;
     for (let k = 0; k < P.length; k += 9) {
       const lo = Math.min(P[k + 2], P[k + 5], P[k + 8]), hi = Math.max(P[k + 2], P[k + 5], P[k + 8]);

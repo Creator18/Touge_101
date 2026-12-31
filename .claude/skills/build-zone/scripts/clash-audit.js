@@ -86,11 +86,11 @@ function depth(a, b, tol) {
 }
 
 // Build the world for `seed` and stream chunks over from … to (metres) while recording.
-export async function run({ seed = 1, from = 0, to = 2000, where = 'england', tol = 0.06, ignore = [], minSize = 0.04, road = true } = {}) {
+export async function run({ seed = 1, from = 0, to = 2000, where = 'england', tol = 0.06, ignore = [], minSize = 0.04, road = true, countries } = {}) {
   patch();
   const THREE = await import('three');
   const W = await import(`/src/world/world.js?v=${Date.now()}`);
-  const w = W.createWorld(seed, { style: 'coast' });
+  const w = W.createWorld(seed, { style: 'coast', ...(countries && { countries }) });
   const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.5, 12000);
   rec.list = []; rec.on = true;
   try {

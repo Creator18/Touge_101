@@ -13,13 +13,14 @@
 // market(a, b): the same for the market town (market.js), its street, gardens and hill.
 // cove(a, b): the same for the fishing cove (cove.js), its quay, sand and hill.
 // lake(a, b): the same for the lakeside (lake.js), its hill, its shore and its bed.
+// red(a, b): the same for the Riviera's red corniche (redcoast.js), from the water's edge up the hill.
 // shingle(a, b): the same from England's road down to the water, over its sea wall and beaches (shingle.js).
 //   const H = (await import('/.claude/skills/build-zone/scripts/hole-test.js')).default;  H(900, 1300)
 import { HALF } from '/src/world/track.js';
 function land(c, z0, z1) { // the land's triangles, by z
   const bins = new Map(); c.group.updateMatrixWorld();
   c.group.traverse((o) => {
-    const G = o.geometry?.attributes; if (!o.isMesh || o.isInstancedMesh || !G.color || G.uv || G.aK || G.aW || G.aR || G.anchor || o.material.side === 2 || o.name === 'sea') return;
+    const G = o.geometry?.attributes; if (!o.isMesh || o.isInstancedMesh || !G.color || G.uv || G.aK || G.aW || G.aR || G.anchor || G.aFar || /^(trees|roadside|reflection|grass|blades|reeds)$/.test(o.name) || o.name === 'sea') return;
     const P = G.position.array;
     for (let k = 0; k < P.length; k += 9) {
       const lo = Math.min(P[k + 2], P[k + 5], P[k + 8]), hi = Math.max(P[k + 2], P[k + 5], P[k + 8]); if (hi < z0 || lo > z1 || hi - lo > 40) continue;
@@ -61,6 +62,7 @@ export const lane = (a, b, o = {}) => village(a, b, { ...o, inland: 160, foot: (
 export const market = (a, b, o = {}) => village(a, b, { ...o, inland: 160, foot: (c, i) => (c.marketOwn(i) && c.marketOwn(i + 1) ? Math.min(c.marketFoot(i) ?? 999, c.marketFoot(i + 1) ?? 999) : null) });
 export const cove = (a, b, o = {}) => village(a, b, { ...o, inland: 160, foot: (c, i) => (c.coveOwn(i) && c.coveOwn(i + 1) ? Math.min(c.coveFoot(i) ?? 999, c.coveFoot(i + 1) ?? 999) : null) });
 export const lake = (a, b, o = {}) => village(a, b, { ...o, inland: 150, foot: (c, i) => (c.lakeOwn(i) && c.lakeOwn(i + 1) ? HALF + 95 : null) }); // (out over the lake's bed as well)
+export const red = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.redOwn(i) && c.redOwn(i + 1) ? Math.min(c.redFoot(i) ?? 999, c.redFoot(i + 1) ?? 999) : null) });
 export function village(a, b, { step = 0.61, out = 0.73, past = 0, inland = 100, foot: footAt = (c, i) => c.paddyFoot(i) } = {}) {
   const c = __dev.course(), t0 = performance.now(), z0 = c.at(a, 0).z, z1 = c.at(b, 0).z, bins = land(c, Math.min(z0, z1) - 8, Math.max(z0, z1) + 8), bad = []; let points = 0;
   for (let m = a; m < b; m += step) {

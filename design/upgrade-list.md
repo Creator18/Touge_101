@@ -308,6 +308,16 @@ To be done after 160, 161, 170, 162 (they settle the road's shape) and before 16
   - Hitting it in the air must look and feel right: bounce back on to the road, no sticking, no climbing over, no landing outside
   - Research first: real yumps and crests (rally stages, hill roads), take-off speeds, landing loads. Check auto drive, race rivals, traffic and online cars over the same crests
 
+### AA. Auto drive into walls (reported by the user, 2026-12-31; not a priority: after the Riviera zones)
+
+- [ ] 174. Auto drive sometimes runs **straight into a wall**. The user cannot say when it happens, so catching it comes first
+  - Catch it: long unattended runs over many seeds, zones, cars, parts, weathers and traffic, on the real road and not only the lab's. Log every head-on hit (car's nose into
+    the barrier at speed, not a brush along it) with seed, metres, car, speed and the last few seconds of the plan, inputs and what was near
+  - Sort the hits by cause before changing anything. Places to suspect, none of them shown yet: just after a reset or a turn-round, where a tunnel, fork, crossroads or
+    wide road begins or ends, tapers and barrier noses, coming down from a jump, a slide that ends pointing at the wall, dodging traffic, and moments when the plan is late or missing
+  - Fix each cause for every car, then run the same runs again and the traffic and drift suites. Bar: no head-on hits in the runs that had them, and nothing else worse
+  - Known already: strong engines on stock tyres spend more time along the wall since 173 (driving/173-tight-drifts.md); that is scraping, and may or may not be the same thing
+
 ## How each one is done
 
 One item, start to finish, then straight on to the next (the user's word, 2026-12-28): the current look, the photo study, the sheet in
