@@ -749,7 +749,7 @@
       if (course) { scene.remove(course.group); course.dispose(); }
       traffic?.clear();
       railway?.clear();
-      course = createWorld(seed, { style, past, near });
+      course = createWorld(seed, { style, past, near, countries: window.__countries }); // (__countries: dev, a road through countries not open yet: realms.js)
       course.onForget = () => { driver.setStart(course.start); state.past = course.past; };
       state.past = course.past;
       scene.add(course.group);

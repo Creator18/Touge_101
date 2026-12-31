@@ -38,7 +38,7 @@ workflow, site-planner rules and audit all apply here.
    eye; then silhouette (roof, parapet, chimneys), mid (windows, doors, railings, cornice
    band), small (pots, fanlights, coping) only near the road.
 4. **Gate every Japanese system** that runs on "no region" (see code-map's gate table) with
-   `eng(i)` — grep for any new system added to world.js since; each must decide.
+   `abroad(i)` (not Japan; `eng(i)` is England's own look only) — grep for any new system added to world.js since; each must decide.
 5. **Run `scripts/realm-lab.js`** (`preview_eval`, instructions inside): `realms()`,
    `shoreLengths()`, `leaks()`, `audit()`; then build-zone's `clash-audit.js` over every
    English zone (site boxes alone miss walls through barns, crowns in facades, benches in

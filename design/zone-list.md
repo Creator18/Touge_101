@@ -19,8 +19,8 @@ audit, measure, look, "As built" in the sheet, tick.
 - Its heading stays within 0.95 rad (54°) of the coast's line: one bend turns up to about 109°, down to 14 m
   radius. **No true hairpin that doubles back above itself.**
 - Grades to about 10 %. One side rises, the other falls to the sea (45 m below, 50–170 m out).
-- A new English zone reuses the realm, shore road, backdrop, bridges and portals. A new country needs the
-  realm layer (`realmOf`, `englandView`, tunnel names, the `eng()` gates) to know three countries, not two.
+- A new English zone reuses the realm, shore road, backdrop, bridges and portals. A new country is an entry in
+  src/world/realms.js, its kinds of place and its far land (R0).
 
 ## England
 
@@ -50,7 +50,9 @@ to the standard of `upgrade-list.md`: houses and how they stand on their ground,
 
 ## The Riviera and the Maritime Alps (a third country)
 
-- [ ] **R0. Three countries.** The realm layer, the backdrop and the checks.
+- [x] **R0. Any number of countries.** The realm layer, the backdrop and the checks (world/r0-countries.md, zones/riviera-skyline.md). The Riviera is
+  in the list but closed: no road goes there until its places are built (`open` in src/world/realms.js).
+- [ ] **R0b. Its sea front.** The shore road where it meets the Riviera: palms, white railings, pale hotels. Now it is a bare sea wall. Before opening the country.
 - [ ] **R1. Red-rock corniche.** Red crags, umbrella pines, stone parapet, an arched rail viaduct over a cove.
 - [ ] **R2. Perched village and olive terraces.** Tiled houses stacked on a spur under one bell tower; cypresses.
 - [ ] **R3. Red gorge.** Short raw-rock tunnels one after another.

@@ -30,9 +30,9 @@ export async function near(seed, { km = 60, each = 5, max = 6 } = {}) {
   }
   const past = c.past; c.dispose(); return { seed, ...out, past };
 }
-export function replay(seed, km = 80, forks = true) { // (forks: at some the other arm is taken)
-  const c = W.createWorld(seed); c.setForget(true); let at = 0; const q = rnd(seed + 9); let turns = 0, back = 0; for (const i of wander(seed, km)) { c.lookFrom(at = i); if (forks) for (const f of [...c.path.forks]) if (Math.abs(i - f.mid) < 26 && q() < 0.6 && c.path.choose(f, 1 - f.took)) turns++; if (forks) for (const f of [...c.path.forks]) if (f.x && Math.abs(i - f.m0) < 26 && q() < 0.6 && c.path.choose(f, 1 - f.tookB, -1)) { turns++; back++; } }
-  const e = W.createWorld(seed, { past: c.past, near: at * 2 }), [a, b] = c.kept.map((m) => m / 2); let bad = 0, n = 0, first = null;
+export function replay(seed, km = 80, forks = true, countries = null) { // (forks: at some the other arm is taken)
+  const c = W.createWorld(seed, { countries }); c.setForget(true); let at = 0; const q = rnd(seed + 9); let turns = 0, back = 0; for (const i of wander(seed, km)) { c.lookFrom(at = i); if (forks) for (const f of [...c.path.forks]) if (Math.abs(i - f.mid) < 26 && q() < 0.6 && c.path.choose(f, 1 - f.took)) turns++; if (forks) for (const f of [...c.path.forks]) if (f.x && Math.abs(i - f.m0) < 26 && q() < 0.6 && c.path.choose(f, 1 - f.tookB, -1)) { turns++; back++; } }
+  const e = W.createWorld(seed, { past: c.past, near: at * 2, countries }), [a, b] = c.kept.map((m) => m / 2); let bad = 0, n = 0, first = null;
   for (let i = Math.floor(Math.max(a, at - 3000)); i <= Math.min(b, at + 3000); i++) { n++; if (line(c, i) !== line(e, i)) { bad++; first ??= [i, line(c, i), line(e, i)]; } }
   const R = (w) => JSON.stringify(w.regions(at - 5000, at + 5000).filter((q) => q.from >= 2 * a && q.to <= 2 * b).map((q) => [q.kind, q.city, q.old, q.from, q.to])), same = R(c) === R(e);
   const s = [e.start.x, e.start.z].map(Math.round), out = { seed, at: at * 2, cuts: c.past.length, turns, back, points: n, bad, first, zonesSame: same, start: s, near: [c.S(at).x, c.S(at).z].map(Math.round) }; c.dispose(); e.dispose(); return out;

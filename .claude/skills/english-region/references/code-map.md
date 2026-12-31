@@ -2,6 +2,14 @@
 
 Line numbers are approximate (world.js moves); grep the names.
 
+## Countries (R0: src/world/realms.js, design/world/r0-countries.md)
+
+`REALMS` lists every country; those with `open: true` come in turn, `RB` = 8 stretches each, the last of them the shore road. `path.realms`: `of(st)`, `pos(st)`, `run(st)`,
+`visit(st, id)`, `isShore(st)`, `owner(st)` (whose the roadside is, a shore road's too). Two tests, never mixed up:
+**`abroad(i)`**: anywhere but Japan (every Japanese system is gated on this); **`eng(i)`**: England's own look only.
+`farView(m)` → [country, next country, how far over]. Lab: `scripts/country-lab.js`. A new gate on `eng` that means "not Japan" is a bug in the next country.
+The table below was written for two countries; names that moved: `RB`, `R0`, `realmOf`, `isShore`, `ENG_TUNNEL_NAMES` (→ `tunnels` in REALMS), `englandView` (→ `farView`).
+
 ## Realm layer: `makePath` (src/world/world.js ~250)
 
 | Name | What |
@@ -41,7 +49,7 @@ Line numbers are approximate (world.js moves); grep the names.
 | bamboo dev getter | `!eng(i)` |
 | spring petals | hidden when `englandView ≥ 0.5` |
 
-Any new Japanese system: grep `eng(` and add its gate, then run `leaks()`.
+Any new Japanese system: gate it on `abroad(`, then run `leaks()`.
 
 ## src/world/england.js
 

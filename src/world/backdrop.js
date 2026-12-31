@@ -160,5 +160,51 @@ export function createBackdrop({ random, SEA, season, fog }) {
     tor(T2, R);
     g.add(...mesh(T), ...mesh(T2)); g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; } }); return g;
   }
-  return { japan, england, island, mesh, mats: [mat, low, high] };
+  // The Riviera's (design/zones/riviera-skyline.md): snow peaks far back, pale limestone ridges with white towns along their feet, and two that stand
+  // in the sea: a jagged massif, scrub green with bare red knobs of rock along its crest and halfway down, and a headland under a pale cliff cap.
+  // A hill in the water. o: { bearing, dist, half, deep, ridge: (u) => m high, foot: its sea cliff's colours, scrub: [colours], haze }; u: m across, v: m back. → { at, y(u, f) }
+  function seaHill(T, R, o) {
+    const c = [Math.sin(o.bearing) * o.dist, Math.cos(o.bearing) * o.dist], ux = Math.cos(o.bearing), uz = -Math.sin(o.bearing), Hi = 520, at = (u, v, y) => [c[0] + ux * u - uz * v, SEA - 2 + y, c[1] + uz * u + ux * v, y / Hi, 0];
+    const n = 60, push = curve(R), lip = curve(R), tint = curve(R), F = [0, 0.03, 0.2, 0.38, 0.56, 0.76, 1], U = (k) => -o.half + (2 * o.half * k) / n, spur = (u) => push(u / 95) * 0.62 + push(u / 41 + 9) * 0.38, low = (u) => Math.min(o.ridge(u) * 0.5, 14 + 26 * lip(u / 70));
+    const y = (u, f) => (f <= 0 ? -4 : low(u) + (o.ridge(u) - low(u)) * Math.max(0, (f - 0.03) / 0.97) ** 1.12), v = (u, f) => -o.deep * (1 - f) * (0.62 + 0.62 * spur(u) * (1 - 0.35 * f)), G = [];
+    for (let k = 0; k <= n; k++) { const e = k && k < n ? 1 : 0; G.push(F.map((f, r) => { const u = U(k) + (e && r > 1 && r < 6 ? (R() - 0.5) * 22 : 0), g = r > 1 && r < 6 ? f + (R() - 0.5) * 0.07 : f; return at(u, r === 0 ? v(u, 0.03) - 6 : v(u, g), y(u, g)); }).concat([at(U(k), 160, o.ridge(U(k)) * 0.4)])); }
+    for (let k = 0; k < n; k++) for (let r = 0; r < 7; r++) { const A = G[k][r], B = G[k + 1][r], C = G[k + 1][r + 1], D = G[k][r + 1], wood = tint(k * 0.21 + r * 0.6) * 0.75 + R() * 0.25, bare = r === 0 || R() < (r === 1 ? 0.3 : o.bare(U(k), F[r])), hex = bare ? o.foot[Math.floor(R() * o.foot.length)] : o.scrub[Math.floor(wood * 0.999 * o.scrub.length)], // (scrub in drifts, not in squares)
+      q = 0.94 + 0.12 * R(), ref = r ? null : [c[0], SEA, c[1]]; if (R() < 0.5) { T.tri(A, B, C, hex, o.haze, 0, ref, q); T.tri(A, C, D, hex, o.haze, 0, ref, q * 0.97); } else { T.tri(A, B, D, hex, o.haze, 0, ref, q); T.tri(B, C, D, hex, o.haze, 0, ref, q * 0.97); } }
+    return { at, y, v, fall: (u) => o.ridge(u) / (o.deep * 0.8) };
+  }
+  // A crown of bare rock: one broken lump with smaller ones leaning on it, steep on the sea's side, no two tops alike.
+  function crag(T, R, H, u0, f, w0, h0, cols, haze, many = 4) {
+    for (let m = 0; m < many; m++) {
+      const u = u0 + (m ? (m & 1 ? 1 : -1) * w0 * (0.55 + 0.75 * R()) : 0), w = w0 * (m ? 0.42 + 0.3 * R() : 1), h = h0 * (m ? 0.35 + 0.45 * R() : 1), n = 7, fall = H.fall(u), y0 = H.y(u, f), v0 = H.v(u, f) + (m ? (R() - 0.7) * w0 * 0.7 : 0), rot = R() * 6, lean = (R() - 0.5) * 0.7;
+      const wob = Array.from({ length: n }, () => 0.7 + 0.6 * R()), rise = Array.from({ length: n }, () => 0.45 + 0.75 * R()), ring = (k, t, y) => { const a = rot + (k / n) * 6.283, s = w * wob[k % n] * t, dv = Math.sin(a) * s * 0.7; return H.at(u + Math.cos(a) * s * 1.2 + lean * Math.max(0, y), v0 + dv, y0 + y + (y < 0 ? Math.min(0, dv) * fall - Math.abs(Math.cos(a)) * s * 0.5 : 0)); }, ref = H.at(u, v0, y0), top = H.at(u + lean * h + (R() - 0.5) * w * 0.5, v0, y0 + h);
+      for (let k = 0; k < n; k++) { const l = (k + 1) % n, q = () => 0.88 + 0.24 * R(), hex = () => cols[Math.floor(R() * cols.length)], A = ring(k, 1.12, -h * 0.45), B = ring(l, 1.12, -h * 0.45), C = ring(l, 0.98, h * 0.42 * rise[l]), D = ring(k, 0.98, h * 0.42 * rise[k]), E = ring(l, 0.6, h * 0.9 * rise[l]), G = ring(k, 0.6, h * 0.9 * rise[k]); T.tri(A, B, C, hex(), haze, 0, ref, q()); T.tri(A, C, D, hex(), haze, 0, ref, q()); T.quad(D, C, E, G, hex(), haze, 0, ref, q()); T.tri(G, E, top, hex(), haze, 0, ref, q()); }
+    }
+  }
+  // White towns: small pale houses under tile, thick along the water and thinning up the slope. put(u, t) → [x, y, z] of a house's foot
+  function town(T, R, count, put, face, haze) {
+    for (let k = 0; k < count; k++) { const p = put(R() * 2 - 1, R() ** 2.2), w = 5 + R() * 9, h = 6 + R() * 8, [ax, az] = face(p), q = (a, y, b = 0) => [p[0] + ax * a * w - az * b, p[1] + y, p[2] + az * a * w + ax * b, 0.05, 0], wall = [0xf3e7d2, 0xf6d9b8, 0xeccfae, 0xfbf3e6][k % 4], ref = [p[0] * 1.2, p[1], p[2] * 1.2]; T.quad(q(-1, -4), q(1, -4), q(1, h), q(-1, h), wall, haze, 0, ref); T.quad(q(-1.12, h), q(1.12, h), q(0.9, h + 3), q(-0.9, h + 3), 0xc8734c, haze, 0, ref); }
+  }
+  const MASSIF = { bearing: 0.42, dist: 3150 }, HEAD = { bearing: 1.5, dist: 3000 };
+  function riviera(seed) {
+    const R = random(seed * 83 + 29), g = new THREE.Group(), T = farTris(), T2 = farTris(), az = [-0.3, 3.35], a = MASSIF.bearing, b = HEAD.bearing, lime = [0x55704c, 0x6d7f5c, 0xa8a590]; g.name = 'backdrop-riviera';
+    wall(T2, R, { dist: 7200, deep: 1300, lo: 620, hi: 1640, haze: 0.42, kind: 1, cols: [0x4c5f78, 0x586a86, 0x72799a], az, n: 90, gaps: [], rough: 1.25 }); // (Fuji's own snow line, by season, and its red at dawn)
+    wall(T, R, { dist: 4700, deep: 900, lo: 260, hi: 720, haze: 0.42, kind: 0, cols: lime, az, n: 84, gaps: [[a, 0.3, 0.35]], rough: 1.1 });
+    wall(T, R, { dist: 3700, deep: 700, lo: 90, hi: 420, haze: 0.36, kind: 0, cols: [0x4f6e40, 0x647a48, 0xb0a98e], az, n: 88, gaps: [[a, 0.44, -0.05], [b, 0.36, -0.05], [2.4, 0.18, 0.1]], rough: 0.8 });
+    const out = (p) => { const d = Math.hypot(p[0], p[2]); return [p[2] / d, -p[0] / d]; };
+    for (const [from, to, n] of [[-0.12, 0.02, 60], [0.86, 1.12, 130], [1.9, 2.2, 120], [2.62, 3.0, 110]]) town(T, R, n, (u, t) => { const w = from + (to - from) * (u + 1) / 2, d = 2960 + t * 260; return [Math.sin(w) * d, SEA + 2 + t * 70, Math.cos(w) * d]; }, out, 0.3); // (on the shore before the ridges)
+    for (const [from, to] of [[-0.16, 0.06], [0.82, 1.16], [1.86, 2.24], [2.58, 3.04]]) { const m = 12, P = (k, d, y) => { const w = from + (to - from) * k / m; return [Math.sin(w) * d, SEA + y, Math.cos(w) * d, 0.03, 0]; }, e = (k) => Math.sin((Math.PI * k) / m) ** 0.5; for (let k = 0; k < m; k++) { T.quad(P(k, 2945, -2), P(k + 1, 2945, -2), P(k + 1, 2955, 4 * e(k + 1)), P(k, 2955, 4 * e(k)), 0xd8cdb2, 0.3, 0, [0, SEA, 0].map((v, q) => (q === 1 ? v : P(k, 9000, 0)[q]))); T.quad(P(k, 2955, 4 * e(k)), P(k + 1, 2955, 4 * e(k + 1)), P(k + 1, 3330, 92 * e(k + 1)), P(k, 3330, 92 * e(k)), k % 2 ? 0x6b7c4a : 0x748451, 0.32, 0, null); } }
+    // the red massif
+    const peak = [[-1240, 210, 330], [-860, 390, 300], [-470, 300, 260], [-90, 490, 330], [300, 350, 260], [640, 450, 300], [1010, 280, 300], [1330, 150, 300]].map(([u, h, w]) => [u + (R() - 0.5) * 70, h * (0.92 + 0.16 * R()), w]), red = [0xb4583a, 0xc46a45, 0xa94f38, 0xcd7b50], half = 1750;
+    const crest = (u) => { let h = 150 * Math.max(0, 1 - (u / half) ** 2); for (const [p, q, w] of peak) h = Math.max(h, q * Math.max(0, 1 - (Math.abs(u - p) / w) ** 1.6 * 0.5)); return h * ss(half, half * 0.72, Math.abs(u)); };
+    const M = seaHill(T2, R, { ...MASSIF, half, deep: 640, ridge: crest, foot: red, bare: (u, f) => (f > 0.5 && crest(u) > 300 ? 0.34 : 0.05), scrub: [0x4f6a35, 0x5b7439, 0x687d3f], haze: 0.17 });
+    for (const [u, h] of peak) { const big = h / 490; crag(T2, R, M, u, 0.96, 60 + 60 * big, 44 + 62 * big, red, 0.16, 5); if (h > 260) crag(T2, R, M, u + (R() - 0.5) * 210, 0.42 + 0.2 * R(), 44 + 34 * R(), 46 + 40 * R(), red, 0.15, 3); }
+    for (let k = 0; k < 9; k++) crag(T2, R, M, -1550 + k * 380 + R() * 170, 0.03, 26 + 26 * R(), 18 + 26 * R(), red, 0.14, 3); // (rocks along its foot)
+    // the headland: a long back, and a pale cliff at its brow
+    const flip = R() < 0.5 ? -1 : 1, pale = [0xd9d0ba, 0xcbc2ab, 0xe3dbc6], back = (q) => { const u = q * flip; return (u < -160 ? 400 * ss(-1350, -160, u) ** 0.9 : 400 - 170 * ss(100, 1000, u)) * ss(1500, 900, u); };
+    const D = seaHill(T2, R, { ...HEAD, half: 1500, deep: 620, ridge: back, foot: pale, bare: (u, f) => (f > 0.6 && Math.abs(u) < 700 ? 0.16 : 0.03), scrub: [0x4f6c40, 0x5a7546, 0x67804c], haze: 0.19 });
+    for (const [u, w, h] of [[-90, 120, 128], [70, 110, 112], [230, 96, 84], [410, 88, 58], [600, 76, 40]]) crag(T2, R, D, u * flip, 0.93, w, h, pale, 0.18, 3);
+    town(T2, R, 170, (u, t) => { const x = u * 900, f = 0.05 + t * 0.34, p = D.at(x, D.v(x, f) - 8, D.y(x, f)); return p; }, out, 0.2);
+    g.add(...mesh(T), ...mesh(T2, true)); g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; } }); return g;
+  }
+  return { japan, england, riviera, island, mesh, mats: [mat, low, high] };
 }
