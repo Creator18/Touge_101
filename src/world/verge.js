@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Tris } from './track.js';
 import { straw } from './coast.js';
 import { createGutter } from './gutter.js';
+import { Cache } from './memory.js';
 
 // The road's edge (upgrade item 7, design/zones/verge.md): what lies between the edge line and the land.
 //
@@ -23,7 +24,7 @@ const KNEE = 1.5, KERB = [0.8, 1.17, 0.15]; // its face, its back, its top
 
 export function createVerge({ DS, HALF, MTN, VAL, S, section, landPt, colour, isCliff, plain, gutter, soft, lidded, busy, drain, tunnel, noise, hash, ch }) {
   const edge = (i, side) => HALF + (side === VAL ? S(i).lay : 0);
-  const kinds = new Map();
+  const kinds = new Cache();
   function kind(i, side) {
     const key = i * 2 + (side === VAL ? 1 : 0);
     let k = kinds.get(key);

@@ -19,6 +19,7 @@ import { coveWorks } from './coveworks.js';
 import { marketWorks } from './marketworks.js';
 import { lakeWorks } from './lakeworks.js';
 import { millWorks } from './millworks.js';
+import { Cache } from './memory.js';
 
 const GRID = 12; // samples per site cell (24 m)
 // Palette (design/zones/england.md, sampled from the reference photos)
@@ -39,9 +40,9 @@ function obbOverlap(a, b, grow = 0) {
 }
 
 export function createEngland(ctx) {
-  const { chalk, lime, mill, holl, cove, market, lake, hillAt, S, DS, HALF, VAL, MTN, pt, landPt, liftY, landHeightXZ, heightAt, nearest, limit, regionW, eng, random, hash, ch, tunnelNear, absK, noise } = ctx;
+  const { crestWall, chalk, lime, mill, holl, cove, market, lake, hillAt, S, DS, HALF, VAL, MTN, pt, landPt, liftY, landHeightXZ, heightAt, nearest, limit, regionW, eng, random, hash, ch, tunnelNear, absK, noise } = ctx;
   const KINDS = ['boulevard', 'cotswold', 'moor', 'shore', 'downs', 'gorge', 'mill', 'holloway', 'cove', 'market', 'lake'];
-  const cache = new Map(), churchCache = new Map();
+  const cache = new Cache(), churchCache = new Cache();
   const TERRACE = new Set(['georgian', 'victorian', 'villa', 'row']);
   // Field walls: one straight out from the verge every FIELD samples (clear of the poles,
   // which come every 18), a back wall along the road at BACK m out, closing the parcels.
@@ -279,7 +280,8 @@ export function createEngland(ctx) {
         if (kind === 'shore' && side === VAL) {
           // the promenade railings: two rails on cast-iron standards every 2 m, open where steps go down
           const off = HALF + 5.45, A = along(i, side, off), B = along(j, side, off);
-          const gone = stairs.has(i) || (S(j).tun >= 0); flatOn(); E.rail(A, B, { end: gone || stairs.has(i - 1), open: gone });
+          const gone = stairs.has(i) || (S(j).tun >= 0); flatOn(); { const q = landPt(i, side, off - 0.8, 0); kit.B.nx = q[0] - A[0]; kit.B.nz = q[2] - A[2]; } E.rail(A, B, { end: gone || stairs.has(i - 1), open: gone }); kit.B.nx = kit.B.nz = 0; // (it stands on the very edge: its height is the walk's, not the beach's)
+         
           let nearShelter = false;
           for (let d = -5; d <= 5; d++) if (shelterAt(i + d)) nearShelter = true;
           if (shelterAt(i)) { const [x, y, z] = along(i, VAL, HALF + 3.35); kit.place(x, y, z, yawAt(i) + Math.PI / 2); E.shelter(seed(i)); }
@@ -309,7 +311,8 @@ export function createEngland(ctx) {
         const gm = ((i - FIELD_AT - 1) % FIELD + FIELD) % FIELD;
         const gate = kind !== 'shore' && !(kind === 'moor' && side === VAL) && gm < 2 && hash(ch('gate'), Math.floor((i - FIELD_AT - 1) / FIELD), side) < 0.5;
         const door = kind === 'cotswold' && (doorAt.has(key + i) || doorAt.has(key + j));
-        if (!gate && !door && hedged(i, kind)) { // a hedge of hawthorn in place of the wall
+        if (crestWall(i, side)) { /* a high wall there: crestwall.js */ }
+        else if (!gate && !door && hedged(i, kind)) { // a hedge of hawthorn in place of the wall
           rand(); rand(); for (let q = 0; q < 8; q++) rand();
           const w = (q) => hash(ch('hedgeW'), q, side), nx = Math.cos(S(i).h) * side, nz = -Math.sin(S(i).h) * side, up = (V) => [V[0], V[1] - 0.1, V[2]];
           const M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2 - 0.1, (A[2] + B[2]) / 2];
@@ -386,11 +389,12 @@ export function createEngland(ctx) {
 
     // The sunken lane and the beech wood (holloway.js): its trees and its clipped banks.
     function* lane() {
-      let c = 0; for (const t of holl.trees(i0, i1)) { const [x, y, z] = t.p; if (!clearOfSites(x, z, ({ oak: 7, plain: 5, arch: 7, beech: 6, beechFar: 6, pollard: 7 }[t.kind] ?? 2.5) * t.z)) continue; grove.put(t.kind, t.q, x, y - 0.3, z, t.yaw, t.z, t.zy, t.hex, t.mh); if (++c % 40 === 0) yield 'beech wood'; }
-      for (const Q of holl.hedges(i0, i1)) grove.hedge(Q, { d: 1.15, h: 1.25, hex: 0x587a3c, rough: 0.16 });
+      let c = 0; for (const t of holl.trees(i0, i1)) { const [x, y, z] = t.p; if (!clearOfSites(x, z, ({ oak: 7, plain: 5, arch: 7, beech: 6, beechFar: 6, beechOver: 6, pollard: 7 }[t.kind] ?? 2.5) * t.z)) continue; grove.put(t.kind, t.q, x, y - 0.3, z, t.yaw, t.z, t.zy, t.hex, t.mh); if (++c % 40 === 0) yield 'beech wood'; }
+      for (const Q of holl.hedges(i0, i1)) grove.hedge(Q, { d: 1.25, h: 1.3, hex: 0x5f8240, rough: 0.42 });
       const seen = new Set(); for (let i = i0; i < i1; i += 4) { const P = holl.own(i) ? holl.plan(i) : null; if (!P || seen.has(P)) continue; seen.add(P);
         for (const [n, g] of holl.gates(P.st).entries()) { const X = P.flip ? P.b - (g.u * (P.b - P.a)) / 625 : P.a + (g.u * (P.b - P.a)) / 625, i2 = Math.round(X); if (i2 < i0 || i2 >= i1) continue; // a field gate in each gap in the banks, a fingerpost by the first
-          const A = along(i2 - 1, g.side, HALF + 2.3), Z = along(i2 + 1, g.side, HALF + 2.3); kit.place(A[0], (A[1] + Z[1]) / 2, A[2], Math.atan2(-(Z[2] - A[2]), Z[0] - A[0])); E.gate({ L: Math.hypot(Z[0] - A[0], Z[2] - A[2]), metal: n === 1, stone: 0x6a5a48, r: seed(i2 * 3 + 2) }); if (n === 0) street(i2 + 4, -g.side, 'finger'); } }
+          const A = along(i2 - 1, g.side, HALF + 2.3), Z = along(i2 + 1, g.side, HALF + 2.3); kit.place(A[0], (A[1] + Z[1]) / 2, A[2], Math.atan2(-(Z[2] - A[2]), Z[0] - A[0])); E.gate({ L: Math.hypot(Z[0] - A[0], Z[2] - A[2]), metal: n === 1, stone: 0x6a5a48, r: seed(i2 * 3 + 2) }); if (n === 0) street(i2 + 4, -g.side, 'finger'); }
+        const V = holl.viewAt(P); if (V >= i0 && V < i1 && holl.own(V)) { const [x, y, z] = along(V, VAL, HALF + 3.6); kit.place(x, y + 0.02, z, yawAt(V) + Math.PI / 2); E.bench(); } }
     }
     // The fishing cove (cove.js lays it out, coveworks.js builds it).
     function* harbour() {
@@ -433,10 +437,10 @@ export function createEngland(ctx) {
       }
       yield 'mill valley';
       // the wall along the road: by the water all the way, up the hill's side between the terraces
-      for (let i = i0; i < i1; i++) { const V = mill.own(i) ? mill.stand(mill.plan(i)) : null; if (!V || tunnelNear(i, 2)) continue; for (const side of [VAL, MTN]) { if (side === MTN && (mill.blockAt(V, i + 0.5) || mill.blockAt(V, i) || mill.blockAt(V, i + 1))) continue; if (side === VAL && V.bridges.some((b) => Math.abs(b.X - i - 0.5) < 1.6 / Math.cos(S(i).h))) continue; const A = mill.at(i, side, 2.62), Q = mill.at(i + 1, side, 2.62); if (!A || !Q) continue; const l = Math.hypot(Q[0] - A[0], Q[2] - A[2]) || 1, n = [-(Q[2] - A[2]) / l, (Q[0] - A[0]) / l], g = Math.sign((S(i).x - A[0]) * n[0] + (S(i).z - A[2]) * n[1]) || 1; (side === VAL && mill.railed(V, i + 0.5) ? W.railing : W.parapet)(A, Q, [n[0] * g, n[1] * g], i * 2 + (side > 0 ? 1 : 0), { h: side === VAL ? 1.0 : 1.15 }); } }
-      for (let i = i0; i < i1; i++) if (mill.lit(i)) { if (((i % 170) + 170) % 170 === 61) street(i, MTN, 'pillar'); if (((i % 230) + 230) % 230 === 97) street(i, MTN, 'phone'); }
+      for (let i = i0; i < i1; i++) { const V = mill.own(i) ? mill.stand(mill.plan(i)) : null; if (!V || tunnelNear(i, 2)) continue; for (const side of [VAL, MTN]) { if (side === MTN && (mill.blockAt(V, i + 0.5) || mill.blockAt(V, i) || mill.blockAt(V, i + 1) || mill.laneAt(V, i + 0.5))) continue; if (side === VAL && V.bridges.some((b) => Math.abs(b.X - i - 0.5) < 1.6 / Math.cos(S(i).h))) continue; const A = mill.at(i, side, 2.62), Q = mill.at(i + 1, side, 2.62); if (!A || !Q) continue; const l = Math.hypot(Q[0] - A[0], Q[2] - A[2]) || 1, n = [-(Q[2] - A[2]) / l, (Q[0] - A[0]) / l], g = Math.sign((S(i).x - A[0]) * n[0] + (S(i).z - A[2]) * n[1]) || 1; (side === VAL && mill.railed(V, i + 0.5) ? W.railing : W.parapet)(A, Q, [n[0] * g, n[1] * g], i * 2 + (side > 0 ? 1 : 0), { h: side === VAL ? 1.0 : 1.15 }); } }
+      for (let i = i0; i < i1; i++) if (mill.lit(i)) { /* (between two lamps, which stand at 7 in every 11) */ if (((i % 187) + 187) % 187 === 67) street(i, MTN, 'pillar'); if (((i % 231) + 231) % 231 === 100) street(i, MTN, 'phone'); }
       B.k = 1; kit.place(0, 0, 0, 0); let c = 0;
-      for (const t of mill.trees(i0, i1)) { const V = mill.plan(Math.max(i0, Math.min(i1 - 1, i0))) ?? Ps[0], [x, y, z] = t.p; if (!mill.clear(x, z, t.near ? 3.6 : 3, V)) continue; if (t.near) grove.put('oak', t.q, x, y - 0.25, z, t.yaw, t.z * 0.62, t.zy * 0.72, t.hex, 0.9); else grove.put('plain', t.q, x, y - 0.4, z, t.yaw, t.z, t.zy, t.hex, 0.9); if (++c % 60 === 0) yield 'mill woods'; }
+      for (const t of mill.trees(i0, i1)) { const V = mill.plan(Math.max(i0, Math.min(i1 - 1, i0))) ?? Ps[0], [x, y, z] = t.p; if (!mill.clear(x, z, t.near ? 3.6 : 3, V)) continue; if (t.near) grove.put('oak', t.q, x, y - 0.25, z, t.yaw, t.z * 0.62, t.zy * 0.72, t.hex, 0.9); else grove.put(t.far ? 'plainFar' : 'plain', t.q, x, y - 0.4, z, t.yaw, t.z, t.zy, t.hex, 0.9); if (++c % 60 === 0) yield 'mill woods'; }
     }
     // A tree: trunk and a crown of faceted puffs (plane: a tall clean stem, its crown lifted
     // over the lamps, pruned narrow along the street; oak: broad; thorn: small and bent with

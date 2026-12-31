@@ -153,3 +153,5 @@ Code: `src/render/cinecam.js` (the whole director), `manga.js` (the speed lines)
 The first version had one of 85 ms: the sight-line data of the big meshes is now made ready one mesh at a time.
 Seen on screen: hill, apex, head-on, side, front, front wheel; Japan and England; clear day.
 **Not built:** the two-panel split at a drift's start; the same director for races. **Not checked:** rear wheel and drone pictures by eye, night, rain, another car in the picture, a second run for the same film, ten minutes.
+
+**Later (31 December 2026):** on wide roads planted cameras stand at the real edge, or over the middle on the inner side, and high enough to see over a barrier. A planted shot is only taken if the car can be seen from the moment it starts, on every road. On a freeway the car was hidden in 7 % of looks, now 0 of 419; on an avenue 1 of 262; in narrow city streets 4 to 8 %, as the car leaves the picture.

@@ -73,6 +73,7 @@ export function createBrain({ road }, opt = {}) {
   const W = road.half - o.margin;
   const BASE = 10, N = 40000;
   const cx = new Float64Array(N), cz = new Float64Array(N), nxA = new Float64Array(N), nzA = new Float64Array(N);
+  const ex = new Float64Array(N); // (how much further out than half the road goes there: a wide road, driving/carriageway.js)
   const have = new Uint8Array(N);
   const n = new Float64Array(N);       // a free minimum-curvature line: the warm start for plans
   let solvedTo = -1, own = false;
@@ -84,6 +85,7 @@ export function createBrain({ road }, opt = {}) {
     if (!have[k]) {
       const p = road.at(i * DS, 0);
       cx[k] = p.x; cz[k] = p.z; nxA[k] = Math.cos(p.heading); nzA[k] = -Math.sin(p.heading);
+      if (road.room) ex[k] = road.room(i * DS) - road.half;
       have[k] = 1;
     }
     return k;
@@ -98,7 +100,7 @@ export function createBrain({ road }, opt = {}) {
         const tz = (4 * (PZ(i - 1) + PZ(i + 1)) - (PZ(i - 2) + PZ(i + 2))) / 6;
         const k = i + BASE;
         const want = (tx - cx[k]) * nxA[k] + (tz - cz[k]) * nzA[k];
-        n[k] = clamp(n[k] + 1.6 * (want - n[k]), -W, W);
+        n[k] = clamp(n[k] + 1.6 * (want - n[k]), -W - ex[k], W + ex[k]);
       }
     }
   }
@@ -122,6 +124,7 @@ export function createBrain({ road }, opt = {}) {
   const M = PL + 3;
   const wx = new Float64Array(M), wz = new Float64Array(M), wnx = new Float64Array(M), wnz = new Float64Array(M);
   const lo = new Float64Array(M), hi = new Float64Array(M), cap = new Float64Array(M);
+  const wq = new Float64Array(M); // (how far out it may go at each point)
   const pn = new Float64Array(M), trial = new Float64Array(M), best = new Float64Array(M);
   const kq = new Float64Array(M), vq = new Float64Array(M);
   let pj = -1e9, sinceRe = 9, choice = 'line', engaged = false;
@@ -153,12 +156,13 @@ export function createBrain({ road }, opt = {}) {
       const ak = Math.max(Math.abs(k), 1e-5);
       let v = Math.sqrt((o.aLat * G) / ak);
       for (let r = 0; r < 3; r++) v = Math.sqrt((aLatAt(v) * G) / ak);
+      if (road.weight && ak > 1 / 600) for (let r = 0; r < 6 && road.weight((pj + q) * DS, v) < 1; r++) v *= 0.94; // (it can't turn where it would be in the air: jumps.js)
       vq[q] = Math.min(o.vCap, v, cap[q]);
     }
     for (let q = PL; q >= 0; q--) {
       const vn = vq[q + 1];
       const lat = (vn * vn * Math.abs(kq[q + 1])) / (aLatAt(vn) * G);
-      const fc = Math.max(o.trail, Math.sqrt(Math.max(0, 1 - lat * lat)));
+      const fc = Math.max(o.trail, Math.sqrt(Math.max(0, 1 - lat * lat))) * (road.weight ? road.weight((pj + q) * DS, vn) : 1);
       vq[q] = Math.min(vq[q], Math.sqrt(vn * vn + 2 * o.aBrk * G * fc * DS));
     }
     let v = v0, t = 0;
@@ -174,7 +178,8 @@ export function createBrain({ road }, opt = {}) {
     for (let q = 0; q < M; q++) {
       const k = pt(j + q);
       wx[q] = cx[k]; wz[q] = cz[k]; wnx[q] = nxA[k]; wnz[q] = nzA[k];
-      lo[q] = -W; hi[q] = W; cap[q] = Infinity;
+      wq[q] = W + ex[k];
+      lo[q] = -wq[q]; hi[q] = wq[q]; cap[q] = Infinity;
       pn[q] = q + shift >= 0 && q + shift < M - 2 && Math.abs(shift) < 20 ? pn[q + shift] : n[k];
     }
     pj = j;
@@ -197,8 +202,8 @@ export function createBrain({ road }, opt = {}) {
       const qNear = Math.ceil((6 + speed * C.near) / DS);
       for (let q = 2; q <= Math.min(PL, qNear); q++) {
         const band = C.bend * (q - 1);
-        lo[q] = Math.max(lo[q], Math.min(pn[q], W) - band);
-        hi[q] = Math.min(hi[q], Math.max(pn[q], -W) + band);
+        lo[q] = Math.max(lo[q], Math.min(pn[q], wq[q]) - band);
+        hi[q] = Math.min(hi[q], Math.max(pn[q], -wq[q]) + band);
       }
     }
 
@@ -224,11 +229,11 @@ export function createBrain({ road }, opt = {}) {
         zone = { a, b: Math.min(qAt(Math.min(300, speed * tB)), a + Math.ceil((2 * L2 + speed * C.span) / DS)), sides: [1, -1], now: false };
       }
       if (zone) {
-        const Wp = road.half - C.edge;
+        const Wp = (q) => wq[q] + o.margin - C.edge;
         // Where it will be across the road: it drives a line much like mine (the free line
         // here), from however far off that line it is now, drifting back to it.
         const iOp = Math.round(op.metres / DS), off0 = op.lateral - n[pt(iOp)];
-        const opLat = (q) => { const ahead = Math.max(0, (j + q) * DS - op.metres); return clamp(n[pt(j + q)] + off0 * Math.exp(-ahead / 60), -road.half, road.half); };
+        const opLat = (q) => { const ahead = Math.max(0, (j + q) * DS - op.metres); return clamp(n[pt(j + q)] + off0 * Math.exp(-ahead / 60), -wq[q] - o.margin, wq[q] + o.margin); };
         let bestT = Infinity, bestName = null;
         const options = [...zone.sides.map((sd) => (sd > 0 ? 'left' : 'right')), ...(zone.now ? [] : ['behind'])];
         for (const name of options) {
@@ -245,9 +250,9 @@ export function createBrain({ road }, opt = {}) {
           }
           for (let q = qa; q <= zone.b; q++) {
             const ol = opLat(q);
-            if (name === 'left') { lo[q] = Math.max(lo[q], ol + C.sep); hi[q] = Math.max(hi[q], Math.min(Wp, lo[q])); }
-            else if (name === 'right') { hi[q] = Math.min(hi[q], ol - C.sep); lo[q] = Math.min(lo[q], Math.max(-Wp, hi[q])); }
-            if (lo[q] > hi[q] + 1e-6 || (name !== 'behind' && Math.abs(ol + (name === 'left' ? C.sep : -C.sep)) > Wp)) ok = false;
+            if (name === 'left') { lo[q] = Math.max(lo[q], ol + C.sep); hi[q] = Math.max(hi[q], Math.min(Wp(q), lo[q])); }
+            else if (name === 'right') { hi[q] = Math.min(hi[q], ol - C.sep); lo[q] = Math.min(lo[q], Math.max(-Wp(q), hi[q])); }
+            if (lo[q] > hi[q] + 1e-6 || (name !== 'behind' && Math.abs(ol + (name === 'left' ? C.sep : -C.sep)) > Wp(q))) ok = false;
           }
           if (ok) {
             solvePlan(trial, C.iters);

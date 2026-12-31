@@ -117,7 +117,7 @@ export function createMultiplayer(ctx) {
         const info = { car: m.car, name: m.name, carName: m.carName, config: m.config, mass: m.mass, yawInertia: m.yawInertia };
         slotOf.set(from, id); infos.set(id, info);
         const players = [{ id: HOST, ...myInfo() }, ...[...infos].filter(([k]) => k !== id).map(([k, v]) => ({ id: k, ...v }))];
-        net.send({ t: 'welcome', build: BUILD, you: id, code, seed: ctx.seed(), at: ctx.metres() - 4 - 8 * (id - 1), lane: id % 2 ? LANE : -LANE, invite, players, sky: ctx.climate?.snapshot() }, from);
+        net.send({ t: 'welcome', build: BUILD, you: id, code, seed: ctx.seed(), past: ctx.past?.() ?? [], at: ctx.metres() - 4 - 8 * (id - 1), lane: id % 2 ? LANE : -LANE, invite, players, sky: ctx.climate?.snapshot() }, from);
         sendOthers({ t: 'join', id, ...info }, id);
         const first = rivals.size === 0 && wanted.size === 0;
         await makeRival(id, info);
@@ -134,7 +134,7 @@ export function createMultiplayer(ctx) {
       case 'welcome': { // (guest) take the host's road, start a little behind the others
         if (m.build !== BUILD) { net.quit(OTHER_BUILD); break; } // (a host with an older copy, which doesn't ask)
         me = m.you; code = m.code ?? code;
-        ctx.buildRoad(m.seed);
+        ctx.buildRoad(m.seed, 'coast', m.past, m.at); // (what the host's road has forgotten, so that it's the same road: world.js)
         if (m.sky) ctx.climate?.adopt(m.sky); // (the host's sky from the first frame)
         ctx.place(m.at, m.lane ?? -LANE);
         invite = m.invite ?? { mode: 'roam', minutes: 3 };

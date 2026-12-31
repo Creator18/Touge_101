@@ -271,14 +271,42 @@ headlights). Each has its own guide or skill.
 
 First research and plan for all three: [design/world/160-living-road.md](world/160-living-road.md). To be done after the English zones' upgrade passes (E2–E4) and before the third country (R0).
 
-- [ ] 160. Only the vicinity is kept: road far behind is dropped (cut only inside tunnels, out of sight), and going back far enough gives a different road. The start point moves along, so nothing trembles far out
-- [ ] 161. Forking roads: both arms kept while in the vicinity; past it, gone or different. Chosen by where you drive
-- [ ] 162. The minimap shows the road coming up whichever way you travel, and forks, never past the vicinity, so no change is ever seen on it
+- [x] 160. Only the vicinity is kept: road far behind is dropped (cut only inside tunnels, out of sight), and going back far enough gives a different road. (The start point stays: nothing trembles even 260 km out)
+- [x] 161. Forking roads: both arms kept while in the vicinity; past it, gone or different. Chosen by where you drive. `src/world/fork.js`, sheet `design/world/161-forks.md`
+- [x] 170. Four-way crossroads, by the same rule as the forks: all four arms kept while within the vicinity, past it gone or different; signals, give-way lines and cross traffic. `src/world/crossroad.js`, `src/world/junction.js`, sheet `design/world/170-crossroads.md`
+- [x] 162. The minimap shows the road coming up whichever way you travel, and forks and crossroads, never past the vicinity, so no change is ever seen on it
 
 ### W. Fast wheels and stroke shading (asked for by the user, 2026-12-30)
 
 - [x] 163. Fast wheels look fast at any frame rate: no slow, frozen or backwards spokes. Plain motion blur on the rims (the owner's choice). `src/effects/wheelspin.js`, sheet `design/effects/163-fast-wheels.md`
 - [x] 164. More shading built from many strokes, as in the car's striped shadow: layers of bold pen strokes in the shade of rock, trees, walls and buildings. `design/manga-lines/stroke-shading.md`
+
+### X. Wide roads and weaving (raised by the user, 2026-12-30)
+
+**Done 31 December 2026: [world/165-wide-roads.md](world/165-wide-roads.md)** (avenues have three lanes, no buses and no turning cars: see there). Research first: real expressway lanes, ramps and signs; how real traffic changes lanes; how games score close passes.
+
+- [x] 165. A road whose width can change along its length (today one fixed `HALF`, relied on by over 40 files), its lanes, paint, barriers and tapers
+- [x] 166. Traffic that shifts: 30 to 40 of the game's own cars at once, each with its own speed, changing lanes into gaps with indicators on, bunching and opening. Far ones light to draw and to simulate. Online: the host's traffic, as now
+- [x] 167. City avenues: two lanes each way in the city, buses, turning cars, lights, parked cars narrowing the inside lane
+- [x] 168. Freeways: three lanes one way between concrete barriers, ramps by a fork, tunnels, overhead signs, orange lamps
+- [x] 169. Weaving as the aim there: close passes at speed build a chain, a touch breaks it; auto drive learns to weave lanes too
+
+### Y. Wheels and tyres to the player's taste (asked for by the user, 2026-12-30)
+
+To be done right after E4. **Not** body kits, spoilers or other body parts: the user is not sure about those yet, so do not build them unasked.
+
+- [x] 171. In the garage, for every car: tyre width, rim size, black or white walled tyres, rim colour. Research first (real width and diameter ranges per car, how white walls look and sit, period rim colours). The tyre must stay inside the arch and touch the road at every size, spin with the plain motion blur, look right in drift and at full lock, be saved per car and be seen by others online. To settle when it starts: whether width and rim size also change the driving (realistic) or only the look
+
+### Z. Jumps that stay on the road (asked for by the user, 2026-12-30)
+
+To be done after 160, 161, 170, 162 (they settle the road's shape) and before 165.
+
+- [x] 172. Crests sharp enough for a fast car to leave the ground, by the physics that is already there (145: `hop`, landing, rolling over), and never off the road. Where a car could fly on past a bend, something solid, visible and tall enough stands there to hit and fall back from: a rock face, high wall, bank or thick trees, as suits the zone. Done: `src/world/jumps.js`, `src/world/crestwall.js`, sheet `design/world/172-jumps.md`
+- [x] 173. Auto drive learns to drift the tight bends (asked for 30 December 2026), with traffic about too, in every car; the road's ridges and one wall found by it are gone. design/driving/173-tight-drifts.md
+  - Today `collide()` in world.js is a line with no height: it already stops a car at any height, but over a low rail that is an invisible wall. The barrier must be seen to be as tall as what it stops
+  - Work out, for every crest, the longest and highest flight of the fastest car in every parts combination (both ways along the road), then set the height from that, with some to spare. No obstacle where none is needed
+  - Hitting it in the air must look and feel right: bounce back on to the road, no sticking, no climbing over, no landing outside
+  - Research first: real yumps and crests (rally stages, hill roads), take-off speeds, landing loads. Check auto drive, race rivals, traffic and online cars over the same crests
 
 ## How each one is done
 

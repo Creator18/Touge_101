@@ -2,6 +2,7 @@ import { WATER, WATER_GLSL } from './water.js';
 import * as THREE from 'three';
 import { toon, canvasSign, COL } from './track.js';
 import { Solid } from './solid.js';
+import { Cache } from './memory.js';
 
 // Roadside waterfalls (design/zones/waterfall.md; world.js decides where: waterfallSite, and
 // hollows the cliff out for each: coveW). A stream comes over the wooded cliff in a notch,
@@ -189,7 +190,7 @@ export function createWaterfalls({ S, DS, HALF, MTN, VAL, SEA, landPt, section, 
   // The stream below the road: how far along the road it has wandered, `off` m out; and whether
   // (x, z) is within r of its bed (trees keep out of it: on a bend it isn't the nearest sample's).
   const streamS = (off) => 0.7 * Math.sin((off - HALF - 3.2) * 0.13);
-  const beds = new Map();
+  const beds = new Cache();
   function inStream(i, x, z, r) {
     if (!beds.has(i)) {
       if (beds.size > 200) beds.clear();

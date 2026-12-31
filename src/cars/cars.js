@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRADIENT, createKitMaterials, assignKitMaterials, setKitColours } from './kit/materials.js';
 import { RIM_STYLES, buildRim } from './kit/rims.js';
+import { OUT_OF, rememberWheel, shapeWheel, addWhiteWall } from './kit/wheels.js';
 import { AERO_OPTIONS, createSurface, buildAero } from './kit/aero.js';
 import { BODYWORK_DEFAULTS, prepareBodywork, applyBodywork, bodyworkOffsets } from './kit/bodywork.js';
 import { SECTIONS, assembleBody, ATLAS_COLS, ATLAS_ROWS } from './kit/sections.js';
@@ -457,6 +458,9 @@ export const DEFAULT_CONFIG = {
   // Stance
   rideHeight: 0,         // body offset in metres (negative = lowered)
   wheelScale: 1,
+  rimSize: 0,            // inches more or less across the rim, the tyre as tall as before (kit/wheels.js)
+  tyreWidth: 0,          // mm wider or narrower
+  tyreWall: 'black',     // 'black' | 'line' | 'white' | 'wide'
   track: 0,              // extra wheel offset outward, metres
   camber: 0,             // degrees, negative = tops of wheels tilt in
   // Body sections: 'own' or the id of the model to borrow that section from
@@ -651,8 +655,12 @@ export async function loadCar(id, config = defaultConfigFor(id)) {
     custom.position.x = outer - side * 0.004;
     custom.rotation.y = side * Math.PI / 2;
     w.add(custom);
-    return { wheel: w, stock, custom, radius: tyreInner - 0.003, style: null };
+    const mount = { wheel: w, stock, custom, radius: tyreInner - 0.003, style: null };
+    mount.shape = rememberWheel(mount, maxRadius(w.geometry), OUT_OF[id]);
+    { const P = w.geometry.attributes.position, ix = w.geometry.index?.array ?? P.array.keys(); let x = 0; for (const k of ix) if (k < P.count && Math.hypot(P.getY(k), P.getZ(k)) < rimR * 0.6) x = Math.max(x, side * P.getX(k)); mount.hub = Math.max(0, side * custom.position.x - x); } // (how far in from the rim's face the car's own hub stands)
+    return mount;
   });
+  for (const m of [wheelLook.standard, wheelLook.toon]) addWhiteWall(m);
 
   // Bolt-on parts ride on the body (so they follow ride height and the exploded view).
   const kitRoot = new THREE.Group();
@@ -789,10 +797,13 @@ export function applyConfig(car, config) {
   assignKitMaterials(t.kitRoot, t.kitMats, { cel, aeroFinish: c.aeroFinish });
 
   // --- Rims ---
+  let wheelsReshaped = false;
   for (const r of t.rimMounts) {
-    if (r.style !== c.rimStyle) {
+    const reshaped = shapeWheel(r, r.shape, c);
+    wheelsReshaped ||= reshaped;
+    if (r.style !== c.rimStyle || reshaped) {
       r.custom.clear();
-      r.custom.add(buildRim(c.rimStyle, r.radius));
+      r.custom.add(buildRim(c.rimStyle, r.radius, r.hub));
       r.style = c.rimStyle;
     }
     if (r.stock) r.stock.visible = c.rimStyle === 'stock';
@@ -823,7 +834,7 @@ export function applyConfig(car, config) {
   const inked = [...t.bodyMeshes, ...t.windowMeshes, ...t.wheelMeshes];
   t.kitRoot.traverse((o) => o.isMesh && inked.push(o));
   for (const r of t.rimMounts) r.custom.traverse((o) => o.isMesh && inked.push(o));
-  for (const m of inked) updateEdges(m, c.edges, bodyworkChanged);
+  for (const m of inked) updateEdges(m, c.edges, bodyworkChanged || (wheelsReshaped && t.wheelMeshes.includes(m)));
 }
 
 // Gives the glass something to reflect (e.g. a PMREM-filtered RoomEnvironment).
@@ -877,7 +888,10 @@ function seamlessEdges(geometry) {
 // with the brakes off, bright with them on. The lamp centres share a dark palette
 // colour with the rest of the car, so a red lens is laid over each lamp as well, and
 // every lamp gets a soft halo that only shows while it is lit.
-const TAIL_OFF = 0.06, TAIL_ON = 6;
+// With the headlights on they burn low all the time (runningLamps: 0 by day, 1 at night), and the brakes stand out from that.
+const TAIL_OFF = 0.06, TAIL_RUN = 1.5, TAIL_ON = 6;
+let running = 0;
+export function runningLamps(level) { running = level; }
 function addTailGlow(material, uniform) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.tailGlow = uniform;
@@ -1006,7 +1020,7 @@ export function setBrakeLights(car, pedal, dt = 1 / 60) {
   const t = car?.userData?.tuning;
   const u = t?.tailGlow;
   if (!u) return;
-  const want = pedal > 0.02 ? TAIL_ON : TAIL_OFF;
+  const want = pedal > 0.02 ? TAIL_ON : TAIL_OFF + (TAIL_RUN - TAIL_OFF) * running;
   u.value += (want - u.value) * (1 - Math.exp(-dt / 0.03));
   const lit = (u.value - TAIL_OFF) / (TAIL_ON - TAIL_OFF);
   const { lenses, halos } = tailLamps(t);
@@ -1018,6 +1032,12 @@ export function setBrakeLights(car, pedal, dt = 1 / 60) {
     halo.material.opacity = 0.85 * lit;
     halo.visible = lit > 0.01;
   }
+}
+
+// Where a car's tail lamps are, in its own space (traffic.js: lamps and indicators of cars far off). Null: none found.
+export function tailPoints(car) {
+  const t = car?.userData?.tuning, mesh = t?.asm?.body; if (!mesh) return null; const { halos } = tailLamps(t); if (!halos.length) return null;
+  car.updateWorldMatrix(true, true); const m = car.matrixWorld.clone().invert().multiply(mesh.matrixWorld); return halos.map((h) => h.position.clone().applyMatrix4(m));
 }
 
 let haloTexture = null;

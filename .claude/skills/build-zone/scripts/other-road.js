@@ -3,10 +3,10 @@
 //   const O = await (await import('/.claude/skills/build-zone/scripts/other-road.js')).default(77773);
 //   await O.go(270);  O.L.shot([-46, 1.5, 2.4], [-4, -9, 7]);  O.course.latticeRuns(0, 9000);
 //   O.end();          // back to the saved road
-// Pass { live: true } (just after a reload) to share the page's own copy of world.js: then seasons, snow and night reach it too.
-export default async function other(seed, { live = false } = {}) {
+// Pass { past: [[2 + arm, F]] } for the road with that arm of the fork at sample F taken (c.path.forks). Pass { live: true } (just after a reload) to share the page's own copy of world.js: then seasons, snow and night reach it too.
+export default async function other(seed, { live = false, past = [] } = {}) {
   const THREE = await import('three'), W = await import(live ? '/src/world/world.js' : `/src/world/world.js?v=${Date.now()}`), D = window.__dev;
-  const was = D.course, old = was(), c = W.createWorld(seed, { style: 'coast' });
+  const was = D.course, old = was(), c = W.createWorld(seed, { style: 'coast', past });
   for (let a = 0; a < 9000; a += 1500) c.at(a + 1500, 0);
   const L = await (await import('/.claude/skills/build-zone/scripts/look.js')).default();
   L.hold(); D.scene.add(c.group); old.group.visible = false; D.course = () => c;

@@ -15,12 +15,13 @@
 import { taken, lean } from './parked.js';
 import * as THREE from 'three';
 import { LOOKS, PALETTES } from './works.js';
+import { Cache } from './memory.js';
 
 const SEG_M = 32; // m of quay edge per edge-furniture item
 
 export function createPorts(ctx) {
   const { S, DS, VAL, MTN, SEA, limit, nearest, landPt, quayY, random, hash, ch, regionOf, QUAY } = ctx;
-  const plans = new Map();
+  const plans = new Cache();
   const clamp = THREE.MathUtils.clamp, pick = (l, q) => l[Math.min(l.length - 1, Math.floor(q * l.length))], colA = new THREE.Color(), colB = new THREE.Color();
 
   // ---- planning a stretch ----

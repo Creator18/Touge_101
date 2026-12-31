@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { straw } from './coast.js';
+import { Cache } from './memory.js';
 
 // England's fishing cove (design/zones/fishing-cove.md). The road leaves the cliff top, turns inland and comes down one side of a
 // cleft to a short quay, turns by the pub and climbs out along the other side. So the cleft lies between the two legs of the road,
@@ -41,7 +42,7 @@ const HILL_AT = {
   top: [[1.15, 0], [1.5, 0.15], [1.9, 0.5], [2.4, 0.9], [3.6, 1.3], [5.5, 1.8], [9, 2.7], [13, 3.6], [18, 5], [23, 6.4], ...over([8, 8.8, 11.2, 11.3, 12.1, 13.6, 15.4, 15.5, 16.4, 18.2, 20, 20.1, 20.9, 23.6, 26.3, 29])] };
 
 export function createCove({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine, regionW, liftY, elevation, hash, ch, moor, coves }) {
-  const memo = (max, f) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
+  const memo = (max, f) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const n2 = (name, x, y, sx, sy) => { const c = ch(name), u = x / sx, v = y / sy, a = Math.floor(u), b = Math.floor(v), s = ease(0, 1, u - a), t = ease(0, 1, v - b); return mix(mix(hash(c, a, b), hash(c, a + 1, b), s), mix(hash(c, a, b + 1), hash(c, a + 1, b + 1), s), t) * 2 - 1; };
   const n1 = (name, X, s) => n2(name, X, 0, s, 1);
   const drop = (Y, z) => { const e = elevation(z), y = SEA + Y; return y >= e && e > SEA ? y - e : y <= SEA ? y : SEA + (Y * -SEA) / Math.max(1, e - SEA); };
@@ -49,7 +50,7 @@ export function createCove({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine
   const mine = (i) => regionW(i, 'cove') >= 0.999 && S(i).tun < 0 && !(ravine(i) > 0) && coves.has(S(i).st);
   const cell = memo(20000, (q) => { for (let n = 0; n <= CELL; n++) if (!mine(q * CELL + n)) return false; return true; });
   const own = (i) => cell(Math.floor(i / CELL));
-  const runs = new Map();
+  const runs = new Cache();
   function plan(i) { // one visit: { a, b, st, qa, qb: the quay's ends (samples), Q: its middle, x, z there, half: m }
     const q = Math.floor(i / CELL); if (!cell(q)) return null; let P = runs.get(q); if (P) return P; let a = q, b = q; while (cell(a - 1)) a--; while (cell(b + 1)) b++; const st = S(i).st, V = coves.get(st), [qa, qb] = V.quay, Q = Math.round((qa + qb) / 2);
     P = { a: a * CELL, b: (b + 1) * CELL, st, qa, qb, Q, x: S(Q).x, z: S(Q).z, half: (S(qb).z - S(qa).z) / 2, flip: V.flip }; P.pier = hash(ch('covePier'), st) < 0.5 ? 1 : -1; // (which side the long pier stands on)

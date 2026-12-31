@@ -20,7 +20,7 @@ export const MAX_PLAYERS = 6;
 // Everyone in a room must have the same cars and speak the same messages: each player's car is worked out on their own
 // machine, so a copy of the game from before a grip change would simply be faster. Raise this whenever the driving
 // (drive.js, specs.js) or a message changes; a copy with another number is turned away. (Copies from before it send none.)
-export const BUILD = 2;
+export const BUILD = 4;
 // Players on different networks (mobile data, campus or office wifi) usually can't reach each
 // other directly and need a relay (TURN). PeerJS's built-in relay is dead (no relay candidates,
 // Dec 2026), so this is an expressturn.com free-plan account.

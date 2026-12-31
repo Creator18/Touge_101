@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createWay } from '../driving/carriageway.js';
+import { weightAt } from '../world/jumps.js';
 import { loadCar, setBrakeLights, applyConfig, defaultConfigFor, MODELS } from '../cars/cars.js';
 import { createDriver } from '../driving/drive.js';
 import { createChaseCamera } from '../driving/chase.js';
@@ -25,9 +27,9 @@ import { HALF, STEP } from '../world/track.js';
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 function roadFor(course) {
-  const at = (m, lane = 0) => course.at(m, lane);
+  const way = createWay(course), at = way.at; // (on a wide road, measured from the middle of our own side of the barrier: driving/carriageway.js)
   const curvature = (m) => wrapA(course.at(m + STEP, 0).heading - course.at(m - STEP, 0).heading) / (2 * STEP);
-  return { at, curvature, half: HALF, step: STEP };
+  return { at, room: way.room, mid: way.mid, centre: (m, lane = 0) => course.at(m, lane), curvature, half: HALF, step: STEP, weight: (m, v) => weightAt(course, m, v) }; // (weight: over a crest)
 }
 
 // One car on the road: its physics, its own road lookups, its brain.
@@ -102,9 +104,9 @@ export function judge(R, A, B, hitV) {
 function observe(e, other, t, road) {
   const s = e.driver.state, c = e.car.position;
   // The grip of the road ahead as this driver reads it (rain, a pool, a forest track), over about a second and a half.
-  { const ah = road.at((e.metres ?? 0) + 15, e.lateral ?? 0), q = e.world.surface(ah.x, ah.z), g = Math.min(1, e.driver.wetAhead(q, s.vel.length()) + 0.4 * (q.plough ?? 0)); e.mu = e.mu == null ? g : e.mu + (g - e.mu) * 0.011; }
+  { const ah = road.centre((e.metres ?? 0) + 15, e.lateral ?? 0), q = e.world.surface(ah.x, ah.z), g = Math.min(1, e.driver.wetAhead(q, s.vel.length()) + 0.4 * (q.plough ?? 0)); e.mu = e.mu == null ? g : e.mu + (g - e.mu) * 0.011; }
   const metres = e.world.metresAt(c.x, c.z);
-  const ctr = road.at(metres, 0);
+  const ctr = road.centre(metres, 0), mid = road.mid(metres);
   const lateral = (c.x - ctr.x) * Math.cos(ctr.heading) - (c.z - ctr.z) * Math.sin(ctr.heading); // + = left
   e.metres = metres;
   e.lateral = lateral;
@@ -122,14 +124,14 @@ function observe(e, other, t, road) {
     wide: s.wide,                       // how many times asphalt's slip the front tyres want on this ground
     hit: s.hit,                         // > 0: touching a barrier this step (metres pushed out)
     metres,                             // distance along the road from the start line
-    lateral,                            // m from the centre line (+ = left)
-    roadHeading: ctr.heading,
+    lateral: lateral - mid,             // m from the middle of its part of the road (+ = left)
+    roadHeading: mid ? road.at(metres).heading : ctr.heading,
     limits: e.driver.limits?.(), rpmIn: e.driver.rpmIn, abs: s.abs, // what the pedals can ask of its tyres now (feet.js)
     can: e.driver.can, bite: s.bite,    // what this car can do round a bend and braking (drive.js can), and what its hot brakes have left
     draft: s.draft,                     // 0..1: how deep in the other car's wake (less drag)
     // The other car (it's solid: cars collide). lateral + = left of centre.
     opponent: other ? {
-      metres: other.metres, lateral: other.lateral ?? 0, speed: other.driver.state.vel.length(),
+      metres: other.metres, lateral: (other.lateral ?? 0) - road.mid(other.metres ?? 0), speed: other.driver.state.vel.length(),
       x: other.car.position.x, z: other.car.position.z, heading: other.driver.state.heading,
       vx: other.driver.state.vel.x, vz: other.driver.state.vel.y,
     } : null,

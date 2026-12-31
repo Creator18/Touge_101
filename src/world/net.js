@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Tris } from './track.js';
 import { slopeOn } from './slope.js';
+import { Cache } from './memory.js';
 
 // Rockfall netting (design/zones/net.md): wire mesh hung over bare rock from a rope along its top,
 // held by a grid of wire ropes, its hem free of the road. It falls like a heavy curtain: tied in at
@@ -28,7 +29,7 @@ const NEW = [0xc9cecf, 0xbfc5c7], OLD = [0xc0b09a, 0xb5a48d], ROPE = { new: 0x8d
 
 export function createNets({ S, DS, HALF, VAL, landPt, section, hash, ch, noise, can, geo }) {
   // ---- where: whole stretches, none too short to be worth hanging ----
-  const runs = new Map();
+  const runs = new Cache();
   function run(i, side) {
     const key = i * 2 + (side === VAL ? 1 : 0);
     if (runs.has(key)) return runs.get(key);
@@ -43,7 +44,7 @@ export function createNets({ S, DS, HALF, VAL, landPt, section, hash, ch, noise,
   }
   const on = (i, side) => !!run(i, side);
 
-  const plans = new Map();
+  const plans = new Cache();
   function plan(q) {
     const key = `${q.a}${q.side}`;
     let p = plans.get(key);

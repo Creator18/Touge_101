@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Cache } from './memory.js';
 
 // Black ice (design/physics/132-snow-ice.md, 5g): on a winter's morning, evening or night, a thin clear sheet on about a
 // third of the places where a road freezes first: a bridge, just outside a tunnel's mouth, a cut the sun never reaches.
@@ -14,7 +15,7 @@ import * as THREE from 'three';
 const N = 12, CELL = 32, GRID = 110;
 
 export function createIce({ S, DS, path, pt, hash, ch, isCliff, dirtOn, elevation, CL }) {
-  const cI = ch('blackIce'), cS = ch('blackIceShape'), sites = new Map();
+  const cI = ch('blackIce'), cS = ch('blackIceShape'), sites = new Cache();
   const near = (i, n, f) => { for (let q = 1; q <= n; q++) if (f(S(i + q)) || f(S(i - q))) return true; return false; };
   // Is there a reason for ice at sample i? (the middle of its sheet)
   function why(i) {

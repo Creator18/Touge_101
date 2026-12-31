@@ -16,7 +16,7 @@ import { englishKit } from './english.js';
 import { createWaterfalls } from './waterfall.js';
 import { createCliffs, TOP as ROCK_TOP } from './cliff.js';
 import { createLattice } from './lattice.js';
-import { createNets } from './net.js';
+import { createNets, MESH } from './net.js';
 import { createCliffTop } from './clifftop.js';
 import { createMountain } from './mountain.js';
 import { createCoast, straw } from './coast.js';
@@ -61,7 +61,16 @@ import { createHouses } from './house.js';
 import { Solid } from './solid.js';
 import { hillTop, line, panel, portal } from './crossing.js';
 import { createTunnels } from './tunnel.js';
+import { createForks } from './fork.js';
+import { createCrossroads } from './crossroad.js';
+import { createJumps } from './jumps.js';
+import { createCrestWalls } from './crestwall.js';
+import { createFreeway } from './freeway.js';
+import { createAvenue } from './avenue.js';
+import { createWide } from './wide.js';
 import { createBridges } from './bridge.js';
+import { WIDE, NOSE, APPROACH, outOf, beltOf, profile, freewayLegs, avenueLegs } from './lanes.js';
+import { Cache, remember } from './memory.js';
 
 // An endless coast road, generated as you drive: the same world as track.js (cliff and
 // forest rising on one side, guardrail, sakura and the slope down to the sea on the
@@ -91,6 +100,8 @@ const DS = STEP;
 const SEA = -44.6;
 const VAL = 1, MTN = -1;  // sea on the driver's left (traffic keeps left: the left lane has the view)
 const LAY_W = 6;
+const CROSS_FILLET = 6;   // (m: a crossroads' corners)
+const CROSS_J = 4;        // (samples either side of its middle that are the junction itself)
 const RAVINE_FLOOR = -19;  // m: the ravine under an arch bridge
 const RIVER_BED = -6.5;    // m: the river's bed under a river bridge
 const RIVER_Y = -4.6;      // m: its water
@@ -380,6 +391,7 @@ export const TOWN_NAMES = ['HINOKI-MACHI', 'KAWABE-MACHI', 'TAKASE-MACHI', 'ISHI
 export const CITY_NAMES = ['AKARI-CHO', 'HOSHINO-KU', 'YOZORA-CHO', 'KANDA-BASHI', 'SAKURADA-KU', 'TSUKI-MACHI'];
 export const OLD_NAMES = ['MIYAKO-ZAKA', 'SHIRAKABE-CHO', 'KOGANE-MACHI', 'HANAZONO-KYO', 'AKANE-KYO'];
 export const HARBOUR_NAMES = ['ISOBE-KO', 'URASHIMA-KO', 'KAMOME-KO', 'SHIOYA-KO', 'AJIRO-KO', 'NAGIHAMA-KO'];
+export const FREEWAY_NAMES = ['WANGAN LINE', 'BAYSIDE EXPRESSWAY', 'MINATO LOOP', 'TOKO LINE', 'KAIGAN EXPRESSWAY'];
 export const CAUSEWAY_NAMES = ['SHIOKAZE-MICHI', 'NAGISA-DORI', 'AONAMI-KAIDO', 'UMIBE-MICHI', 'SHIONO-DORI'];
 export const FOREST_NAMES = ['SUGI-RINDO', 'KOKE-RINDO', 'MOMI-RINDO', 'KASHI-RINDO', 'SHIDA-RINDO'];
 export const INDUSTRY_NAMES = ['KAIHIN-KOGYO', 'MINAMI-KOMBINATO', 'HAMA-KOGYO', 'SEIREN-JO', 'KITA-UMEDATE'];
@@ -392,20 +404,28 @@ export const MILL_NAMES = ['SOOTHILL VALLEY', 'CLOUGHDEN', 'WEIRBRIDGE', 'BLACKS
 export const HOLLOW_NAMES = ['HARTSTONGUE LANE', 'BADGER HOLLOW', 'BEECHEN HANGER', 'DIMMOCK LANE', 'FERNHILL HOLLOW'];
 export const MARKET_NAMES = ['LEDWARDINE', 'TEMBRIDGE', 'WYRELOW', 'CLEOMARKET', 'ARDENBURY'];
 export const LAKE_NAMES = ['ELDERMERE', 'HOLLINWATER', 'BIRKMERE', 'SKELWATER', 'THORNMERE'];
+export const TSUJI_NAMES = ['JIZO-TSUJI', 'YANAGI-TSUJI', 'TORII-TSUJI', 'SUZUKAKE-TSUJI', 'MATSUBA-TSUJI'], CROSS_NAMES = ['HOLLY CROSS', 'TINKERS CROSS', 'WHEATSHEAF CROSS', 'OLD GALLOWS CROSS', 'FOUR ELMS'];
 export const COVE_NAMES = ['PENHALLOW COVE', 'PORTH TREEN', 'CARRICK QUAY', 'TREWIDDEN COVE', 'PORTH KERRIS'];
 export const GORGE_NAMES = ['RAVENSCAR GORGE', 'YEWDALE GORGE', 'HOLLOW SCAR', 'WHITEBEAM COMBE', 'JACKDAW GORGE'];
 export const DOWNS_NAMES = ['WHITECLIFF DOWN', 'HARROW DOWN', 'SEVEN BROWS', 'SKYLARK HILL', 'COOMBE BEACON'];
 export const SHORE_NAMES = ['THE SEA WALL', 'MARINE PARADE', 'THE ESPLANADE', 'SHINGLE ROAD'];
 const ENG_TUNNEL_NAMES = [[null, 'HOLLINS'], [null, 'FELLGATE'], [null, 'ASHCOMBE'], [null, 'GREYSTONE'], [null, 'WINDY NAB']];
 export const VILLAGE_NAMES = ['TANAKA-MURA', 'ODA-MURA', 'KITANO-MURA', 'MIZUHO-MURA', 'SASABE-MURA', 'NOGI-MURA', 'HATANO-MURA'];
+// The road forgets (design/world/160-living-road.md): cut(d, c) drops everything past sample c on one side (d: -1 behind, 1 ahead), always just
+// outside a tunnel far from every camera. What grows there afterwards is another road: each cut has a number of its own (its era), and all
+// that is drawn by lot for a stretch grown since then is drawn with it. Era 0 is the road as the seed first gives it. Which country
+// a stretch lies in goes by its number alone, so there is still a shore road between any two. The same cuts give the same road again (past).
 function makePath(seed, style = 'coast') {
   const drift = style === 'drift';
+  const eras = new Map(), side = { [-1]: { st: -Infinity, n: 0 }, 1: { st: Infinity, n: 0 } }, past = []; // (the kept stretches' own; what grows past either end)
+  const era = (st) => eras.get(st) ?? (st <= side[-1].st ? side[-1].n : st >= side[1].st ? side[1].n : 0);
+  const seedOf = (st) => { const n = era(st); return n ? (seed + n * 1000003) | 0 : seed; };
   const mix = (a) => { a = Math.imul(a ^ (a >>> 16), 0x45d9f3b); a = Math.imul(a ^ (a >>> 16), 0x45d9f3b); return ((a ^ (a >>> 16)) >>> 0) / 4294967296; };
   // A harbour (a fishing port) or a port (container terminal and shipyard): the road comes
   // down to the water there (elevation's dip), so never right next to the start.
-  const pick = (st) => {
-    const u = mix((seed * 7919 + st * 104729 + 31) | 0);
-    return u < 0.18 ? 'town' : u < 0.32 ? 'village' : u < 0.39 ? 'tea' : Math.abs(st) < 2 ? null : u < 0.46 ? 'harbour' : u < 0.52 ? 'port' : u < 0.58 ? 'causeway' : u < 0.66 ? 'forest' : u < 0.72 ? 'industry' : null;
+  const pick = (st, n = era(st)) => {
+    const u = mix(((n ? (seed + n * 1000003) | 0 : seed) * 7919 + st * 104729 + 31) | 0);
+    return u < 0.18 ? 'town' : u < 0.32 ? 'village' : u < 0.39 ? 'tea' : Math.abs(st) < 2 && !n ? null : u < 0.46 ? 'harbour' : u < 0.52 ? 'port' : u < 0.58 ? 'causeway' : u < 0.66 ? 'forest' : u < 0.72 ? 'industry' : u < 0.82 ? 'freeway' : null;
   };
   // Realms (.claude/skills/english-region): runs of RB stretches with one country's look,
   // Japan and England in turn; the last stretch of each run is the shore road, one long
@@ -420,51 +440,77 @@ function makePath(seed, style = 'coast') {
   // So a kind is never away for more than two visits. Each hand is laid so that the village never lies against the first town.
   const WILD = ['moor', 'downs', 'mill', 'gorge', 'holloway', 'cove', 'lake'], VILLAGE = 'cotswold';
   const hands = new Map();
-  function hand(v) {
-    let h = hands.get(v); if (h) return h;
+  function hand(v, seed, key = `${v}:${seed}`) {
+    let h = hands.get(key); if (h) return h;
     const n = RB - 3, two = Math.floor(v / 2), deal = (L, salt) => { const c = L.slice(); for (let k = c.length - 1; k > 0; k--) { const q = Math.floor(mix((seed * 6131 + salt * 92821 + k * 7349 + 77) | 0) * (k + 1)); [c[k], c[q]] = [c[q], c[k]]; } return c; };
     const turn = deal(WILD, 5000 + Math.floor(two / WILD.length)), twice = turn[((two % WILD.length) + WILD.length) % WILD.length], rest = deal(WILD.filter((k) => k !== twice), two * 2);
     h = deal([VILLAGE, twice, ...(v & 1 ? rest.slice(n - 2) : rest.slice(0, n - 2))], 900000 + v);
     if (h[0] === VILLAGE) { const q = 1 + Math.floor(mix((seed * 4241 + v * 51749 + 13) | 0) * (n - 1)); [h[0], h[q]] = [h[q], h[0]]; }
-    hands.set(v, h); return h;
+    hands.set(key, h); return h;
   }
-  const laneFlip = (st) => mix((seed * 733 + st * 9176 + 41) | 0) < 0.5; // (a sunken lane laid the other way round: holloway.js)
-  const coveFlip = (st) => mix((seed * 911 + st * 6563 + 17) | 0) < 0.5, coves = new Map(); // (a fishing cove, the other way round; st → { flip, knots: [[sample, m above the sea] …], quay: [a, b] }: cove.js; a market town's too: market.js)
+  const laneFlip = (st) => mix((seedOf(st) * 733 + st * 9176 + 41) | 0) < 0.5; // (a sunken lane laid the other way round: holloway.js)
+  const coveFlip = (st) => mix((seedOf(st) * 911 + st * 6563 + 17) | 0) < 0.5, coves = new Map(); // (a fishing cove, the other way round; st → { flip, knots: [[sample, m above the sea] …], quay: [a, b] }: cove.js; a market town's too: market.js)
   // (each visit's other town: a half-timbered one, its low end by the shore road, so it is climbed on the way in or run down on the way out)
   const marketFirst = (st) => mix((seed * 577 + Math.floor((st + R0) / RB) * 8513 + 29) | 0) < 0.5;
-  const pickE = (st) => { const p = realmPos(st); return p === 0 || p === RB - 2 ? ((p === 0) === marketFirst(st) ? 'market' : 'boulevard') : hand((Math.floor((st + R0) / RB) - 1) / 2)[p - 1]; };
+  const pickE = (st) => { const p = realmPos(st); return p === 0 || p === RB - 2 ? ((p === 0) === marketFirst(st) ? 'market' : 'boulevard') : hand((Math.floor((st + R0) / RB) - 1) / 2, seed)[p - 1]; };
+  // Grown again (era > 0): a visit's places from a hand of their own, none that this visit has already, none like its neighbour, and nothing with its own
+  // heights against a kept market town that was built to meet the open country. All of a side's kinds are one chain from where it began, worked out from
+  // what was put down there and then (had: the visit's kinds so far; near, high: its last neighbour): asked for from the road as it lies, they would
+  // depend on what else had been cut, or laid, by the time they were asked, and a friend's road be another one.
+  const inVisit = (s, st) => realmPos(s) > 0 && realmPos(s) < RB - 2 && Math.abs(s - st) < RB;
+  function chained(e, d, st) {
+    for (let q = e.from; (st - q) * d >= 0; q += d) if (!e.chain.has(q)) e.chain.set(q, isShore(q) ? 'shore' : link(e, d, q));
+    return e.chain.get(st);
+  }
+  function link(e, d, st) {
+    const first = st === e.from, near = first ? e.near : e.chain.get(st - d);
+    if (realmOf(st) !== 'england') return near && !isShore(st - d) ? null : pick(st, e.n);
+    const p = realmPos(st); if (p === 0 || p === RB - 2) return pickE(st);
+    const had = new Set(inVisit(e.from, st) || first ? e.had : []); for (let s = st - d; inVisit(s, st) && (s - e.from) * d >= 0; s -= d) had.add(e.chain.get(s));
+    const h = hand((Math.floor((st + R0) / RB) - 1) / 2, (seed + e.n * 1000003) | 0), fits = (k) => k !== near && !(p === 1 && k === VILLAGE) && !(first && e.high && ['cove', 'lake'].includes(k)), L = h.map((_, n) => h[(p - 1 + n) % h.length]);
+    return L.find((k) => fits(k) && !had.has(k)) ?? L.find(fits);
+  }
+  const regrown = (st) => { const d = st >= side[1].st ? 1 : -1; return chained(side[d], d, st); };
   // (never two in a row: the road between is the mountains again)
   const marketFlip = (st) => realmPos(st) !== 0, marketTop = (st) => (['cove', 'lake'].includes(regionOf(marketFlip(st) ? st - 1 : st + 1)) ? 37 : MARKET_HIGH);
   // m above the sea at either end (in index order) of a stretch whose road has heights of its own
-  const endsOf = (st) => { const k = regionOf(st); return k === 'cove' ? [37, 37] : k === 'lake' ? [LAKE_END, LAKE_END] : k === 'market' ? (marketFlip(st) ? [marketTop(st), MARKET_LOW] : [MARKET_LOW, marketTop(st)]) : null; };
-  const regionOf = (st) => {
-    if (st === 0 || drift) return null;
+  const ends = new Map(), regs = new Map(); // (of the stretches kept at a cut; what each stretch is, once asked)
+  const endsOf = (st) => ends.get(st) ?? endsNow(st), endsNow = (st) => { const k = regionOf(st); return k === 'cove' ? [37, 37] : k === 'lake' ? [LAKE_END, LAKE_END] : k === 'market' ? (marketFlip(st) ? [marketTop(st), MARKET_LOW] : [MARKET_LOW, marketTop(st)]) : null; };
+  const regionOf = (st) => { let k = regs.get(st); if (k === undefined) regs.set(st, k = regionNow(st)); return k; };
+  const regionNow = (st) => {
+    if (drift || (st === 0 && !era(0))) return null;
     if (isShore(st)) return 'shore';
+    const f = forks.find((q) => q.st + 1 === st || (q.x && (q.st === st || q.st - 1 === st))); if (f) return st > f.st ? beyond(f, st) : st < f.st ? before(f, st) : f.kind;
+    if (era(st)) return regrown(st);
     if (realmOf(st) === 'england') return pickE(st);
     return isShore(st - 1) ? pick(st) : pick(st - 1) ? null : pick(st);
   };
   // About 60% of the towns are a city instead: blocks of buildings and 90° crank corners;
   // half of those an old capital (古都): palace halls, pagodas, wooden townhouses.
-  const cityOf = (st) => regionOf(st) === 'town' && mix((seed * 31 + st * 7177 + 5) | 0) < 0.6;
-  const oldOf = (st) => cityOf(st) && mix((Math.floor(mix((seed * 53 + st * 3391 + 11) | 0) * 4294967296) ^ 0x5bd1e995) | 0) < 0.5; // (hashed twice: once clusters)
+  const cityOf = (st) => regionOf(st) === 'town' && mix((seedOf(st) * 31 + st * 7177 + 5) | 0) < 0.6;
+  const oldOf = (st) => cityOf(st) && mix((Math.floor(mix((seedOf(st) * 53 + st * 3391 + 11) | 0) * 4294967296) ^ 0x5bd1e995) | 0) < 0.5; // (hashed twice: once clusters)
   // st, bl: which stretch of road a sample is on (stretches are the roads between
   // tunnels, numbered from 0 at the start, up ahead and down behind) and, inside a tunnel,
   // how far through it the sample is, 0 → 1 in index order: the land changes there.
-  const fwd = [{ x: 0, z: 0, h: 0, k: 0, tun: -1, br: -1, lay: 0, st: 0, bl: 0 }];
-  const bwd = [];
+  const forks = []; // (Forks, below)
+  const up = [{ x: 0, z: 0, h: 0, k: 0, tun: -1, br: -1, lay: 0, st: 0, bl: 0 }], down = [];
+  let base = 0; // (up[0] is this sample; down[0] the one before it)
   const tunnels = [];  // { a, b, name }: first and last sample
   const bridges = [];  // { a, b, kind }: first and last sample over the ravine or river
   const laybys = [];   // first sample of each lay-by's 33
+  const wides = [];    // the wide stretches: { st, kind, a, b } (first and last sample, tapers and all)
   const pullins = [];  // England's, on a moor road's straights: { first, n, D } (its first sample, how many, how deep: m)
-  const gen = (d) => ({ d, rand: random(seed * 7919 + (d > 0 ? 13 : 977)), sinceTun: 140, sinceBr: 200, sinceLay: 60, sincePull: 90, first: true, st: 0 });
+  const RUN = 250; // (samples: no stretch is shorter. A bridge right after a tunnel left a 60 m moor between a lake and a town 11 m lower: a wall in the road)
+  const gen = (d) => ({ d, n: 0, rand: random(seed * 7919 + (d > 0 ? 13 : 977)), sinceTun: 140, sinceBr: 200, sinceLay: 60, sincePull: 90, first: true, st: 0 });
   const gens = { 1: gen(1), [-1]: gen(-1) };
-  const last = (d) => (d > 0 ? [fwd[fwd.length - 1], fwd.length - 1] : bwd.length ? [bwd[bwd.length - 1], -bwd.length] : [fwd[0], 0]);
-  function push(d, k, tun, lay, st, bl, br = -1) {
+  const last = (d) => (d > 0 ? (up.length ? [up[up.length - 1], base + up.length - 1] : [down[0], base - 1]) : down.length ? [down[down.length - 1], base - down.length] : [up[0], base]);
+  function push(d, k, tun, lay, st, bl, br = -1, wd = 0, wk = null) {
     const [s, i] = last(d);
     const h = s.h + (d * (s.k + k) * DS) / 2;
     const hm = (s.h + h) / 2;
     const n = { x: s.x + d * DS * Math.sin(hm), z: s.z + d * DS * Math.cos(hm), h, k, tun, br, lay, st, bl };
-    (d > 0 ? fwd : bwd).push(n);
+    if (wk) { n.lm = lay; n.wd = wd; n.wk = wk; } // (wide: as much further out on both sides; wd: how far out of its taper)
+    (d > 0 ? up : down).push(n);
     return i + d;
   }
   function grow(d) {
@@ -486,7 +532,7 @@ function makePath(seed, style = 'coast') {
     };
     let tunnel = null, bridge = null, lay = false;
     const reg = regionOf(g.st); // (a town or a village: gentler, and over in a km or so)
-    const tame = reg === 'forest' || reg === 'moor' || reg === 'gorge' || reg === 'holloway' || reg === 'cove' || reg === 'market' || reg === 'lake' ? null : reg; // (a forest track, a moor pass: wind like the mountain road)
+    const tame = reg === 'forest' || reg === 'moor' || reg === 'gorge' || reg === 'holloway' || reg === 'cove' || reg === 'market' || reg === 'lake' || reg === 'freeway' ? null : reg; // (a forest track, a moor pass: wind like the mountain road)
     const low = reg === 'harbour' || reg === 'port' || reg === 'causeway' || reg === 'industry' || reg === 'shore'; // (down by the water: long, nearly straight, no bridges)
     const shore = reg === 'shore'; // (the shore road: longer than the land streams ahead, so the next realm is out of sight from either end)
     const open = reg === 'downs'; // (fast: long sweeps and straights)
@@ -494,12 +540,16 @@ function makePath(seed, style = 'coast') {
     const deep = reg === 'gorge'; // (a bend every 80 m or so, one way and then the other)
     const lane = reg === 'holloway'; // (a sunken lane, then a wood: bends one after another, one of them tight)
     const cove = reg === 'cove'; // (down to a harbour and up again: a road laid out in one go, cove.js)
+    const free = reg === 'freeway'; // (three lanes each way, laid out in one go: lanes.js)
     const mart = reg === 'market' || reg === 'lake'; // (a town street, a lakeside, laid out in one go too: market.js, lake.js)
-    const long = cove || mart || lane || deep || vale || low || reg === 'forest' || reg === 'tea' || open; // (and runs on for a couple of km: no bridge, the next tunnel far off)
+    const long = free || cove || mart || lane || deep || vale || low || reg === 'forest' || reg === 'tea' || open; // (and runs on for a couple of km: no bridge, the next tunnel far off)
     if (g.first) { g.first = false; straight(d > 0 ? 40 : 30); }
     else {
-      const u = r();
-      if (cove || mart ? g.coved === g.st : shore ? g.sinceTun > 1300 && g.sinceBr > 1300 : lane ? Math.min(g.sinceTun, g.sinceBr) > 600 || (Math.min(g.sinceTun, g.sinceBr) > 575 && u < 0.3) : vale ? Math.min(g.sinceTun, g.sinceBr) > 760 || (Math.min(g.sinceTun, g.sinceBr) > 680 && u < 0.2) : deep ? Math.min(g.sinceTun, g.sinceBr) > 620 || (Math.min(g.sinceTun, g.sinceBr) > 480 && u < 0.12) : open ? Math.min(g.sinceTun, g.sinceBr) > 900 || (Math.min(g.sinceTun, g.sinceBr) > 620 && u < 0.2) : long ? g.sinceTun > 1100 || (g.sinceTun > 800 && u < 0.2) : (g.sinceTun > (reg ? 260 : 320) && u < (reg ? 0.2 : 0.14) && Math.abs(s.h) < 0.55) || (reg && g.sinceTun > 520 && g.sinceBr > 60 && Math.abs(s.h) < 0.85)) {
+      const u = r(), held = g.after === g.st && Math.min(g.sinceTun, g.sinceBr) < 440, grand = g.avenue !== g.st && cityOf(g.st) && !oldOf(g.st); // (grand: a modern city whose avenue is still to come) // (just past a fork: what comes next may lie by the sea, and the road eases down to it from 420 samples off)
+      if (held && !cityOf(g.st) && !free) { const to = THREE.MathUtils.clamp((r() * 2 - 1) * 0.8 - s.x / 260, -0.9, 0.9); if (u < 0.5 || Math.abs(to - s.h) < 0.3) straight(6 + Math.floor(r() * 18)); else bend(to - s.h, reg === null || reg === 'forest' || reg === 'gorge' || reg === 'moor' || reg === 'holloway' ? 26 + r() * 70 : 110 + r() * 160); }
+      else if (!grand && (!held || (free && g.coved === g.st)) && (cove || mart || free ? g.coved === g.st : shore ? g.sinceTun > 1300 && g.sinceBr > 1300 : lane ? Math.min(g.sinceTun, g.sinceBr) > 600 || (Math.min(g.sinceTun, g.sinceBr) > 575 && u < 0.3) : vale ? Math.min(g.sinceTun, g.sinceBr) > 760 || (Math.min(g.sinceTun, g.sinceBr) > 680 && u < 0.2) : deep ? Math.min(g.sinceTun, g.sinceBr) > 620 || (Math.min(g.sinceTun, g.sinceBr) > 480 && u < 0.12) : open ? Math.min(g.sinceTun, g.sinceBr) > 900 || (Math.min(g.sinceTun, g.sinceBr) > 620 && u < 0.2) : long ? g.sinceTun > 1100 || (g.sinceTun > 800 && u < 0.2) : (g.sinceTun > (reg ? 260 : 320) && g.sinceBr > RUN && u < (reg ? 0.2 : 0.14) && Math.abs(s.h) < 0.55) || (reg && g.sinceTun > 520 && g.sinceBr > RUN && Math.abs(s.h) < 0.85))) {
+        if (crossable(g, reg)) return layCross(g);
+        if (forkable(g, reg)) return layFork(g);
         // Through a spur: a long, gentle stretch, straight before and after.
         straight(6);
         const n = 35 + Math.floor(r() * 40);
@@ -511,6 +561,12 @@ function makePath(seed, style = 'coast') {
         for (let j = 0; j < n; j++) seg.push([(d * dh) / (n * DS), tunnels.length, 0, lo, d > 0 ? (j + 0.5) / n : 1 - (j + 0.5) / n]);
         straight(6, g.st + d);
         g.sinceTun = 0;
+      } else if (free) {
+        // Out of the tunnel on two lanes, the taper on a straight, then the freeway, and the same back again.
+        g.coved = g.st; const W = WIDE.freeway, lead = APPROACH, n = 1150 + Math.floor(r() * 500); if (Math.abs(s.h) > 0.02) bend(-s.h, 160);
+        const n0 = seg.length, K = [...Array(lead + W.taper).fill(0), ...freewayLegs(r, 0, d * s.x, DS, n), ...Array(W.taper + lead).fill(0)], N = K.length, i0 = last(d)[1];
+        for (let j = 0; j < N; j++) { const t = Math.min(1, Math.max(0, Math.min(j + 0.5 - lead, N - lead - j - 0.5) / W.taper)), q = [d * K[j], -1, outOf('freeway', t)]; q.wd = t; q.wk = 'freeway'; seg.push(q); }
+        wides.push(d > 0 ? { st: g.st, kind: 'freeway', a: i0 + 1 + n0, b: i0 + n0 + N } : { st: g.st, kind: 'freeway', a: i0 - n0 - N, b: i0 - 1 - n0 });
       } else if (cove) {
         g.coved = g.st; const flip = coveFlip(g.st), L = coveLegs(flip, r), knots = []; let q0 = 0, q1 = 0; if (d < 0) L.reverse();
         for (const [k, l] of L.entries()) { // [m, heading, R into the next (index order), m above the sea at its start and end, the quay?]
@@ -521,7 +577,14 @@ function makePath(seed, style = 'coast') {
       } else if (mart) {
         g.coved = g.st; const V = reg === 'lake' ? lakeLegs(coveFlip(g.st), r) : marketLegs(marketFlip(g.st), r, marketTop(g.st)); bend((d > 0 ? V.h0 : V.h1) - s.h, 80); straight(6); const n0 = seg.length, K = d > 0 ? V.K : V.K.slice().reverse(); for (const k of K) seg.push([k, -1, 0]);
         const i0 = last(d)[1], X = d > 0 ? (n) => i0 + n0 + n : (n) => i0 - n0 - V.n + n; coves.set(g.st, { flip: V.flip, knots: V.knots.map(([n, Y]) => [X(n), Y]), span: [X(0), X(V.n)], at: V.at });
-      } else if (cityOf(g.st) && g.sinceBr > 120 && g.sinceTun > 60 && u >= 0.2 && u < 0.45) {
+      } else if (grand && !held && g.sinceTun > 70 && g.sinceBr > 60) {
+        // A modern city's avenue, once: three lanes each way, laid out in one go, from the two-lane streets and back to them.
+        g.avenue = g.st; const W = WIDE.avenue, lead = APPROACH, n = 250 + Math.floor(r() * 210), to = THREE.MathUtils.clamp((d * -s.x) / 500 + (r() - 0.5) * 0.4, -0.45, 0.45); straight(4); if (Math.abs(to - s.h) > 0.04) bend(to - s.h, 34 + r() * 20);
+        const n0 = seg.length, K = [...Array(lead + W.taper).fill(0), ...avenueLegs(r, to, d * s.x, DS, n), ...Array(W.taper + lead).fill(0)], N = K.length, i0 = last(d)[1];
+        for (let j = 0; j < N; j++) { const t = Math.min(1, Math.max(0, Math.min(j + 0.5 - lead, N - lead - j - 0.5) / W.taper)), q = [d * K[j], -1, outOf('avenue', t)]; q.wd = t; q.wk = 'avenue'; seg.push(q); }
+        g.sinceTun = -N; g.sinceBr = Math.max(60, g.sinceBr) - N; // (some streets after it, before the city ends)
+        wides.push(d > 0 ? { st: g.st, kind: 'avenue', a: i0 + 1 + n0, b: i0 + n0 + N } : { st: g.st, kind: 'avenue', a: i0 - n0 - N, b: i0 - 1 - n0 });
+      } else if (cityOf(g.st) && !held && g.sinceBr > 120 && g.sinceTun > 60 && u >= 0.2 && u < 0.45) {
         // Over a canal: a short girder bridge that keeps to the city's own stretch.
         straight(6);
         const n = 10 + Math.floor(r() * 5);
@@ -529,7 +592,7 @@ function makePath(seed, style = 'coast') {
         for (let j = 0; j < n; j++) seg.push([0, -1, 0, g.st, 0, bridges.length]);
         straight(6);
         g.sinceBr = 0;
-      } else if (!long && g.sinceBr > 300 && g.sinceTun > ((reg === 'boulevard' || reg === 'cotswold') ? 400 : 80) && u >= 0.14 && u < 0.24 && Math.abs(s.h) < 0.6) { // (an English town runs on a while first)
+      } else if (!long && g.sinceBr > 300 && g.sinceTun > ((reg === 'boulevard' || reg === 'cotswold') ? 400 : RUN) && u >= 0.14 && u < 0.24 && Math.abs(s.h) < 0.6) { // (an English town runs on a while first)
         // Over a ravine: a bridge, a near-straight span with straights before and after.
         // Like a tunnel it is a transition: the land changes from one stretch's to the next
         // down in the ravine under it.
@@ -539,7 +602,7 @@ function makePath(seed, style = 'coast') {
         // Two kinds: a red steel arch over a deep ravine, or a low concrete girder bridge on
         // piers over a wide river (picked from its own numbers: the road's layout stays;
         // counted along its own way, so that it's the same bridge wherever on the road you start).
-        bridge = { a: Infinity, b: -Infinity, kind: random(seed * 31 + (g.spans = (g.spans ?? -1) + 1) * 101 + (d > 0 ? 7 : 3))() < 0.5 ? 'river' : 'arch' };
+        bridge = { a: Infinity, b: -Infinity, kind: random(seed * 31 + (g.spans = (g.spans ?? -1) + 1) * 101 + (d > 0 ? 7 : 3) + g.n * 7907)() < 0.5 ? 'river' : 'arch' };
         const lo = d > 0 ? g.st : g.st - 1;
         for (let j = 0; j < n; j++) seg.push([(d * dh) / (n * DS), -1, 0, lo, d > 0 ? (j + 0.5) / n : 1 - (j + 0.5) / n, bridges.length]);
         straight(6, g.st + d);
@@ -594,46 +657,210 @@ function makePath(seed, style = 'coast') {
       }
     }
     // England's lay-bys: beside a straight that is there anyway, so the road itself stays as it was. (From hash, not r().)
-    const pull = reg === 'moor' && !tunnel && !bridge && seg.length >= 27 && seg.every((q) => q[0] === 0 && q[1] < 0 && !(q[4] > 0)) && g.sinceTun > 24 && g.sinceBr > 24 && g.sincePull > 150 && mix((seed * 419 + last(d)[1] * 7879 + 3) | 0) < 0.75;
-    if (pull) { const n = Math.min(35, seg.length - 6), o = 3; for (let j = 0; j < n; j++) seg[o + j][2] = 3.5 * smooth(Math.min(1, (j + 1) / 5, (n - j) / 5)); }
+    const pull = (reg === 'moor' || deep) && !tunnel && !bridge && seg.length >= 27 && seg.every((q) => q[0] === 0 && q[1] < 0 && !(q[4] > 0)) && g.sinceTun > 24 && g.sinceBr > 24 && g.sincePull > 150 && mix((seed * 419 + last(d)[1] * 7879 + 3) | 0) < 0.75;
+    if (pull) { const n = Math.min(35, seg.length - 6), o = 3; for (let j = 0; j < n; j++) seg[o + j][2] = (deep ? 4.9 : 3.5) * smooth(Math.min(1, (j + 1) / 5, (n - j) / 5)); }
     if (tunnel) tunnels.push(tunnel);
     if (bridge) bridges.push(bridge);
     let layFirst = Infinity;
     let st = g.st;
-    for (const [k, tun, sh, s1, bl, br = -1] of seg) {
+    for (const q of seg) {
+      const [k, tun, sh, s1, bl, br = -1] = q;
       const through = tun >= 0 || br >= 0; // in a tunnel or on a bridge: between two stretches
       if (!through && s1 !== undefined) st = s1; // after one: the next stretch
-      const i = push(d, k, tun, sh, through ? s1 : st, through ? bl : 0, br);
+      const i = push(d, k, tun, sh, through ? s1 : st, through ? bl : 0, br, q.wd, q.wk);
       if (tun >= 0) { tunnels[tun].a = Math.min(tunnels[tun].a, i); tunnels[tun].b = Math.max(tunnels[tun].b, i); }
       if (br >= 0) { bridges[br].a = Math.min(bridges[br].a, i); bridges[br].b = Math.max(bridges[br].b, i); }
       if (sh > 0) layFirst = Math.min(layFirst, i);
     }
     if (lay) laybys.push(layFirst - (d > 0 ? 0 : 0));
-    if (pull) pullins.push({ first: layFirst, n: seg.filter((q) => q[2] > 0).length, D: 3.5 });
+    if (pull) pullins.push({ first: layFirst, n: seg.filter((q) => q[2] > 0).length, D: deep ? 4.9 : 3.5, loose: deep });
     g.sincePull = pull ? 0 : g.sincePull + seg.length;
     g.st = st;
     g.sinceTun += seg.length;
     g.sinceBr += seg.length;
     g.sinceLay += seg.length;
   }
+  // ---- Forks (design/world/161-forks.md) ----
+  // Where the road comes to two tunnels side by side. The stem runs dead along the coast's line; at F its two arms part, mirror images of each other
+  // (so sample for sample they are as far along, and at the same z), and run into the hill at a, one FORK_W beside the other, to come out as two
+  // different roads. arms[0] keeps to the mountain, arms[1] to the sea. What the numbered samples are: up to `mid`, half way through the tunnels, always
+  // arms[0], all the land being laid along that; from there on the arm that was taken last. So taking the other changes nothing before mid, and nothing
+  // past it can be seen from where it is done: the bend in the tunnel hides it. route(i) is the way to drive: the arm taken, from F on.
+  const FORK_R = 70, FORK_TH = 0.295, FORK_W = 27, FORK_N = 100;
+  // A bend's curvatures, sample by sample, that turn by exactly dh from a straight to a straight.
+  const turnBy = (dh, R) => { const nr = Math.max(3, Math.min(12, Math.round((R * 0.35) / DS))), nc = Math.max(0, Math.round((Math.abs(dh) * R) / DS) - nr), k = dh / (DS * (nr + nc)), L = []; for (let j = 0; j < nr; j++) L.push((k * (j + 0.5)) / nr); for (let j = 0; j < nc; j++) L.push(k); for (let j = nr - 1; j >= 0; j--) L.push((k * (j + 0.5)) / nr); return L; };
+  const flatOf = (n) => Array(n).fill(0);
+  const STEMS = [null, 'moor', 'downs'], WAYS = { japan: ['town', 'village', 'tea', 'forest', 'freeway', null], england: ['cotswold', 'moor', 'downs', 'gorge', 'holloway'] };
+  const forkable = (g, reg) => !drift && g.d > 0 && STEMS.includes(reg) && !isShore(g.st) && !isShore(g.st + 1) && (realmOf(g.st) === 'japan' || realmPos(g.st + 1) < RB - 2) && mix((seedOf(g.st) * 1709 + g.st * 60493 + 23) | 0) < 0.85;
+  // What an arm leads to: never the same as the other's, or as the stem; nothing by the water or with heights of its own (the road before the fork would feel it).
+  function beyond(f, st) {
+    const L = WAYS[realmOf(st)].filter((k) => k !== null ? k !== f.stem && k !== f.kinds[1 - f.took] : f.kinds[1 - f.took] !== null).filter((k) => !(k === VILLAGE && realmPos(st) === 1));
+    return f.kinds[f.took] !== undefined ? f.kinds[f.took] : L[Math.floor(mix((seedOf(st) * 2741 + st * 7487 + 61) | 0) * L.length)];
+  }
+  const ahead = () => side[1];
+  // ---- Crossroads (design/world/170-crossroads.md) ----
+  // Two roads crossing at a right angle, each at 45° to the coast's line, so that all four arms keep going along it: two on ahead, two back. It is a
+  // fork looking on and a fork looking back, meeting at X, on a stretch of its own (st) between two pairs of tunnels. Seen from above the arms are
+  // two V's, tip to tip: arms[0] on the mountain's side, arms[1] on the sea's; straight over is from the one to the other. The numbered samples between
+  // the two mids are the line halfway between the arms (not a road: the land is laid along it); past either mid, the arm taken last on that side.
+  // took: ahead; tookB: behind. q(i): the sample as far beyond X as i is from it.
+  const CROSS_W = 48, CROSS_R = 34, CROSS_TH = Math.PI / 4, CROSS_N = 40;
+  const crossOff = (z) => { const S1 = Math.sin(CROSS_TH), xs = CROSS_W / 2 - CROSS_R * (1 - Math.cos(CROSS_TH)), zs = xs / Math.tan(CROSS_TH), a = Math.abs(z); // [m from the middle line, heading, curvature]
+    if (a <= zs) return [a * Math.tan(CROSS_TH), CROSS_TH, 0]; const q = S1 - (a - zs) / CROSS_R; if (q <= 0) return [CROSS_W / 2, 0, 0]; const h = Math.asin(q); return [CROSS_W / 2 - CROSS_R * (1 - Math.cos(h)), h, 1 / CROSS_R]; };
+  const CROSS_STEMS = { japan: ['town', 'village', 'tea', 'forest', null], england: ['cotswold', 'moor', 'downs', 'gorge', 'holloway', 'mill'] };
+  const crossable = (g, reg) => !drift && g.d > 0 && g.st > 0 && CROSS_STEMS[realmOf(g.st)]?.includes(reg) && ![0, 1, 2].some((q) => isShore(g.st + q)) && (realmOf(g.st) === 'japan' || (realmPos(g.st + 2) < RB - 2 && realmPos(g.st + 2) > 1)) && realmOf(g.st + 2) === realmOf(g.st) && mix((seedOf(g.st) * 2333 + g.st * 40129 + 71) | 0) < 0.4;
+  // What the arm behind leads to: as beyond().
+  function before(f, st) {
+    if (f.kindsB[f.tookB] !== undefined) return f.kindsB[f.tookB];
+    const o = f.kindsB[1 - f.tookB], L = WAYS[realmOf(st)].filter((k) => k !== o).filter((k) => !(k === VILLAGE && realmPos(st) === 1));
+    return L[Math.floor(mix((seedOf(st) * 2741 + st * 7487 + 67) | 0) * L.length)];
+  }
+  function layCross(g) {
+    push(1, 0, -1, 0, g.st, 0); push(1, 0, -1, 0, g.st, 0);
+    const r = g.rand, [s0] = last(1), realm = realmOf(g.st), names = realm === 'england' ? ENG_TUNNEL_NAMES : TUNNEL_NAMES, st = g.st + 1, stem = regionOf(g.st);
+    for (const k of [...(Math.abs(s0.h) > 1e-9 ? turnBy(-s0.h, 80) : []), ...flatOf(16)]) push(1, k, -1, 0, g.st, 0);
+    const [s, F] = last(1), N = FORK_N, pickN = (k) => Math.floor(mix((seed * 397 + F * 6151 + g.n * 1543 + k) | 0) * 1e6), way = -Math.sign(s.x || r() - 0.5);
+    const a0 = F + OUT + 1, b0 = a0 + N - 1, X = b0 + CROSS_N, a = X + CROSS_N, b = a + N - 1, e = b + OUT, mid = a + N / 2, m0 = 2 * X - mid;
+    const boreOf = (...D) => { const L = D.flatMap(([dh, R]) => turnBy(dh, R)), q = Math.floor((N - L.length) / 2); return [...flatOf(q), ...L, ...flatOf(N - L.length - q)]; };
+    const n0 = 2 + 4 * pickN(5), pair = (w) => { const L = [names[Math.floor(r() * names.length)]]; do L[1] = names[Math.floor(r() * names.length)]; while (L[1] === L[0]); return L; };
+    const f = { x: true, F, a0, b0, m0, X, a, b, mid, e, st, stem, kind: realm === 'england' ? 'cross' : 'tsuji', nose: X + 4, tun: tunnels.length + 1, tunB: tunnels.length, took: pickN(9) & 1, tookB: pickN(11) & 1, n: [n0, n0 + 1], nB: [n0 + 2, n0 + 3], kinds: [], kindsB: [], keptB: {}, names: pair(), namesB: pair(), q: (i) => (i < X ? 2 * X - i : i) };
+    // the middle line, then the arms either side of it
+    const inn = [...flatOf(OUT), ...boreOf([way * 0.34, 135], [-way * 0.34, 135])], rest = [...flatOf(a - b0 - 1), ...boreOf([way * (0.46 + 0.1 * r()), 205]), ...flatOf(OUT)], half = CROSS_W / 2;
+    // (the way in swings out and back: round it the crossing can't be seen from the far end, and it lies square to the coast's line)
+    const line = [{ x: s.x + (f.tookB ? -half : half), z: s.z, h: 0, k: 0 }]; for (const k of [...inn, ...rest]) { const p = line.at(-1), h = p.h + ((p.k + k) * DS) / 2, hm = (p.h + h) / 2; line.push({ x: p.x + DS * Math.sin(hm), z: p.z + DS * Math.cos(hm), h, k }); }
+    const mk = (i, x, z, h, k, more) => { const back = i < m0, on = i >= mid; return { x, z, h, k, tun: i >= a && i <= b ? f.tun : i >= a0 && i <= b0 ? f.tunB : -1, br: -1, lay: 0, lm: 0, cx: i > b0 && i < a ? 1 : 0, st: i < m0 ? g.st : i > b ? st + 1 : st, bl: back ? (i >= a0 ? (i - a0 + 0.5) / (m0 - a0 + 1) : 0) : on && i <= b ? (i - mid + 0.5) / (b - mid + 1) : 0, ...more }; };
+    const edge = (d, h) => Math.max(0, d + HALF / Math.cos(h) - HALF);
+    f.line = line.map((p, j) => { const i = F + j, [d, h] = i > b0 && i < a ? crossOff((i - X) * DS) : [half, 0], z = Math.abs(i - X) * DS, r1 = CROSS_FILLET, c = (HALF + r1) * Math.SQRT2; let o = edge(d, h); if (z < r1 * Math.SQRT1_2) o = Math.max(o, c - Math.sqrt(r1 * r1 - z * z) - HALF); return mk(i, p.x, p.z, p.h, p.k, { lay: o, lm: o }); });
+    f.arms = [-1, 1].map((sg) => line.map((p, j) => { const i = F + j, [d, h, k] = i > b0 && i < a ? crossOff((i - X) * DS) : [half, 0, 0], way = i < X ? -1 : 1, c = Math.cos(p.h), q = Math.sin(p.h), ease = i < m0 ? smooth(Math.max(0, (i - a0 - 8) / (m0 - a0 - 8))) : i >= mid ? smooth(Math.max(0, (b - 8 - i) / (b - 8 - mid))) : 1, L = CROSS_W * ease;
+      return mk(i, p.x + c * d * sg, p.z - q * d * sg, p.h + sg * way * h, p.k - sg * k, { lay: sg < 0 ? L : 0, lm: sg < 0 ? 0 : L, gap: CROSS_W }); }));
+    tunnels.push({ a: a0, b: b0, name: f.namesB[f.tookB], fork: true, back: true }, { a, b, name: '', fork: true });
+    { const c = ahead(), from = c.chain ? c.from : 0; f.had = [f.kind]; for (let q = g.st; q >= from && inVisit(q, g.st); q--) f.had.push(c.chain ? chained(c, 1, q) : pickE(q)); if (c.chain && inVisit(from, g.st)) f.had.push(...c.had); }
+    const L = WAYS[realm].filter((k) => !(k === VILLAGE && realmPos(st + 1) === 1) && (k === null || k !== stem)), at = (k, M) => M[Math.floor(mix((seed * 1301 + F * 4447 + k) | 0) * M.length)];
+    f.kinds[0] = at(3, L); f.kinds[1] = at(7, L.filter((k) => k !== f.kinds[0])); f.kindsB[f.tookB] = stem; f.kindsB[1 - f.tookB] = at(13, L.filter((k) => !f.kinds.includes(k)));
+    f.hadB = [f.kind, stem, ...f.kinds]; forks.push(f);
+    for (let i = F + 1; i < m0; i++) up.push(f.arms[f.tookB][i - F]);
+    for (let i = m0; i < mid; i++) up.push(f.line[i - F]);
+    beyondMid(f);
+  }
+  // The same on the other side: the arm behind that was taken, and the road it leads back to. (The road one came by was laid the other way, and can't be
+  // laid again from here: what lies behind each arm is put by as it was, and brought out again, until the crossroads itself is forgotten.)
+  function putBy(f, arm) {
+    const [r0] = [base - down.length], L = [], near = (M) => new Map([...M].filter(([q]) => q < f.st)), part = (A) => A.map((e, n) => [n, e]).filter(([, e]) => Number.isFinite(e.a) && e.a <= f.F);
+    for (let i = f.m0 - 1; i >= r0; i--) L.push(get(i));
+    f.keptB[arm] = { L, tunnels: part(tunnels), bridges: part(bridges), laybys: laybys.filter((e) => e <= f.F), pullins: pullins.filter((e) => e.first <= f.F), wides: wides.filter((e) => e.a <= f.F), forks: forks.filter((q) => q.F < f.F), regs: near(regs), ends: near(ends), eras: near(eras), coves: near(coves), side: side[-1], gen: { ...gens[-1] }, rand: gens[-1].rand };
+  }
+  function beforeMid(f) {
+    putBy(f, 1 - f.tookB); const K = f.keptB[f.tookB];
+    const [, r1] = [0, base + up.length - 1], A = f.arms[f.tookB], n = f.nB[f.tookB], last1 = get(r1).st, gone = (i) => i <= f.F;
+    for (let q = f.st; q <= last1; q++) { const k = era(q), e = endsOf(q); if (e) ends.set(q, e); regionOf(q); eras.set(q, k); }
+    for (const M of [regs, ends, eras, coves]) for (const q of [...M.keys()]) if (q < f.st) M.delete(q);
+    if (f.m0 >= base) { up.splice(0, f.m0 - base); base = f.m0; down.length = 0; } else down.length = base - f.m0;
+    if (K) for (const p of K.L) down.push(p); else for (let i = f.m0 - 1; i > f.F; i--) down.push(A[i - f.F]);
+    for (const L of [tunnels, bridges]) for (let q = 0; q < L.length; q++) if (Number.isFinite(L[q].a) && gone(L[q].a)) L[q] = { a: Infinity, b: -Infinity, name: '', kind: '' };
+    for (const L of [laybys, pullins, wides]) { let w = 0; for (const e of L) if (!gone(e.first ?? e.a ?? e)) L[w++] = e; L.length = w; }
+    { let w = 0; for (const q of forks) if (q === f || q.F > f.F) forks[w++] = q; forks.length = w; }
+    tunnels[f.tunB].name = f.namesB[f.tookB];
+    if (K) {
+      for (const [M, k] of [[tunnels, 'tunnels'], [bridges, 'bridges']]) for (const [q, e] of K[k]) M[q] = e; laybys.push(...K.laybys); pullins.push(...K.pullins); wides.push(...K.wides); forks.unshift(...K.forks);
+      for (const [M, k] of [[regs, 'regs'], [ends, 'ends'], [eras, 'eras'], [coves, 'coves']]) for (const [q, e] of K[k]) M.set(q, e);
+      side[-1] = K.side; gens[-1] = K.gen; side[1].st = Math.max(side[1].st, f.st + 1); return;
+    }
+    side[-1] = { st: f.st - 1, n, from: f.st - 1, had: f.hadB, near: f.kind, high: false, chain: new Map([[f.st - 1, f.kindsB[f.tookB]]]) }; side[1].st = Math.max(side[1].st, f.st + 1);
+    gens[-1] = { d: -1, n, rand: random((seed * 7919 + 977 + n * 15485863) | 0), sinceTun: OUT, sinceBr: 400, sinceLay: 60, sincePull: 90, first: false, st: f.st - 1, after: f.st - 1 };
+  }
+  function layFork(g) {
+    push(1, 0, -1, 0, g.st, 0); push(1, 0, -1, 0, g.st, 0); // (out of whatever bend came before)
+    const r = g.rand, [s0] = last(1), tun = tunnels.length, names = realmOf(g.st) === 'england' ? ENG_TUNNEL_NAMES : TUNNEL_NAMES;
+    const lead = [...(Math.abs(s0.h) > 1e-9 ? turnBy(-s0.h, 80) : []), ...flatOf(26)]; for (const k of lead) push(1, k, -1, 0, g.st, 0);
+    const [s, F] = last(1), name = Math.floor(r() * names.length), over = turnBy(FORK_TH, FORK_R), side = (n) => { let x = 0, h = 0, k0 = 0; for (const k of [...over, ...flatOf(n), ...over.map((q) => -q)]) { const h1 = h + ((k0 + k) * DS) / 2; x += DS * Math.sin((h + h1) / 2); h = h1; k0 = k; } return x; };
+    let n = 0; while (side(n) < FORK_W / 2) n++;
+    const out = [...over, ...flatOf(n), ...over.map((q) => -q), ...flatOf(5)], a = F + out.length + 1, mid = a + FORK_N / 2, b = a + FORK_N - 1, e = b + OUT;
+    const way = -Math.sign(s.x || r() - 0.5), bore = turnBy(way * (0.46 + 0.1 * r()), 205), before = Math.floor((FORK_N - bore.length) / 2), inn = [...flatOf(before), ...bore, ...flatOf(FORK_N - bore.length - before)];
+    const n0 = 2 + 2 * Math.floor(mix((seed * 397 + F * 6151 + g.n * 1543 + 5) | 0) * 1e6), f = { F, a, b, mid, e, st: g.st, stem: regionOf(g.st), tun, nose: a, took: mix((seed * 881 + F * 3571 + 9) | 0) < 0.5 ? 0 : 1, n: [n0, n0 + 1], kinds: [], names: [names[name], names[(name + 1 + Math.floor(r() * (names.length - 1))) % names.length]] };
+    f.arms = [-1, 1].map((sg) => { const L = [s]; for (const [j, k] of [...out.map((k) => sg * k), ...inn, ...flatOf(OUT)].entries()) { const p = L.at(-1), i = F + 1 + j, h = p.h + ((p.k + k) * DS) / 2, hm = (p.h + h) / 2; L.push({ x: p.x + DS * Math.sin(hm), z: p.z + DS * Math.cos(hm), h, k, tun: i >= a && i <= b ? tun : -1, br: -1, lay: 0, st: i > b ? g.st + 1 : g.st, bl: i >= mid && i <= b ? (i - mid + 0.5) / (b - mid + 1) : 0 }); } return L; });
+    // how far across from one arm's middle the other's far edge is (along the normal): the land and what stands on it begin out there
+    const far = (A, B, j, sg) => { const p = A[j], nx = Math.cos(p.h) * sg, nz = -Math.sin(p.h) * sg; for (let m = Math.max(0, j - 14); m < Math.min(B.length - 1, j + 14); m++) { const u = B[m], v = B[m + 1], c = (q) => (q.x - p.x) * nz - (q.z - p.z) * nx, cu = c(u), cv = c(v); if (cu * cv <= 0 && cu !== cv) { const t = cu / (cu - cv), x = u.x + (v.x - u.x) * t, z = u.z + (v.z - u.z) * t; return [(x - p.x) * nx + (z - p.z) * nz, Math.cos(p.h - u.h)]; } } return [0, 1]; };
+    for (let i = F + 1; i <= b; i++) {
+      const j = i - F, ease = i < mid ? 1 : smooth(Math.max(0, (b - 8 - i) / (b - 8 - mid)));
+      for (const w of [0, 1]) { const [d, c] = far(f.arms[w], f.arms[1 - w], j, w ? -1 : 1), L = Math.max(0, d + HALF / c - HALF) * ease; if (w) f.arms[1][j].lm = i < mid ? 0 : L; else { f.arms[0][j].lay = L; f.arms[0][j].gap = d; if (f.nose === a && d > 2 * HALF + 2.6) f.nose = i; } }
+    }
+    for (let i = F + 1; i < a; i++) f.arms[0][i - F].fk = i < f.nose ? 1 : 2;
+    tunnels.push({ a, b, name: '', fork: true }); forks.push(f);
+    { const e = ahead(), from = e.chain ? e.from : 0; f.had = []; for (let q = g.st; q >= from && inVisit(q, g.st); q--) f.had.push(e.chain ? chained(e, 1, q) : pickE(q)); if (e.chain && inVisit(from, g.st)) f.had.push(...e.had); } // (what the visit has had: from the chain, not from the road, some of which may be gone)
+    const L = WAYS[realmOf(g.st)].filter((k) => (k === null || k !== f.stem) && !(k === VILLAGE && realmPos(g.st + 1) === 1)), q = Math.floor(mix((seed * 1301 + F * 4447 + 3) | 0) * L.length); f.kinds = [L[q], L[(q + 1 + Math.floor(mix((seed * 2203 + F * 911 + 7) | 0) * (L.length - 1))) % L.length]];
+    for (let i = F + 1; i < mid; i++) up.push(f.arms[0][i - F]);
+    beyondMid(f);
+  }
+  // From mid on: the arm taken, and the road it leads to (which grows from numbers of its own, so it is the same one each time it is taken).
+  function beyondMid(f) {
+    const [r0] = [base - down.length], A = f.arms[f.took], n = f.n[f.took], gone = (i) => i > f.e;
+    for (let q = get(r0).st; q <= f.st; q++) { const k = era(q), e = endsOf(q); if (e) ends.set(q, e); regionOf(q); eras.set(q, k); }
+    for (const M of [regs, ends, eras, coves]) for (const q of [...M.keys()]) if (q > f.st) M.delete(q);
+    if (f.mid >= base) up.length = f.mid - base; else { down.splice(0, base - f.mid); base = f.mid; up.length = 0; }
+    for (let i = f.mid; i <= f.e; i++) up.push(A[i - f.F]);
+    for (const L of [tunnels, bridges]) for (let q = 0; q < L.length; q++) if (Number.isFinite(L[q].a) && gone(L[q].a)) L[q] = { a: Infinity, b: -Infinity, name: '', kind: '' };
+    for (const L of [laybys, pullins, wides]) { let w = 0; for (const e of L) if (!gone(e.first ?? e.a ?? e)) L[w++] = e; L.length = w; }
+    { let w = 0; for (const q of forks) if (!gone(q.F)) forks[w++] = q; forks.length = w; }
+    tunnels[f.tun].name = f.names[f.took];
+    side[1] = { st: f.st + 1, n, from: f.st + 1, had: f.had, near: f.stem, high: false, chain: new Map([[f.st + 1, f.kinds[f.took]]]) }; side[-1].st = Math.min(side[-1].st, get(r0).st - 1);
+    gens[1] = { d: 1, n, rand: random((seed * 7919 + 13 + n * 15485863) | 0), sinceTun: OUT, sinceBr: 400, sinceLay: 60, sincePull: 90, first: false, st: f.st + 1, after: f.st + 1 };
+  }
+  // Takes an arm of a fork: true if that changed the road past its middle.
+  function choose(f, arm, d = 1) { if (!forks.includes(f) || (d < 0 ? !f.x || f.tookB === arm : f.took === arm)) return false; if (d < 0) { f.tookB = arm; beforeMid(f); past.push([4 + arm, f.F]); return true; } f.took = arm; beyondMid(f); past.push([2 + arm, f.F]); return true; }
+  const forkAt = (i) => { for (const f of forks) if (i > f.F && i <= f.e) return f; return null; };
+  // (from an arm on one side to the other arm on that side: round the corner, not to its point and back)
+  const TURN = 4, crank = (f, i) => { const A = f.arms[f.took], p = A[f.X - TURN - f.F], q = A[f.X + TURN - f.F], X = f.line[f.X - f.F], sg = f.took ? 1 : -1, L = Math.hypot(p.x - X.x, p.z - X.z), t = (i - f.X) / TURN, h = sg * t * CROSS_TH; return { ...f.line[i - f.F], x: X.x + sg * L * (Math.SQRT2 - Math.cos(h)), z: X.z + L * Math.sin(sg * h), h, k: sg / L }; };
+  const route = (i) => { const f = forks.length ? forkAt(i) : null; return f ? f.x && f.took === f.tookB && Math.abs(i - f.X) < TURN ? crank(f, i) : f.arms[f.x && i < f.X ? f.tookB : f.took][i - f.F] : get(i); };
+  const get = (i) => {
+    while (i >= base + up.length) grow(1);
+    while (i < base - down.length) grow(-1);
+    return i >= base ? up[i - base] : down[base - 1 - i];
+  };
+  const OUT = 6; // (samples of straight road kept outside the tunnel's far end)
+  // The place to cut on side d, for something at least `far` samples from sample i: just outside the first tunnel that far off (null: none built yet).
+  function cutAt(i, d, far) {
+    let c = null; for (const t of tunnels) { if (!Number.isFinite(t.a) || (t.fork && (t.back ? d > 0 : d < 0))) continue; /* (a fork goes whole) */ const q = d < 0 ? t.a - OUT : t.b + OUT; if ((q - i) * d >= far && (c === null || (q - c) * d < 0)) c = q; }
+    return c;
+  }
+  function cut(d, c) {
+    const s = get(c), t = tunnels.find((q) => (d < 0 ? q.a - OUT : q.b + OUT) === c); if (!t || drift) return false;
+    get(c + d); get(c - d * 200); const n = past.length + 1, [r0, r1] = [base - down.length, base + up.length - 1];
+    // (what the visit has already: behind, back to the last cut there; ahead, only what is sure to be laid by now: a fork up there may or may not have been come to)
+    const q0 = s.st - d, to = d > 0 ? side[-1].from ?? -Infinity : get(c + 200).st, near = regionOf(q0), high = near === 'market' && endsOf(q0).includes(MARKET_HIGH), had = []; for (let q = q0; inVisit(q, s.st) && (q - to) * d >= 0; q -= d) had.push(regionOf(q));
+    // what is kept stays what it is, whatever it was drawn by
+    const in0 = d < 0 ? s.st + 1 : get(r0).st, in1 = d < 0 ? get(r1).st : s.st - 1;
+    for (let q = in0; q <= in1; q++) { const e = endsOf(q), k = era(q); if (e) ends.set(q, e); regionOf(q); eras.set(q, k); }
+    for (const M of [regs, ends, eras, coves]) for (const q of [...M.keys()]) if ((q - s.st) * d >= 0) M.delete(q);
+    if (d < 0) { if (c >= base) { up.splice(0, c - base); base = c; down.length = 0; } else down.length = base - c; }
+    else if (c >= base) up.length = c - base + 1; else { down.splice(0, base - 1 - c); base = c + 1; up.length = 0; }
+    const gone = (a) => (a - c) * d > 0;
+    for (const L of [tunnels, bridges]) for (let q = 0; q < L.length; q++) if (Number.isFinite(L[q].a) && gone(L[q].a)) L[q] = { a: Infinity, b: -Infinity, name: '', kind: '' }; // (the others keep their numbers)
+    for (const L of [laybys, pullins, wides]) { let w = 0; for (const e of L) if (!gone(e.first ?? e.a ?? e)) L[w++] = e; L.length = w; }
+    { let w = 0; for (const q of forks) if (!gone(q.X ?? q.a)) forks[w++] = q; forks.length = w; }
+    side[d] = { st: s.st, n, from: s.st, had, near, high, chain: new Map() }; if (d < 0) side[1].st = Math.max(side[1].st, in1 + 1); else side[-1].st = Math.min(side[-1].st, in0 - 1);
+    gens[d] = { d, n, rand: random((seed * 7919 + (d > 0 ? 13 : 977) + n * 15485863) | 0), sinceTun: t.b - t.a + 1 + 2 * OUT, sinceBr: 400, sinceLay: 60, sincePull: 90, first: false, st: s.st, after: t.fork ? s.st : undefined };
+    if (t.back) { const f = forks.find((q) => q.tunB === tunnels.indexOf(t)); if (f) { f.keptB = {}; f.nB[f.tookB] = n; f.kindsB[f.tookB] = undefined; f.kindsB[f.tookB] = before(f, f.st - 1); side[d].chain.set(s.st, f.kindsB[f.tookB]); } }
+    else if (t.fork) { const f = forks.find((q) => q.tun === tunnels.indexOf(t)); if (f) { f.n[f.took] = n; f.kinds[f.took] = undefined; f.kinds[f.took] = beyond(f, f.st + 1); side[d].chain.set(s.st, f.kinds[f.took]); } }
+    past.push([d, c]); return true;
+  }
   return {
-    get(i) {
-      while (i >= fwd.length) grow(1);
-      while (-i - 1 >= bwd.length) grow(-1);
-      return i >= 0 ? fwd[i] : bwd[-i - 1];
-    },
-    range: () => [-bwd.length, fwd.length - 1],
-    tunnels, bridges, laybys, pullins, laneFlip, coves, endsOf, regionOf, cityOf, oldOf, realmOf, isShore,
+    wideOf: (i) => { for (const w of wides) if (i >= w.a && i <= w.b) { if (w.n0 === undefined) { const N = Math.ceil(NOSE * WIDE[w.kind].taper) + APPROACH; w.n0 = w.a + N; w.n1 = w.b - N + 1; } return w; } return null; },
+    get, cut, cutAt, past, era, forks, forkAt, route, choose, range: () => [base - down.length, base + up.length - 1],
+    tunnels, bridges, laybys, pullins, wides, laneFlip, coves, endsOf, regionOf, cityOf, oldOf, realmOf, isShore,
   };
 }
 
-export function createWorld(seed = 1, { style = 'coast' } = {}) {
+// past: the cuts already made in this road, in order ([[side, sample] …]: course.past), to have the same road again; near: metres to start from then.
+export function createWorld(seed = 1, { style = 'coast', past = [], near = 0 } = {}) {
+  const memory = remember();
   const path = makePath(seed, style);
+  for (const [d, c] of past) { if (d >= 2) { path.get(c + 8); const f = path.forks.find((q) => q.F === c); if (!f) break; path.choose(f, (d - 2) & 1, d >= 4 ? -1 : 1); continue; } path.get(c + d * 8); if (!path.cut(d, c)) break; } // ([side, where it was cut], or [2 + the arm taken, where the fork is])
+  const HOME = past.length ? Math.round(near / DS) : 0; // (what is built first is built round here)
   const S = (i) => path.get(i);
   // How much sample i is in a town / a village (1 in one, 0 → 1 through the tunnel into it).
   // A causeway's sea comes in only past the tunnel (its hill stays solid over the bore):
   // the headland it leaves tapers away into the water over CAUSE_IN samples.
-  const CAUSE_IN = 40, causeCache = new Map();
+  const CAUSE_IN = 40, causeCache = new Cache();
   function causeW(i) {
     let w = causeCache.get(i);
     if (w !== undefined) return w;
@@ -650,7 +877,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   }
   // How much the road at sample i is a forest track's dirt: none in a tunnel or on a
   // bridge, the asphalt giving way to it from DIRT_IN[0] to DIRT_IN[1] samples past them.
-  const DIRT_IN = [15, 60], dirtCache = new Map();
+  const DIRT_IN = [15, 60], dirtCache = new Cache();
   function dirtW(i) {
     let w = dirtCache.get(i);
     if (w !== undefined) return w;
@@ -675,14 +902,14 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   const inTown = (i) => regionW(i, 'town') > 0.5, inVillage = (i) => regionW(i, 'village') > 0.5;
   // How much sample i is in England (its shore road included): the Japanese roadside
   // (houses, shrines, sakura, cedars, guardrail, ...) stays out where this is over 0.5.
-  const ENG_KINDS = ['shore', 'boulevard', 'cotswold', 'moor', 'downs', 'gorge', 'mill', 'holloway', 'cove', 'market', 'lake'];
+  const ENG_KINDS = ['shore', 'boulevard', 'cotswold', 'moor', 'downs', 'gorge', 'mill', 'holloway', 'cove', 'market', 'lake', 'cross'];
   const eng = (i) => { let w = 0; for (const k of ENG_KINDS) w += regionW(i, k); return w; };
   // The mountain side has an open gutter (mizo) under a wooded bank — except where it's a
   // town's, a village's or a port's (their own edges: no gutter, so no grates, no gutter grip).
-  const woodedBank = (i) => !inTown(i) && !inVillage(i) && regionW(i, 'port') <= 0.5 && regionW(i, 'causeway') <= 0.5 && regionW(i, 'forest') <= 0.5 && regionW(i, 'industry') <= 0.5 && regionW(i, 'tea') <= 0.5 && eng(i) <= 0.5;
+  const woodedBank = (i) => !inTown(i) && !inVillage(i) && regionW(i, 'port') <= 0.5 && regionW(i, 'causeway') <= 0.5 && regionW(i, 'forest') <= 0.5 && regionW(i, 'industry') <= 0.5 && regionW(i, 'tea') <= 0.5 && regionW(i, 'tsuji') <= 0.5 && regionW(i, 'freeway') <= 0.5 && eng(i) <= 0.5;
   // How much of this side is a quay (a harbour's sea side, either side of a port) or a
   // causeway's rock bank: no trees, no houses.
-  const quayW = (i, side) => regionW(i, 'port') + regionW(i, 'causeway') + regionW(i, 'industry') + regionW(i, 'tea') + (side === VAL ? regionW(i, 'harbour') : 0);
+  const quayW = (i, side) => regionW(i, 'port') + regionW(i, 'freeway') + regionW(i, 'causeway') + regionW(i, 'industry') + regionW(i, 'tea') + (side === VAL ? regionW(i, 'harbour') : 0);
   const TOWN_WALL = HALF + 2.35; // the block walls along a town's road, from the centre line
   const group = new THREE.Group();
   group.name = 'world';
@@ -720,17 +947,24 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const i = Math.floor(f), u = f - i, a = S(i), b = S(i + 1), h = a.h + (b.h - a.h) * u;
     return [a.x + (b.x - a.x) * u + Math.cos(h) * off, y, a.z + (b.z - a.z) * u - Math.sin(h) * off];
   };
+  // Along one arm of a fork (makePath: Forks): the first keeps to the mountain, the second to the sea; anywhere else, the road.
+  const armS = (w) => (i) => { const f = path.forks.length ? path.forkAt(i) : null; return f && i < f.e ? f.arms[w][i - f.F] : S(i); }, /* (the last sample is where the way taken goes on as the ordinary road: never the other arm's) */ SA = armS(0), SB = armS(1);
+  const ptOf = (G) => (i, off, y) => { const p = G(i); return [p.x + Math.cos(p.h) * off, y, p.z - Math.sin(p.h) * off]; }, ptA = ptOf(SA), ptB = ptOf(SB);
+  const ptFOf = (G) => (f, off, y) => { const i = Math.floor(f), u = f - i, a = G(i), b = G(i + 1), h = a.h + (b.h - a.h) * u; return [a.x + (b.x - a.x) * u + Math.cos(h) * off, y, a.z + (b.z - a.z) * u - Math.sin(h) * off]; };
+  // How far out on `side` the road's own edge is moved: by a lay-by, or by a fork's other arm (toward the mountain only inside its tunnel: lm).
+  // An avenue's pavement (and all beyond it) stands further out than its tarmac by the strip its trees are in.
+  const outBy = (p, side) => (side === VAL ? p.lay : p.lm ?? 0) + (p.wk === 'avenue' ? beltOf('avenue', p.wd) : 0), streetOut = (i) => { const p = S(i); return p.wk ? outBy(p, 1) : 0; };
   // A point on the land `off` metres out from the centre line on `side`: along the
   // normal for the first metres past the edge, then straight across the coast.
   function landPt(i, side, off, y) {
     const p = S(i);
-    const base = HALF + (side === VAL ? p.lay : 0) + NEAR;
+    const base = HALF + outBy(p, side) + NEAR;
     const o = Math.min(off, base);
     return [p.x + Math.cos(p.h) * o * side + (off > base ? side * (off - base) : 0), y, p.z - Math.sin(p.h) * o * side];
   }
   const absK = (i, span) => { let m = 0; for (let j = -span; j <= span; j++) m = Math.max(m, Math.abs(S(i + j).k)); return m; };
   // (a bridge counts too: the roadside keeps clear of both)
-  const tunnelNear = (i, span) => { for (let j = -span; j <= span; j++) { const p = S(i + j); if (p.tun >= 0 || p.br >= 0) return true; } return false; };
+  const tunnelNear = (i, span) => { for (let j = -span; j <= span; j++) { const p = S(i + j); if (p.tun >= 0 || p.br >= 0 || p.cx) return true; } return false; };
   // How far down into the ravine the land under a bridge sample goes: 0 at the abutments
   // (the bank stays up at road level under the first two spans, so it meets the deck's
   // walkway with no gap), 1 across the middle of the span.
@@ -742,27 +976,33 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     return smooth(THREE.MathUtils.clamp(e / ((n - 2 * BANK) * (b.kind === 'river' ? 0.12 : 0.24)), 0, 1));
   };
   const ravineKind = (i) => { const p = S(i); return p.br >= 0 ? path.bridges[p.br].kind : null; };
+  // Wide roads (lanes.js): the cross-section at sample i, or between two (null: an ordinary road).
+  const wideAt = (f) => { const i = Math.floor(f), a = S(i); if (!a.wk) return null; const b = S(i + 1), t = f - i; return profile(a.wk, a.wd + ((b.wk ? b.wd : 0) - a.wd) * t, HALF); };
   const BRIDGE_RAIL = HALF + 0.75; // the bridge's parapet rail, from the centre line
   // Barriers, measured from the centre line: guardrail on the valley side (out past a
   // lay-by), the foot of the cliff on the mountain side, walls in a tunnel.
-  const limit = (i, side) => { const p = S(i); return p.tun >= 0 ? TUNNEL_W : p.br >= 0 ? BRIDGE_RAIL : inTown(i) ? TOWN_WALL - 0.15 : eng(i) > 0.5 ? HALF + 1.0 + (side === VAL ? p.lay : 0) : regionW(i, 'forest') > 0.5 && !isCliff(i, side) ? HALF + 0.4 : (isCliff(i, side) ? HALF + 1.05 : HALF + 0.85) + (side === VAL ? p.lay : 0); };
+  // (an avenue's: the pipe fence behind its kerb, once there is room for one)
+  const limit = (i, side) => { const p = S(i); return p.wk === 'avenue' ? HALF + p.lay + THREE.MathUtils.lerp(TOWN_WALL - HALF - 0.15, 0.62, smooth(THREE.MathUtils.clamp((p.wd - 0.3) / 0.3, 0, 1))) : p.wk === 'freeway' ? HALF + p.lay + 0.85 - 0.8 * Math.min(1, p.wd * 6) : p.tun >= 0 ? TUNNEL_W : p.br >= 0 ? BRIDGE_RAIL : p.wk || inTown(i) ? TOWN_WALL - 0.15 + (p.wk ? outBy(p, side) : 0) : eng(i) > 0.5 ? HALF + 1.0 + (side === VAL ? p.lay : 0) : regionW(i, 'forest') > 0.5 && !isCliff(i, side) ? HALF + 0.4 : (isCliff(i, side) ? HALF + 1.05 : HALF + 0.85) + (side === VAL ? p.lay : 0); };
 
   // ---- what's where: found by walking along the centre line from the last answer ----
   function scan(x, z) {
     const [a, b] = path.range();
-    let best = 0, bd = Infinity;
+    let best = a, bd = Infinity;
     for (let j = a; j <= b; j++) { const p = S(j), d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; best = j; } }
     return best;
   }
   function climb(hint, x, z) {
     const d = (j) => { const p = S(j); return (p.x - x) ** 2 + (p.z - z) ** 2; };
-    let i = hint.i, di = d(i);
+    const [r0, r1] = path.range(); // (a hint from before the road there was forgotten: never grown back just to look)
+    let i = Math.min(r1, Math.max(r0, hint.i)), di = d(i);
     if (di > 80 * 80) { i = scan(x, z); di = d(i); }
     for (let a = d(i + 1); a < di; a = d(i + 1)) { i++; di = a; }
     for (let a = d(i - 1); a < di; a = d(i - 1)) { i--; di = a; }
     hint.i = i;
     return i;
   }
+  // Where across an ordinary lane (as if the road had two) a place on a wide one is: every lane has its own two wheel tracks.
+  function laneLat(f, d) { const P = wideAt(f), a = Math.abs(d); if (!P || a > P.edge + 0.3 || a < P.in) return Math.sign(d || 1) * 4.2; let b = 0; for (let n = 1; n < P.lanes.length; n++) if (P.w[n] > 0 && Math.abs(a - P.lanes[n]) < Math.abs(a - P.lanes[b])) b = n; return Math.sign(d || 1) * Math.max(0.4, Math.min(4.2, 2.25 + a - P.lanes[b])); }
   const phys = { i: 0 }, view = { i: 0 }, phys2 = { i: 0 };
   const hit = { i: 0, u: 0, d: 0, lx: 0, lz: 0 };
   // `hint`: where the last lookup for this car ended (each car keeps its own, so two cars
@@ -788,9 +1028,29 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     }
     return hit;
   }
+  // The same for a car: at a fork, on whichever arm is nearer (hit.f, hit.arm), its number and place across counted along that arm, and hit.lay what lies
+  // beside the edge there that can be driven on (a lay-by; not the other arm).
+  function onRoad(x, z, hint = phys) {
+    const F = path.forks; if (!F.length) { nearest(x, z, hint); hit.f = null; hit.arm = 0; hit.lay = S(hit.i).lay; return hit; }
+    const c = climb(hint, x, z), f = path.forkAt(c) ?? path.forkAt(c + 4) ?? path.forkAt(c - 4); if (!f) { nearest(x, z, hint); hit.f = null; hit.arm = 0; hit.lay = S(hit.i).lay; return hit; }
+    let best = Infinity;
+    const seg = (a, b, i, w) => {
+      const ex = b.x - a.x, ez = b.z - a.z, u = THREE.MathUtils.clamp(((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez), 0, 1), px = a.x + ex * u, pz = a.z + ez * u, l = Math.hypot(x - px, z - pz);
+      if (l < best) { best = l; const h = a.h + (b.h - a.h) * u; hit.i = i; hit.u = u; hit.arm = w; hit.lx = Math.cos(h); hit.lz = -Math.sin(h); hit.d = (x - px) * hit.lx + (z - pz) * hit.lz; }
+    };
+    for (let i = c - 2; i <= c + 1; i++) if (i < f.F || i >= f.e) seg(S(i), S(i + 1), i, 0);
+    for (let w = 0; w < 2; w++) {
+      const A = f.arms[w], n = A.length - 1, d = (j) => (A[j].x - x) ** 2 + (A[j].z - z) ** 2; let j = Math.min(n, Math.max(0, c - f.F)); while (j < n && d(j + 1) < d(j)) j++; while (j > 0 && d(j - 1) < d(j)) j--;
+      for (let q = Math.max(0, j - 1); q <= Math.min(n - 1, j); q++) seg(A[q], A[q + 1], f.F + q, w);
+    }
+    hit.f = hit.i >= f.F && hit.i < f.e ? f : null; if (hit.f) hint.i = hit.i; /* (half way through, the numbers go over to the other arm: a car on this one was stuck at the last before) */ hit.lay = hit.f ? 0 : S(hit.i).lay; return hit;
+  }
+  // Between a fork's arms: the inner side of either.
+  const between2 = (h, side) => h.f && !h.f.x && h.i < h.f.a && side === (h.arm ? MTN : VAL);
+  let shutForks = false; // (a race, or more than one player: only the arm that is the road now is open)
   // Ground of several kinds at once (dirt.js under): grip and the rest between them, in tenths (the tyres ask often: no
   // new object each time).
-  const mixCache = new Map(), MIX = ['dirt', 'gravel', 'grass', 'earth', 'asphalt'], share = [0, 0, 0, 0, 0, 0], FIELDS = [['grip', 1], ['wide', 1], ['fall', 1], ['rolling', 0], ['drag', 0], ['plough', 0]], POOL = 12; // (mm: a rut's puddle)
+  const mixCache = new Cache(), MIX = ['dirt', 'gravel', 'grass', 'earth', 'asphalt'], share = [0, 0, 0, 0, 0, 0], FIELDS = [['grip', 1], ['wide', 1], ['fall', 1], ['rolling', 0], ['drag', 0], ['plough', 0]], POOL = 12; // (mm: a rut's puddle)
   let mixGrip = 1;
   function mixed(T, W) {
     const age = CL.grip + CL.frostStep; if (mixGrip !== age) { mixCache.clear(); mixGrip = age; }
@@ -804,15 +1064,19 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   const dusty = [];
   function dustOn(k) { return dusty[k] ??= { ...SURFACES.asphalt, grip: 1 - 0.012 * k }; }
   function surface(x, z, hint) {
-    const h = nearest(x, z, hint);
-    const a = Math.abs(h.d);
+    const h = onRoad(x, z, hint);
+    let a = Math.abs(h.d);
     const p = S(h.i);
     const T = p.tun >= 0 ? SURFACES : WET; // (dry in a tunnel)
-    if (a <= HALF) { if (a > HALF - 0.15 && hairKerb(h.i, Math.sign(h.d)) && edge.surface(h.i + h.u, Math.sign(h.d), a) === 'paint') return T.paint; if (dirt.on(h.i)) return mixed(T, dirt.under(h.i + h.u, h.d, share)); if (T === WET && (CL.grip < 1 || CL.frosty)) return wetRoad(x, z, h.d, CL.ice > 0.01 ? ice.at((h.i + h.u) * DS, h.d) : 0); const g = regionW(h.i, 'forest') > 0 ? Math.round(10 * dirt.dust(h.i)) : 0; return g ? dustOn(g) : T.asphalt; }
-    const side = Math.sign(h.d), on = edge.surface(h.i + h.u, side, a); if (on) return T[on]; // (a kerb, a walk, a gutter)
+    if (h.f?.x && h.f.q(h.i) < h.f.a) { const q = crossroads.pen(h, x, z); return q < 0 ? T === WET && (CL.grip < 1 || CL.frosty) ? wetRoad(x, z, h.d, 0) : T.asphalt : q < 0.5 ? T.shoulder : T.grass; }
+    if (a <= HALF && !p.wk) { if (a > HALF - 0.15 && hairKerb(h.i, Math.sign(h.d)) && edge.surface(h.i + h.u, Math.sign(h.d), a) === 'paint') return T.paint; if (dirt.on(h.i)) return mixed(T, dirt.under(h.i + h.u, h.d, share)); if (T === WET && (CL.grip < 1 || CL.frosty)) return wetRoad(x, z, h.d, CL.ice > 0.01 ? ice.at((h.i + h.u) * DS, h.d) : 0); const g = regionW(h.i, 'forest') > 0 ? Math.round(10 * dirt.dust(h.i)) : 0; return g ? dustOn(g) : T.asphalt; }
+    if (p.wk && a <= HALF + p.lay + (S(h.i + 1).lay - p.lay) * h.u) return T === WET && (CL.grip < 1 || CL.frosty) ? wetRoad(x, z, laneLat(h.i + h.u, h.d)) : T.asphalt;
+    const side = Math.sign(h.d); if (between2(h, side)) return h.i < h.f.nose ? T.asphalt : a < HALF + 0.5 ? T.shoulder : T.grass;
+    if (h.f && h.arm && side === VAL && h.i < h.f.a) a += p.lay; // (its outside is the road's own edge, moved out by the first arm's reckoning)
+    const on = edge.surface(h.i + h.u, side, a); if (on) return T[on]; // (a kerb, a walk, a gutter)
     if (regionW(h.i, 'forest') > 0.5 && p.tun < 0 && p.br < 0) return dirt.on(h.i) && a <= HALF + 0.95 ? T.earth : T.grass;
-    if (side === VAL && a <= HALF + p.lay) return T === WET ? wetRoad(x, z, h.d) : T.asphalt;
-    if (a > HALF + 30) return T.grass;
+    if (side === VAL && !p.wk && a <= HALF + h.lay) return T === WET ? wetRoad(x, z, h.d) : T.asphalt;
+    if (a > HALF + 30 || p.wk === 'avenue') return p.wk && a < HALF + 30 ? T.shoulder : T.grass;
     if (p.tun >= 0) return T.shoulder;
     const o = a - HALF - (side === VAL ? p.lay : 0), v = verge.surface(h.i + h.u, side, o); if (v) return T[v]; // (verge.js: what it drew there)
     if (p.br < 0 && eng(h.i) > 0.5 && o > 0.1 && !inTown(h.i)) return T.grass; // (England's verges are turf up to the tarmac)
@@ -820,7 +1084,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   }
   // The air a car is in: how dense (warm air and high roads thin it) and the wind, by how open the road is there. Gusts go
   // by the clock on the wall, so two players in one storm get the same one; nothing in them is quicker than a hand can answer.
-  const HIGH = [['forest', 700], ['tea', 500], ['moor', 500], ['downs', 120], ['gorge', 260], ['mill', 140], ['holloway', 170], ['cove', 60], ['lake', 160], ['cotswold', 150], ['market', 40], ['town', 100], ['village', 150]], LOW = ['harbour', 'port', 'causeway', 'industry', 'shore'];
+  const HIGH = [['freeway', 60], ['forest', 700], ['tea', 500], ['moor', 500], ['downs', 120], ['gorge', 260], ['mill', 140], ['holloway', 170], ['cove', 60], ['lake', 160], ['cotswold', 150], ['cross', 150], ['market', 40], ['town', 100], ['village', 150]], LOW = ['harbour', 'port', 'causeway', 'industry', 'shore'];
   const gustN = (k, n) => { const i = Math.floor(k), f = k - i, u = f * f * (3 - 2 * f), h = (q) => 2 * puddleHash(q % 9973, n) - 1; return h(i) + (h(i + 1) - h(i)) * u; };
   function openness(i) {
     const p = S(i); if (p.tun >= 0) return 0; if (p.br >= 0) return 1.5;
@@ -838,14 +1102,15 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     }; };
   // The ground's height across the road's edge at x, z, for a wheel there (edge.js): into P.
   function relief(x, z, hint, P) {
-    const h = nearest(x, z, hint), side = Math.sign(h.d) || 1;
-    edge.read(h.i + h.u, side, Math.abs(h.d), P); P.nx = side * h.lx; P.nz = side * h.lz;
+    const h = onRoad(x, z, hint), side = Math.sign(h.d) || 1;
+    if (h.f?.x && h.f.q(h.i) < h.f.a) { edge.read(h.i + h.u, side, 0, P); P.nx = side * h.lx; P.nz = side * h.lz; return; }
+    edge.read(h.i + h.u, side, between2(h, side) ? 0 : Math.abs(h.d) + (h.f && h.arm && side === VAL && h.i < h.f.a ? S(h.i).lay + (S(h.i + 1).lay - S(h.i).lay) * h.u : 0), P); P.nx = side * h.lx; P.nz = side * h.lz;
   }
   // The road's own small bumps (rough.js). spot(): where a car is on the road, once a tick; at(): what a wheel meets there.
   let bumps = null;
   const rough = (hint) => ({
     s: 0, d: 0, k: 0, tx: 0, tz: 1, nx: 1, nz: 0, on: false, wet: 0, snow: 0,
-    spot(x, z) { const h = nearest(x, z, hint), p = S(h.i); this.s = (h.i + h.u) * DS; this.d = h.d; this.k = p.k; this.nx = h.lx; this.nz = h.lz; this.tx = -h.lz; this.tz = h.lx; this.on = Math.abs(h.d) < 9 && p.lay === 0 || Math.abs(h.d) < 4.5; this.wet = p.tun >= 0 ? 0 : CL.sky.wet; this.snow = p.tun >= 0 ? 0 : CL.sky.snow; },
+    spot(x, z) { const h = onRoad(x, z, hint), p = S(h.i); this.s = (h.i + h.u) * DS; this.d = h.d; this.k = h.f ? h.f.arms[h.arm][h.i - h.f.F].k : p.k; this.nx = h.lx; this.nz = h.lz; this.tx = -h.lz; this.tz = h.lx; if (p.wk) this.d = laneLat(h.i + h.u, h.d); this.on = !!p.wk || Math.abs(h.d) < 9 && h.lay === 0 && !h.f || Math.abs(h.d) < 4.5; this.wet = p.tun >= 0 ? 0 : CL.sky.wet; this.snow = p.tun >= 0 ? 0 : CL.sky.snow; },
     at(s, d) { const h = bumps.at(s, d, this.wet, this.snow); this.tack = bumps.tack; return h; }, tack: 1,
     // The side of a rut worn in lying snow: how steeply it falls, that way across the road (0: none).
     rut(x, z, d) {
@@ -854,21 +1119,53 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     },
   });
   function collide(x, z, hint, boxes = true) { // (boxes: what stands in a lay-by too; drive.js asks for those by solids())
-    const h = nearest(x, z, hint);
+    const h = onRoad(x, z, hint);
     const side = Math.sign(h.d) || 1;
+    if (h.f) { const q = collideFork(h, side, x, z, boxes); if (q !== undefined) return q; }
+    if (S(h.i).wk) { const m = median(h); if (m) return m; }
     const lim = limit(h.i, side) + (limit(h.i + 1, side) - limit(h.i, side)) * h.u;
-    const pen = Math.abs(h.d) - lim, box = boxes && side === VAL && S(h.i).lay > 0 ? layby.hit(h.i, x, z) : null; // (what stands in a lay-by, and the cars parked there)
+    const pen = Math.abs(h.d) - lim, box = boxes && side === VAL && S(h.i).lay > 0 && !S(h.i).wk ? layby.hit(h.i, x, z) : null; // (what stands in a lay-by, and the cars parked there)
     if (box && box.pen > pen) return box;
     if (!(pen > 0)) return null;
     // Bare rock at the foot of a cliff (not a tunnel wall, a bridge rail or the concrete
     // lattice): its base slopes, so a hit there rides the car up it a little.
-    const p = S(h.i), rock = p.tun < 0 && p.br < 0 && isCliff(h.i, side) && !lattice.held(h.i, side);
-    const kind = rock ? 'rock' : p.tun >= 0 ? 'concrete' : p.br >= 0 ? 'rail' : inTown(h.i) || regionW(h.i, 'market') > 0.5 ? 'house' : regionW(h.i, 'downs') + regionW(h.i, 'gorge') + regionW(h.i, 'holloway') > 0.5 ? 'bank' /* (a mill valley's: stone) */ : eng(h.i) > 0.5 ? 'stone' : isCliff(h.i, side) ? 'concrete' : regionW(h.i, 'forest') > 0.5 ? 'bank' : 'rail'; // (what it is: hit.js WALLS)
+    const p = S(h.i), rock = p.tun < 0 && p.br < 0 && isCliff(h.i, side) && !lattice.held(h.i, side); if (p.wk === 'freeway') return { nx: -side * h.lx, nz: -side * h.lz, pen, rock: false, kind: 'concrete' };
+    const kind = rock ? 'rock' : p.tun < 0 && eng(h.i) > 0.5 && jumps.wall(h.i, side) > 0 ? 'stone' : p.tun >= 0 ? 'concrete' : p.br >= 0 ? 'rail' : inTown(h.i) || regionW(h.i, 'market') > 0.5 ? 'house' : regionW(h.i, 'downs') + regionW(h.i, 'gorge') + regionW(h.i, 'holloway') > 0.5 ? 'bank' /* (a mill valley's: stone) */ : eng(h.i) > 0.5 ? 'stone' : isCliff(h.i, side) ? 'concrete' : regionW(h.i, 'forest') > 0.5 ? 'bank' : 'rail'; // (what it is: hit.js WALLS)
     return { nx: -side * h.lx, nz: -side * h.lz, pen, rock, kind };
   }
 
+  // The middle barrier of a wide road: pushed back to the side it was hit from; its end met nose on, back along the road.
+  function median(h) {
+    const p = S(h.i), M = WIDE[p.wk].mid, a = Math.abs(h.d), w = path.wideOf(h.i), u = h.i + h.u; if (a >= M || u < w.n0 || u >= w.n1) return null;
+    const part = p.wk === 'avenue' ? avenue.partAt(w, u) : [w.n0, w.n1]; if (!part) return null; // (open at a crossing)
+    const side = Math.sign(h.d) || 1, fore = (u - part[0]) * DS, aft = (part[1] - u) * DS, end = Math.min(fore, aft), pen = M - a, kind = p.wk === 'avenue' ? 'stone' : 'concrete';
+    if (end < pen + 0.6) { const e = fore < aft ? -1 : 1; return { nx: e * -h.lz, nz: e * h.lx, pen: end, rock: false, kind }; }
+    return { nx: side * h.lx, nz: side * h.lz, pen, rock: false, kind };
+  }
+
+  // At a fork, up to its mouths: the outsides are the road's own, the insides shut from the tip on. undefined: as anywhere (in the tunnels).
+  function collideFork(h, side, x, z, boxes) {
+    const f = h.f; if (f.x) return f.q(h.i) >= f.a ? undefined : crossroads.hit(h, x, z, boxes, shutForks);
+    if (shutForks && h.arm !== f.took && h.i >= f.nose + 6) { const p = f.arms[h.arm][h.i - f.F], pen = (h.i + h.u - f.nose - 6) * DS; if (pen < 4) return { nx: -Math.sin(p.h), nz: -Math.cos(p.h), pen, rock: false, kind: 'rail' }; }
+    const box = boxes ? forks.hit(f, x, z) : null; if (h.i >= f.a) return undefined;
+    const inside = between2(h, side), lim = inside ? (h.i < f.nose + 1 ? Infinity : HALF + 0.85) : limit(h.i, side) - (side === VAL ? S(h.i).lay : 0), pen = Math.abs(h.d) - lim;
+    if (box && box.pen > pen) return box; if (!(pen > 0)) return null;
+    const cliff = !inside && isCliff(h.i, side), en = eng(h.i) > 0.5;
+    return { nx: -side * h.lx, nz: -side * h.lz, pen, rock: cliff && !lattice.held(h.i, side), kind: cliff ? 'rock' : en ? 'stone' : 'rail' };
+  }
+
+  // A wide road's middle barrier, where it begins and ends: a box, so a car's side can't close over it between two corners.
+  const noses = new Map(), MIDW = WIDE.avenue.mid - 0.04;
+  function noseOf(i) {
+    const w = path.wideOf(i); let end = i < w.n0 + 8 && i > w.n0 - 8 ? w.n0 : i > w.n1 - 8 && i < w.n1 + 8 ? w.n1 : null;
+    if (w.kind === 'avenue') { // (an avenue's middle begins and ends at every crossing: both noses there)
+      const g = end === null ? avenue.plan(w).gaps.find(([a, b]) => i > a - 8 && i < b + 8) : null, k = g ? `${g[0]}` : end; if (k === null) return null; let L = noses.get(k);
+      if (!L) { if (noses.size > 40) noses.clear(); L = (g ? [[g[0], -1], [g[1], 1]] : [[end, end === w.n0 ? 1 : -1]]).map(([e, to]) => { const s = S(e), x = Math.sin(s.h), z = Math.cos(s.h), hl = 4; return { x: s.x + x * to * (hl + 0.25), z: s.z + z * to * (hl + 0.25), ax: x, az: z, hl, hw: MIDW }; }); noses.set(k, L); } return L;
+    }
+    if (end === null) return null; let L = noses.get(end); if (!L) { if (noses.size > 40) noses.clear(); const s = S(end), d = (end === w.n0 ? 1 : -1) * 4, x = Math.sin(s.h), z = Math.cos(s.h); noses.set(end, L = [{ x: s.x + x * d, z: s.z + z * d, ax: x, az: z, hl: 5.4, hw: WIDE[w.kind].mid }]); } return L; // (from its chequered drums)
+  }
   // The boxes near a point that a car's own side could be run into by a corner of: [{ x, z, ax, az, hl, hw }] or null (drive.js).
-  const solids = (x, z, hint) => { const i = climb(hint ?? phys, x, z); return S(i).lay > 0 || S(i + 3).lay > 0 || S(i - 3).lay > 0 ? layby.solids(i) : null; };
+  const solids = (x, z, hint) => { const i = climb(hint ?? phys, x, z), f = path.forks.length ? path.forkAt(i) : null; if (f) return f.x ? crossroads.solids(f, i) : Math.abs(i - f.nose) < 6 ? forks.solids(f) : null; if (S(i).wk) return noseOf(i); return S(i).lay > 0 || S(i + 3).lay > 0 || S(i - 3).lay > 0 ? layby.solids(i) : null; };
 
   // ---- the land, in cross-sections along the road ----
   // Each stretch between tunnels has its own lie of the land: the sea-side (+x, VAL) is
@@ -888,7 +1185,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     harbour: { name: 'harbour', val: 'harbour', mtn: 'wood' }, port: { name: 'port', val: 'port', mtn: 'port' },
     causeway: { name: 'causeway', val: 'causeway', mtn: 'causeway' },
     forest: { name: 'forest', val: 'forest', mtn: 'forest' },
-    industry: { name: 'industry', val: 'industry', mtn: 'industry' }, tea: { name: 'tea', val: 'tea', mtn: 'tea' },
+    industry: { name: 'industry', val: 'industry', mtn: 'industry' }, tea: { name: 'tea', val: 'tea', mtn: 'tea' }, tsuji: { name: 'tsuji', val: 'tsuji', mtn: 'tsuji' }, freeway: { name: 'freeway', val: 'freeway', mtn: 'freeway' },
     ...Object.fromEntries(ENG_KINDS.map((k) => [k, { name: k, val: k, mtn: k }])),
   };
   const layoutOf = (st) => {
@@ -988,6 +1285,12 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // A market town: a kerb, a narrow flagged pavement to the house fronts; the rest is market.js.
   const MARK_M = [[0.1, 0.03, 'prom', 0], [0.25, 0.15, 'prom', 0], [2.4, 0.17, 'prom', 0], [7.2, 0.25, 'field', 0], [12, 0.4, 'field', 0], [20, 1, 'field', 0.1]];
   const MARK_V = [[0.1, 0.03, 'prom', 0], [0.25, 0.15, 'prom', 0], [2.4, 0.17, 'prom', 0], [20, 0.2, 'field', 0], [50, -2, 'field', 0.2], [75, -10, 'field', 0.5], [95, -40, 'rock', 0.6], [120, -44.5, 'sea', 0], [170, -44.5, 'sea', 0]];
+  // A crossroads' hollow (crossroad.js): level ground round it, the wood behind; toward the sea level for a way, then down.
+  const CROSS_M = [[0.1, 0.015, 'shoulder', 0], [0.9, 0.02, 'verge', 0], [2.4, 0.05, 'verge', 0], [12, 0.3, 'verge', 0.05], [20, 1.6, 'woods', 0.2]];
+  const CROSS_V = [[0.1, 0.015, 'shoulder', 0], [0.9, 0.02, 'verge', 0], [2.4, 0.05, 'verge', 0], [20, 0.1, 'verge', 0.05], [28, -2.5, 'slope', 0.6], [50, -20, 'slope', 2], [80, -39, 'beach', 1.2], [110, -44.5, 'sea', 0], [170, -44.5, 'sea', 0]];
+  // A freeway: the deck's edge, its wall down to the city's ground, that level a long way out, then down to the sea.
+  const FREE_M = [[0.1, 0.02, 'deck', 0], [0.75, 0.02, 'deck', 0], [0.9, -0.5, 'quay', 0], [1.15, -8.6, 'quay', 0], [2.4, -8.8, 'yard', 0], [20, -8.9, 'yard', 0]];
+  const FREE_V = [...FREE_M, [120, -9, 'yard', 0], [120.05, -44.5, 'quay', 0], [120.06, -44.5, 'sea', 0], [170, -44.5, 'sea', 0]];
   const OFFS = {
     // (5.6, 9.5, 15, 17: closer across the house plots, so a house's terrace has crisp edges)
     [MTN]: [0.1, 0.25, 0.75, 0.9, 1.15, 2.4, 4.2, 5.6, 7.2, 9.5, 12, 15, 17, 20],
@@ -1003,14 +1306,14 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     return prof[prof.length - 1];
   };
   const PROFILE = {
-    [MTN]: { cliff: OFFS[MTN].map((o) => sample(CLIFF, o)), other: OFFS[MTN].map((o) => sample(WOOD, o)), town: OFFS[MTN].map((o) => sample(TOWN_M, o)), village: OFFS[MTN].map((o) => sample(VILL_M, o)), harbour: OFFS[MTN].map((o) => sample(WOOD, o)), port: OFFS[MTN].map((o) => sample(PORT_M, o)), causeway: OFFS[MTN].map((o) => sample(CAUSE, o)), forest: OFFS[MTN].map((o) => sample(FOREST_M, o)), industry: OFFS[MTN].map((o) => sample(IND_M, o)), tea: OFFS[MTN].map((o) => sample(TEA_M, o)),
+    [MTN]: { cliff: OFFS[MTN].map((o) => sample(CLIFF, o)), other: OFFS[MTN].map((o) => sample(WOOD, o)), town: OFFS[MTN].map((o) => sample(TOWN_M, o)), village: OFFS[MTN].map((o) => sample(VILL_M, o)), harbour: OFFS[MTN].map((o) => sample(WOOD, o)), port: OFFS[MTN].map((o) => sample(PORT_M, o)), causeway: OFFS[MTN].map((o) => sample(CAUSE, o)), forest: OFFS[MTN].map((o) => sample(FOREST_M, o)), industry: OFFS[MTN].map((o) => sample(IND_M, o)), tea: OFFS[MTN].map((o) => sample(TEA_M, o)), freeway: OFFS[MTN].map((o) => sample(FREE_M, o)), tsuji: OFFS[MTN].map((o) => sample(CROSS_M, o)), cross: OFFS[MTN].map((o) => sample(COTS_M, o)),
       shore: OFFS[MTN].map((o) => sample(SHORE_M, o)), boulevard: OFFS[MTN].map((o) => sample(BOUL_M, o)), cotswold: OFFS[MTN].map((o) => sample(COTS_M, o)), moor: OFFS[MTN].map((o) => sample(MOOR_M, o)), downs: OFFS[MTN].map((o) => sample(DOWN_M, o)), gorge: OFFS[MTN].map((o) => sample(DOWN_M, o)), mill: OFFS[MTN].map((o) => sample(MILL_M, o)), holloway: OFFS[MTN].map((o) => sample(DOWN_M, o)), cove: OFFS[MTN].map((o) => sample(DOWN_M, o)), market: OFFS[MTN].map((o) => sample(MARK_M, o)), lake: OFFS[MTN].map((o) => sample(DOWN_M, o)) },
-    [VAL]: { cliff: OFFS[VAL].map((o) => sample([...CLIFF, ...HEADLAND], o)), other: OFFS[VAL].map((o) => sample(VALLEY, o)), town: OFFS[VAL].map((o) => sample(TOWN_V, o)), village: OFFS[VAL].map((o) => sample(VILL_V, o)), harbour: OFFS[VAL].map((o) => sample(HARB_V, o)), port: OFFS[VAL].map((o) => sample(PORT_V, o)), causeway: OFFS[VAL].map((o) => sample(CAUSE, o)), forest: OFFS[VAL].map((o) => sample(FOREST_V, o)), industry: OFFS[VAL].map((o) => sample(IND_V, o)), tea: OFFS[VAL].map((o) => sample(TEA_V, o)),
+    [VAL]: { cliff: OFFS[VAL].map((o) => sample([...CLIFF, ...HEADLAND], o)), other: OFFS[VAL].map((o) => sample(VALLEY, o)), town: OFFS[VAL].map((o) => sample(TOWN_V, o)), village: OFFS[VAL].map((o) => sample(VILL_V, o)), harbour: OFFS[VAL].map((o) => sample(HARB_V, o)), port: OFFS[VAL].map((o) => sample(PORT_V, o)), causeway: OFFS[VAL].map((o) => sample(CAUSE, o)), forest: OFFS[VAL].map((o) => sample(FOREST_V, o)), industry: OFFS[VAL].map((o) => sample(IND_V, o)), tea: OFFS[VAL].map((o) => sample(TEA_V, o)), freeway: OFFS[VAL].map((o) => sample(FREE_V, o)), tsuji: OFFS[VAL].map((o) => sample(CROSS_V, o)), cross: OFFS[VAL].map((o) => sample(COTS_V, o)),
       shore: OFFS[VAL].map((o) => sample(SHORE_V, o)), boulevard: OFFS[VAL].map((o) => sample(BOUL_V, o)), cotswold: OFFS[VAL].map((o) => sample(COTS_V, o)), moor: OFFS[VAL].map((o) => sample(MOOR_V, o)), downs: OFFS[VAL].map((o) => sample(DOWN_V, o)), gorge: OFFS[VAL].map((o) => sample(DOWN_V, o)), mill: OFFS[VAL].map((o) => sample(MILL_V, o)), holloway: OFFS[VAL].map((o) => sample(DOWN_V, o)), cove: OFFS[VAL].map((o) => sample(DOWN_V, o)), market: OFFS[VAL].map((o) => sample(MARK_V, o)), lake: OFFS[VAL].map((o) => sample(LAKE_V, o)) },
   };
   // The land as laid out (sectionRaw), and as built (section): the same, but cut and
   // filled level under each house, a terrace the house stands on.
-  const sections = new Map(), rawSections = new Map();
+  const sections = new Cache(), rawSections = new Cache();
   function section(i, side) {
     const key = i * 2 + (side === VAL ? 1 : 0);
     let sec = sections.get(key);
@@ -1036,8 +1339,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     let sec = rawSections.get(key);
     if (sec) return sec;
     const w = cliffness(i, side), P = PROFILE[side];
-    const shift = side === VAL ? S(i).lay : 0;
-    const ws = ['town', 'village', 'harbour', 'port', 'causeway', 'forest', 'industry', 'tea', ...ENG_KINDS].map((kind) => [kind, regionW(i, kind)]).filter(([, w]) => w > 0);
+    const shift = outBy(S(i), side);
+    const ws = ['town', 'village', 'harbour', 'port', 'causeway', 'forest', 'industry', 'tea', 'tsuji', 'freeway', ...ENG_KINDS].map((kind) => [kind, regionW(i, kind)]).filter(([, w]) => w > 0);
     const wsum = ws.reduce((a, [, w]) => a + w, 0);
     const cove = side === MTN && w > 0.5 ? coveW(i) : 0, line = regionW(i, 'village') > 0 ? railNear(i, 44) : null, level = line ? 1 - smoothstep3(15, 42, Math.abs(i - line.i)) : 0, mix1 = (a, b, t) => a + (b - a) * t;
     sec = OFFS[side].map((o, k) => {
@@ -1089,7 +1392,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   function landHeightXZ(x, z, side, hint, raw = false) {
     let best = null;
     const across = (i) => {
-      const p = S(i), base = HALF + (side === VAL ? p.lay : 0) + NEAR;
+      const p = S(i), base = HALF + outBy(p, side) + NEAR;
       return { z: p.z - Math.sin(p.h) * base * side, x0: p.x + Math.cos(p.h) * base * side, base };
     };
     let a = across(hint - 30);
@@ -1121,8 +1424,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // The height at ring r above sample i, the cliff's top there being y0 (jh: a facet corner's own offset).
   function ringY(i, r, y0, jh = 0) {
     const ridge = ridgeAt(i), u = RING_U[r];
-    const wt = regionW(i, 'town') + regionW(i, 'boulevard'), wv = regionW(i, 'village') + 0.6 * (regionW(i, 'cotswold') + regionW(i, 'shore')); // (England: the fells close behind its moors)
-    const wc = Math.max(path.cityOf(S(i).st) ? wt : 0, regionW(i, 'port'), regionW(i, 'industry')); // (a city or a port: flat ground far back, the hills only on the horizon)
+    const wt = regionW(i, 'town') + regionW(i, 'boulevard'), wv = regionW(i, 'village') + 0.6 * (regionW(i, 'cotswold') + regionW(i, 'cross') + regionW(i, 'shore')); // (England: the fells close behind its moors)
+    const wc = Math.max(path.cityOf(S(i).st) ? wt : 0, regionW(i, 'port'), regionW(i, 'industry'), regionW(i, 'freeway')); // (a city or a port: flat ground far back, the hills only on the horizon)
     const uu = u * (1 - Math.max(wt * [0.8, 0.4, 0.12, 0, 0, 0][r], wc * [1, 1, 1, 1, 0.8, 0.35][r])) * (1 - wv * [1, 0.97, 0.85, 0.55, 0.3, 0.15][r]) * (1 - regionW(i, 'tea') * [0.62, 0.52, 0.3, 0.1, 0, 0][r]);
     let y = y0 + (ridge - y0) * uu + jh * 16 * (1 - uu * 0.5) * (1 - 0.9 * wv * (r < 3 ? 1 : 0)) * (1 - wc * (r < 4 ? 1 : 0));
     y += (-44.5 - y) * regionW(i, 'causeway'); // (a causeway: open sea on that side too)
@@ -1149,10 +1452,10 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // Japan's wooded mountain (mountain.js): spurs, gullies and a closed canopy. The plain facets above are
   // kept for England's fells, a city's or an industrial bay's flat ground and the open sea.
   const mountain = createMountain({ S, DS, S_CAP, RING_D, cliffTop, ringY, ringPoint, noise, hash, ch,
-    on: (m) => { const i = m * S_CAP; return !(regionW(i, 'causeway') > 0 || eng(i) > 0 || regionW(i, 'industry') > 0 || (regionW(i, 'town') > 0 && path.cityOf(S(i).st))); },
+    on: (m) => { const i = m * S_CAP; return !(regionW(i, 'causeway') > 0 || eng(i) > 0 || regionW(i, 'industry') > 0 || regionW(i, 'freeway') > 0 || (regionW(i, 'town') > 0 && path.cityOf(S(i).st))); },
     // How bare of trees column m of a neighbouring region is, d metres in: a city or an industrial bay on the hills behind its flat ground; England's side thins out to open grass.
     thin: (m, d, up) => {
-      const i = m * S_CAP, city = Math.max(regionW(i, 'industry'), path.cityOf(S(i).st) ? regionW(i, 'town') : 0);
+      const i = m * S_CAP, city = Math.max(regionW(i, 'industry'), regionW(i, 'freeway'), path.cityOf(S(i).st) ? regionW(i, 'town') : 0);
       return regionW(i, 'causeway') > 0 ? 1 : 0.15 + 2 * Math.max(eng(i), d > 250 || (d > 60 && up > 22) ? 0 : city);
     },
     valley: (i) => valleyAt(i).v,
@@ -1186,11 +1489,11 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   const moor = createMoor({ market: () => market, mere: () => lake, downs, chalk, lime: () => lime, mill: () => mill, holl: () => holl, cove: () => cove, S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section, ringY, ringPoint, ravine, regionW, eng, hash, ch, valley: (i) => valleyAt(i).v, liftY: (y, z) => liftY(y, z), elevation: (z) => elevation(z), clear: (...a) => england.clear(...a) });
 
   // The slope down to the sea (coast.js): its spurs, scrub and bank, wherever the plain slope runs clear.
-  const otherLand = ['town', 'village', 'harbour', 'port', 'causeway', 'forest', 'industry', 'tea', ...ENG_KINDS];
+  const otherLand = ['town', 'village', 'harbour', 'port', 'causeway', 'forest', 'industry', 'tea', 'tsuji', 'freeway', ...ENG_KINDS];
   const plainLand = (i) => ravine(i) === 0 && otherLand.every((k) => regionW(i, k) === 0);
   // The headland past a sea-side cliff (headland.js), out to the brow and down to the water.
   const headland = createHeadland({ S, DS, HALF, VAL, SEA, elevation: (z) => elevation(z), OFFS: OFFS[VAL], landPt, section, cliffness, noise, hash, ch, base: (i, off) => plainAt(i, VAL, off), kindOf: (i) => cliffs.kindOf(i),
-    clear: (i) => ravine(i) === 0 && eng(i) === 0 && ['harbour', 'port', 'causeway', 'industry'].every((k) => regionW(i, k) === 0) });
+    clear: (i) => ravine(i) === 0 && eng(i) === 0 && ['harbour', 'port', 'causeway', 'industry', 'freeway'].every((k) => regionW(i, k) === 0) });
   // England's sea wall and shingle (shingle.js).
   const shingle = createShingle({ S, DS, HALF, VAL, SEA, OFFS: OFFS[VAL], landPt, section, regionW, eng, taken: (i) => regionW(i, 'downs') > 0 || regionW(i, 'gorge') > 0 || regionW(i, 'mill') > 0 || regionW(i, 'holloway') > 0 || regionW(i, 'cove') > 0 || regionW(i, 'market') > 0 || regionW(i, 'lake') > 0 || ravine(i) > 0 || gorge.edge(i) !== null || gorge.own(i) || gorge.apron(i) || headland.own(i) || shore.own(i) || coast.own(i), liftY: (y, z) => liftY(y, z), elevation: (z) => elevation(z), turf: (X, o) => new THREE.Color([0x67913f, 0x6f9a45, 0x76a04b, 0x7ea650][Math.min(3, Math.floor(clamp01(0.5 + 0.6 * noise(`turf${Math.round(o / 7)}`, X, 10)) * 4))]).multiplyScalar(0.97 + 0.06 * hash(ch('turf'), Math.round(X * 2), Math.round(o))), noise, hash, ch });
   const clamp01 = (x) => Math.min(1, Math.max(0, x)), SHING = Object.fromEntries([5.6, 50, 95].map((o) => [o, OFFS[VAL].indexOf(o)])); // (the row it begins at)
@@ -1218,7 +1521,9 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // The bridges: red steel arches, girders, England's stone ones (bridge.js).
   const bridgework = createBridges({ S, DS, HALF, WATER: RIVER_Y, ptF, bridges: path.bridges, gorge, eng, zone: (i) => ['cotswold', 'boulevard'].find((k) => regionW(i - 8, k) > 0.5) ?? 'moor', hash, ch });
   // The tunnels: the hill over them, their portals, the inside (tunnel.js).
-  const tunnelwork = createTunnels({ S, DS, HALF, TW: TUNNEL_W, VAL, MTN, ptF, landPt, heightAt, capPoint, isCliff, tunnels: path.tunnels, eng, regionW, old: (i) => regionW(i, 'town') > 0.5 && path.oldOf(S(i).st), noise, hash, ch, canvasSign, toon });
+  const forkOf = (t) => (t.fork ? path.forks.find((f) => (t.back ? f.a0 : f.a) === t.a) ?? null : null);
+  const tunnelsOf = (G, twin) => createTunnels({ twin, forkOf, S: G, DS, HALF, TW: TUNNEL_W, VAL, MTN, ptF: ptFOf(G), landPt, heightAt, capPoint, isCliff, tunnels: path.tunnels, eng, regionW, old: (i) => regionW(i, 'town') > 0.5 && path.oldOf(S(i).st), noise, hash, ch, canvasSign, toon });
+  const tunnelwork = tunnelsOf(SA, false), tunnelTwin = tunnelsOf(SB, true); // (the second arm of a fork's)
   // A village's rice paddies (paddies.js).
   const paddies = createPaddies({ S, DS, HALF, MTN, VAL, SEA, OFFS, landPt, section, sectionRaw, mountain, liftY: (y, z) => liftY(y, z), elevation: (z) => elevation(z), noise, hash, ch, seaEdge: (i) => seaEdge(i, VAL), rail: (i, span) => railNear(i, span),
     village: (i) => regionW(i, 'village') === 1 && ravine(i) === 0 && !tunnelNear(i, 2) && cliffness(i, VAL) === 0 && cliffness(i, MTN) === 0,
@@ -1240,7 +1545,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // own number: only on the classic coast (cliff above, open slope below), on a gentle
   // stretch, away from tunnels, bridges and lay-bys.
   const WF_GRID = 120;
-  const wfCache = new Map();
+  const wfCache = new Cache();
   function waterfallSite(k) {
     if (wfCache.has(k)) return wfCache.get(k);
     let site = null;
@@ -1283,14 +1588,14 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     can: (i, side) => noise(`net${side}`, i, 22) > 0.2 && isCliff(i, side) && isCliff(i + 1, side) && bareRock(i, side) && !waterfallNear(i, COVE_REACH + 1) });
   const cliffs = createCliffs({ S, DS, HALF, MTN, VAL, landPt, section, hash, ch, noise, isCliff, bare: bareRock, netted: nets.on, inCove: (i) => coveW(i) > 0 });
   // The road's edge (verge.js): kerbs, soft edges and gutters, wherever the roadside is Japan's open road.
-  const asphalt = createAsphalt({ S, HALF, VAL, DS, path, regionW, eng, dirtW, absK, pt, hash, ch, noise }); bumps = createRough({ DS, felt: asphalt.felt, seed });
+  const asphalt = createAsphalt({ S: SA, HALF, VAL, DS, path, regionW, eng, dirtW, absK, pt: ptA, hash, ch, noise }), asphaltB = createAsphalt({ S: SB, HALF, VAL, DS, path, regionW, eng, dirtW, absK, pt: ptB, hash, ch, noise }); bumps = createRough({ DS, felt: asphalt.felt, seed });
   // A forest track's surface and the heaps along it (dirt.js); the asphalt breaks up into it.
   const dirt = createDirt({ S, DS, HALF, MTN, VAL, section, landPt, pt, dirtW, asphalt, noise, hash, ch, forest: (i) => regionW(i, 'forest') > 0.5 && !tunnelNear(i, 1), plot: (i, side) => onHousePlot(i, side, HALF + 1.6) });
   asphalt.breaks(dirt);
   const ice = createIce({ S, DS, path, pt, hash, ch, isCliff, dirtOn: (i) => dirt.on(i), elevation: (z) => elevation(z), CL }); // (black ice)
   const verge = createVerge({ DS, HALF, MTN, VAL, S, section, landPt, colour: coast.colour, isCliff, noise, hash, ch,
     plain: (i, side) => !tunnelNear(i, 1) && !inTown(i) && eng(i) === 0 && dirtW(i) === 0 && !(ravine(i) > 0.005) && !railNear(i, 5) && coveW(i) === 0 && !(side === VAL && waterfallNear(i, 3))
-      && ['town', 'port', 'industry', 'forest'].every((k) => regionW(i, k) === 0) && (regionW(i, 'causeway') === 0 || regionW(i, 'causeway') > 0.99) && !(side === VAL && regionW(i, 'harbour') > 0),
+      && ['town', 'port', 'industry', 'forest', 'freeway'].every((k) => regionW(i, k) === 0) && (regionW(i, 'causeway') === 0 || regionW(i, 'causeway') > 0.99) && !(side === VAL && regionW(i, 'harbour') > 0),
     gutter: (i, side) => side === MTN && woodedBank(i), soft: (i) => regionW(i, 'village') > 0 || regionW(i, 'tea') > 0,
     lidded: (i, side) => side === MTN && shrineNear(i, 2), drain: (i) => asphalt.drain(i), tunnel: (i) => S(i - 11).tun >= 0 || S(i + 11).tun >= 0 || tunnelNear(i, 4), busy: (i, side, o) => onHousePlot(i, side, HALF + (side === VAL ? S(i).lay : 0) + o) });
   // A city's pavements and England's flagstones (pavement.js); their kerbs sink before a shop or a car park.
@@ -1549,61 +1854,70 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   const DIP = 42, RAMP = 420;
   const lowSt = (st) => { const r = path.regionOf(st); return r === 'harbour' || r === 'port' || r === 'causeway' || r === 'industry' || r === 'shore'; };
   const lowAt = (i) => { const p = S(i); return lowSt(p.st) || (p.bl > 0 && lowSt(p.st + 1)); };
-  const dipCache = new Map();
+  const dipCache = new Cache();
   function dipW(i) {
     let w = dipCache.get(i);
     if (w !== undefined) return w;
-    let dist = RAMP;
-    if (lowAt(i)) dist = 0;
-    else for (let j = 1; j < RAMP; j++) if (lowAt(i + j) || lowAt(i - j)) { dist = j; break; }
-    w = smooth(1 - dist / RAMP);
+    if (lowAt(i)) w = 1;
+    else { // (between two of them, both pull: with only the nearer one the road met itself in a sharp ridge half way)
+      let up = 0, down = 0;
+      for (let j = 1; j < RAMP && !(up && down); j++) { if (!up && lowAt(i + j)) up = smooth(1 - j / RAMP); if (!down && lowAt(i - j)) down = smooth(1 - j / RAMP); }
+      w = 1 - (1 - up) * (1 - down);
+    }
     if (dipCache.size > 50000) dipCache.clear();
     dipCache.set(i, w);
     return w;
   }
   // The sample at z (the road always heads along +z, so z only grows along it), fractional.
+  let zAt = 0;
   function sampleAtZ(z) {
     // (only over the road planned so far: far-off scenery past it takes the end's weight)
     const [r0, r1] = path.range();
     if (z >= S(r1).z) return r1;
     if (z <= S(r0).z) return r0;
-    let lo, hi;
-    if (z >= 0) { lo = 0; hi = 64; while (S(Math.min(hi, r1)).z < z) { lo = hi; hi *= 2; } hi = Math.min(hi, r1); }
-    else { hi = 0; lo = -64; while (S(Math.max(lo, r0)).z > z) { hi = lo; lo *= 2; } lo = Math.max(lo, r0); }
+    let lo = r0, hi = r1;
+    { let w = 64, m = Math.min(r1 - 1, Math.max(r0, zAt)); if (S(m).z <= z) { lo = m; while (lo + w < r1 && S(lo + w).z <= z) { lo += w; w *= 2; } hi = Math.min(r1, lo + w); } else { hi = m; while (hi - w > r0 && S(hi - w).z > z) { hi -= w; w *= 2; } lo = Math.max(r0, hi - w); } } // (outward from the last answer)
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S(m).z <= z) lo = m; else hi = m; }
+    zAt = lo;
     const a = S(lo).z, b = S(hi).z;
     return lo + (b > a ? THREE.MathUtils.clamp((z - a) / (b - a), 0, 1) : 0);
   }
   const lowW = (z) => { const f = sampleAtZ(z), i = Math.floor(f), a = dipW(i); return a + (dipW(i + 1) - a) * (f - i); };
   // In a mill valley the road keeps to the water's pace: the short swells go out of it, coming back over the last of it either end.
-  const CALM = 70, calmCache = new Map(), Ecalm = (z) => 9 * Math.sin(z / 310 + EP[0]) + 1.6 * Math.sin(z / 150 + EP[1]);
+  const CALM = 70, calmCache = new Cache(), Ecalm = (z) => 9 * Math.sin(z / 310 + EP[0]) + 1.6 * Math.sin(z / 150 + EP[1]);
   function calmAt(i) {
     let w = calmCache.get(i); if (w !== undefined) return w; w = 0;
-    if (regionW(i, 'mill') > 0) { let d = CALM; for (let j = 1; j < CALM; j++) if (!(regionW(i + j, 'mill') > 0) || !(regionW(i - j, 'mill') > 0)) { d = j; break; } w = smooth(d / CALM); }
+    const even = regionW(i, 'mill') > 0 ? 'mill' : regionW(i, 'freeway') > 0 ? 'freeway' : null; if (even) { let d = CALM; for (let j = 1; j < CALM; j++) if (!(regionW(i + j, even) > 0) || !(regionW(i - j, even) > 0)) { d = j; break; } w = smooth(d / CALM); }
     if (calmCache.size > 50000) calmCache.clear(); calmCache.set(i, w); return w;
   }
   const calmW = (z) => { const f = sampleAtZ(z), i = Math.floor(f), a = calmAt(i); return a + (calmAt(i + 1) - a) * (f - i); };
   const swellY = (z) => { const e = E0(z), c = calmW(z); return (c > 0 ? e + (Ecalm(z) - e) * c : e) - Ez0; };
   // At a fishing cove the road has heights of its own (path.coves): down from the cliff top to the quay and up again; the way to it eases to the height of that end (path.endsOf). A market town's the same.
-  const coveCache = new Map(), coveSt = (i) => { const p = S(i); return path.endsOf(p.st) ? p.st : p.bl > 0 && path.endsOf(p.st + 1) ? p.st + 1 : null; };
+  const coveCache = new Cache(), coveSt = (i) => { const p = S(i); return path.endsOf(p.st) ? p.st : p.bl > 0 && path.endsOf(p.st + 1) ? p.st + 1 : null; };
   const coveRaw = (V, i) => { const K = V.knots; if (i <= K[0][0]) return K[0][1]; for (let k = 1; k < K.length; k++) if (i <= K[k][0]) return K[k - 1][1] + (K[k][1] - K[k - 1][1]) * (i - K[k - 1][0]) / Math.max(1, K[k][0] - K[k - 1][0]); return K.at(-1)[1]; };
   function coveAt(i) { // [how much of it, the road's height there]
     let c = coveCache.get(i); if (c) return c; const st = coveSt(i);
-    if (st !== null) { const V = path.coves.get(st); let y = path.endsOf(st)[i < 0 ? 1 : 0]; if (V) { y = 0; for (let n = -7; n <= 7; n++) y += coveRaw(V, i + n) / 15; } c = [1, SEA + y]; }
+    if (st !== null) { const V = path.coves.get(st); let y = path.endsOf(st)[i - path.range()[0] < path.range()[1] - i ? 1 : 0]; if (V) { y = 0; for (let n = -7; n <= 7; n++) y += coveRaw(V, i + n) / 15; } c = [1, SEA + y]; }
     else { // (between two of them: each pulls the more the nearer it is)
       let a = null, b = null, wa = 0, wb = 0; for (let j = 1; j < RAMP && (a === null || b === null); j++) { if (a === null && (a = coveSt(i + j)) !== null) wa = smooth(1 - j / RAMP); if (b === null && (b = coveSt(i - j)) !== null) wb = smooth(1 - j / RAMP); }
-      c = [Math.max(wa, wb), SEA + (wa + wb > 0 ? ((a !== null ? wa * path.endsOf(a)[0] : 0) + (b !== null ? wb * path.endsOf(b)[1] : 0)) / (wa + wb) : 0)];
+      const top = 1 - (1 - wa) * (1 - wb); { const a1 = wa * (1 - wb), b1 = wb * (1 - wa); wa = a1; wb = b1; } // (right beside one, that one alone: no step where a short stretch lies between two)
+      c = [top, SEA + (wa + wb > 0 ? ((a !== null ? wa * path.endsOf(a)[0] : 0) + (b !== null ? wb * path.endsOf(b)[1] : 0)) / (wa + wb) : 0)];
     }
     if (coveCache.size > 50000) coveCache.clear(); coveCache.set(i, c); return c;
   }
+  // Crests a fast car leaves the ground over (jumps.js): a fold in the land, where the swell has a top.
+  const JUMP_KINDS = new Set(['open', 'tea', 'forest', 'moor', 'downs', 'gorge', 'holloway']);
+  const jumps = createJumps({ S, DS, HALF, path, swell: (z) => swellY(z), limit, hash, ch, on: style !== 'drift',
+    level: (i) => !(dipW(i) > 0) && !(coveAt(i)[0] > 0) && !(calmAt(i) > 0), kindAt: (i) => { const k = path.regionOf(S(i).st) ?? 'open'; return JUMP_KINDS.has(k) && !(S(i).bl > 0) ? k : undefined; },
+    tall: (i, side) => S(i).tun >= 0 || (isCliff(i, side) && isCliff(i + 1, side)) });
   const elevation = (z) => {
-    const w = lowW(z), e = w > 0 ? swellY(z) * (1 - w) - DIP * w : swellY(z); if (style === 'drift') return e;
-    const f = sampleAtZ(z), i = Math.floor(f), a = coveAt(i), b = coveAt(i + 1), t = f - i, c = a[0] + (b[0] - a[0]) * t; return c > 0 ? e * (1 - c) + (a[1] + (b[1] - a[1]) * t) * c : e;
+    const w = lowW(z), e0 = w > 0 ? swellY(z) * (1 - w) - DIP * w : swellY(z); if (style === 'drift') return e0;
+    const f = sampleAtZ(z), e = e0 + jumps.rise(f), i = Math.floor(f), a = coveAt(i), b = coveAt(i + 1), t = f - i, c = a[0] + (b[0] - a[0]) * t; return c > 0 ? e * (1 - c) + (a[1] + (b[1] - a[1]) * t) * c : e;
   };
   const liftY = (y, z) => y + elevation(z) * THREE.MathUtils.clamp((y - SEA) / -SEA, 0, 1);
   // How it leans in its bends (lean.js), added to all that is built and to the ground the wheels stand on. Not at a
   // level crossing: the rails and the train run level.
-  const lean = createLean({ S, DS, HALF, sampleAtZ, elevation, flat: (i) => { const r = railNear(i, 45); return r ? smooth(THREE.MathUtils.clamp((Math.abs(i - r.i) - 12) / 30, 0, 1)) : 1; },
+  const lean = createLean({ memory, S, DS, HALF, sampleAtZ, elevation, flat: (i) => { for (const f of path.forks) if (i > f.F - 14 && i < f.e + 14) return i > f.F && i <= f.e ? 0 : smooth((i <= f.F ? f.F - i : i - f.e) / 14); const r = railNear(i, 45); return r ? smooth(THREE.MathUtils.clamp((Math.abs(i - r.i) - 12) / 30, 0, 1)) : 1; },
     level: (i) => regionW(i, 'village') > 0.01 || regionW(i, 'harbour') > 0.01 || regionW(i, 'port') > 0.01 });
   const leanAt = lean.at;
   // (light pools on the road are renderOrder 0.9: before the cars' shadows and tyre marks at 1)
@@ -1611,9 +1925,10 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // Where the road dips toward the sea (harbours, ports) the land between road and sea is
   // squashed flat; liftY per vertex would squash the houses and trees on it too. There
   // an object moves with the ground under it instead, keeping its shape.
-  const groundCache = new Map(), gHint = { i: 0 };
+  const groundCache = new Cache(), gHint = { i: 0 };
   function groundY(x, z) {
-    const key = Math.round(x) * 100003 + Math.round(z);
+    // (at the very point, to the centimetre: remembered by the metre, a thing by a ledge stood high or low by what had been built before it)
+    const key = Math.round(x * 100) * 100000007 + Math.round(z * 100);
     let g = groundCache.get(key);
     if (g === undefined) {
       const h = nearest(x, z, gHint);
@@ -1637,12 +1952,16 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   }
   // A harbour's or a port's quays and water (ports.js), built where they stand.
   // England's roadside, buildings and backdrop (england.js).
-  const england = createEngland({ chalk, lime, mill, holl, cove, market, lake, hillAt: (i, d) => moor.at(i, d), hillOn: (i) => moor.hill(Math.floor(i / S_CAP)), S, DS, HALF, VAL, MTN, pt, landPt, plotFrame, liftY, landHeightXZ, heightAt, nearest, limit, regionW, eng, random, hash, ch, tunnelNear, absK, noise });
+  const england = createEngland({ crestWall: (i, side) => crest.high(i, side) > 0, chalk, lime, mill, holl, cove, market, lake, hillAt: (i, d) => moor.at(i, d), hillOn: (i) => moor.hill(Math.floor(i / S_CAP)), S, DS, HALF, VAL, MTN, pt, landPt, plotFrame, liftY, landHeightXZ, heightAt, nearest, limit, regionW, eng, random, hash, ch, tunnelNear, absK, noise });
   const farland = createBackdrop({ random, SEA, season: CL.uSeason, fog: CL.fog }); shared.push(...farland.mats);
   const docks = createDocks({ toon }); docks.make(CL); const works = createWorks({ CL }); shared.push(...docks.mats, ...works.mats);
   const ports = createPorts({ S, DS, HALF, VAL, MTN, SEA, limit, nearest, landPt, quayY: elevation, random, hash, ch, regionOf: path.regionOf, QUAY: { harbour: QUAY_H, port: QUAY_P } });
+  // Whatever is solid is drawn from both sides: where a piece has no back (under an eave, inside an awning, a wall one skin thick) its inside
+  // shows, never a hole through to what is behind (see-through.js finds the places). Shadows are still cast by the backs, as from one side.
+  const solid = new WeakSet(), twoSided = (o) => { for (const M of [].concat(o.material ?? [])) if (M && !solid.has(M)) { solid.add(M); if (M.side === THREE.FrontSide && !M.transparent && M.depthWrite && !(M.alphaTest > 0) && !M.isShaderMaterial && !M.userData.oneSided) { M.side = THREE.DoubleSide; M.shadowSide = THREE.BackSide; } } };
   let sharedGeo = null;
   function* lift(o) {
+    if (o.isMesh) twoSided(o);
     sharedGeo ??= new Set(Object.values(GEO).flat());
     {
       if (!o.isMesh || o.name === 'reflection') return;
@@ -1789,7 +2108,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         case 'verge': return tone(pick(COL.grass), 0.1);
         case 'slope': return tone(y < -26 ? 0x5c8a45 : pick(COL.grass), 0.12);
         case 'beach': return tone(COL.sand, 0.08);
-        case 'pave': return tone(0x9b9993, 0.05);
+        case 'pave': return tone(0x9b9993, 0.05); case 'deck': return tone(0x77746c, 0.04);
         case 'yard': return tone(0x8f8778, 0.08);
         case 'teafloor': return tone(pick([0x6e5a40, 0x67543c, 0x75603f]), 0.06);
         case 'tea': return tone(pick([0x33574e, 0x30534a, 0x375c52]), 0.06); // (evergreen: see the tea rows)
@@ -1809,13 +2128,14 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const g = new THREE.Group();
     const own = [];
     // How far across the road each corner is (where the wheels wear the snow away).
-    const across = (geo, a) => {
+    const across = (geo, a, S = SA) => {
       const P = geo.attributes.position.array, L = new Float32Array(P.length / 3); let j = a;
       for (let k = 0; k < L.length; k++) {
         const x = P[k * 3], z = P[k * 3 + 2]; let p, d;
         for (let n = 0; n < 40; n++) { p = S(j); d = (x - p.x) * Math.sin(p.h) + (z - p.z) * Math.cos(p.h); const q = Math.round(d / DS); if (!q) break; j += q; }
         L[k] = (x - p.x) * Math.cos(p.h) - (z - p.z) * Math.sin(p.h);
       }
+      if (S(a).wk || S(a + C).wk) for (let k = 0; k < L.length; k += 3) { const m = (L[k] + L[k + 1] + L[k + 2]) / 3, z = (P[k * 3 + 2] + P[k * 3 + 5] + P[k * 3 + 8]) / 3, f = sampleAtZ(z); if (!S(Math.floor(f)).wk) continue; const e = laneLat(f, m) - m; for (let q = 0; q < 3; q++) L[k + q] += e; } // (each lane with wheel tracks of its own)
       geo.setAttribute('lat', new THREE.BufferAttribute(L, 1)); return geo;
     };
     const land = new Tris(), road = new Tris(), roadIn = new Tris(), bore = new Tris(), lamps = new Tris();
@@ -1825,17 +2145,20 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     for (let i = i0; i < i1; i++) {
       if (i > i0 && !(i & 15)) yield 'land';
       const j = i + 1;
-      cityNow = regionW(i, 'town') > 0.5 && path.cityOf(S(i).st); earthNow = dirtW(i) > 0.4;
+      cityNow = (regionW(i, 'town') > 0.5 && path.cityOf(S(i).st)) || regionW(i, 'freeway') > 0.5; earthNow = dirtW(i) > 0.4;
       for (const side of [MTN, VAL]) {
         const a = section(i, side), b = section(j, side);
-        const edge = side === VAL ? HALF + S(i).lay : HALF, edgeJ = side === VAL ? HALF + S(j).lay : HALF;
+        const edge = HALF + outBy(S(i), side), edgeJ = HALF + outBy(S(j), side);
         // (not on a bridge: its deck edge is there, the land far below)
         const heaps = dirt.own(i, side), vergeRows = heaps ? 6 : pave.own(i, side) || verge.own(i, side); // (verge.js, or dirt.js, draws these; their rand() draws are still taken)
-        if (!(ravine(i) > 0.01 || ravine(j) > 0.01)) { const c = tone(isCliff(i, side) ? COL.concrete : dirtW(i) > 0.5 ? 0x86694a : 0x6c6c68, 0.06); if (!vergeRows) land.quad(pt(i, side * edge, 0.015), landPt(i, side, a[0][0], a[0][1]), landPt(j, side, b[0][0], b[0][1]), pt(j, side * edgeJ, 0.015), c); }
+        if (S(i).wk !== 'freeway' && !(ravine(i) > 0.01 || ravine(j) > 0.01)) { const c = tone(isCliff(i, side) ? COL.concrete : dirtW(i) > 0.5 ? 0x86694a : 0x6c6c68, 0.06); if (!vergeRows && !(S(i).tun >= 0 && S(j).tun >= 0)) land.quad(pt(i, side * edge, 0.015), landPt(i, side, a[0][0], a[0][1]), landPt(j, side, b[0][0], b[0][1]), pt(j, side * edgeJ, 0.015), c); }
+        // (where two roads run together the land is measured from the one and its edge is the other's, whose corners fall elsewhere: a strip under both, or the sky shows between)
+        if (path.forks.length && outBy(S(i), side) + outBy(S(j), side) > 0 && !S(i).wk && path.forkAt(i) && !(ravine(i) > 0.01)) land.quad(pt(i, side * (edge - 0.4), -0.03), pt(i, side * (edge + 0.3), -0.03), pt(j, side * (edgeJ + 0.3), -0.03), pt(j, side * (edgeJ - 0.4), -0.03), new THREE.Color(0x63625d));
         const rock = cliffs.faced(i, side) && !cliffs.last(i, side) ? cliffs.kb(i, side) : 99; // (from there up to ROCK_TOP: cliff.js)
         for (let k = 0; k < a.length - 1; k++) {
           if (gorge.own(i) || (side === VAL && k >= COAST_B && gorge.apron(i))) { colourOf(a[k + 1][2], a[k + 1][1]); continue; } // (gorge.js)
           if (k >= rock && k < ROCK_TOP) continue;
+          if (S(i).tun >= 0 && S(j).tun >= 0 && a[k + 1][0] < HALF + 0.92) { colourOf(a[k + 1][2], a[k + 1][1]); continue; } // (the tunnel's own floor: tunnel.js)
           if (k < 6 && S(i).tun >= 0 && S(j).tun >= 0 && /verge|slope|woods|paddy|tea|dirt|field|moor|moss/.test(a[k + 1][2])) { // (nothing grows in a tunnel)
             colourOf(a[k + 1][2], a[k + 1][1]);
             land.quad(landPt(i, side, a[k][0], a[k][1]), landPt(i, side, a[k + 1][0], a[k + 1][1]), landPt(j, side, b[k + 1][0], b[k + 1][1]), landPt(j, side, b[k][0], b[k][1]), new THREE.Color(0x77746c).multiplyScalar(0.96 + 0.08 * hash(ch('tunnelEdge'), i >> 2, k)));
@@ -1887,7 +2210,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       if (mountain.on(m) || moor.hill(m)) { cityNow = false; for (let n = 0; n < S_CAP + 1 + 2 * (RING_D.length - 1); n++) colourOf('forest', 0); continue; } // (its draws of rand() still taken, so nothing after moves)
       const c1 = ringPoint(m, 0);
       const plain = inVillage(m * S_CAP), wet = regionW(m * S_CAP, 'causeway') > 0.5, tea = regionW(m * S_CAP, 'tea') > 0.5;
-      cityNow = regionW(m * S_CAP, 'town') > 0.5 && path.cityOf(S(m * S_CAP).st) || regionW(m * S_CAP, 'industry') > 0.5; // (an industrial bay: paved far back too)
+      cityNow = regionW(m * S_CAP, 'town') > 0.5 && path.cityOf(S(m * S_CAP).st) || regionW(m * S_CAP, 'industry') > 0.5 || regionW(m * S_CAP, 'freeway') > 0.5; // (an industrial bay: paved far back too)
       const en = eng(m * S_CAP) > 0.5, moorish = regionW(m * S_CAP, 'moor') > 0.5;
       const wetTri = (a, b, c, kind) => { const top = Math.max(a[1], b[1], c[1]), k = colourOf(kind === 'sea' && top > SEA + 2.5 ? 'forest' : kind, 0); if (kind !== 'sea' || top > SEA + 0.6) land.tri(a, b, c, k); }; // (a causeway's inland water is the sea itself)
       const near = wet ? 'sea' : tea ? 'tea' : plain ? 'paddy' : en ? (moorish ? 'moor' : 'field') : 'forest';
@@ -1915,8 +2238,10 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     }
 
     const under = (i) => (S(i).tun >= 0 && S(i + 1).tun >= 0 ? roadIn : roadOut); // (dry under a tunnel's roof)
-    asphalt.build(i0, i1, under); yield 'asphalt';
-    paint.build(i0, i1, under); yield 'paint';
+    const roadB = new Tris(), fk = path.forks.filter((f) => f.e >= i0 && f.F <= i1), ends = [...wide.spans(i0, i1), ...fk.flatMap((f) => [...(f.x && f.tookB === 1 ? [[f.F, f.m0 - 40]] : []), ...(f.x ? [[f.X - CROSS_J, f.X + CROSS_J]] : []), ...(f.took === 1 ? [[f.mid + 40, f.e]] : [])])].sort((a, b) => a[0] - b[0]), spans = []; { let a = i0; for (const [q, e] of ends) { if (q > a) spans.push([a, Math.min(q, i1)]); a = Math.max(a, Math.min(e, i1)); } if (a < i1) spans.push([a, i1]); } // (a fork's first arm ends a little past the middle of its tunnel when the other is the one that goes on)
+    for (const [a, b] of spans) asphalt.build(a, b, under); yield 'asphalt';
+    for (const [a, b] of spans) paint.build(a, b, under, (i, what) => (what === 'edge1' && (S(i).fk === 1 || S(i + 1).fk === 1)) || crossroads.bare(i, what)); yield 'paint';
+    if (fk.length) { forks.build(i0, i1, { land, road: roadB, roadIn }); crossroads.build(i0, i1, { land, road: roadB, roadIn, under }); yield 'fork'; }
     layby.build(i0, i1, under, land); yield 'layby';
 
     // Tunnels that begin in this chunk, whole (tunnel.js).
@@ -1929,6 +2254,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const made = tunnelwork.build(path.tunnels.indexOf(tun), { land, bore, lamps, kit: works });
       if (made.leaves) afar.push(made.leaves);
       g.add(...made.meshes); own.push(...made.own);
+      if (tun.fork) { const two = tunnelTwin.build(path.tunnels.indexOf(tun), { land, bore, lamps, kit: works }); g.add(...two.meshes); own.push(...two.own); }
     }
 
     yield 'tunnels';
@@ -1947,6 +2273,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       bridgework.wakes(n, bridgework.build(n, works), wakes);
     }
     if (wakes.p.length) { const m = new THREE.Mesh(riverGeometry(wakes.p, wakes.w), surf.pier); m.name = 'surf'; m.renderOrder = -0.4; m.userData.keepNormals = true; m.receiveShadow = true; g.add(m); }
+    wide.build(i0, i1, { road, works }); yield 'wide';
     if (works.p.length) { const m = new THREE.Mesh(works.geometry(), propMat); m.castShadow = m.receiveShadow = true; g.add(m); }
 
     // Now and then a small wooded island offshore.
@@ -1967,6 +2294,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     }
     { const m = ice.build(i0, i1); if (m) g.add(m); }
     if (road.p.length) { const roadMesh = new THREE.Mesh(across(road.geometry(), i0), roadMat); roadMesh.receiveShadow = true; g.add(roadMesh); }
+    if (roadB.p.length) { const m = new THREE.Mesh(across(roadB.geometry(), i0, SB), roadMat); m.receiveShadow = true; g.add(m); }
     yield 'roadMesh';
     if (track.p.length) { const m = new THREE.Mesh(track.geometry(), dirtMat); m.receiveShadow = true; g.add(m); }
     if (roadIn.p.length) { const m = new THREE.Mesh(roadIn.geometry(), roadDryMat); m.receiveShadow = true; g.add(m); }
@@ -1986,7 +2314,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // ground under it is fairly even (a slope is taken up by a stone terrace wall).
   const HOUSE_GRID = 14;
   const HOUSE_FALL = 12; // m: the most the ground may fall across a plot (they're hillside houses)
-  const houseCache = new Map();
+  const houseCache = new Cache();
   function houseSite(k, side) {
     const key = k * 2 + (side > 0 ? 1 : 0);
     if (houseCache.has(key)) return houseCache.get(key);
@@ -2046,20 +2374,20 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // road curves away from it that chord would cut across the pavement, so both corners at
   // a boundary are set back by the larger bow of the two plots meeting there.
   const TOWN_GRID = 8, TOWN_D = 16;
-  const townCache = new Map(), sagCache = new Map();
+  const townCache = new Cache(), sagCache = new Cache();
   const xz = (q) => [q[0], q[2]];
   // How far the wall line between boundaries k*G and (k+1)*G bows behind the chord.
   function townSag(k, side) {
     const key = k * 2 + (side > 0 ? 1 : 0);
     if (sagCache.has(key)) return sagCache.get(key);
     const i0 = k * TOWN_GRID, i1 = i0 + TOWN_GRID;
-    const A = xz(pt(i0, side * TOWN_WALL, 0)), B = xz(pt(i1, side * TOWN_WALL, 0));
+    const at = (j) => xz(pt(j, side * (TOWN_WALL + streetOut(j)), 0)), A = at(i0), B = at(i1);
     let nx = -(B[1] - A[1]), nz = B[0] - A[0];
     const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
     const c = S(i0 + TOWN_GRID / 2);
     if ((c.x - A[0]) * nx + (c.z - A[1]) * nz < 0) { nx = -nx; nz = -nz; } // (toward the road)
     let sag = 0;
-    for (let j = i0 + 1; j < i1; j++) { const P = xz(pt(j, side * TOWN_WALL, 0)); sag = Math.max(sag, -((P[0] - A[0]) * nx + (P[1] - A[1]) * nz)); }
+    for (let j = i0 + 1; j < i1; j++) { const P = at(j); sag = Math.max(sag, -((P[0] - A[0]) * nx + (P[1] - A[1]) * nz)); }
     if (sagCache.size > 20000) sagCache.clear();
     sagCache.set(key, sag);
     return sag;
@@ -2068,12 +2396,12 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // expressway crosses over the road on piers; the plots either side are left open.
   const overpassAt = (k) => {
     const b = k * TOWN_GRID;
-    return hash(ch('ovp'), k) < 0.3 && path.cityOf(S(b).st) && !path.oldOf(S(b).st) && regionW(b - 12, 'town') > 0.99 && regionW(b + 12, 'town') > 0.99 && absK(b, 6) < 1 / 200 && !tunnelNear(b, 12);
+    return hash(ch('ovp'), k) < (S(b).wk ? 0.06 : 0.3) && path.cityOf(S(b).st) && !path.oldOf(S(b).st) && regionW(b - 12, 'town') > 0.99 && regionW(b + 12, 'town') > 0.99 && absK(b, 6) < 1 / 200 && !tunnelNear(b, 12);
   };
   // Now and then an end of the expressway goes on into a ramp that winds down around a
   // tower to the street, passing under its own upper turn (where the land out there is
   // flat enough). HR: its radius at the middle of the deck.
-  const HR = 22, HTURNS = 1.25, helixCache = new Map();
+  const HR = 22, HTURNS = 1.25, helixCache = new Cache();
   const helixAt = (k, sd) => {
     const key = k * 2 + (sd > 0 ? 1 : 0);
     if (helixCache.has(key)) return helixCache.get(key);
@@ -2090,7 +2418,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         for (let a = 0; a < 12 && ok; a++) for (const r of [0, HR - 4.5, HR + 4.5]) {
           const x = C[0] + r * Math.cos((a * Math.PI) / 6), z = C[1] + r * Math.sin((a * Math.PI) / 6);
           const g = landHeightXZ(x, z, sd, b);
-          if (!(g > -1.5 && g < 2) || Math.abs(nearest(x, z, { i: b }).d) < TOWN_WALL + 4) { ok = false; break; } // (flat, and clear of the street)
+          if (!(g > -1.5 && g < 2) || Math.abs(nearest(x, z, { i: b }).d) < TOWN_WALL + 4 + streetOut(b)) { ok = false; break; } // (flat, and clear of the street)
         }
         if (ok) hx = { b, o: ho, C, e1: [-tx * turn, -tz * turn], e2: [ux, uz] };
       }
@@ -2112,7 +2440,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   };
   // How near a city's tall middle a place is (0 … 1): one every 300 m or so, to one side of the road.
   const cityUp = (j, o) => { let m = 0; const K = Math.floor(j / 150); for (let q = K - 1; q <= K + 1; q++) { const s = hash(ch('cityMid'), q, 1) < 0.5 ? 1 : -1, dj = (j - q * 150 - 50 - 50 * hash(ch('cityMid'), q, 2)) * DS, d = o - s * (95 + 40 * hash(ch('cityMid'), q, 3)); m = Math.max(m, (0.55 + 0.45 * hash(ch('cityMid'), q, 4)) * Math.exp(-(dj * dj + d * d) / 9800)); } return m; };
-  const cornerOff = (b, side) => TOWN_WALL + 0.06 + Math.max(townSag(b / TOWN_GRID - 1, side), townSag(b / TOWN_GRID, side));
+  const cornerOff = (b, side) => TOWN_WALL + streetOut(b) + 0.06 + Math.max(townSag(b / TOWN_GRID - 1, side), townSag(b / TOWN_GRID, side));
   // A town plot's footprint: the part of it every depth has (what it builds in), as an
   // oriented box { x, z, yaw, hw, hd }.
   function townBox(t) {
@@ -2133,11 +2461,11 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // An old capital's landmark, a pagoda or a castle keep, one a side every 600 m: at the first
   // of four fixed samples, the first of 90, 110, 130, 75 m out where the land is and no road comes near (the
   // fill-in stops short of 65 m). Everything else in the city behind keeps clear of it.
-  const lmCache = new Map();
+  const lmCache = new Cache();
   // An industrial bay's plant: one on each side every IND_GRID samples, decided from its
   // own number (kind, size, how far back), facing the road. Pure and cached, as the
   // landmarks: drawn by the chunk its sample falls in, listed in footprints() for the audit.
-  const IND_GRID = 25, indCache = new Map();
+  const IND_GRID = 25, indCache = new Cache();
   const IND_KINDS = [['tank', 0.3], ['column', 0.48], ['plant', 0.66], ['sphere', 0.76], ['stack', 0.88], ['flare', 1]];
   // (row 1: a second row farther back on the sea side's wide apron)
   function industrySite(k, side, row = 0) {
@@ -2172,7 +2500,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const [x, , z] = landPt(j, side, off, 0), yaw = Math.atan2(-side * Math.cos(S(j).h), side * Math.sin(S(j).h));
       const ys = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].map(([a, c]) => landHeightXZ(x + Math.cos(yaw) * a * w / 2 + Math.sin(yaw) * c * w / 2, z - Math.sin(yaw) * a * w / 2 + Math.cos(yaw) * c * w / 2, side, j));
       let ok = Math.min(...ys) >= -2.5;
-      for (let q = j - 120; q <= j + 120 && ok; q += 2) if (Math.hypot(S(q).x - x, S(q).z - z) < TOWN_WALL + 12 + R) ok = false;
+      for (let q = j - 120; q <= j + 120 && ok; q += 2) if (Math.hypot(S(q).x - x, S(q).z - z) < TOWN_WALL + streetOut(q) + 12 + R) ok = false;
       if (ok) lm = { j, x, z, w, R, yaw, lo: Math.min(...ys), hi: Math.max(...ys), kind };
       }
     }
@@ -2211,7 +2539,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       // The front must stay behind the wall line all along (the road's edge is short of it).
       for (const f of [0, 0.25, 0.5, 0.75, 1]) {
         const x = FL[0] + (FR[0] - FL[0]) * f, z = FL[1] + (FR[1] - FL[1]) * f;
-        if (side * nearest(x, z, { i }).d < TOWN_WALL - 0.05) ok = false;
+        const n = nearest(x, z, { i }); if (side * n.d < TOWN_WALL + Math.min(streetOut(n.i), streetOut(n.i + 1)) - 0.05) ok = false;
       }
       if (wMin < 7) ok = false;
       if (ok) {
@@ -2258,7 +2586,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // Sites on a fixed grid (every SHRINE_GRID samples), each decided from its own number:
   // only on the mountain side where it's a wooded bank (no cliff, town or village), on a
   // gentle stretch, clear of tunnels, bridges, waterfalls and houses.
-  const SHRINE_GRID = 150, shrineCache = new Map();
+  const SHRINE_GRID = 150, shrineCache = new Cache();
   function shrineSite(k) {
     if (shrineCache.has(k)) return shrineCache.get(k);
     let site = null;
@@ -2266,7 +2594,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const i = k * SHRINE_GRID + 20 + Math.floor(r() * (SHRINE_GRID - 40));
     if (Math.abs(i) > 60 && r() < 0.45 && style !== 'drift') {
       let ok = absK(i, 9) < 1 / 70 && !tunnelNear(i, 14) && !waterfallNear(i, 12);
-      for (let j = i - 9; j <= i + 9 && ok; j++) ok = !isCliff(j, MTN) && regionW(j, 'town') === 0 && regionW(j, 'village') === 0 && regionW(j, 'port') === 0 && regionW(j, 'causeway') === 0 && regionW(j, 'industry') === 0 && regionW(j, 'tea') === 0 && eng(j) === 0;
+      for (let j = i - 9; j <= i + 9 && ok; j++) ok = !isCliff(j, MTN) && regionW(j, 'town') === 0 && regionW(j, 'village') === 0 && regionW(j, 'port') === 0 && regionW(j, 'causeway') === 0 && regionW(j, 'industry') === 0 && regionW(j, 'tea') === 0 && regionW(j, 'freeway') === 0 && eng(j) === 0;
       if (ok) for (const h of plotsNear(i, MTN)) if (Math.abs(h.i - i) < 16) ok = false;
       if (ok) {
         const a = landPt(i, MTN, HALF + 2.3, 0), b = landPt(i, MTN, HALF + 14, 0);
@@ -2297,7 +2625,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // (so only the stretch between the portals is ever built). One at most every RAIL_GRID
   // samples, on a straight, level-ish piece of village road clear of lay-bys and tunnels.
   // The trains themselves run in railway.js.
-  const RAIL_GRID = 600, RAIL_P = 30, railCache = new Map(); // RAIL_P: the portals, m out from the centre line
+  const RAIL_GRID = 600, RAIL_P = 30, railCache = new Cache(); // RAIL_P: the portals, m out from the centre line
   function railSite(k) {
     if (railCache.has(k)) return railCache.get(k);
     let site = null;
@@ -2325,7 +2653,13 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     return null;
   };
   // (paint.js: the lines and words on the road)
-  const paint = createPaint({ S, DS, HALF, VAL, path, regionW, eng, dirtW, absK, pt, tunnelNear, railNear, asphalt, hash, ch, noise, gone: dirt.gone });
+  const paintOf = (G, pt, asphalt) => createPaint({ memory, S: G, DS, HALF, VAL, path, regionW, eng, dirtW, absK, pt, tunnelNear, railNear, asphalt, hash, ch, noise, gone: dirt.gone }), paint = paintOf(SA, ptA, asphalt), paintB = paintOf(SB, ptB, asphaltB);
+  const forks = createForks({ S, path, DS, HALF, TW: TUNNEL_W, VAL, MTN, ptA, ptB, asphaltB, paintB, straw, colour: coast.colour, noise, hash, ch, eng, toon: (o) => addCut(toon(o)), canvasSign, yawAt: (i) => S(i).h }); // (fork.js)
+  const crest = createCrestWalls({ S, HALF, VAL, MTN, jumps, limit, pt, eng, regionW, hash, ch, toon: (o) => addCut(toon(o)), canvasSign, tunnelNear, heightAt, MESH }); // (crestwall.js)
+  const avenue = createAvenue({ S, path, DS, HALF, VAL, MTN, pt, wideAt, hash, ch, deckAt: (i) => overpassAt(Math.round(i / TOWN_GRID)), drives: (i, side) => { const k = Math.floor(i / TOWN_GRID), out = []; for (let q = k - 1; q <= k + 1; q++) { const s = townSite(q, side); if (s && (s.type === 'konbini' || s.type === 'lot')) out.push({ i: s.i, half: s.type === 'konbini' ? 2 : 1 }); } return out; }, toon: (o) => addCut(toon(o)), basic: (o) => new THREE.MeshBasicMaterial(o), canvasSign }); // (avenue.js)
+  const wide = createWide({ S, path, DS, HALF, VAL, MTN, pt, wideAt, noise, hash, ch, avenue }); // (wide.js)
+  const freeway = createFreeway({ S, path, DS, VAL, MTN, pt, nearest, landHeightXZ, hash, ch, halfAt: (i) => wideAt(i)?.half ?? HALF, toon: (o) => addCut(toon(o)), canvasSign, basic: (o) => new THREE.MeshBasicMaterial(o) }); // (freeway.js)
+  const crossroads = createCrossroads({ S, path, DS, HALF, TW: TUNNEL_W, VAL, MTN, J: CROSS_J, R: CROSS_FILLET, ptA, ptB, asphalt, asphaltB, paintB, noise, hash, ch, eng, toon: (o) => addCut(toon(o)), canvasSign, nameOf: (f) => api.regionAt(f.X * DS)?.name }); // (crossroad.js)
   asphalt.verges((i) => verge.own(i, MTN) > 0 && verge.kind(i, MTN) === 'gutter');
   // (kerbs.js: red and white round the inside of a hairpin; slim beside a gutter's slot)
   const kerbs = createKerbs({ S, DS, HALF, VAL, path, dirtW, pt, hash, ch, slim: (i, side) => isCliff(i, side) || isCliff(i + 1, side) || (side === MTN && (woodedBank(i) || woodedBank(i + 1))) || verge.kind(i, side) === 'gutter' });
@@ -2339,7 +2673,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     return hairs.down.indexOf(b) + 1;
   }
   // The hairpin kerb beside sample i on that side, { sec } or null; and all the shapes a wheel meets there (edge.js).
-  const hairKerbs = new Map();
+  const hairKerbs = new Cache();
   function hairKerb(i, side) {
     const key = i * 2 + (side > 0 ? 1 : 0); let v = hairKerbs.get(key);
     if (v === undefined) {
@@ -2376,11 +2710,11 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const props = new Props();
     const petals = new Tris();
     const signs = new THREE.Group();
-    const addSign = (mat, w, h, x, y, z, yaw) => {
+    const addSign = (mat, w, h, x, y, z, yaw, roll = 0) => {
       const m = new THREE.Mesh(GEO.sign, mat);
       m.scale.set(w, h, 1);
       m.position.set(x, y, z);
-      m.rotation.y = yaw;
+      m.rotation.y = yaw; m.rotation.z = roll;
       m.castShadow = true;
       signs.add(m);
     };
@@ -2396,7 +2730,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     // over it, closer together the tighter the bend: white on the driver's left, orange on his right.
     const K = roadside.kit((x, y, z) => liftRigidY(x, y, z));
     const railOn = (i, side) => { // is there a rail from sample i to the next?
-      const j = i + 1;
+      const j = i + 1; if (S(i).cx || S(j).cx) return false; // (crossroad.js)
+      if (S(i).wk === 'freeway' || S(j).wk === 'freeway') return false; // (its walls: wide.js)
       if (S(i).tun >= 0 || S(j).tun >= 0 || (S(i).br >= 0 && S(j).br >= 0)) return false; // (a bridge has its own parapet)
       if (inTown(i) || inTown(j)) return false; // (a town has its walls)
       if (eng(i) > 0.5 || eng(j) > 0.5) return false; // (England: its walls and railings, england.js)
@@ -2446,7 +2781,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     yield;
     // Utility poles on the valley side every 36 m, wires to the one before.
     const poleTops = (i) => {
-      if (tunnelNear(i, 6) || S(i).lay > 0 || regionW(i, 'forest') > 0.5 || railNear(i, 8)) return null; // (no power line out in the forest)
+      if (tunnelNear(i, 6) || S(i).lay > 0 || S(i).wk || regionW(i, 'forest') > 0.5 || regionW(i, 'freeway') > 0 || railNear(i, 8)) return null; // (no power line out in the forest)
       if (regionW(i, 'boulevard') > 0.3 || regionW(i, 'shore') > 0.3 || regionW(i, 'downs') > 0.3 || regionW(i, 'gorge') > 0.3 || regionW(i, 'mill') > 0.3 || regionW(i, 'holloway') > 0.3 || regionW(i, 'cove') > 0.3 || regionW(i, 'market') > 0.3 || regionW(i, 'lake') > 0.3) return null; // (England's towns and sea front: cables underground)
       const side = !isCliff(i, VAL) ? VAL : !isCliff(i, MTN) ? MTN : 0;
       if (!side) return null;
@@ -2586,7 +2921,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     const ED = docks.kit(); // (England's things: english.js, built into this)
     const carsHere = []; // cars parked (parked.js): [list, already where they stand?]
     for (let i = i0 + ((((7 - i0) % (LAMP_EVERY / 2)) + LAMP_EVERY / 2) % (LAMP_EVERY / 2)); i < i1; i += LAMP_EVERY / 2) {
-      if (regionW(i, 'forest') > 0.5) continue; // (no street lights on a forest track)
+      if (regionW(i, 'forest') > 0.5 || regionW(i, 'freeway') > 0 || S(i).wk) continue; // (no street lights on a forest track; a freeway's own: freeway.js)
       // England: Victorian lamp columns along a boulevard's pavement and the sea front's
       // promenade (gas-warm, twice as many), none out on its moors and lanes.
       const vic = regionW(i, 'boulevard') > 0.5 || regionW(i, 'shore') > 0.5 || mill.lit(i);
@@ -2623,6 +2958,19 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       postAt.push([hx, hz]); // (the trees keep clear of the head too)
       lampSegs.push([sp.x, sp.z, hx + ix * 0.4, hz + iz * 0.4]);
       lamps.push({ i: sp.j, x: hx + ix * 0.2, z: hz + iz * 0.2, y: LH - 0.25, sodium: town });
+    }
+    for (const [x, y, z, ix = -0.25, iz = -0.97] of [...forks.lamps(i0, i1), ...crossroads.lamps(i0, i1)]) { // (one on a fork's island, over the stem)
+      const yaw = Math.atan2(ix, iz), hx = x + ix * ARM, hz = z + iz * ARM; K.lamp(x, y - 0.3, z, ix, iz, LAMP_H, ARM);
+      const lens = new THREE.BoxGeometry(0.28, 0.03, 0.6); lens.rotateY(yaw); lens.translate(hx + ix * 0.2, LAMP_H - 0.03, hz + iz * 0.2); lensGeos.push(lens);
+      poolGeos.push(poolGeometry([hx + ix * 3, 0.04, hz + iz * 3], [0, 0, 7], [6, 0, 0], 1)); coneGeos.push(beamGeometry([hx + ix * 0.9, 0.05, hz + iz * 0.9], [hx + ix * 0.2, LAMP_H - 0.1, hz + iz * 0.2], 2.6, 0.2, 1));
+      lamps.push({ i: Math.round(sampleAtZ(z)), x: hx + ix * 0.2, z: hz + iz * 0.2, y: LAMP_H - 0.25, sodium: false }); lampSegs.push([x, z, hx, hz]);
+    }
+    for (const q of [...freeway.lamps(i0, i1), ...avenue.lamps(i0, i1)]) for (const [n, [ix, iz]] of q.arms.entries()) { // (a freeway's: tall, one arm over each way)
+      const { x, z, foot, H, reach } = q, [tx, tz] = tangent(q.i), yaw = Math.atan2(ix, iz), hx = x + ix * (reach + 0.2), hz = z + iz * (reach + 0.2); if (n === 0) K.at(x, z, () => K.tube([[x, foot, z, 0.13], [x, foot + 0.9, z, 0.13], [x, foot + 0.95, z, 0.095], [x, H - 1.1, z, 0.065]], 7, 0xaeb3b3));
+      K.at(x, z, () => { K.tube([[x, H - 1.1, z, 0.06], [x + ix * reach * 0.2, H - 0.45, z + iz * reach * 0.2, 0.055], [x + ix * reach * 0.5, H - 0.12, z + iz * reach * 0.5, 0.05], [x + ix * reach, H, z + iz * reach, 0.045]], 6, 0xaeb3b3); K.box(hx, H + 0.02, hz, yaw, 0.3, 0.12, 0.8, 0x757b7e); });
+      const lens = new THREE.BoxGeometry(0.28, 0.03, 0.7); lens.rotateY(yaw); lens.translate(hx, H - 0.06, hz); townGeos.lens.push(lens);
+      const o = q.arms.length > 1 ? 6.6 : 5; townGeos.pool.push(poolGeometry([x + ix * o, 0.04, z + iz * o], [tx * 13, 0, tz * 13], [ix * 6, 0, iz * 6], 1)); townGeos.cone.push(beamGeometry([hx + ix * 2, 0.05, hz + iz * 2], [hx, H - 0.1, hz], 4.2, 0.2, 1));
+      lamps.push({ i: q.i, x: hx, z: hz, y: H - 0.25, sodium: true }); if (n === 0) lampSegs.push([x, z, hx, hz]);
     }
     if (lensGeos.length) {
       signs.add(new THREE.Mesh(mergeGeometries(lensGeos), streetLensMat));
@@ -2727,8 +3075,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     for (const e of path.pullins) { // England's: a P board at the way in, against the wall, and a bin at the far end
       const mid = e.first + (e.n >> 1) + 1; if (mid < i0 || mid >= i1) continue;
       const s = layby.site(mid), yaw = yawAt(mid), end = (e.n - 9) * DS / 2, up = (a, o) => heightAt(mid + Math.round(a / DS), VAL, HALF + e.D + o);
-      { const a = -end - 0.5, [x, z] = (props.anchor = s.P(a, e.D + 0.72)), y = up(a, 0.72); props.add(GEO.signPost, 0x9a9ea0, x, y + 1.3, z); postSign(parkingSign, 0.62, 0.62, x, y + 2.35, z, yaw + Math.PI); }
-      { const a = end - 2, [x, z] = (props.anchor = s.P(a, e.D + 0.62)), y = up(a, 0.62); props.add(new THREE.CylinderGeometry(0.27, 0.24, 0.85, 8), 0x2f4a38, x, y + 0.42, z); props.add(new THREE.CylinderGeometry(0.3, 0.3, 0.09, 8), 0x223529, x, y + 0.88, z); }
+      { const a = -end - 0.5, k = e.loose ? 1.5 : 0.72, [x, z] = (props.anchor = s.P(a, e.D + k)), y = up(a, k); props.add(GEO.signPost, 0x9a9ea0, x, y + 1.3, z); postSign(parkingSign, 0.62, 0.62, x, y + 2.35, z, yaw + Math.PI); }
+      { const a = end - 2, k = e.loose ? 1.5 : 0.62, [x, z] = (props.anchor = s.P(a, e.D + k)), y = up(a, k); props.add(new THREE.CylinderGeometry(0.27, 0.24, 0.85, 8), 0x2f4a38, x, y + 0.42, z); props.add(new THREE.CylinderGeometry(0.3, 0.3, 0.09, 8), 0x223529, x, y + 0.88, z); }
       props.anchor = null;
     }
     R.solid.into(props); for (const m of R.meshes()) g.add(m);
@@ -3016,8 +3364,9 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       const r = q < 0.4 ? -1 : q < 0.75 ? 0 : 1;
       const [x, y, z] = capPoint(i, r, 0.08 + rand() * 0.84);
       if (path.bridges.some((b) => i > b.a - 3 * S_CAP && i < b.b + 3 * S_CAP)) continue; // not over a bridge's valley
-      if ((regionW(i, 'village') > 0 || regionW(i, 'port') > 0 || regionW(i, 'industry') > 0 || regionW(i, 'tea') > 0) && r < 1) continue; // (the plain is fields; a port's, paved; tea's, rows)
+      if ((regionW(i, 'village') > 0 || regionW(i, 'port') > 0 || regionW(i, 'industry') > 0 || regionW(i, 'tea') > 0 || regionW(i, 'freeway') > 0) && r < 1) continue; // (the plain is fields; a port's, paved; tea's, rows)
       if (regionW(i, 'causeway') > 0) continue; // (the sea)
+      if (regionW(i, 'freeway') > 0 && r < 3) continue; // (the city)
       if (eng(i) > 0) continue; // (England's fells: open, no cedar)
       // (where mountain.js has its own wood, none is drawn: only its draws of rand() are taken, so nothing after moves)
       const own = mountain.on(Math.floor(i / S_CAP));
@@ -3039,7 +3388,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       }
       yield;
     }
-    yield* england.draw({ props, rand, grove, kit: ED }, i0, i1); yield 'england'; ED.B.into(props); for (const m of ED.meshes()) g.add(m); if (ED.pools.length) { const m = new THREE.Mesh(mergeGeometries(ED.pools.map((q) => poolGeometry(...q))), streetPoolMat); m.renderOrder = 0.9; g.add(m); } // (England's: its own plan, england.js)
+    yield* england.draw({ props, rand, grove, kit: ED }, i0, i1); yield 'england'; crossroads.dressEnglish(i0, i1, { ED, E: englishKit(ED), K, addSign, grove, lowest: (x, z, side) => landHeightXZ(x, z, side < 0 ? MTN : VAL, Math.round(sampleAtZ(z))), shut: shutForks }); ED.B.into(props); for (const m of ED.meshes()) g.add(m); if (ED.pools.length) { const m = new THREE.Mesh(mergeGeometries(ED.pools.map((q) => poolGeometry(...q))), streetPoolMat); m.renderOrder = 0.9; g.add(m); } // (England's: its own plan, england.js)
     yield;
     for (let k = Math.floor(i0 / TOWN_GRID) - 1; k <= Math.ceil(i1 / TOWN_GRID) + 1; k++) {
       for (const side of [VAL, MTN]) {
@@ -3060,13 +3409,13 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
             addSign(xwaySign, 6, 2.25, x + tx * s * 0.1, DY + 0.5, z + tz * s * 0.1, s > 0 ? y : y + Math.PI);
           }
         }
-        for (const o of [-72, -50, -28, -(TOWN_WALL + 1.4), TOWN_WALL + 1.4, 28, 50, 72]) {
+        const wall = TOWN_WALL + streetOut(b); for (const o of [-72, -50, -28 - streetOut(b) / 2, -(wall + 1.4), wall + 1.4, 28 + streetOut(b) / 2, 50, 72]) {
           const [px, , pz] = pt(b, o, 0);
           if (o < oLo || o > oHi) continue; // (past where a ramp takes over)
           if (Math.abs(nearest(px, pz, { i: b }).d) < HALF + 1.5) continue; // (not in the road where it bends back under)
           CK.pier(o, DY, { lit: Math.abs(o) < 30 });
         }
-        for (const e of [-1, 1]) { const o = e * (TOWN_WALL + 3.6), [px, , pz] = pt(b, e * 16, 0); if (Math.abs(nearest(px, pz, { i: b }).d) > 14) CK.under(o, e * 25, xr, e > 0 ? 1 : 100); }
+        for (const e of [-1, 1]) { const o = e * (TOWN_WALL + streetOut(b) + 3.6), [px, , pz] = pt(b, e * 16, 0); if (Math.abs(nearest(px, pz, { i: b }).d) > 14) CK.under(o, e * 25, xr, e > 0 ? 1 : 100); }
         pour(l0, yw);
         // the winding ramps off its ends, a few trees in the middle
         for (const sd of [VAL, MTN]) {
@@ -3089,9 +3438,9 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       for (const side of [VAL, MTN]) for (const off of small ? [TOWN_WALL + 4.5, TOWN_WALL + 11, TOWN_WALL + 18, TOWN_WALL + 26] : [TOWN_WALL + 7, TOWN_WALL + 16, TOWN_WALL + 25, TOWN_WALL + 36, TOWN_WALL + 48]) {
         const fr = random(Math.floor(hash(ch(small ? 'fillS' : 'fill'), j * 2 + (side > 0 ? 1 : 0), off) * 4294967296) | 0);
         const w = small ? 5.5 + fr() * 2.5 : 8 + fr() * 6, d = small ? 5.5 + fr() * 2.5 : 8 + fr() * 6, R = Math.hypot(w, d) / 2;
-        const [x, , z] = pt(j, side * off, 0);
+        const [x, , z] = pt(j, side * (off + streetOut(j)), 0);
         let ok = !underDeck(x, z, Math.round(j / TOWN_GRID), 4.5 + R + 1) && placed.every((q) => Math.hypot(q[0] - x, q[1] - z) > q[2] + R + 0.8);
-        for (let q = j - 60; q <= j + 60 && ok; q += 2) if (Math.hypot(S(q).x - x, S(q).z - z) < TOWN_WALL + R + 1) ok = false;
+        for (let q = j - 60; q <= j + 60 && ok; q += 2) if (Math.hypot(S(q).x - x, S(q).z - z) < TOWN_WALL + streetOut(q) + R + 1) ok = false;
         for (let kk = Math.round(j / TOWN_GRID) - 4; kk <= Math.round(j / TOWN_GRID) + 4 && ok; kk++) for (const sd of [VAL, MTN]) {
           const t = townSite(kk, sd);
           if (!t) continue;
@@ -3136,10 +3485,10 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
         for (const side of [VAL, MTN]) for (let off = 30; off < 260; off += 10) {
           const br = random(Math.floor(hash(ch('cityB'), j * 2 + (side > 0 ? 1 : 0), off) * 4294967296) | 0);
           const up = old ? 0 : cityUp(j, side * off), w = (9 + br() * 9) * (1 + 0.4 * up), d = (9 + br() * 9) * (1 + 0.4 * up), R = Math.hypot(w, d) / 2;
-          const [x, , z] = landPt(j, side, off + (br() - 0.5) * 8, 0);
+          const [x, , z] = landPt(j, side, off + streetOut(j) + (br() - 0.5) * 8, 0);
           let ok = [...placed, ...placedB].every((q) => Math.hypot(q[0] - x, q[1] - z) > q[2] + R + 0.8) && !underDeck(x, z, Math.round(j / TOWN_GRID), 4.5 + R + 1)
             && lms.every((l) => Math.hypot(l.x - x, l.z - z) > l.R + R + 1);
-          for (let q = j - 120; q <= j + 120 && ok; q += 2) if (Math.hypot(S(q).x - x, S(q).z - z) < TOWN_WALL + 12 + R) ok = false;
+          for (let q = j - 120; q <= j + 120 && ok; q += 2) if (Math.hypot(S(q).x - x, S(q).z - z) < TOWN_WALL + streetOut(q) + 12 + R) ok = false;
           for (let kk = Math.round(j / TOWN_GRID) - 6; kk <= Math.round(j / TOWN_GRID) + 6 && ok; kk++) for (const sd of [VAL, MTN]) {
             const t = townSite(kk, sd);
             if (!t) continue;
@@ -3427,10 +3776,22 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       nightGroups.push(night);
       g.add(night);
     }
+    if (path.wides.some((w) => w.b >= i0 && w.a < i1)) { // (what stands along a freeway: freeway.js)
+      const glow = []; yield* freeway.dress(i0, i1, { K, HK, CK, addSign, pour, lens: (x, y, z, yaw, w, l, i) => { const q = new THREE.BoxGeometry(w, 0.05, l); q.rotateY(yaw); q.translate(x, y, z); glow.push(q); const c = Math.cos(S(i).h), s = Math.sin(S(i).h), sd = (x - S(i).x) * c - (z - S(i).z) * s > 0 ? 1 : -1, [px, , pz] = pt(i, sd * 8, 0); warmPools.push(poolGeometry([px, 0.04, pz], [s * 7, 0, c * 7], [c * 6, 0, -s * 6], 0.75)); if ((i & 7) < 3) lamps.push({ i, x, z, y: y - 0.2, sodium: true }); } });
+      if (glow.length) g.add(new THREE.Mesh(mergeGeometries(glow), townLensMat)); yield 'freeway'; avenue.dress(i0, i1, { K, HK, addSign, grove, stood: [] }); yield 'avenue';
+    }
+    if (path.forks.some((f) => f.x && f.X >= i0 && f.X < i1)) { crossroads.dress(i0, i1, { K, TK, HK, TR, Z, grove, addSign, group: g, liftRigidY, shut: shutForks }); yield 'crossroads'; }
     Z.B.into(props); for (const m of Z.meshes()) g.add(m); HK.B.into(props); if (HK.B.cars) carsHere.push([HK.B.cars]); for (const m of [...HK.meshes(), ...TK.meshes(), ...CK.meshes(), ...TR.meshes()]) g.add(m); TR.solid.into(props);
     if (TR.lights.length) townPools.push(...TR.lights.map(([x, y, z, a, b]) => poolGeometry([x, y + 0.14, z], [a, 0, 0], [0, 0, b], 0.8)));
     for (const [L, mat] of [[townPools, streetPoolMat], [warmPools, townPoolMat]]) if (L.length) { const m = new THREE.Mesh(mergeGeometries(L), mat); m.renderOrder = 0.9; g.add(m); }
     if (props.list.length) g.add(props.mesh(propMat));
+    if (path.forks.some((f) => f.e >= i0 && f.F - 60 <= i1)) { // (what stands at a fork: fork.js)
+      forks.detail(i0, i1, { K, addSign, cedar, limit, heightAt, closed: () => shutForks,
+        bush: (x, y, z, r, h) => props.add(GEO.blossom, new THREE.Color([0x3f6b35, 0x4d7a3a, 0x355e30, 0x5a8540][Math.floor(h * 3.99)]).multiplyScalar(0.92 + 0.14 * h).getHex(), x, y, z, h * 40, new THREE.Vector3(r * (1 + h * 0.4), r * 0.72, r)),
+        grove: (x, y, z, h) => { stood.push([x, z]); grove.put(h < 0.5 ? 'dome' : 'thorn', h, x, y, z, h * 60, 0.75 + 0.3 * h, 0.75 + 0.3 * h, [0x55693a, 0x5f7340, 0x4d6035][Math.floor(h * 2.99)]); } }); yield 'fork things'; }
+    { // what stands beside a crest a car can fly over, and the warning before it (crestwall.js)
+      const net = { pos: [], uv: [], color: [] }; crest.build(i0, i1, K, { net }); crest.signs(i0, i1, addSign, K);
+      if (net.pos.length) { const G = new THREE.BufferGeometry(); for (const [k, n, l] of [['position', net.pos, 3], ['uv', net.uv, 2], ['color', net.color, 3]]) G.setAttribute(k, new THREE.Float32BufferAttribute(n, l)); G.computeVertexNormals(); g.add(new THREE.Mesh(G, netMat)); } yield 'crest'; }
     for (const m of [...grove.meshes(), ...K.meshes()]) { g.add(m); yield; }
     { const t = layby.detail(i0, i1); if (t?.cars) carsHere.push([t.cars]); if (t?.p.length) { const m = new THREE.Mesh(t.geometry(), propMat); m.castShadow = m.receiveShadow = true; g.add(m); } }
     const quay = new Props(), D = quay.D = docks.kit(); D.W = works.kit(D);
@@ -3479,7 +3840,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // between realms one sinks into the sea's far edge as the other rises.)
   const backdrop = farland.japan(seed), backdropE = { group: farland.england(seed) };
   group.add(backdrop, backdropE.group);
-  const shoreSpans = new Map();
+  const shoreSpans = new Cache();
   function shoreSpan(st, i) { // first and last sample of shore stretch st (found from sample i on it)
     let sp = shoreSpans.get(st);
     if (sp) return sp;
@@ -3545,7 +3906,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       for (const [map, kind] of [[terrain, 'terrain'], [detail, 'detail']]) {
         const a = Math.floor((i + dir * ahead(kind)) / C), b = Math.floor((i - dir * BEHIND[kind]) / C);
         for (let k = Math.min(a, b); k <= Math.max(a, b); k++) {
-          if (map.has(k) || seen.has(kind + k)) continue;
+          if ((map.has(k) && !map.get(k).stale) || seen.has(kind + k)) continue;
           seen.add(kind + k);
           want.push({ map, kind, k, d: Math.min(...cis.map((c) => Math.abs(k - c))) + (kind === 'detail' ? 0.5 : 0) });
         }
@@ -3557,7 +3918,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       // The chunks round the camera at once; the rest in steps within the frame's budget,
       // nearest first. A new chunk starts only at the top of a frame (its first step, the
       // land's or the first section's, is the biggest), so it never lands on top of other work.
-      const id = w.kind + w.k, urgent = w.d <= 1.5;
+      const id = w.kind + w.k, urgent = w.d <= 1.5 && !w.map.has(w.k); // (one that is only out of date stands until the new one is made)
       let g = pending.get(id);
       if (!urgent && performance.now() - t0 > (g ? budgetMs : 1)) break;
       if (!g) pending.set(id, (g = make(w.kind, w.k)));
@@ -3566,6 +3927,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       do { const q = log && performance.now(); r = g.next(); log?.(w.kind, w.k, performance.now() - q, urgent, r.done, r.value); } while (!r.done && (urgent || performance.now() - t0 < budgetMs));
       if (!r.done) break;
       pending.delete(id);
+      if (w.map.has(w.k)) drop(w.map.get(w.k));
       w.map.set(w.k, r.value);
       chunks.add(r.value.group);
     }
@@ -3573,7 +3935,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     left = want.filter((w) => !w.map.has(w.k)).length;
     return want.length;
   }
-  stream([[0, 1]], Infinity); // everything round the start, before the first frame
+  stream([[HOME, 1]], Infinity); // everything round the start, before the first frame
 
   const petalAt = [0, 0];
   // Roofed lengths of road near the camera, as straight pieces, for what falls (weather.js).
@@ -3582,8 +3944,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     if (Math.abs(i - roofAt) < 3) return; roofAt = i; const L = [];
     for (let j = Math.floor((i - 40) / 8) * 8; j < i + 44 && L.length < 12; j += 8) {
       let a = j, b = j + 8; while (a < b && S(a).tun < 0) a++; while (b > a && S(b).tun < 0) b--; if (b <= a) continue;
-      const p = S(a), q = S(b), ux = (q.x - p.x) / Math.hypot(q.x - p.x, q.z - p.z), uz = (q.z - p.z) / Math.hypot(q.x - p.x, q.z - p.z), e = a === j ? 2.5 : 0, f = b === j + 8 ? 2.5 : 0;
-      L.push([p.x - ux * e, p.z - uz * e, q.x + ux * f, q.z + uz * f]);
+      for (const G of path.forks.length && path.forkAt(a) ? [SA, SB] : [S]) { const p = G(a), q = G(b), ux = (q.x - p.x) / Math.hypot(q.x - p.x, q.z - p.z), uz = (q.z - p.z) / Math.hypot(q.x - p.x, q.z - p.z), e = a === j ? 2.5 : 0, f = b === j + 8 ? 2.5 : 0;
+      L.push([p.x - ux * e, p.z - uz * e, q.x + ux * f, q.z + uz * f]); }
     }
     FALL.setCover(L);
   }
@@ -3601,12 +3963,13 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   // After dark the street lights nearest the car take them over too.
   const TUNNEL_LAMP = new THREE.Color(0xffb45c), WHITE_LAMP = new THREE.Color(0xe4ece8), STREET_LAMP = new THREE.Color(0xe2ecf4), SODIUM_LAMP = new THREE.Color(0xffa04a);
   function lightLamps(i, fx, fz) {
+    const on = path.forks.length ? onRoad(fx, fz, { i }) : null, twin = on?.f && on.arm === 1, TW_ = twin ? tunnelTwin : tunnelwork, ptL = twin ? ptB : ptA; // (a fork's second arm has lamps of its own)
     lampAt.length = 0;
     for (let j = i - 14; j <= i + 16; j++) {
       const p = S(j);
       if (p.tun < 0 || (j - path.tunnels[p.tun].a) % 5 !== 2) continue;
-      for (const q of tunnelwork.lights(j)) {
-        const [x, , z] = pt(j, q.o * VAL, 0);
+      for (const q of TW_.lights(j)) {
+        const [x, , z] = ptL(j, q.o * VAL, 0);
         lampAt.push({ x, y: liftY(q.y, z) + leanAt(x, z), z, d: Math.hypot(x - fx, z - fz), k: q.o ? 11 : 16, reach: LAMP_REACH, col: q.white ? WHITE_LAMP : TUNNEL_LAMP, dist: 15 });
       }
     }
@@ -3642,8 +4005,46 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     if (o.parent?.parent) { e.live = true; return false; }
     return e.live || (e.born ??= time) < time - 30;
   }
+  // The road forgets: once somewhere is far enough behind (a cut is FAR samples off at least, 3.2 km; the land shows to 1.9 km),
+  // what lies past the next tunnel that way goes, and another road grows there if it is ever driven back to. Only where someone has been, or
+  // seen: road nobody has looked at yet may as well stay. (setForget: a drive alone, never a race, a room or a split screen)
+  const FAR = 1600, SEEN = 950;
+  let forgets = false, seenLo = Infinity, seenHi = -Infinity;
+  function forget(at) {
+    let done = 0;
+    for (const i of at) { S(i - SEEN); S(i + SEEN); seenLo = Math.min(seenLo, i - SEEN); seenHi = Math.max(seenHi, i + SEEN); }
+    if (!forgets || at.length > 1) return 0;
+    for (const d of [-1, 1]) {
+      const c = path.cutAt(at[0], d, FAR); if (c === null || (d < 0 ? seenLo >= c : seenHi <= c)) continue;
+      const s = climb({ i: at[0] }, api.start.x, api.start.z), lost = (s - c) * d > 0;
+      if (!path.cut(d, c)) continue;
+      if (d < 0) seenLo = c; else seenHi = c;
+      done++; memory.forget(); pending.clear(); pruned = ''; roofAt = NaN;
+      if (lost) { const p = at2(c - d * 60); api.start = { x: p.x, z: p.z, heading: p.heading }; } // (RESTART: where it started is gone; the oldest open road there is instead)
+    }
+    return done;
+  }
+  const at2 = (i) => at(i * DS, 1.8);
+  // A car this far into a fork's tunnel has chosen that arm: from the middle on, the road is now the one it leads to. All of what changes is out of
+  // sight round the tunnel's bend; the chunks of it that stood stay until the new ones are made. If the road changed: the metre it is another road from.
+  const TAKEN = 22, takeHint = { i: 0 };
+  function takeArm(x, z, now = false) {
+    if (!path.forks.length || shutForks) return false;
+    const h = onRoad(x, z, takeHint), f = h.f; if (f?.x && h.i < f.X) return takeBack(f, h, now); if (!f || h.arm === f.took || h.i < (now ? f.nose : f.mid - TAKEN) || h.i > f.mid + 30 || Math.abs(h.d) > 8) return false;
+    path.choose(f, h.arm); seenHi = f.e; memory.forget(); pending.clear(); pruned = ''; roofAt = NaN;
+    for (const map of [terrain, detail]) for (const [k, chk] of map) if ((k + 1) * C > f.a) chk.stale = true;
+    api.onForget?.(); return f.nose * DS;
+  }
+  // The same at a crossroads, for an arm that leads back: how far the road is another one, up to this metre (as a negative number: from there on down).
+  function takeBack(f, h, now) {
+    if (h.arm === f.tookB || h.i > (now ? f.X - CROSS_J : f.m0 + TAKEN) || h.i < f.m0 - 30 || Math.abs(h.d) > 8) return false;
+    path.choose(f, h.arm, -1); seenLo = f.F + 1; memory.forget(); pending.clear(); pruned = ''; roofAt = NaN;
+    for (const map of [terrain, detail]) for (const [k, chk] of map) if (k * C <= f.b0) chk.stale = true;
+    api.onForget?.(); return { below: (f.X - CROSS_J) * DS };
+  }
+  function setForks(open) { if (shutForks === !open) return; shutForks = !open; pending.clear(); for (const f of path.forks) { for (const n of f.x ? [f.X - 9, f.X + 9] : [f.nose + 7]) { const chk = detail.get(Math.floor(n / C)); if (chk) chk.stale = true; } } }
   function update(dt, camera, more = []) {
-    time += dt;
+    time += dt; if (path.forks.length) crossroads.update(view.i);
     const centres = more.map((cam, n) => {
       const h = (views[n] ??= { i: 0 });
       const ii = climb(h, cam.position.x, cam.position.z);
@@ -3653,6 +4054,7 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     });
     const c = camera.position;
     const i = climb(view, c.x, c.z);
+    if (forget([i, ...centres.map((q) => q[0])])) api.onForget?.();
     camera.getWorldDirection(tmp);
     const [tx, tz] = tangent(i);
     stream([[i, tmp.x * tx + tmp.z * tz >= 0 ? 1 : -1], ...centres], budget);
@@ -3704,15 +4106,16 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
   }
 
   // Start in the left lane (traffic keeps left), behind the line.
-  const s0 = S(0), [t0x, t0z] = tangent(0);
+  const s0 = S(HOME), [t0x, t0z] = tangent(HOME);
   const start = { x: s0.x + Math.cos(s0.h) * 2.2 - t0x * 6, z: s0.z - Math.sin(s0.h) * 2.2 - t0z * 6, heading: Math.atan2(t0x, t0z) };
   // Pose on the road `metres` from the start line, `lane` m to the left of centre.
   function at(metres, lane = 2.2) {
-    const i = Math.round(metres / DS), p = S(i), [tx, tz] = tangent(i);
+    const i = Math.round(metres / DS), p = path.route(i), tx = Math.sin(p.h), tz = Math.cos(p.h); // (at a fork: along the arm that is the road now)
     return { x: p.x + Math.cos(p.h) * lane, z: p.z - Math.sin(p.h) * lane, heading: Math.atan2(tx, tz) };
   }
   // To the centimetre (between samples, not to the nearest one: race finishes are judged on it).
   function metresAt(x, z) {
+    if (path.forks.length) { const h = onRoad(x, z, view); if (h.f) return (h.i + h.u) * DS; }
     const i = climb(view, x, z);
     let best = Infinity, m = i * DS;
     for (const j of [i - 1, i]) {
@@ -3723,8 +4126,10 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     }
     return m;
   }
-  return {
-    group, surface, sky: () => CL.sky, air: airs(phys), relief: (x, z, P) => relief(x, z, phys, P), rough: rough(phys), collide, solids, start, at, update, dispose, seed, style, metresAt, endless: true,
+  const api = {
+    // Which cuts this road has had (createWorld's past), and whether it may have more; api.onForget is called after each.
+    get past() { return path.past.map((q) => [...q]); }, setForget: (on) => { forgets = on && style !== 'drift'; }, get kept() { const [a, b] = path.range(); return [a * DS, b * DS]; }, memory, path,
+    jumps, group, surface, sky: () => CL.sky, air: airs(phys), relief: (x, z, P) => relief(x, z, phys, P), rough: rough(phys), collide, solids, start, at, update, dispose, seed, style, metresAt, endless: true,
     // Chunks still to make close round the camera (0: the next ~250 m is all built; further
     // out streams in as you drive), and the ms a frame spent making them (more while the
     // car is held at the start: index.html).
@@ -3732,16 +4137,21 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
     // The same road for one more car (driver.setWorld): its own lookups, same answers.
     forCar() {
       const hint = { i: 0 };
-      return { surface: (x, z) => surface(x, z, hint), sky: () => CL.sky, air: airs(hint), relief: (x, z, P) => relief(x, z, hint, P), rough: rough(hint), collide: (x, z, _, boxes) => collide(x, z, hint, boxes), solids: (x, z) => solids(x, z, hint), ground, start, at, metresAt: (x, z) => climb(hint, x, z) * DS };
+      return { surface: (x, z) => surface(x, z, hint), sky: () => CL.sky, air: airs(hint), relief: (x, z, P) => relief(x, z, hint, P), rough: rough(hint), collide: (x, z, _, boxes) => collide(x, z, hint, boxes), solids: (x, z) => solids(x, z, hint), ground, start, at, metresAt: (x, z) => { if (path.forks.length) { const h = onRoad(x, z, hint); if (h.f) return Math.round(h.i + h.u) * DS; } return climb(hint, x, z) * DS; } };
     },
     ground, elevation,
     get shade() { return shade; },     // 0 → 1: how far into a tunnel (dim the daylight)
     length: 4000, // a nominal "lap" for the test driver: the road goes on
-    edgeAt: (m, side) => limit(Math.round(m / DS), side), // m from the centre line to what stops a car on that side (+1 = left)
+    edgeAt: (m, side) => { const i = Math.round(m / DS), p = S(i); return limit(i, side) - (path.forks.length && path.forkAt(i) && p.tun < 0 ? (path.forkAt(i).x || side === VAL ? outBy(p, side) : 0) : 0); }, // m from the centre line to what stops a car on that side (+1 = left)
+    stands: (m0, m1) => avenue.standsIn(Math.floor(m0 / DS), Math.ceil(m1 / DS)), // (cars pulled up at the kerb of an avenue: traffic.js)
+    avenuePlan: (m) => { const w = path.wideOf(Math.round(m / DS)); return w ? { a: w.a, b: w.b, n0: w.n0, n1: w.n1, ...avenue.plan(w) } : null; }, // (dev)
+    freewayPlan: (m) => { const w = path.wideOf(Math.round(m / DS)); return w ? freeway.plan(w) : null; }, // (dev)
+    wide: (m) => { const f = m / DS, P = wideAt(f); if (!P) return null; const s = S(Math.floor(f)), w = path.wideOf(Math.floor(f)); return { ...P, kind: s.wk, t: s.wd, split: f >= w.n0 && f <= w.n1, n0: w.n0 * DS, n1: w.n1 * DS, a: w.a * DS, b: w.b * DS }; }, // (lanes.js: what a driver, the traffic and the map need to know of it)
     inTunnel: (m) => S(Math.round(m / DS)).tun >= 0,
-    get tunnels() { return path.tunnels.filter((t) => t.a >= 0).map((t) => t.a * DS); },
-    get bridges() { return path.bridges.filter((b) => b.a >= 0).map((b) => b.a * DS); },
-    get bridgeKinds() { return path.bridges.filter((b) => b.a >= 0).map((b) => ({ m: b.a * DS, kind: b.kind })); },
+    get tunnels() { return path.tunnels.filter((t) => t.a >= 0 && t.b > 0).map((t) => t.a * DS); },
+    get bridges() { return path.bridges.filter((b) => b.a >= 0 && b.b > 0).map((b) => b.a * DS); },
+    get bridgeKinds() { return path.bridges.filter((b) => b.a >= 0 && b.b > 0).map((b) => ({ m: b.a * DS, kind: b.kind })); },
+    takeArm, setForks, get forksShut() { return shutForks; }, get forks() { return forks.marks(); }, get crossroads() { return crossroads.marks(); }, get junctions() { return path.forks.filter((f) => f.x).map((f) => crossroads.junctionOf(f, shutForks)); }, armAt: (m, lane, w) => { const p = (w ? SB : SA)(Math.round(m / DS)); return { x: p.x + Math.cos(p.h) * lane, z: p.z - Math.sin(p.h) * lane, heading: p.h }; }, onArm: (x, z) => { const h = onRoad(x, z, { i: climb(view, x, z) }); return { m: (h.i + h.u) * DS, d: h.d, arm: h.f ? h.arm : -1, took: h.f?.took }; }, // (forks: fork.js)
     // Dev: where the waterfalls are, in metres along the road.
     waterfalls(k0 = 0, k1 = 60) { const out = []; for (let k = k0; k < k1; k++) { const w = waterfallSite(k); if (w) out.push(w.i * DS); } return out; },
     setReach(far) { reach = Math.max(120, far); },
@@ -3831,8 +4241,8 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       if (p.tun >= 0 || p.br >= 0) return null;
       const kind = path.regionOf(p.st);
       if (!kind) return null;
-      const city = path.cityOf(p.st), old = path.oldOf(p.st), names = old ? OLD_NAMES : city ? CITY_NAMES : kind === 'town' ? TOWN_NAMES : kind === 'harbour' ? HARBOUR_NAMES : kind === 'port' ? PORT_NAMES : kind === 'causeway' ? CAUSEWAY_NAMES : kind === 'forest' ? FOREST_NAMES : kind === 'industry' ? INDUSTRY_NAMES : kind === 'tea' ? TEA_NAMES : kind === 'boulevard' ? BOULEVARD_NAMES : kind === 'cotswold' ? COTSWOLD_NAMES : kind === 'moor' ? MOOR_NAMES : kind === 'downs' ? DOWNS_NAMES : kind === 'mill' ? MILL_NAMES : kind === 'holloway' ? HOLLOW_NAMES : kind === 'cove' ? COVE_NAMES : kind === 'lake' ? LAKE_NAMES : kind === 'market' ? MARKET_NAMES : kind === 'gorge' ? GORGE_NAMES : kind === 'shore' ? SHORE_NAMES : VILLAGE_NAMES;
-      return { kind, city, old, realm: path.realmOf(p.st), name: names[((p.st * 7 + seed) % names.length + names.length) % names.length], stretch: p.st };
+      const city = path.cityOf(p.st), old = path.oldOf(p.st), names = old ? OLD_NAMES : city ? CITY_NAMES : kind === 'town' ? TOWN_NAMES : kind === 'harbour' ? HARBOUR_NAMES : kind === 'port' ? PORT_NAMES : kind === 'causeway' ? CAUSEWAY_NAMES : kind === 'freeway' ? FREEWAY_NAMES : kind === 'forest' ? FOREST_NAMES : kind === 'industry' ? INDUSTRY_NAMES : kind === 'tea' ? TEA_NAMES : kind === 'boulevard' ? BOULEVARD_NAMES : kind === 'cotswold' ? COTSWOLD_NAMES : kind === 'moor' ? MOOR_NAMES : kind === 'downs' ? DOWNS_NAMES : kind === 'mill' ? MILL_NAMES : kind === 'holloway' ? HOLLOW_NAMES : kind === 'cove' ? COVE_NAMES : kind === 'lake' ? LAKE_NAMES : kind === 'market' ? MARKET_NAMES : kind === 'gorge' ? GORGE_NAMES : kind === 'shore' ? SHORE_NAMES : kind === 'tsuji' ? TSUJI_NAMES : kind === 'cross' ? CROSS_NAMES : VILLAGE_NAMES;
+      return { kind, city, old, realm: path.realmOf(p.st), name: names[((p.st * 7 + path.era(p.st) * 3 + seed) % names.length + names.length) % names.length], stretch: p.st };
     },
     // Dev: where the regions are: [{ kind, from, to }] in metres, over samples a … b.
     // Dev (realm lab): the realm and shore-ness of each stretch over samples a … b.
@@ -3894,9 +4304,19 @@ export function createWorld(seed = 1, { style = 'coast' } = {}) {
       out.push(...england.footprints(a, b)); // (England's: terraces, cottages, barns, huts)
       return out;
     },
+    // Dev (forget-lab.js): one look at the road from sample i, as update() has every frame; and one chunk made afresh, as a number for all its points.
+    lookFrom: (i) => forget([i]),
+    chunkPrint(kind, k, full = false) { // (full: every mesh's points themselves)
+      const g = make(kind, k); let r; do r = g.next(); while (!r.done); let h = 7, n = 0; r.value.group.updateMatrixWorld(true);
+      if (full) { const L = []; r.value.group.traverse((o) => { const a = o.geometry?.attributes.position?.array; if (a) L.push(a.slice(), Array.from(o.matrixWorld.elements).slice(0, 15)); }); drop(r.value); return L; }
+      r.value.group.traverse((o) => { const a = o.geometry?.attributes.position?.array; if (!a) return; const e = o.matrixWorld.elements; for (const v of [e[0], e[2], e[12], e[13], e[14]]) h = (Math.imul(h, 31) + Math.round(v * 100)) | 0; n += a.length / 3; for (let q = 0; q < a.length; q += 1) h = (Math.imul(h, 31) + Math.round(a[q] * 100)) | 0; });
+      drop(r.value); return `${n}:${h}`;
+    },
     // Dev: how far a point is outside the barrier line on its side (m; < 0: inside it, on the road).
     roadClear(x, z) { const h = nearest(x, z, { i: climb(view, x, z) }), side = h.d >= 0 ? VAL : MTN; return side * h.d - limit(h.i, side); },
     // Dev: where the houses are, in metres along the road (and which side).
     houses(k0 = 0, k1 = 200) { const out = []; for (let k = k0; k < k1; k++) for (const side of [VAL, MTN]) { const h = houseSite(k, side); if (h) out.push({ m: h.i * DS, side }); } return out; },
   };
+  memory.close();
+  return api;
 }

@@ -10,8 +10,10 @@
 //     style: drive like someone (driving/style.js styleFor()); nothing: like itself
 //   ad.unsticks: how many times it has had to back out
 import * as Brain from './autobrain.js';
+import { weightAt } from '../world/jumps.js';
 import { DRIFT } from './driftpilot.js';
 import { createTurnRound } from './turnround.js';
+import { createWay } from './carriageway.js';
 import { HALF, STEP, SURFACES } from '../world/track.js';
 
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -25,10 +27,10 @@ const OWN = 1.8; // m: the middle of our lane (+ = left)
 export const PUSH = { aLat: 1.2, aLo: 1.22, aHi: 1.2, slipOk: 12, slideFrom: 10, slideSpan: 18 };
 
 // The grip of the road just ahead, 1 = dry asphalt.
-export function roadGrip(course, world, driver, metres, v) {
+export function roadGrip(course, world, driver, metres, v, own = () => OWN) {
   let g = 1; const sky = world.sky?.();
   for (const far of sky?.wet > 0.05 || sky?.snow > 0.02 || sky?.ice > 0.02 ? [12, 28, 45] : [15]) { // (in the wet, the worst of the water coming)
-    let q2 = 0; for (const o of [-0.75, 0.75]) { const ah = course.at(metres + far, OWN + o), q = world.surface(ah.x, ah.z); q2 += (driver.wetAhead(q, v) + 0.4 * (q.plough ?? 0)) / SURFACES.asphalt.grip / 2; }
+    let q2 = 0; for (const o of [-0.75, 0.75]) { const ah = course.at(metres + far, own(metres + far) + o), q = world.surface(ah.x, ah.z); q2 += (driver.wetAhead(q, v) + 0.4 * (q.plough ?? 0)) / SURFACES.asphalt.grip / 2; }
     g = Math.min(g, q2);
   }
   return g;
@@ -38,7 +40,7 @@ export function roadGrip(course, world, driver, metres, v) {
 // (drive.js floatsAt: their tread, width and load), slowing for it gently, as grip is short there. Read every 12 m, and
 // again every few seconds as the rain changes.
 export const WATER = { keep: 0.5, film: 0.3, bend: 1 / 250 }; // share of the tyres' print wanted on the road: where it turns tighter than `bend` (1/m), pools and all; on the straight, in the rain lying between them
-export function createWaterWatch(course, world, driver, { keep, film, bend } = WATER) {
+export function createWaterWatch(course, world, driver, { keep, film, bend } = WATER, own = () => OWN) {
   const CELL = 12, FAR = 22, EASY = 2.2, seen = new Map(); let now = 0, m0 = 0, wet = false; // (EASY: m/s² it slows for it at)
   const at = (i) => {
     let c = seen.get(i);
@@ -46,7 +48,7 @@ export function createWaterWatch(course, world, driver, { keep, film, bend } = W
       let v = Infinity;
       // (pools are a few metres long: straight across one is nothing much, turning on it is; the film between them has no end)
       const turns = Math.abs(wrapA(course.at((i + 1) * CELL, 0).heading - course.at((i - 1) * CELL, 0).heading)) / (2 * CELL) > bend;
-      for (const o of [-0.75, 0.75]) { const p = course.at(i * CELL, OWN + o), q = world.surface(p.x, p.z); v = Math.min(v, driver.floatsAt(turns ? q : { ...q, pool: 0 }, world.ground?.(p.x, p.z), turns ? keep : film)); }
+      for (const o of [-0.75, 0.75]) { const p = course.at(i * CELL, own(i * CELL) + o), q = world.surface(p.x, p.z); v = Math.min(v, driver.floatsAt(turns ? q : { ...q, pool: 0 }, world.ground?.(p.x, p.z), turns ? keep : film)); }
       seen.set(i, c = { t: now, v: Math.max(12, v) });
       if (seen.size > 200) for (const k of seen.keys()) if (k < i - FAR - 5 || seen.size > 400) seen.delete(k);
     }
@@ -65,19 +67,24 @@ export function createWaterWatch(course, world, driver, { keep, film, bend } = W
 }
 
 export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tune, drift, pools, style = null } = {}) {
-  if (style) drift = { ...drift, beta: DRIFT.beta * style.beta, betaMin: DRIFT.betaMin * style.beta, aD: DRIFT.aD * style.aD };
-  const road = {
-    at: (m, lane = 0) => course.at(m, lane),
-    curvature: (m) => wrapA(course.at(m + STEP, 0).heading - course.at(m - STEP, 0).heading) / (2 * STEP),
-    half: HALF, step: STEP,
-  };
   const world = course.forCar();
-  const water = createWaterWatch(course, world, driver, { ...WATER, ...pools });
+  if (style) drift = { ...drift, beta: DRIFT.beta * style.beta, betaMin: DRIFT.betaMin * style.beta, aD: DRIFT.aD * style.aD };
+  // (the brain keeps the road by the metre from 0 up: it is given its own metres, from a little behind where it takes over. The road
+  // goes back past 0 too, and may start far from it)
+  const M0 = (() => { const m = world.metresAt(car.position.x, car.position.z); return m >= 0 && m < 4000 ? 0 : Math.floor((m - 600) / 600) * 600; })();
+  const way = createWay(course); // (our part of the road: on a wide one, our own side of the barrier)
+  const road = {
+    at: (m, lane = 0) => way.at(m + M0, lane),
+    curvature: (q, m = q + M0) => wrapA(course.at(m + STEP, 0).heading - course.at(m - STEP, 0).heading) / (2 * STEP),
+    half: HALF, step: STEP, room: (m) => way.room(m + M0), mid: (m) => way.mid(m + M0),
+    weight: (m, v) => weightAt(course, m + M0, v), // (over a crest)
+  };
+  const water = createWaterWatch(course, world, driver, { ...WATER, ...pools }, way.own);
   const brain = Brain.createBrain({ road }, { ...push, traffic: tune, drift, style });
   // (backing out again at the same spot — two cars each waiting for the other: further each time, until the other can go by)
   let tries = 0, lastOut = -1e9; const again = (m) => { tries = Math.abs(m - lastOut) < 30 ? Math.min(3, tries + 1) : 0; lastOut = m; return 3.5 * (1 + tries); };
   let stuck = 0, back = 0, box = 0, nose = null, unsticks = 0, mu = -1;
-  const from = { x: 0, z: 0 }, round = createTurnRound({ course, car, driver });
+  const from = { x: 0, z: 0 }, round = createTurnRound({ course, world, car, driver });
 
   const lateralOf = (x, z, m) => { const c = course.at(m, 0); return (x - c.x) * Math.cos(c.heading) - (z - c.z) * Math.sin(c.heading); };
 
@@ -101,7 +108,7 @@ export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tun
       // Nose up against a stopped car without the room to steer round it: waiting won't make any,
       // so back up at once, only as far as gives that room (aligned with it, ~5.5 m clear).
       box = brain.boxed && v < 1 && Math.cos(s.heading - ctr.heading) > 0.45 ? box + dt : 0;
-      if (back <= 0 && box > 0.6) { box = stuck = 0; back = again(metres); nose = brain.boxed; unsticks++; from.x = p.x; from.z = p.z; }
+      if (back <= 0 && box > 0.6) { box = stuck = 0; back = again(metres); nose = { ...brain.boxed, m: brain.boxed.m + M0, lat: brain.boxed.lat + way.mid(brain.boxed.m + M0) }; unsticks++; from.x = p.x; from.z = p.z; }
       if (back <= 0 && stuck > 3) { nose = null; stuck = 0; back = again(metres); unsticks++; from.x = p.x; from.z = p.z; }
       if (back > 0) {
         back -= dt;
@@ -114,7 +121,7 @@ export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tun
           // its way — stopped nose to nose in the other lane, the oncoming car waits for us)
           // — but only as far as the barrier beside it leaves the front corner room (against the far barrier the
           // corner jams on it and the car goes nowhere): then straight back first.
-          let turn = Math.max(-0.5, Math.min(0.5, 0.25 * (OWN - lateral)));
+          let turn = Math.max(-0.5, Math.min(0.5, 0.25 * (way.own(metres) - lateral)));
           const out = turn > 0 ? -1 : 1, room = (course.edgeAt?.(metres, out) ?? HALF + 0.8) - out * lateral - 1.0;
           turn = Math.sign(turn) * Math.min(Math.abs(turn), Math.max(0, room) / 2.2);
           const aim = wrapA(ctr.heading - turn - s.heading);
@@ -124,16 +131,21 @@ export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tun
       }
       // the grip of the road ahead, as a driver reads it (wet, snow, dirt), smoothed over ~1.5 s
       // (under where its wheels will run, and with half of what loose ground piles up against them)
-      const g = roadGrip(course, world, driver, metres, v);
+      const g = roadGrip(course, world, driver, metres, v, way.own);
       mu = mu < 0 ? g : mu + (g - mu) * Math.min(1, dt / 1.5);
       water.step(dt, metres);
+      // (the traffic as the brain measures it; what is over the barrier it never hears of)
+      const mid = way.mid(metres), seen = !M0 && !mid && !way.mid(metres + 400) ? agents : agents.filter((a) => way.mine(a.m, a.lat)).map((a) => { const c = way.mid(a.m); return { ...a, m: a.m - M0, lat: a.lat - c, to: a.to == null ? null : a.to - c, over: a.lat < 0 }; });
       const r = brain.step(dt, {
         x: p.x, z: p.z, heading: s.heading, vx: s.vel.x, vz: s.vel.y, speed: s.speed, slip: s.slip, yaw: s.yaw, steer: s.steer,
         gear: s.gear, rpm: s.rpm, redline: s.redline, wheelSpeeds: [...s.wheelSpeeds], surfaces: [...s.surfaces],
-        wide: s.wide, hit: s.hit, mu: mu * s.warmth, can: driver.can, limits: driver.limits?.(), water: water.speed, rpmIn: driver.rpmIn, abs: s.abs, bite: s.bite, metres, lateral, roadHeading: ctr.heading, draft: s.draft, agents,
+        wide: s.wide, hit: s.hit, mu: mu * s.warmth, can: driver.can, limits: driver.limits?.(), water: water.speed, rpmIn: driver.rpmIn, abs: s.abs, bite: s.bite, metres: metres - M0, lateral: lateral - mid, roadHeading: mid ? way.at(metres).heading : ctr.heading, draft: s.draft, agents: seen,
       });
       // (the brain's rev-match has no answer in reverse or neutral: no throttle then)
       if (!Number.isFinite(r.throttle)) r.throttle = 0;
+      // A crossroads with someone going over (world/junction.js): stop at the line for them.
+      const line = traffic?.waitAt?.(course, metres, 1, v) ?? null;
+      if (line !== null) { const need = (v * v) / (2 * Math.max(0.6, line)); if (v < 0.6 && line < 6) { stuck = 0; return { ...r, throttle: 0, brake: 0, handbrake: 1 }; } if (need > 2.6) { r.throttle = 0; r.brake = Math.max(r.brake, Math.min(1, need / 8.5)); r.handbrake = 0; } }
       return r;
     },
     get turning() { return round.active; },

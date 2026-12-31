@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Cache } from './memory.js';
 
 // The open concrete gutter at the foot of a cliff or a wooded bank (側溝, mizo; upgrade item 21, design/zones/gutter.md).
 // verge.js decides where there is one and calls this for its cells.
@@ -27,7 +28,7 @@ export function createGutter({ at, eye, isCliff, on, last, lidded, plot, drain, 
 
   // ---- what kind, in runs of whole blocks; lids for a reason first ----
   const why = (i, side) => lidded(i, side) || plot(i, side) || tunnel(i);
-  const kinds = new Map();
+  const kinds = new Cache();
   function kind(i, side) {
     const b = Math.floor((i + 3 * sd(side)) / BLOCK), k = b * 2 + sd(side); let v = kinds.get(k);
     if (v === undefined) {

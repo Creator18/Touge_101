@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { straw } from './coast.js';
 import { WOODS, PANELS, BRICKS, TILES, SHOPS } from './markethouses.js';
+import { Cache } from './memory.js';
 
 // England's half-timbered market town (design/zones/market-town.md): the road swings round a stone gate, squeezes between two
 // fronts, opens on the market place, runs up a narrow street, climbs a double bend and comes out by the church. The low end is by the
@@ -33,14 +34,14 @@ export function marketLegs(flip, r, up = MARKET_HIGH) {
 }
 
 export function createMarket({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine, regionW, liftY, elevation, hash, ch, moor, coves }) {
-  const memo = (max, f) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
+  const memo = (max, f) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const n2 = (name, x, y, sx, sy) => { const c = ch(name), u = x / sx, v = y / sy, a = Math.floor(u), b = Math.floor(v), s = ease(0, 1, u - a), t = ease(0, 1, v - b); return mix(mix(hash(c, a, b), hash(c, a + 1, b), s), mix(hash(c, a, b + 1), hash(c, a + 1, b + 1), s), t) * 2 - 1; };
   const n1 = (name, X, s) => n2(name, X, 0, s, 1);
   const drop = (Y, z) => { const e = elevation(z), y = SEA + Y; return y >= e && e > SEA ? y - e : y <= SEA ? y : SEA + (Y * -SEA) / Math.max(1, e - SEA); };
   const mine = (i) => regionW(i, 'market') >= 0.999 && S(i).tun < 0 && !(ravine(i) > 0) && coves.has(S(i).st);
   const cell = memo(20000, (q) => { for (let n = 0; n <= CELL; n++) if (!mine(q * CELL + n)) return false; return true; });
   const own = (i) => cell(Math.floor(i / CELL));
-  const runs = new Map();
+  const runs = new Cache();
   function plan(i) { // one visit: { a, b: its samples, st, flip, M: { gate: [m, m], … }, m(X), X(m) }
     const q = Math.floor(i / CELL); if (!cell(q)) return null; let P = runs.get(q); if (P) return P; let a = q, b = q; while (cell(a - 1)) a--; while (cell(b + 1)) b++; const st = S(i).st, V = coves.get(st), [x0, x1] = V.span;
     P = { a: a * CELL, b: (b + 1) * CELL, st, flip: V.flip, m: V.flip ? (X) => (x1 - X) * DS : (X) => (X - x0) * DS, X: V.flip ? (m) => x1 - m / DS : (m) => x0 + m / DS, len: (x1 - x0) * DS }; P.M = Object.fromEntries(Object.entries(V.at).map(([k, [p, e]]) => [k, V.flip ? [(x1 - x0 - e) * DS, (x1 - x0 - p) * DS] : [p * DS, e * DS]])); P.u = V.flip ? -1 : 1;
@@ -184,7 +185,7 @@ export function createMarket({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravi
         flatRun = style === 'brick' || style === 'stucco' ? 2 : Math.max(0, flatRun - 1); let w = r(4) < 0.25 && black < 2 ? 4 + Math.floor(2 * r(5)) : Math.floor(4 * r(5)); black = w > 3 ? black + 1 : 0; let wall = w > 3 ? (r(6) < 0.6 ? PANELS[5] : PANELS[0]) : pk(PANELS, r(6)); if (wall === was.wall) wall = pk(PANELS, r(7)); let paint = pk(SHOPS, r(8)); if (paint === was.paint) paint = SHOPS[(SHOPS.indexOf(paint) + 3) % SHOPS.length];
         const fq = r(9), floor = out ? (fq < 0.5 ? 'white' : fq < 0.8 ? 'brick' : 'stone') : fq < (inn ? 0.72 : 0.5) ? 'shop' : fq < 0.67 ? 'white' : fq < 0.8 ? 'brick' : fq < 0.93 ? 'frame' : 'stone', pq = r(10);
         s.look = { style, wood: WOODS[w], wall, pat: pq < 0.46 ? 'square' : pq < 0.72 ? 'close' : pq < 0.9 ? 'cross' : 'herring', floor, jet: style === 'low' && r(11) < 0.6 ? 0 : 0.34 + 0.12 * r(12), tiles: pk(TILES, r(13) ** 1.4), brick: pk(BRICKS, r(14)), stucco: pk([0xe9e0cb, 0xd8cdb4, 0xcfd3cc, 0xe6cfae], r(14)), paint, lean: s.corner || style === 'brick' || style === 'stucco' ? 0 : lean, brace: r(15) < 0.5 ? 1 : r(15) < 0.8 ? 2 : 0, white: r(16) < 0.22, oriel: r(17) < 0.3, flowers: r(18) < 0.3, glassy: r(19) < 0.35, off: r(21) < 0.5 ? 0 : 1, carve: r(22) < 0.6, dorm: style === 'low' ? 1 + (s.W > 7.6 ? 1 : 0) : style === 'box' && r(23) < 0.45 ? 1 + (s.W > 7 ? 1 : 0) : 0, stack: r(24) < 0.62 ? (r(25) < 0.5 ? -1 : 1) : 0, board: r(26) < 0.18 ? 0xe9e4d6 : undefined };
-        if (floor === 'shop') { const p = SHOPS.indexOf(paint), c = (names[p] = (names[p] ?? (P.st * 7 + p) % 4) + 1); s.look.name = p + 8 * (c % 4); }
+        if (floor === 'shop') { const p = SHOPS.indexOf(paint), c = (names[p] = (names[p] ?? (((P.st * 7 + p) % 4) + 4) % 4) + 1); s.look.name = p + 8 * (c % 4); }
         if (style === 'low') s.N = 2; if (inn && style !== 'low') s.N = 3; if (style === 'brick' || style === 'stucco') s.N = 3.3; was = s.look; } }
     for (const s of H) if (s.kind === 'house' && s.back) { const r = R(30000 + s.k); s.look = { style: r(0) < 0.4 ? 'brick' : 'box', wood: WOODS[Math.floor(6 * r(1))], wall: pk(PANELS, r(2)), brick: pk(BRICKS, r(3)), tiles: pk(TILES, r(4)) }; }
     for (const s of H) if (s.next) for (const g of [-1, 1]) { const o = s.next[g]; if (o?.look && s.look && s.Y + s.N * 2.4 > o.Y + o.N * 2.4 + 1.1) (s.taller ??= {})[g] = true; }

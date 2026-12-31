@@ -12,19 +12,21 @@ import * as THREE from 'three';
 
 const mix = (a, b, t) => a + (b - a) * t, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], C = new THREE.Color();
 export class Solid {
-  constructor() { this.p = []; this.c = []; this.a = []; this.anchor = null; this.F = (u, v, w) => [u, v, w]; this.k = 1; }
+  constructor() { this.p = []; this.c = []; this.a = []; this.anchor = null; this.nx = this.nz = 0; /* (without an anchor each point rises with the ground at itself, or this far from itself) */ this.F = (u, v, w) => [u, v, w]; this.k = 1; this.up = 0; /* how far the frame stands over the thing's foot */ }
   place(x, y, z, yaw = 0, k = 1) { const s = Math.sin(yaw), c = Math.cos(yaw); this.anchor = [x, z]; this.k = k; this.F = (u, v, w) => [x + c * u + s * w, y + v, z - s * u + c * w]; this.yaw = yaw; this.o = [x, y, z]; return this; }
   // The same frame moved and turned within itself for what f builds.
-  within(u, v, w, turn, f) { const { F, anchor, yaw, o } = this, q = F(u, v, w), an = anchor; this.place(q[0], q[1], q[2], (yaw ?? 0) + turn, this.k); this.anchor = an; f(this); this.F = F; this.yaw = yaw; this.o = o; }
+  within(u, v, w, turn, f) { const { F, anchor, yaw, o, up } = this, q = F(u, v, w), an = anchor; this.up = up + v; this.place(q[0], q[1], q[2], (yaw ?? 0) + turn, this.k); this.anchor = an; f(this); this.F = F; this.yaw = yaw; this.o = o; this.up = up; }
   tri(a, b, c, hex, ref = null, k = 1) {
     if (ref) { const [ux, uy, uz] = sub(b, a), [vx, vy, vz] = sub(c, a), r = sub(ref, a); if ((uy * vz - uz * vy) * r[0] + (uz * vx - ux * vz) * r[1] + (ux * vy - uy * vx) * r[2] > 0) [b, c] = [c, b]; }
+    if (this.F !== this.f0) { const F = this.f0 = this.F, o = F(0, 0, 0), [x, y, z] = [F(1, 0, 0), F(0, 1, 0), F(0, 0, 1)].map((q) => sub(q, o)); this.flip = x[0] * (y[1] * z[2] - y[2] * z[1]) + x[1] * (y[2] * z[0] - y[0] * z[2]) + x[2] * (y[0] * z[1] - y[1] * z[0]) < 0; } // (a frame of the builder's own may be a mirror's: then all it draws would be inside out)
+    if (this.flip) [b, c] = [c, b];
     C.set(hex); const r = C.r * k * this.k, g = C.g * k * this.k, l = C.b * k * this.k;
-    for (const q of [a, b, c]) { const P = this.F(q[0], q[1], q[2]); this.p.push(P[0], P[1], P[2]); this.c.push(r, g, l); this.a.push(...(this.anchor ?? [P[0], P[2]])); }
+    for (const q of [a, b, c]) { const P = this.F(q[0], q[1], q[2]); this.p.push(P[0], P[1], P[2]); this.c.push(r, g, l); if (this.anchor) this.a.push(this.anchor[0], this.anchor[1]); else this.a.push(P[0] + this.nx, P[2] + this.nz); }
   }
   quad(a, b, c, d, hex, ref = null, k = 1) { this.tri(a, b, c, hex, ref, k); this.tri(a, c, d, hex, ref, k); }
   poly(Q, hex, ref = null, k = 1) { for (let n = 1; n + 1 < Q.length; n++) this.tri(Q[0], Q[n], Q[n + 1], hex, ref, k); }
-  // A box; top: its top's colour; inset: the top smaller all round; open: faces left out ('b' bottom by default, 't', 'f' front, 'r' rear, 'l', 'e' its ends).
-  box(u0, u1, v0, v1, w0, w1, hex, { top = null, inset = 0, open = 'b', k = 1 } = {}) {
+  // A box; top: its top's colour; inset: the top smaller all round; open: faces left out (by default the bottom, 'b', of what stands on the ground: what is higher is seen from below; 't', 'f' front, 'r' rear, 'l', 'e' its ends).
+  box(u0, u1, v0, v1, w0, w1, hex, { top = null, inset = 0, open = this.up + v0 > 0.3 ? '' : 'b', k = 1 } = {}) {
     const i = inset, V = [[u0, v0, w1], [u1, v0, w1], [u1, v0, w0], [u0, v0, w0], [u0 + i, v1, w1 - i], [u1 - i, v1, w1 - i], [u1 - i, v1, w0 + i], [u0 + i, v1, w0 + i]];
     if (!open.includes('f')) this.quad(V[0], V[1], V[5], V[4], hex, null, k); if (!open.includes('e')) this.quad(V[1], V[2], V[6], V[5], hex, null, k); if (!open.includes('r')) this.quad(V[2], V[3], V[7], V[6], hex, null, k); if (!open.includes('l')) this.quad(V[3], V[0], V[4], V[7], hex, null, k);
     if (!open.includes('t')) this.quad(V[4], V[5], V[6], V[7], top ?? hex, null, k); if (!open.includes('b')) this.quad(V[3], V[2], V[1], V[0], hex, null, k);
@@ -34,10 +36,12 @@ export class Solid {
     const at = (q, j) => { const t = turn + (j / n) * Math.PI * 2; return [u + Math.cos(t) * prof[q][0], prof[q][1], w - Math.sin(t) * prof[q][0] * sq]; }, h = (q, j) => (typeof hex === 'function' ? hex(q, j) : hex);
     for (let q = 0; q + 1 < prof.length; q++) for (let j = 0; j < n; j++) { const a = at(q, j), b = at(q, j + 1), c = at(q + 1, j + 1), d = at(q + 1, j); if (prof[q + 1][0] < 1e-4) this.tri(a, b, c, h(q, j)); else if (prof[q][0] < 1e-4) this.tri(a, c, d, h(q, j)); else this.quad(a, b, c, d, h(q, j)); }
     const e = prof.length - 1; if (cap && prof[e][0] > 1e-4) this.poly(Array.from({ length: n }, (_, j) => at(e, j)), h(e, 0));
+    if (cap && prof[0][0] > 1e-4 && this.up + prof[0][1] > 0.3) this.poly(Array.from({ length: n }, (_, j) => at(0, n - 1 - j)), h(0, 0)); // (its foot, where that is off the ground)
   }
   // A round bar through [u, v, w, radius] …
   tube(Q, n, hex, { cap = true, turn = 0.4, k = 1 } = {}) {
-    const rings = Q.map((p, q) => { const a = Q[Math.max(0, q - 1)], b = Q[Math.min(Q.length - 1, q + 1)]; let d = sub(b, a); const l = Math.hypot(...d) || 1; d = d.map((x) => x / l); const h = Math.abs(d[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0], x = [h[1] * d[2] - h[2] * d[1], h[2] * d[0] - h[0] * d[2], h[0] * d[1] - h[1] * d[0]], m = Math.hypot(...x), e = x.map((g) => g / m), f = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]]; return Array.from({ length: n }, (_, j) => { const t = turn + (j / n) * Math.PI * 2, c = Math.cos(t) * p[3], s = Math.sin(t) * p[3]; return [p[0] + e[0] * c + f[0] * s, p[1] + e[1] * c + f[1] * s, p[2] + e[2] * c + f[2] * s]; }); });
+    let was = null; // (each ring's turn follows on from the last one's: starting afresh where a pipe goes from upright to leaning pinches it shut)
+    const rings = Q.map((p, q) => { const a = Q[Math.max(0, q - 1)], b = Q[Math.min(Q.length - 1, q + 1)]; let d = sub(b, a); const l = Math.hypot(...d) || 1; d = d.map((x) => x / l); const h = Math.abs(d[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0], wd = was && was[0] * d[0] + was[1] * d[1] + was[2] * d[2], x = was && Math.abs(wd) < 0.95 ? was.map((g, i) => g - d[i] * wd) : [h[1] * d[2] - h[2] * d[1], h[2] * d[0] - h[0] * d[2], h[0] * d[1] - h[1] * d[0]], m = Math.hypot(...x), e = was = x.map((g) => g / m), f = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]]; return Array.from({ length: n }, (_, j) => { const t = turn + (j / n) * Math.PI * 2, c = Math.cos(t) * p[3], s = Math.sin(t) * p[3]; return [p[0] + e[0] * c + f[0] * s, p[1] + e[1] * c + f[1] * s, p[2] + e[2] * c + f[2] * s]; }); });
     const h = (q, j) => (typeof hex === 'function' ? hex(q, j) : hex);
     for (let q = 0; q + 1 < Q.length; q++) for (let j = 0; j < n; j++) { const i = (j + 1) % n; this.quad(rings[q][j], rings[q][i], rings[q + 1][i], rings[q + 1][j], h(q, j), null, k); }
     if (cap) { this.poly(rings.at(-1), h(Q.length - 2, 0), null, k); this.poly([...rings[0]].reverse(), h(0, 0), null, k); }

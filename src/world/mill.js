@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { straw } from './coast.js';
+import { Cache } from './memory.js';
 
 // England's mill valley (design/zones/mill-valley.md): the road along a narrow gritstone valley. Up the hill's side streets
 // of soot-dark terraces stand one over the other on their retaining walls; on the sea's side, below the road, a canal
@@ -24,7 +25,7 @@ const GRIT = [0x7a7260, 0x857c69, 0x6f6857, 0x6d6250], SOOT = [0x5d5548, 0x665d4
 const SETT = [0x77736a, 0x6e6a62, 0x807b70], PATH = [0x9a917c, 0x908772, 0xa39a85], FLAG = [0xa7a196, 0x9b9589, 0xb0aa9e], WET = [0x4c4a3f, 0x454338, 0x55533f], ROCK = [0x6f6857, 0x7a7260, 0x625c4e];
 
 export function createMill({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine, regionW, liftY, elevation, hash, ch, moor }) {
-  const memo = (max, f) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
+  const memo = (max, f) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const n2 = (name, x, y, sx, sy) => { const c = ch(name), u = x / sx, v = y / sy, a = Math.floor(u), b = Math.floor(v), s = ease(0, 1, u - a), t = ease(0, 1, v - b); return mix(mix(hash(c, a, b), hash(c, a + 1, b), s), mix(hash(c, a, b + 1), hash(c, a + 1, b + 1), s), t) * 2 - 1; };
   const n1 = (name, X, s) => n2(name, X, 0, s, 1);
   const drop = (Y, z) => { const e = elevation(z), y = SEA + Y; return y >= e && e > SEA ? y - e : y <= SEA ? y : SEA + (Y * -SEA) / Math.max(1, e - SEA); };
@@ -36,7 +37,7 @@ export function createMill({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine
   const roadY = memo(40000, (i) => elevation(S(i).z) - SEA), rY = (X) => lerp(roadY, X);
 
   // ---- the lie of one valley ----
-  const plans = new Map();
+  const plans = new Cache();
   function plan(i) {
     if (!own(i)) return null;
     const st = S(i).st; let P = plans.get(st); if (P) return P;
@@ -45,7 +46,7 @@ export function createMill({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine
   }
   const turn = (X, w) => { let lo = 9, hi = -9; for (let q = -w; q <= w; q += 2) { const h = S(Math.round(X + q)).h; lo = Math.min(lo, h); hi = Math.max(hi, h); } return hi - lo; }; // (how much the road turns within w samples of X)
   function layout(a, b, st) {
-    const h = (n, k = 0) => hash(ch('mill'), st * 64 + n, k), L = b - a, P = { a, b, st, locks: [], blocks: [], lots: [], houses: [], stacks: [], boats: [] };
+    const h = (n, k = 0) => hash(ch('mill'), st * 64 + n, k), L = b - a, P = { a, b, st, locks: [], blocks: [], lots: [], houses: [], stacks: [], boats: [], hangs: [], climbs: [] };
     P.c0 = a + 26; P.c1 = b - 26; // the canal: from one low arch to another
     // levels: a length of water keeps its height till the road has left it, then a lock
     const mean = (X, n) => { let s = 0, m = 0; for (let q = 0; q <= n; q += 4) { s += roadY(Math.min(b, Math.round(X + q))); m++; } return s / m - LOW; };
@@ -63,7 +64,12 @@ export function createMill({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine
     const g = best(a + L * 0.25, a + L * 0.8, (X) => (offV(X, 48) ? 0 : 9) + (P.big && Math.abs(X - P.big.X) < W0 / DS / 2 + 34 ? 9 : 0) + h(5, X)); P.gap = g.c < 5 ? { X: g.X, w: 17 + 5 * h(6) } : null;
     // the hill's side: blocks of stacked streets, woods between
     for (let X = a + 30 + 14 * h(7), k = 0; X < b - 60; k++) { let len = 40 + 34 * h(8, k); const n = k === 0 ? 3 : [3, 2, 3, 1][Math.floor(h(9, k) * 4)]; let x1 = Math.min(b - 32, X + len); if (P.viaduct && x1 > P.viaduct.X - 11 && X < P.viaduct.X + 11) { if (P.viaduct.X - 11 - X > 28) x1 = P.viaduct.X - 11; else { X = P.viaduct.X + 11; k--; continue; } } if (x1 - X > 24) P.blocks.push({ x0: Math.round(X), x1: Math.round(x1), n, k, mill: P.blocks.length % 3 === 1 }); X = x1 + 14 + 26 * h(10, k); }
-    P.inLock = inLock; return P;
+    // rows that climb: two of them face to face over a setted lane, straight up the hill from the road, in the woods between the blocks
+    { const E = [{ x1: a + 14 }, ...P.blocks, { x0: b - 14 }]; for (let k = 0; k + 1 < E.length; k++) { const x0 = E[k].x1, x1 = E[k + 1].x0; if (x1 - x0 < 13 || h(12, k) > 0.8) continue; const X = Math.round((x0 + x1) / 2); if (offV(X, 12) && Math.abs(S(X).h) < 0.62) P.climbs.push({ X, side: MTN, o0: 9, n: 6 + Math.floor(4 * h(13, k)), k }); } }
+    // across the water: streets hung on the ridge's own slope, facing the road, woods and climbing rows between
+    const clearG = (x0, x1) => (!P.gap || x1 < P.gap.X - P.gap.w * 1.8 || x0 > P.gap.X + P.gap.w * 1.8) && (!P.viaduct || x1 < P.viaduct.X - 9 || x0 > P.viaduct.X + 9), steep = (x0, x1) => { for (let X = Math.round(x0); X <= x1; X += 3) if (Math.abs(S(X).h) > 0.8) return true; return false; }, bigAt = (x0, x1) => P.big && x1 > P.big.X - 6 && x0 < P.big.X + 6;
+    for (let X = a + 46 + 10 * h(14), k = 0; X < b - 74; k++) { let len = 26 + 26 * h(15, k); while (len > 20 && !(clearG(X, X + len) && !bigAt(X, X + len) && !steep(X, X + len))) len -= 3; if (len <= 20) { X += 6; k--; continue; } P.hangs.push({ x0: Math.round(X), x1: Math.round(Math.min(X + len, b - 46)), n: h(16, k) < 0.65 ? 3 : 2, k }); X = P.hangs.at(-1).x1; const w = 15 + 18 * h(17, k), c = Math.round(X + w / 2); if (w > 17 && h(18, k) < 0.75 && clearG(c - 6, c + 6) && !bigAt(c - 6, c + 6) && !steep(c - 6, c + 6)) P.climbs.push({ X: c, side: VAL, o0: 50, n: 6 + Math.floor(3 * h(19, k)), k: 40 + k }); X += w; }
+    P.hangs = P.hangs.filter((q) => q.x1 - q.x0 > 16); P.inLock = inLock; return P;
   }
   // The water's height over X; the towpath's (half a metre over it, a ramp below each lock); how much of a channel there is; the canal's edges.
   const water = (P, X) => { for (const s of P.seg) if (X <= s.x1) return s.W; return P.seg.at(-1).W; };
@@ -73,6 +79,8 @@ export function createMill({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine
   const banks = (P, X) => (lockAt(P, X) ? GATE : [NEAR_BANK, FAR_BANK]);
   const inGap = (P, X) => (P.gap ? 1 - ease(P.gap.w * 0.5, P.gap.w * 1.7, Math.abs(X - P.gap.X)) : 0);
   const ends = (P, X) => ease(8, 70, Math.min(X - P.a, P.b - X)); // (0 at the valley's ends … 1 well inside)
+  const hangAt = (P, X) => P.hangs.find((q) => X > q.x0 && X < q.x1), climbAt = (P, X, side, m) => P.climbs.find((q) => q.side === side && Math.abs(X - q.X) < m);
+  const HANG_O = [48, 48.3, 62, 62.3, 76, 76.3, 90], HANG_Y = [0.8, 5.2, 5.6, 11.1, 11.5, 17, 17.8]; // (its walls and streets: m out, m over the yards)
   const blockAt = (P, X) => P.blocks.find((q) => X > q.x0 && X < q.x1);
   const top = (i) => { const P = plan(i) ?? plan(i - 1); return P ? mix(14, 60 + 9 * n1('millTop', i, 90), ends(P, i)) : 14; };
   const away = memo(40000, (i) => { const P = own(i) ? plan(i) : null; return P && own(i - 1) ? Math.min(i - P.a, P.b - i) : 0; }), hold = (X) => ease(0, HOLD, lerp(away, X));
@@ -103,7 +111,8 @@ export function createMill({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine
       const is = cut(P, X), l = is ? lockAt(P, X) : null, [n, f] = banks(P, X), T = tow(P, X), W = water(P, clamp(X, P.c0, P.c1)), bed = (l ? l.lo : W) - 0.8, hump = g + 0.9 + 0.5 * n1('millHump', X, 9), low = inGap(P, X), en = ends(P, X), yard = T + 0.12, Y = (o, y) => put(o, is ? y : o < 19 ? mix(g + 0.2, hump, ease(2.6, 9, o)) : mix(hump, y, ease(19, 40, o)));
       put(2.75, g + 0.2); Y(4.6, Math.min(g, T + 0.05)); Y(n - 0.35, T); Y(n, T); Y(n + 0.02, bed); Y(f - 0.02, bed); Y(f, T); Y(f + 0.35, T); Y(f + 5, yard);
       const ridge = (18 + 10 * en + 4.5 * n1('millRidge', X, 34) + 1.6 * n1('millRidge2', X, 8)) * (1 - low), r = (o, u, w = 0.6) => Y(o, yard + ridge * u + (w ? w * n2('millSlope', X, o, 8, 9) * (1 - low) * clamp(u * 5) : 0) - low * clamp((o - 40) / 60) * 2.5);
-      r(33, 0.004); r(45, 0.015); r(56, 0.05); r(63, 0.19); r(71, 0.4); r(79, 0.62); r(87, 0.81); r(95, 0.94); r(102, 1); r(110, 0.93);
+      const hg = hangAt(P, X); if (hg) { r(33, 0.004); HANG_O.forEach((o, q) => Y(o, yard + (hg.n < 3 && q > 4 ? mix(12.2, 17.5, (q - 5) * 1) : HANG_Y[q]))); const t = Math.max(ridge, 22.5); Y(102, yard + t); Y(110, yard + t * 0.93); }
+      else { r(33, 0.004); r(45, 0.015); r(56, 0.05); r(63, 0.19); r(71, 0.4); r(79, 0.62); r(87, 0.81); r(95, 0.94); r(102, 1); r(110, 0.93); }
       const c = real(C.at(-1)[1]), jut = (q) => 3.4 * n2('millSea', X, q * 3.1, 8, 1) + 2 * n2('millSea2', X, q * 5.7, 2.9, 1); [[0.86, 5], [0.62, 11], [0.36, 16], [0.13, 22], [0.02, 28]].forEach(([u, d], q) => put(110 + d + jut(q) * (q < 4 ? 1 : 0.5), Math.max(0.4, c * u + 0.6 * jut(q + 9) * u))); put(146 + 3 * n1('millShore', X, 8), 0.03);
       while (C.length < R_V) C.push(C.at(-1)); if (C.length > R_V) throw new Error(`mill rows ${C.length}`);
     }
@@ -111,7 +120,7 @@ export function createMill({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine
   };
   const cols = { [MTN]: memo(9000, (X) => column(X, MTN)), [VAL]: memo(9000, (X) => column(X, VAL)) }, col = (X, side) => cols[side](X);
   // The columns over a cell: every sample, and a pair wherever something starts or stops sharply.
-  const sharp = (P, side) => (side === VAL ? [P.c0, P.c1, ...P.locks.flatMap((l) => [l.X - LOCK, l.X + LOCK])] : P.blocks.flatMap((q) => [q.x0, q.x1]));
+  const sharp = (P, side) => (side === VAL ? [P.c0, P.c1, ...P.locks.flatMap((l) => [l.X - LOCK, l.X + LOCK]), ...P.hangs.flatMap((q) => [q.x0, q.x1])].sort((p, q) => p - q) : P.blocks.flatMap((q) => [q.x0, q.x1]));
   const colsIn = (a, b, side) => { const P = plan(a), L = []; for (let q = a; q <= b; q++) L.push(q); if (P) for (const x of sharp(P, side)) for (const e of [-EDGE, EDGE]) if (x + e > a + 0.001 && x + e < b - 0.001) L.push(x + e); return L.sort((p, q) => p - q); };
   const pair = memo(6000, (key) => { const i = key >> 1; return colsIn(i, i + 1, key & 1 ? VAL : MTN); });
   const at = (X, side, o) => { // a point on the land, between its columns
@@ -126,6 +135,8 @@ export function createMill({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine
   const tint = (L, a, b, by = 0.07) => new THREE.Color(L[Math.floor(hash(ch('millHue'), a, b) * L.length)]).multiplyScalar(1 - by / 2 + by * hash(ch('millTone'), a, b));
   const levelOf = (a, b, c) => { const ux = b[0] - a[0], uy = liftY(b[1], b[2]) - liftY(a[1], a[2]), uz = b[2] - a[2], vx = c[0] - a[0], vy = liftY(c[1], c[2]) - liftY(a[1], a[2]), vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; return Math.abs(ny) / (Math.hypot(nx, ny, nz) || 1); };
   function hue(P, X, side, r, o, fl, id) {
+    const lane = fl > 0.4 && climbAt(P, X, side, 1.01); if (lane && o > 2.6 && o > lane.o0 - (side === VAL ? 12 : 9) && o < lane.o0 + lane.n * 5 + 3) return tint(SETT, id, 14, 0.1);
+    if (side === VAL && r > 11 && r < 18 && fl >= 0.45 && hangAt(P, X)) return hash(ch('millBit'), id, 5) < 0.2 ? tint(PATH, id, 12) : tint(SETT, id, 12, 0.06);
     const h = (n) => hash(ch('millBit'), id, n), x = X * DS, grass = (L = GRASS) => straw(new THREE.Color(L[Math.floor(clamp(0.5 + 0.55 * n2('millTurf', x, o, 30, 16) + 0.3 * (h(0) - 0.5), 0, 0.999) * L.length)]).multiplyScalar(0.96 + 0.08 * h(1)));
     if (side === MTN) {
       const q = blockAt(P, X), n = q?.n ?? 0, last = n ? TIER[n - 1] : 0;
@@ -169,7 +180,16 @@ export function createMill({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine
     for (const q of P.blocks) for (let t = 0; t < q.n; t++) {
       const o = t ? TIER[t - 1] + 6.4 : 3.05, d = t ? 8.3 : TIER[0] - 0.1 - o, x1 = q.x1 - 1.2; let X = q.x0 + 1.2 + (t ? 3 * h(3, q.k * 4 + t) : 0), run = 0, tone = h(4, q.k * 8 + t), nF = t ? 2 : [2, 4, 2, 3, 4][(q.k + Math.floor(h(5) * 5)) % 5];
       if (t === 0 && q.mill) { const w = 12.5; q.front = { ...plot(X, X + w, MTN, o, d), kind: 'mill', N: 4, fh: 3.1, bay: 2.5, k: 60 + q.k, X: X + w / 2, half: w / 2, Y: Math.max(rY(X), rY(X + w)) + 0.3, plain: true }; X += w + 1; }
-      while (X + 2.5 <= x1) { if (run > 4 && h(6, q.k * 512 + t * 128 + Math.round(X)) < 0.22) { if (t < q.n && t === 0) (P.steps ??= []).push({ ...plot(X, X + 1, MTN, o, d), Y: Math.max(rY(X), rY(X + 1)) + 0.2, rise: STEP[0] + 0.05 }); X += 1; run = 0; tone = h(4, q.k * 512 + t * 128 + Math.round(X)); continue; } const s = plot(X, X + 2.5, MTN, o, d), gy = (x) => rY(x) + on(STACK[q.n - 1], o + 0.3); P.houses.push({ ...s, Y: Math.max(gy(X), gy(X + 2.5)) + 0.12, nF, up: t === 0 ? STEP[0] + 0.1 : 0, tone, seed: (P.st * 64 + 32 + q.k) * 4096 + t * 1024 + Math.round(X * 2), first: run === 0, last: X + 5 > x1, tier: t }); run++; X += 2.5; }
+      while (X + 2.5 <= x1) { if (run > 4 && h(6, q.k * 512 + t * 128 + Math.round(X)) < 0.22) { if (t < q.n && t === 0) (P.steps ??= []).push({ ...plot(X, X + 1, MTN, o, d), Y: Math.max(rY(X), rY(X + 1)) + 0.2, rise: STEP[0] + 0.05 }); X += 1; run = 0; tone = h(4, q.k * 512 + t * 128 + Math.round(X)); continue; } const s = plot(X, X + 2.5, MTN, o, d), gy = (x) => rY(x) + on(STACK[q.n - 1], o + 0.3); P.houses.push({ ...s, Y: Math.max(gy(X), gy(X + 2.5)) + 0.12, nF, up: t === 0 ? STEP[0] + 0.1 : 0, tone, seed: (P.st * 64 + 32 + q.k) * 4096 + t * 1024 + Math.round(X * 2), first: run === 0, last: X + 5 > x1, tier: t, far: t > 0 }); run++; X += 2.5; }
+    }
+    // the streets across the water, and the rows that climb
+    const hits = (s) => { const box = (o, m) => [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0], [0, -1], [0, 1]].map(([a, b]) => [o.x + o.u[0] * a * (o.W / 2 + m) + o.w[0] * b * (o.D / 2 + m), o.z + o.u[1] * a * (o.W / 2 + m) + o.w[1] * b * (o.D / 2 + m)]), inside = (o, [x, z]) => { const dx = x - o.x, dz = z - o.z, det = o.u[0] * o.w[1] - o.u[1] * o.w[0]; return Math.abs((dx * o.w[1] - dz * o.w[0]) / det) < o.W / 2 && Math.abs((o.u[0] * dz - o.u[1] * dx) / det) < o.D / 2; }, Q = box(s, 1); return P.lots.some((l) => l.W && Q.some((q) => inside(l, q))) || P.stacks.some((t) => Math.hypot(t.x - s.x, t.z - s.z) < 9.5) || P.houses.some((o) => o.side === s.side && !o.far && Math.abs(o.X - s.X) < 12 && Q.some((q) => inside(o, q))); };
+    const row = (X0, X1, o, d, nF, up, key, tone0) => { let X = X0, run = 0, tone = tone0; while (X + 2.5 <= X1) { if (run > 5 && h(40, key * 256 + run + Math.round(X)) < 0.16) { X += 1; run = 0; tone = h(41, key + Math.round(X)); P.houses.at(-1).last = true; continue; } const s = plot(X, X + 2.5, VAL, o, d); if (hits(s)) { if (run) P.houses.at(-1).last = true; run = 0; X += 2.5; continue; } const gy = (x) => { const p = at(x, VAL, o + 0.4); return p ? real(p) : 0; }; P.houses.push({ ...s, Y: Math.max(gy(X + 0.05), gy(X + 2.45)) + 0.12, nF, up, tone, seed: (P.st * 64 + 48) * 4096 + key * 256 + Math.round(X), first: run === 0, last: X + 5 > X1, far: true }); run++; X += 2.5; } };
+    for (const q of P.hangs) for (let t = 0; t < q.n; t++) { const over = t < q.n - 1; row(q.x0 + 1.2 + 4 * h(42, q.k * 4 + t), q.x1 - 1.2 - 3 * h(43, q.k * 4 + t), HANG_O[t * 2] + 6.4, 7.4, over ? [4, 3, 2][Math.floor(3 * h(44, q.k * 4 + t))] : 2 + (h(45, q.k) < 0.35), over ? 5.6 : 0, q.k * 4 + t, h(46, q.k * 4 + t)); }
+    for (const q of P.climbs) for (const g of [-1, 1]) for (let n = 0; n < q.n; n++) { // (g: which side of the lane; each house a step above the last)
+      const o = q.o0 + 5 * n + 2.5, c = flat(q.X, q.side, o), d = 7.6, w = [0, -g], u = [w[1], 0], e = at(q.X + g, q.side, o), y = e && real(e); if (!e) continue; const up = flat(q.X, q.side, o + 1)[0] > c[0] ? 1 : -1, low = u[0] === up; // (low: its left end is the lower one)
+      if (hits({ x: c[0], z: c[2] + g * (1.9 + d / 2), u, w, W: 5, D: d, X: q.X, side: q.side })) continue;
+      P.houses.push({ x: c[0], z: c[2] + g * (1.9 + d / 2), u, w, W: 5, D: d, X: q.X + (g * (1.9 + d / 2)) / DS, side: q.side, Y: y + 0.35, nF: 2 + (n === 0 && h(47, q.k) < 0.5), up: 0, tone: h(48, q.k * 2 + (g > 0)), seed: (P.st * 64 + 56) * 4096 + q.k * 64 + n * 2 + (g > 0), first: low ? n === 0 : n === q.n - 1, last: low ? n === q.n - 1 : n === 0, far: q.side === VAL || n > 1, climb: true });
     }
     // a humpback bridge over the water, near a lock's tail; boats
     const okB = (X) => cut(P, X - 6) && cut(P, X + 6) && !P.inLock(X, 4) && !P.houses.some((s) => s.side === VAL && Math.abs(s.X - X) < 3.5) && !P.lots.some((l) => l.kind !== 'trees' && l.kind !== 'row' && Math.abs(X - l.X) < l.half + 1.5) && !(P.viaduct && Math.abs(X - P.viaduct.X) < 12) && Math.abs(S(Math.round(X)).h) < 0.5; P.bridges = [];
@@ -252,7 +272,7 @@ export function createMill({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine
   function* trees(i0, i1) {
     const Ps = near(i0, i1); if (!Ps.length) return;
     for (let i = i0; i < i1; i++) { const P = own(i) ? plan(i) : null; if (!P || hold(i) < 0.6) continue; const h = (n, q) => hash(ch('millTree'), i * 16 + q, n), en = ends(P, i);
-      const put = function* (side, o, q, big, near2) { const p = at(i + h(1, q), side, o + 5 * (h(2, q) - 0.5)); if (!p || (P.viaduct && Math.abs(i - P.viaduct.X) < 6)) return; const z = (0.75 + 0.45 * h(3, q)) * big, L = [0x5f7d38, 0x6b8a3e, 0x527034, 0x7b9446, 0x4c6630]; yield { near: near2, q: h(4, q), p, yaw: h(5, q) * 6.283, z, zy: z * (0.95 + 0.25 * h(6, q)), hex: L[Math.floor(h(7, q) * 5)], birch: h(8, q) < 0.2 }; };
+      const put = function* (side, o, q, big, near2) { const p = at(i + h(1, q), side, o + 5 * (h(2, q) - 0.5)); if (!p || (P.viaduct && Math.abs(i - P.viaduct.X) < 6) || (side === VAL && o > 40 && o < 98 && (hangAt(P, i) || hangAt(P, i + 1))) || climbAt(P, i, side, 7) && o < 96 || (side === VAL && o < 44 && P.bridges.some((v) => Math.abs(v.X - i) < 6))) return; const z = (0.75 + 0.45 * h(3, q)) * big, L = [0x5f7d38, 0x6b8a3e, 0x527034, 0x7b9446, 0x4c6630]; yield { near: near2, far: o > 38, q: h(4, q), p, yaw: h(5, q) * 6.283, z, zy: z * (0.95 + 0.25 * h(6, q)), hex: L[Math.floor(h(7, q) * 5)], birch: h(8, q) < 0.2 }; };
       for (let q = 0, o = 58; o < 116; o += 7.5, q++) if (h(0, q) < 0.34 * (1 - inGap(P, i)) && n2('millWood', i, o, 26, 22) > -0.62) yield* put(VAL, o, q, 0.85 + 0.35 * en, false);
       const b = blockAt(P, i), from = b ? TIER[b.n - 1] + 6 : 8; for (let q = 0, o = 8; o < 125; o += 7.5, q++) if (o >= from && h(0, q + 8) < 0.36 && n2('millWoodM', i, o, 30, 26) > (o > 95 ? 0.1 : -0.55)) yield* put(MTN, o, q + 8, o < 22 ? 0.8 : 1.05, o < 10 && h(9, q) < 0.6);
       const l = P.lots.find((v) => v.kind === 'trees' && Math.abs(i - v.X) < v.half - 1); if (l && h(9, 1) < 0.3) yield* put(VAL, 25 + 16 * h(10, 1), 1, 0.9, h(11, 1) < 0.4);
@@ -261,9 +281,9 @@ export function createMill({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine
   // Close to: grass gone long on the bank and the yards' edges, buddleia out of the walls. (kit: moor.js's own shapes)
   function* dress(i0, i1, T, kit) {
     for (let i = i0; i < i1; i++) { const P = own(i) && hold(i) > 0.4 ? stand(plan(i)) : null; if (!P) continue; const is = cut(P, i), b = blockAt(P, i);
-      for (const side of [MTN, VAL]) for (let q = 0; q < 6; q++) { const key = i * 16 + q + (side > 0 ? 9e6 : 0), h = (n) => hash(ch('millDress'), key, n); let o; if (side === MTN) { if (b) continue; o = 3.2 + 9 * h(0) ** 1.5; } else { if (h(0) < 0.55) o = 3.0 + 1.5 * h(1); else o = is ? 19.6 + 14 * h(1) : 3 + 12 * h(1); if (is && lockAt(P, i)) continue; } if (P.bridges.some((v) => Math.abs(v.X - i) < 3)) continue;
+      for (const side of [MTN, VAL]) for (let q = 0; q < 6; q++) { const key = i * 16 + q + (side > 0 ? 9e6 : 0), h = (n) => hash(ch('millDress'), key, n); let o; if (side === MTN) { if (b) continue; o = 3.2 + 9 * h(0) ** 1.5; } else { if (h(0) < 0.55) o = 3.0 + 1.5 * h(1); else o = is ? 19.6 + 14 * h(1) : 3 + 12 * h(1); if (is && lockAt(P, i)) continue; } if (P.bridges.some((v) => Math.abs(v.X - i) < 3) || climbAt(P, i, side, 3)) continue;
         const p = at(i + h(2), side, o); if (!p || (o > 19 && works(P, i)) || !clear(p[0], p[2], 0.8, P)) continue;
-        if (h(3) < 0.07) kit.hummock(T, p, 0.45 + 0.5 * h(4), 0.8 + 0.7 * h(5), kit.tint([0x4c6236, 0x566e38], key, 6), h(6) < 0.4 ? kit.tint([0x8a6fa6, 0x7d6498], key, 5, 0.1) : kit.tint([0x6b8a3e, 0x78964a], key, 5, 0.12), key, o > 9); else if (h(3) < 0.75) kit.bents(T, p, 0.24 + 0.3 * h(4), kit.tint([0x94a257, 0x84994c, 0xa9a968, 0x769046], key, 5, 0.12), key, o > 8); }
+        if (h(3) < 0.07) kit.hummock(T, p, 0.45 + 0.5 * h(4), 0.8 + 0.7 * h(5), kit.tint([0x4c6236, 0x566e38], key, 6), h(6) < 0.12 ? kit.tint([0x86779c, 0x7d6f8e], key, 5, 0.1) : kit.tint([0x6b8a3e, 0x78964a], key, 5, 0.12), key, o > 9); else if (h(3) < 0.75) kit.bents(T, p, 0.24 + 0.3 * h(4), kit.tint([0x94a257, 0x84994c, 0xa9a968, 0x769046], key, 5, 0.12), key, o > 8); }
       if (i % 16 === 0) yield;
     }
   }
@@ -271,6 +291,6 @@ export function createMill({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine
   const footprints = (a, b) => { const out = []; for (const P of near(a, b)) { for (const s of P.houses) if (s.X >= a && s.X < b) out.push(boxOf(s, 9, 'terrace')); for (const l of P.lots) if (l.W && l.X >= a && l.X < b) out.push(boxOf(l, 16, l.kind)); for (const q of P.blocks) if (q.front && q.front.X >= a && q.front.X < b) out.push(boxOf(q.front, 14, 'mill')); } return out; };
   const clear = (x, z, r, P) => ![...P.houses, ...P.lots.filter((l) => l.W), ...P.blocks.map((q) => q.front).filter(Boolean)].some((s) => { const dx = x - s.x, dz = z - s.z, det = s.u[0] * s.w[1] - s.u[1] * s.w[0], u = (dx * s.w[1] - dz * s.w[0]) / det, w = (s.u[0] * dz - s.u[1] * dx) / det; return Math.abs(u) < s.W / 2 + r && Math.abs(w) < s.D / 2 + r; }) && !P.stacks.some((s) => Math.hypot(s.x - x, s.z - z) < r + 4);
   const lit = (i) => { const P = own(i) ? plan(i) : null; return !!P && !!blockAt(P, i); };
-  const marks = (a, b) => { const out = []; for (const P of near(a, b)) out.push({ m: [P.a * DS, P.b * DS], canal: [P.c0 * DS, P.c1 * DS], locks: P.locks.map((l) => [Math.round(l.X * DS), +l.up.toFixed(1)]), blocks: P.blocks.map((q) => [q.x0 * DS, q.x1 * DS, q.n]), viaduct: P.viaduct && P.viaduct.X * DS, gap: P.gap && P.gap.X * DS, lots: P.lots.map((l) => [l.kind + (l.big ? '!' : ''), Math.round(l.X * DS), Math.round(l.half * DS)]), stacks: P.stacks.map((s) => [Math.round(s.X * DS), Math.round(s.H), s.type]), houses: P.houses.length, boats: P.boats.length, bridges: P.bridges.map((q) => q.X * DS), worst: [0, 1].map((k) => { let v = k ? -9 : 9; for (let X = P.c0; X <= P.c1; X++) { const d = roadY(Math.round(X)) - water(P, X); v = k ? Math.max(v, d) : Math.min(v, d); } return +v.toFixed(2); }) }); return out; };
-  return { dress, railed: (P, X) => !P.bridges.some((b) => Math.abs(b.X - X) < 6) && hash(ch('millRail'), Math.floor(X / 40)) < 0.68, own, ground, edge, top, plan, stand, at, flat, build, water: waterOf, trees, footprints, clear, lit, marks, near, tow, waterAt: water, blockAt, drop, real, roadY: rY, cut, inGap, LOCK, GATE, BANKS: [NEAR_BANK, FAR_BANK], arches };
+  const marks = (a, b) => { const out = []; for (const P of near(a, b)) out.push({ m: [P.a * DS, P.b * DS], canal: [P.c0 * DS, P.c1 * DS], locks: P.locks.map((l) => [Math.round(l.X * DS), +l.up.toFixed(1)]), blocks: P.blocks.map((q) => [q.x0 * DS, q.x1 * DS, q.n]), viaduct: P.viaduct && P.viaduct.X * DS, gap: P.gap && P.gap.X * DS, lots: P.lots.map((l) => [l.kind + (l.big ? '!' : ''), Math.round(l.X * DS), Math.round(l.half * DS)]), stacks: P.stacks.map((s) => [Math.round(s.X * DS), Math.round(s.H), s.type]), houses: P.houses.length, hangs: P.hangs.map((q) => [q.x0 * DS, q.x1 * DS, q.n]), climbs: P.climbs.map((q) => [q.X * DS, q.side, q.n]), boats: P.boats.length, bridges: P.bridges.map((q) => q.X * DS), worst: [0, 1].map((k) => { let v = k ? -9 : 9; for (let X = P.c0; X <= P.c1; X++) { const d = roadY(Math.round(X)) - water(P, X); v = k ? Math.max(v, d) : Math.min(v, d); } return +v.toFixed(2); }) }); return out; };
+  return { dress, laneAt: (P, X) => climbAt(P, X, MTN, 1.05), railed: (P, X) => !P.bridges.some((b) => Math.abs(b.X - X) < 6) && hash(ch('millRail'), Math.floor(X / 40)) < 0.68, own, ground, edge, top, plan, stand, at, flat, build, water: waterOf, trees, footprints, clear, lit, marks, near, tow, waterAt: water, blockAt, drop, real, roadY: rY, cut, inGap, LOCK, GATE, BANKS: [NEAR_BANK, FAR_BANK], arches };
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { straw } from './coast.js';
+import { Cache } from './memory.js';
 
 // England's lakeside (design/zones/lakeside.md). The road keeps by a lake held up behind a fell shore of its own, LAKE m above
 // the sea: out of a wooded spur, through oaks, along a straight wall with the water at its foot, round a crag, past a boathouse
@@ -50,7 +51,7 @@ const FACE = [[O0, 0.02], [1.6, 0.12], [2.2, 0.6], [3, 0.75], [3.2, 2.2], [3.9, 
 const RISE = [[0, 0], [2.5, 0.35], [8, 1.7], [20, 6.5], [50, 23], [100, 47], [200, 95], [300, 138], [430, 186]], FALL = [[-30, -9], [0, 0.2], [5, 9], [15, 23], [45, 46], [100, 82], [180, 128], [300, 200]];
 
 export function createLake({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine, regionW, liftY, elevation, hash, ch, moor, coves, tunnels }) {
-  const memo = (max, f) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
+  const memo = (max, f) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const n2 = (name, x, y, sx, sy) => { const c = ch(name), u = x / sx, v = y / sy, a = Math.floor(u), b = Math.floor(v), s = ease(0, 1, u - a), t = ease(0, 1, v - b); return mix(mix(hash(c, a, b), hash(c, a + 1, b), s), mix(hash(c, a, b + 1), hash(c, a + 1, b + 1), s), t) * 2 - 1; };
   const n1 = (name, X, s) => n2(name, X, 0, s, 1);
   const drop = (Y, z) => { const e = elevation(z), y = SEA + Y; return y >= e && e > SEA ? y - e : y <= SEA ? y : SEA + (Y * -SEA) / Math.max(1, e - SEA); };
@@ -62,7 +63,7 @@ export function createLake({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine
   const roadY = memo(40000, (i) => elevation(S(i).z) - SEA);
 
   // ---- one lake ----
-  const runs = new Map();
+  const runs = new Cache();
   function plan(i) {
     const q = Math.floor(i / CELL); if (!cell(q)) return null; let P = runs.get(q); if (P) return P; let a = q, b = q; while (cell(a - 1)) a--; while (cell(b + 1)) b++; const st = S(i).st, V = coves.get(st), [x0, x1] = V.span;
     P = { a: a * CELL, b: (b + 1) * CELL, st, flip: V.flip, u: V.flip ? -1 : 1, len: (x1 - x0) * DS, m: V.flip ? (X) => (x1 - X) * DS : (X) => (X - x0) * DS, X: V.flip ? (m) => x1 - m / DS : (m) => x0 + m / DS };

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { straw } from './coast.js';
 import { planter } from './pine.js';
+import { Cache } from './memory.js';
 
 // Tea fields (design/zones/tea.md): rolling hills combed with long clipped rows, pillow-topped, a thin dark gap between
 // each and the next. The hill is a patchwork: one field's rows follow the slope, the next one's climb it. Pale earth
@@ -33,7 +34,7 @@ const FAR = [[0, -0.1], [0.1, 0.6], [0.5, 0.84], [0.9, 0.6], [1, -0.1]], FAR2 = 
 const NEAR = [[-0.02, -0.12], [0.02, 0.58], [0.2, 0.86], [0.5, 0.96], [0.8, 0.86], [0.98, 0.58], [1.02, -0.12]];
 
 export function createTea({ S, DS, HALF, MTN, VAL, SEA, landPt, section, mountain, tea, liftY, elevation, noise, hash, ch }) {
-  const memo = (max, f) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
+  const memo = (max, f) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const base = (i, side) => HALF + (side === VAL ? S(i).lay : 0);
   const drop = (Y, z) => { const e = elevation(z); return Y >= e ? Y - e : Y <= SEA ? Y : SEA + ((Y - SEA) * -SEA) / Math.max(1, e - SEA); }; // (what lift() will make Y of)
   const up = (p, dy) => [p[0], drop(liftY(p[1], p[2]) + dy, p[2]), p[2]];
@@ -42,7 +43,7 @@ export function createTea({ S, DS, HALF, MTN, VAL, SEA, landPt, section, mountai
   const own = (i, side) => cell(Math.floor(i / CELL) * 2 + (side === VAL ? 1 : 0));
 
   // ---- the plan of one run of fields, tunnel to tunnel ----
-  const runs = new Map();
+  const runs = new Cache();
   function run(i, side) {
     if (!own(i, side)) return null;
     let a = Math.floor(i / CELL) * CELL, b = a + CELL; const s1 = side === VAL ? 1 : 0, hit = runs.get(a * 2 + s1); if (hit) return hit;

@@ -184,3 +184,26 @@ In a front-engined car the links hold the tail up, not the nose down: its nose s
 
 
 **And it comes back down (29 Dec 2026).** Off the throttle the nose is down in .1 to .7 s, dips a little the other way and stands level once stopped (0 mm, 0 deg, 34 cars). But a car could be left nose-up for good: a new driver made while the nose was up (new parts in the garage, or a race's car swapped in and back) took that tilt as level, up to 2.3 deg and 65 mm. New paint did the reverse and left the body 50 to 65 mm low. Now whatever takes a car over first puts it level (`userData.settle`, drive.js and `applyConfig`). Check: `scripts/nose-lab.js`.
+
+## Bounce (30 Dec 2026)
+
+The owner, driving by hand: the cars "felt excessively bouncy". They were. Lab: `scripts/bounce-lab.js` (the real road, W, A and D tapped).
+
+**Cause.** The damping figures (.28-.42) held only up to .08 m/s; above that the dampers were half as firm. A body heaving 25 mm at 1.5 Hz moves at .24 m/s, so it was really damped at about .2. Each press and lift of W swung the nose 48 mm, well past level and back: with no bumps and no crests at all, the keys alone made an RX-7 bob 51 times a minute. Crests hardly matter. The road's own bumps are about a third of it. (A leap of 150-200 mm at 150 km/h is a 15 cm city kerb: right as it is.)
+
+**Sources.** No measured force curve of a standard road damper could be read (forums refuse). Advice agrees on the shape: about 65 % of critical up to 3 in/s (.076 m/s), then about 30 % (D. Grant, farnorthracing.com/autocross_secrets19.html, who also quotes Racecar Engineering: .7 slowly, .3 beyond); .65-.70 for racing cars and .25 for soft road cars (OptimumG tech tip, scribd.com/doc/115198992); .2-.3 road, .3-.5 sports, .5-.7 racing (carkinematix.com/academy/damping-ratio). The figure for each kind of car is a choice within those [E].
+
+**Changed.** `RIDES.damping` is now two figures, slow and quick: old cars and kei vans .45-.52 / .2-.22, AE86 .56 / .23, sports .65 / .28, hatches .68 / .3, supercars .7 / .32, racing cars .66 / .38. Rebound stays twice bump. Springs, bars and travel are as they were.
+
+| | Before | Now |
+|---|---|---|
+| Pushed down 40 mm: first swing back, 6 cars | 31-47 % | 11-25 % |
+| Settled within 10 % | .5-1.0 s | .2-.6 s |
+| RX-7, keys, 90 km/h: heave, pitch (rms) | 8.8 mm, .51 deg | 6.8 mm, .43 deg |
+| Landing off a R60 crest at 90, GT86: peak load, swings after it | 4.0 x, 7 | 2.6 x, 4 |
+| Handling matrix, 43 cars, dry | 86 of 86 | 86 of 86 |
+| Wet and snow with ABS, 86 runs | 22 misses | 22 (some different ones) |
+| Kerb lab, 43 cars, both setups | 71 misses | 73: the kei van no longer nearly goes over in a gutter; new are three more that feel nothing from a 5 cm lip at 2 deg, and four more (Cayman, 996) with a wheel in the air .18-.20 s (limit .18) |
+| Auto drive, stock and tuned, 43 cars | - | no contacts, no spins |
+
+.8 slowly was too firm for the racing cars: the One:1's fronts locked .13 s under braking. **Not done:** the owner's own drive on it; races; online; a soft-ride choice in the garage.

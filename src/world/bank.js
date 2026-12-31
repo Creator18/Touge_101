@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { crownFacets } from './mountain.js';
 import { autumn, straw } from './coast.js';
+import { Cache } from './memory.js';
 
 // The wooded bank on the mountain side, and the floor of the wood (design/zones/bank.md). The road was cut into the
 // hill: at its edge stands a low wall or a face of raw earth, above it the hill's own slope goes up under the trees,
@@ -50,7 +51,7 @@ function makeShapes() {
 
 export function createBank({ DS, HALF, MTN, S, landPt, base, wooded, forest, fringe, busy, bamboo, noise, hash, ch }) {
   // A cell (four samples) is drawn here where the bank runs clear all through it.
-  const cells = new Map();
+  const cells = new Cache();
   function own(i) {
     const k = Math.floor(i / CELL);
     let v = cells.get(k);
@@ -63,7 +64,7 @@ export function createBank({ DS, HALF, MTN, S, landPt, base, wooded, forest, fri
     return v;
   }
   // 0 along the edge of what is drawn here (there the ground is the plain section's) … 1 well inside.
-  const holds = new Map();
+  const holds = new Cache();
   function hold(i) {
     let v = holds.get(i);
     if (v !== undefined) return v;
@@ -76,7 +77,7 @@ export function createBank({ DS, HALF, MTN, S, landPt, base, wooded, forest, fri
     return v;
   }
   // The runs of one sort of edge.
-  const start = (k) => k * 42 + Math.floor(12 * hash(ch('bankRun'), k)), runs = new Map();
+  const start = (k) => k * 42 + Math.floor(12 * hash(ch('bankRun'), k)), runs = new Cache();
   function runAt(i) {
     let k = Math.floor(i / 42);
     if (i < start(k)) k--;
@@ -109,7 +110,7 @@ export function createBank({ DS, HALF, MTN, S, landPt, base, wooded, forest, fri
   };
 
   // The facets of the cell at i0: rows of points along the road, each stitched to the next.
-  const meshes = new Map();
+  const meshes = new Cache();
   function facets(i0) {
     let out = meshes.get(i0);
     if (out) return out;

@@ -10,6 +10,7 @@ import { toon } from './track.js';
 //   park(B, F, id, paint)                    noted on a builder: F(u forward, v across, y up) → a point (as built, before the ground's lift)
 //   parkCar(B, u, w, turn, id, paint)        the same in a Solid's frame: at u, w of it, nose toward the front (turn: the way it points)
 //   parkedCars({ look }).stand(car, y)       the object for one noted car; y(x, y, z, anchor) → its height in the world
+//   parkedCars({ look }).rolling(id, paint)  one far off on the road (traffic.js), or null while its model is still being made; ready(id): make it
 //
 // A model is opened the first time one is parked (the road is made far enough ahead) and boiled down, a step at a time, to
 // plain coloured triangles at three finenesses; every car of that model shares them. Its paint is its material's.
@@ -67,7 +68,8 @@ const PAINT = [1, 0, 1]; // (stands for the paint in the colours: the material p
 const TINT = new THREE.Color(0x1d2831), FINE = [0, 0.085, 0.19]; // m: the grid each coarser one's corners are drawn together on
 const models = new Map(), rest = () => new Promise((r) => setTimeout(r, 24));
 let queue = Promise.resolve();
-const modelOf = (id) => { if (!models.has(id)) { const p = queue.then(() => boil(id)); models.set(id, p); queue = p.catch((e) => { models.delete(id); console.warn('parked car', id, e); }); } return models.get(id); };
+const done = new Map(); // id → the model, once made
+const modelOf = (id) => { if (!models.has(id)) { const p = queue.then(() => boil(id)); models.set(id, p); p.then((m) => done.set(id, m), () => {}); queue = p.catch((e) => { models.delete(id); console.warn('parked car', id, e); }); } return models.get(id); };
 
 async function boil(id) {
   const { scene, base, src } = await openModel(id), pos = [], col = [], c = new THREE.Color(), is = (r, g, b, q) => Math.abs(r - q[0]) + Math.abs(g - q[1]) + Math.abs(b - q[2]) < 6;
@@ -145,5 +147,11 @@ export function parkedCars({ look }) {
     }, () => {});
     return g;
   }
-  return { stand, get mats() { return [...mats.values(), line, dark]; } };
+  function rolling(id, paint) {
+    const m = done.get(id); if (!m) return null; const g = new THREE.LOD(), b = m.shapes[0].boundingBox, W = b.max.x - b.min.x, L = b.max.z - b.min.z;
+    m.shapes.forEach((geo, n) => { const o = new THREE.Mesh(geo, matOf(paint, n < 2)); o.castShadow = n < 2; o.receiveShadow = true; if (!n) { const e = new THREE.LineSegments(m.lines, line); e.raycast = () => {}; o.add(e); }
+      const e = new THREE.Mesh(under, dark); e.scale.set(W * 0.43, 1, L * 0.47); e.position.y = 0.03; e.raycast = () => {}; o.add(e); g.addLevel(o, [0, 26, 75][n], 0.06); });
+    g.userData.paint = (c) => m.shapes.forEach((_, n) => { g.levels[n].object.material = matOf(c, n < 2); }); return g;
+  }
+  return { stand, rolling, ready: modelOf, get mats() { return [...mats.values(), line, dark]; } };
 }

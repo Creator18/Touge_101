@@ -66,7 +66,7 @@ techniques and sources, `references/research.md`.
 | Queues behind slow traffic | gap cost too high (`wOnc`, `wNarrow`), blocker speed cap applied too far back |
 | Reverses / stop-start loops | standstill handling (handbrake hold, not brake: the automatic box turns brake-at-0 into reverse), stuck timer |
 | Spins on its own | `PUSH` (`aLat`, `slipOk`, `slide*`) too hot for the car; drift-push active near traffic |
-| Never drifts | `calmM` too long (always "near traffic"), the pilot's entry gate (`vCap` × 1.1, `lead`), handbrake tap too short (`hbMin`) |
+| Never drifts | `slideClear` never true (someone always due beside us before the bend is over), the pilot's entry gate (`vCap` × 1.1, `lead`), handbrake tap too short (`hbMin`) |
 | Drift into the inside wall | entry steering adding lock toward the bend on top of the handbrake (it rotates the travel too) |
 | Drift runs wide / plows | too fast for the bend (`aD`, `aApp`, `kEntryThr`, `kBrake`), throttle not lifting on the line (`kLine`) |
 | Snap back / pendulum after a drift | yaw damping cut while "past the angle" (exit's target ramps to 0: the cut must only apply while the angle grows), slide near steering lock (0.6 rad: keep `beta` ≲ 0.4) |

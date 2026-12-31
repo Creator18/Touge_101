@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { straw } from './coast.js';
 import { planter } from './pine.js';
 import { crownFacets } from './mountain.js';
+import { Cache } from './memory.js';
 
 // The valley under a bridge (design/zones/ravine.md), whole: from the mountain's foot, under the deck, down to the sea.
 //
@@ -40,7 +41,7 @@ function makeCrowns() {
 }
 
 export function createGorge({ S, DS, HALF, MTN, VAL, SEA, bridges, ravine, landPt, section, shore, eng, mountain, elevation, noise, hash, ch }) {
-  const sites = new Map(), IN = HALF + 20, OUT = HALF + 75, DECK = HALF + 1.7;
+  const sites = new Cache(), IN = HALF + 20, OUT = HALF + 75, DECK = HALF + 1.7;
   const busy = new Set();
   const at = (P, off) => { let k = 1; while (k < P.length - 1 && P[k][0] < off) k++; const a = P[k - 1], b = P[k]; return mix(a[1], b[1], clamp((off - a[0]) / Math.max(1e-6, b[0] - a[0]))); };
 

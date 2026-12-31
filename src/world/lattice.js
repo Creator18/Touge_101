@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { slopeOn } from './slope.js';
+import { Cache } from './memory.js';
 
 // The concrete lattice that holds up a cut slope (norimen-waku; design/zones/lattice.md). One job
 // of work holds one stretch: beams sprayed over the slope in a grid that follows its bumps, the bays
@@ -32,7 +33,7 @@ const SOIL = [0x66543f, 0x5d4c39, 0x6e5b45], TURF = KINDS.green.floor, STAIN = 0
 
 export function createLattice({ S, DS, HALF, VAL, landPt, section, hash, ch, noise, can }) {
   // ---- where ----
-  const sites = new Map();
+  const sites = new Cache();
   function site(k, side) {
     const key = `${k}${side}`;
     if (sites.has(key)) return sites.get(key);
@@ -56,7 +57,7 @@ export function createLattice({ S, DS, HALF, VAL, landPt, section, hash, ch, noi
   const held = (i, side) => !!siteAt(i, side);
 
   // ---- its shape ----
-  const plans = new Map();
+  const plans = new Cache();
   function plan(q) {
     const key = `${q.k}${q.side}`;
     let p = plans.get(key);

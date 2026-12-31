@@ -42,8 +42,9 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) 
 const REACH = 0.8; // m in from the edge: nothing out there touches a wheel nearer the middle than this
 
 export function createEdge({ S, HALF, VAL, TUNNEL_W, verge, pave, kerbs, hairKerb, bridgeAt }) {
+  const out = (s) => { const p = S(Math.floor(s + 1e-7)); return p.wk ? p.lay + 2 : 0; };
   function fill(s, side, P) {
-    const i = Math.floor(s + 1e-7), t = clamp(s - i), p = S(i);
+    const i = Math.floor(s + 1e-7), t = clamp(s - i), p = S(i); if (p.wk === 'freeway') return; // (walls: wide.js)
     if (p.tun >= 0) { // a tunnel's low kerb, ramped into the ground at each mouth
       const e = (S(i - 1).tun >= 0 ? 1 : smooth(t)) * (S(i + 1).tun >= 0 ? 1 : smooth(1 - t)), o = TUNNEL_W - HALF - 0.35;
       P.put(o - 0.3, 0); P.put(o - 0.28, 0.028 * e); P.put(o - 0.005, 0.028 * e); P.zone(o, ''); P.put(o + 0.015, 0.15 * e); P.put(o + 0.06, 0.19 * e); P.put(2, 0.19 * e); P.zone(9, 'pavement');
@@ -56,7 +57,7 @@ export function createEdge({ S, HALF, VAL, TUNNEL_W, verge, pave, kerbs, hairKer
     }
     const k = hairKerb(i, side), q = k ? k.sec(s) : null;
     if (q) { P.put(kerbs.FOOT, 0); P.put(q[0], Math.max(0, q[1] - 0.01)); P.zone(kerbs.FOOT, ''); P.zone(q[2], 'paint'); P.put(q[2], Math.max(0, q[3] - 0.01)); }
-    else P.put(0, 0);
+    else { if (p.wk) P.base = mix(p.lay, S(i + 1).lay, t); P.put(0, 0); }
     if (pave.profile(s, side, P)) return;
     P.base = side === VAL ? mix(p.lay, S(i + 1).lay, t) : 0;
     if (P.base && P.n === 1) { P.n = 0; P.put(0, 0); }
@@ -65,11 +66,11 @@ export function createEdge({ S, HALF, VAL, TUNNEL_W, verge, pave, kerbs, hairKer
   return {
     read(s, side, a, P) {
       P.clear(); P.side = side; P.at = a - HALF;
-      if (a < HALF - REACH || a > HALF + 8) return;
+      if (a < HALF - REACH || a > HALF + 8 + out(s)) return;
       fill(s, side, P); faces(P);
     },
     surface(s, side, a) {
-      const P = scratch; P.clear(); if (a < HALF - 0.2 || a > HALF + 8) return '';
+      const P = scratch; P.clear(); if (a < HALF - 0.2 || a > HALF + 8 + out(s)) return '';
       P.zq = a - HALF; fill(s, side, P);
       return P.zn;
     },

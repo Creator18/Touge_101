@@ -65,7 +65,7 @@ export const BASE_SPEC = {
   // softer end and its anti-roll bar is light, so under power the rear squats and
   // both rear tyres keep their load (traction) instead of the inside one lifting.
   springHz: [1.3, 1.22], // front, rear ride frequency
-  damping: 0.46,         // damping ratio
+  damping: [0.6, 0.28],  // damping ratio: slowly, and quicker than KNEE
   antiRoll: [5000, 17500], // N/m of left-right difference, front, rear (the oversteer setup)
   // Suspension setups (O switches). Balance comes from where the roll stiffness is:
   // the stiffer end takes more of the cornering weight transfer, and since tyres grip
@@ -346,7 +346,7 @@ export function createDriver(car, pose = {}) {
       mu, zw: 0, vw: 0, Fs: cornerMass * G,   // kg; the wheel's own height over its rest (m) and speed; what the suspension presses on it (N)
       // m of rolling for sideways force to build: the tyre's slip stiffness over its side wall's
       relax: T.ca ? clamp((T.ca * Nst) / T.side, 0.15, 0.7) : T.relaxation,
-      c: 2 * ride.damping * Math.sqrt(k * cornerMass),
+      c: 2 * ride.damping[0] * Math.sqrt(k * cornerMass), cq: 2 * ride.damping[1] * Math.sqrt(k * cornerMass), // N·s/m, slowly and quickly
       arb: SPEC.antiRoll[front ? 0 : 1],
       link: 0,                // N the links push up on the body here (and down on the wheel), from the force along the tyre
       hold: 0,                // N sideways, as its links and bushes have taken it up (a moment late)
@@ -617,10 +617,11 @@ export function createDriver(car, pose = {}) {
   }
 
   const SILL = 0.13, KNEE = 0.08; // m the sill is off the road; m/s where a damper's valves open
+  const FLOOR = 26 * nominal, FLOORD = 1.8 * nominal; // N/m and N·s/m a corner of the floor pushes with, down on the road (90 kN/m at 1400 kg)
   const linkEase = 1 - Math.exp(-1 / (HZ * 0.015));
   const tyreDamp = 0.06 * Math.sqrt(ride.tyre); // N·s/m over √kg: rubber gives little back
-  // A damper: twice as firm out as in, half as firm again once its valves are open. v: + stretching.
-  const damp = (v, c) => { const a = Math.abs(v), q = c * (v > 0 ? 1.33 : 0.67); return Math.sign(v) * (a < KNEE ? q * a : q * (KNEE + 0.5 * (a - KNEE))); };
+  // A damper: twice as firm out as in, and firm (c) only until its valves open; from there on each m/s more adds less (cq). v: + stretching.
+  const damp = (v, t) => { const a = Math.abs(v); return Math.sign(v) * (v > 0 ? 1.33 : 0.67) * (a < KNEE ? t.c * a : t.c * KNEE + t.cq * (a - KNEE)); };
   // (its foam gives back a third of what it took, or a kerb would throw the car: v is how fast it is being pressed)
   const give = (v) => 0.65 + 0.35 * clamp(v / 0.15, -1, 1);
   // A bump stop (or the end of droop): rubber, stiffer the deeper it is pressed.
@@ -835,7 +836,7 @@ export function createDriver(car, pose = {}) {
       const dz = s.heave + s.pitch * t.f + s.roll * t.s - t.zw, dzO = s.heave + s.pitch * O.f + s.roll * O.s - O.zw;
       const dzV = s.heaveV + s.pitchV * t.f + s.rollV * t.s - t.vw;
       // Spring (it can only push), damper, bar, and the stops at both ends of its travel.
-      t.Fs = Math.max(0, t.cornerMass * G - t.k * dz) - damp(dzV, t.c) - t.arb * (dz - dzO) + stopAt(-dz - ride.gap) * give(-dzV) - stopAt(dz - ride.droop) * give(dzV);
+      t.Fs = Math.max(0, t.cornerMass * G - t.k * dz) - damp(dzV, t) - t.arb * (dz - dzO) + stopAt(-dz - ride.gap) * give(-dzV) - stopAt(dz - ride.droop) * give(dzV);
       // Through the links: transferred at once, without leaning the body. Each independent wheel's own side force
       // pushes at its own links, and the outer one's pushes harder: they lift the body a little (a swing axle, a lot).
       // A solid axle is held in one place, so it only transfers.
@@ -973,7 +974,14 @@ export function createDriver(car, pose = {}) {
     // The sill, or the floor behind it, down on a kerb or a gutter's lip: two places a side.
     let sillZ = 0, sillP = 0, sillR = 0; s.scrape = 0;
     for (const t of tyres) {
-      if (!t.foot.on) continue;
+      if (!t.foot.on) {
+        // On the open road: the floor under this wheel's corner, when a landing has used up springs, stops and tyre. It scrapes: what it is
+        // pressed by goes into the road, and little of it comes back.
+        const low = -(SILL + s.heave + s.pitch * t.f + s.roll * t.s); if (!(low > 0)) continue;
+        const v = s.heaveV + s.pitchV * t.f + s.rollV * t.s, N = clamp((FLOOR * low - FLOORD * v) * (v > 0 ? 0.15 : 1), 0, 6 * t.Nst), px = vf - r * t.s, py = vl + r * t.f, k = (0.35 * N) / Math.max(1, Math.hypot(px, py));
+        sillZ += N; sillP += N * t.f; sillR += N * t.s; s.scrape = Math.max(s.scrape, N); Fx -= k * px; Fy -= k * py; M += t.s * k * px - t.f * k * py;
+        continue;
+      }
       const f = t.f * 0.5, o = t.foot.o - (t.f - f) * (t.foot.nx * fwd.x + t.foot.nz * fwd.y), pen = t.foot.under(o) - (SILL + s.heave + s.pitch * f + s.roll * t.s);
       if (!(pen > 0)) continue;
       const N = clamp(1e5 * pen - 4e3 * (s.heaveV + s.pitchV * f + s.rollV * t.s), 0, 3 * t.Nst), px = vf - r * t.s, py = vl + r * f, k = (0.4 * N) / Math.max(1, Math.hypot(px, py));
@@ -1549,7 +1557,7 @@ export function createDriver(car, pose = {}) {
     for (const t of tyres) {
       const i = t.front ? 0 : 1;
       t.k = t.cornerMass * (2 * Math.PI * hz[i]) ** 2;
-      t.c = 2 * damping * Math.sqrt(t.k * t.cornerMass);
+      t.c = 2 * damping[0] * Math.sqrt(t.k * t.cornerMass); t.cq = 2 * damping[1] * Math.sqrt(t.k * t.cornerMass);
       // Each corner's roll stiffness is track² × (spring/2 + bar): scale it as a whole,
       // springs kept for the ride, the bar making up the rest.
       t.arb = rollScale * (t.k / 2 + bars[i]) - t.k / 2;
@@ -1567,7 +1575,7 @@ export function createDriver(car, pose = {}) {
       const Nf = m * G * Math.min(1, fw + (brk * cgHeight) / wheelbase), Nr = m * G - Nf;
       brk = (T.muLong * 2 * (worth(Nf / 2) + worth(Nr / 2))) / (m * G);
     }
-    return { lat: lat / 1.05, brk: brk / 1.19 }; // (against the GT86 the AI drivers' plans were tuned on)
+    return { lat: lat / 1.05, brk: brk / 1.19, tip: track / (2 * cgHeight) / lat }; /* tip: the g that would tip it over, for each g its tyres hold: near 1, a tall car on sticky tyres goes over rather than slides */ // (against the GT86 the AI drivers' plans were tuned on)
   })();
 
   parts.settle = release;

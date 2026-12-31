@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Tris } from './track.js';
 import { CARS, next, reach, lean, taken, park as stand } from './parked.js';
+import { Cache } from './memory.js';
 
 // Lay-bys (upgrade item 24, design/zones/lay-by.md): a pocket of older asphalt beside the road with the rail bent round it.
 //
@@ -12,7 +13,7 @@ import { CARS, next, reach, lean, taken, park as stand } from './parked.js';
 //   layby.marks()                what is where
 //
 // Kinds: 'shrine' (nothing marked, a wayside shrine on a stone platform), 'along' (long bays against the back), 'slant' (bays at
-// 45°, noses out to the view, two stops each); England's 'pull' (3.5 m deep, unmarked). The road is dead straight there, so a site
+// 45°, noses out to the view, two stops each); England's 'pull' (3.5 m deep, unmarked; in the gorge 4.9 m of trodden stone, cars in a row). The road is dead straight there, so a site
 // has one frame: a m along from its middle sample, o m out from the road's edge. All from hash(), no rand().
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
@@ -22,12 +23,12 @@ const FENCE = [0x4a3b2c, 0x5a4735], POST = 0x7a6442, STONE = [0xa8a498, 0x9d998d
 export function createLayby({ S, DS, HALF, VAL, path, pt, heightAt, isCliff, eng, asphalt, hash, ch, noise }) {
   const cS = ch('laySite'), cC = ch('layCar'), cG = ch('layGround'), cB = ch('layBits');
   const C = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k), pick = (L, r) => L[Math.floor(r * 0.999 * L.length)];
-  const sites = new Map();
-  function make(first, n, D) {
+  const sites = new Cache();
+  function make(first, n, D, loose) {
     const h = (q) => hash(cS, first, q), en = D < 5, mid = first + (n >> 1) + 1, wall = isCliff(mid, VAL);
     const kind = en ? 'pull' : hash(ch('parking'), first) >= 0.5 ? 'shrine' : wall || h(1) < 0.4 ? 'along' : 'slant';
     const p0 = pt(mid, VAL * HALF, 0), a0 = S(mid).h, tx = Math.sin(a0), tz = Math.cos(a0), nx = Math.cos(a0) * VAL, nz = -Math.sin(a0) * VAL;
-    const s = { first, n, mid, D, kind, wall, h, tx, tz, nx, nz, bays: [], cars: [], solids: [], P: (a, o) => [p0[0] + tx * a + nx * o, p0[2] + tz * a + nz * o] };
+    const s = { first, n, mid, D, kind, wall, h, loose, tx, tz, nx, nz, bays: [], cars: [], solids: [], P: (a, o) => [p0[0] + tx * a + nx * o, p0[2] + tz * a + nz * o] };
     const solid = (a, o, hl, hw, turn = 0) => { const [x, z] = s.P(a, o), c = Math.cos(turn), q = Math.sin(turn); s.solids.push({ x, z, ax: tx * c + nx * q, az: tz * c + nz * q, hl, hw }); };
     if (kind === 'slant') for (let k = 0; k < 6; k++) s.bays.push({ a: -6.4 + k * PITCH });
     if (kind === 'along') for (let k = 0; k < 4; k++) s.bays.push({ a: -4.5 + k * 6 });
@@ -40,7 +41,8 @@ export function createLayby({ S, DS, HALF, VAL, path, pt, heightAt, isCliff, eng
       const gap = Math.max(0, 0.3 * hash(cC, first, k + 50) - 0.18), side = lean(0.12, 0.25, hash(cC, first, k + 60), hash(cC, first, k + 70)); park((type, back) => { const o = 4.72 - (STOP[1] + gap + reach(type, back)) * R2; return [b.a + PITCH / 2 + (o - 0.42) - side * R2, o + side * R2]; }, 0, Math.PI / 4, k, hash(cC, first, k + 80) < 0.1); }); }
     if (kind === 'along') { const full = taken(4, 0.25, (q) => hash(cC, first, 200 + q)); s.bays.forEach((b, k) => { if (full[k]) park((type) => [b.a + 3 + (hash(cC, first, k + 50) - 0.5), 5.85 - 0.3 - 0.2 * hash(cC, first, k + 60) - CARS[type].W / 2], 0, 0, k); }); }
     if (kind === 'shrine' && h(3) < 0.4) park(15.5 + 2 * h(4), 4.7, 0, 0);
-    if (kind === 'pull' && h(3) < 0.45) { const by = (a, k) => park((type) => [a, 3.5 - 0.15 - 0.25 * hash(cC, first, k + 60) - (CARS[type].W - 0.2) / 2], 0, 0, k); by(-5 + 4 * h(4), 0); if (h(5) < 0.33) by(4.5 + 4 * h(6), 1); if (h(5) < 0.09) by(-13.5 + 2 * h(6), 2); }
+    if (loose) { const N = Math.floor(((n - 12) * DS) / 5.9), full = taken(N, 0.55, (q) => hash(cC, first, 200 + q)); for (let k = 0; k < N; k++) if (full[k]) park((type) => [(k - (N - 1) / 2) * 5.9 + 0.8 * (hash(cC, first, k + 50) - 0.5), D - 0.45 - 0.4 * hash(cC, first, k + 60) - CARS[type].W / 2], 0, 0, k, hash(cC, first, k + 80) < 0.12); }
+    else if (kind === 'pull' && h(3) < 0.45) { const by = (a, k) => park((type) => [a, 3.5 - 0.15 - 0.25 * hash(cC, first, k + 60) - (CARS[type].W - 0.2) / 2], 0, 0, k); by(-5 + 4 * h(4), 0); if (h(5) < 0.33) by(4.5 + 4 * h(6), 1); if (h(5) < 0.09) by(-13.5 + 2 * h(6), 2); }
     // what stands there: on pads, [from, to] m along, the front edge m out
     if (!en) {
       s.pads = [[-22.6, -17.7, 4.35]];
@@ -50,10 +52,10 @@ export function createLayby({ S, DS, HALF, VAL, path, pt, heightAt, isCliff, eng
     return s;
   }
   function site(i) {
-    if (!(S(i).lay > 0)) return null;
+    if (!(S(i).lay > 0) || S(i).wk) return null; // (a wide road is as far out: lanes.js)
     for (const L of [path.laybys, path.pullins]) for (const e of L) {
       const first = e.first ?? e, n = e.n ?? 31, D = e.D ?? 6; if (i < first || i >= first + n) continue;
-      const key = first; let s = sites.get(key); if (!s) sites.set(key, s = make(first, n, D)); return s;
+      const key = first; let s = sites.get(key); if (!s) sites.set(key, s = make(first, n, D, e.loose)); return s;
     }
     return null;
   }
@@ -72,12 +74,13 @@ export function createLayby({ S, DS, HALF, VAL, path, pt, heightAt, isCliff, eng
   function build(i0, i1, T, land) {
     for (const s of around(i0, i1)) {
       const { D, first, h } = s, en = D < 5, L = asphalt.length(s.mid), young = h(7) < 0.33, base = L.base.clone().lerp(C(en ? 0x8f8c82 : 0x97948a), young ? 0 : 0.4).multiplyScalar(young ? (en ? 1.07 : 0.86) : 1.06), dust = C(en ? 0x7a705c : 0x827a68);
-      const cols = en ? [0, 0.14, 1.2, 2.3, 2.95, D] : [0, 0.14, 1.5, 2.9, 4.2, 5.35, D], N = cols.length - 1;
+      if (s.loose) base.copy(C(0x9c988e)); // (stone dust and gravel, trodden hard)
+      const cols = s.loose ? [0, 0.14, 1.1, 2.1, 3.1, 4.1, D] : en ? [0, 0.14, 1.2, 2.3, 2.95, D] : [0, 0.14, 1.5, 2.9, 4.2, 5.35, D], N = cols.length - 1;
       for (let i = Math.max(i0, first - 1); i < Math.min(i1, first + s.n); i++) {
-        const a = S(i).lay / D, b = S(i + 1).lay / D; if (!(a > 0 || b > 0)) continue;
+        const a = S(i).lay / D, b = S(i + 1).lay / D; if (!(a > 0 || b > 0) || S(i).wk) continue;
         const f = (a + b) / 2, grit = noise('layGrit', i, 4);
         for (let c = 0; c < N; c++) for (let q = 0; q < 2; q++) {
-          const v = Math.round(clamp(noise(`layTone${c >> 1}`, i + q * 0.5, 5) + 0.5 * noise(`layFine${c}`, i + q, 2.5), -1, 1) * 2) / 2, k = base.clone().multiplyScalar(1 + 0.035 * v);
+          const v = (s.loose ? 2 : 1) * Math.round(clamp(noise(`layTone${c >> 1}`, i + q * 0.5, 5) + 0.5 * noise(`layFine${c}`, i + q, 2.5), -1, 1) * 2) / 2, k = base.clone().multiplyScalar(1 + 0.035 * v);
           if (c === 0) k.multiplyScalar(0.72).lerp(dust, 0.25 + 0.2 * grit);                                   // the joint at the edge line, grit in it
           else if (c === N - 1) k.lerp(dust, clamp(0.55 + 0.3 * grit));                                        // dirt along the back
           else if (c === N - 2) k.lerp(dust, clamp(0.16 + 0.25 * grit));
@@ -89,11 +92,14 @@ export function createLayby({ S, DS, HALF, VAL, path, pt, heightAt, isCliff, eng
       const line = (A, B, w, c, y) => strip(T, s, A, B, w, c, y, i0, i1), end = (s.n - 9) * DS / 2;
       // long cracks, wandering, and one right across
       const ink = base.clone().multiplyScalar(0.55);
-      if (!young) for (let q = 0; q < (en ? 1 : 2); q++) {
+      if (s.loose) for (let q = 0; q < 70; q++) { // (loose bits, thickest at the back and where no wheel goes; two wheel tracks worn pale)
+        const e = (k) => hash(ch('layGrit'), first * 128 + q, k), a = (e(0) * 2 - 1) * (end + 3), o = 0.5 + (D - 0.7) * Math.sqrt(e(1)), z = 0.07 + 0.13 * e(2); lay(T, s, [[a - z, o - z * 0.6], [a + z * 0.4, o - z], [a + z, o + z * 0.3], [a - z * 0.2, o + z]], base.clone().multiplyScalar(e(3) < 0.5 ? 0.74 : 1.22), ON, i0, i1);
+      }
+      if (!young && !s.loose) for (let q = 0; q < (en ? 1 : 2); q++) {
         const o0 = en ? 1.5 : q ? 3.3 : 1.15; let p = null; const a0 = -end + 6 * hash(cG, first, q), a1 = a0 + 16 + 22 * hash(cG, first, q + 5);
         for (let a = a0, k = 0; a < Math.min(a1, end); a += 1.4 + 1.3 * hash(cG, first, 40 + k + q * 30), k++) { const e = [a, o0 + 0.5 * noise(`layCrack${q}`, a + first * 7, 5) + 0.22 * (hash(cG, first, 100 + k + q * 40) - 0.5)]; if (p) line(p, e, k % 5 === 1 ? 0.028 : 0.045, ink, ON); p = e; }
       }
-      { const a = mix(-end * 0.4, end * 0.7, h(8)); let p = [a, 0.12]; for (let k = 1; k <= 5; k++) { const e = [a + 0.5 * (hash(cG, first, 170 + k) - 0.5), (D - 0.5) * (k / 5)]; line(p, e, 0.04, ink, ON - 0.0008); p = e; } }
+      if (!s.loose) { const a = mix(-end * 0.4, end * 0.7, h(8)); let p = [a, 0.12]; for (let k = 1; k <= 5; k++) { const e = [a + 0.5 * (hash(cG, first, 170 + k) - 0.5), (D - 0.5) * (k / 5)]; line(p, e, 0.04, ink, ON - 0.0008); p = e; } }
       // rubber: faint arcs out of the bays, back on to the road
       const rub = base.clone().multiplyScalar(0.8);
       if (!en) for (let q = 0; q < 2; q++) { const a = mix(-4, 12, hash(cG, first, 60 + q)); for (const g of [0, 1.45]) { let p = null; for (let k = 0; k <= 7; k++) { const t = k / 7, e = [a + 8.5 * t + g * (1 - t) * 0.4, 0.2 + (3.1 - g * 0.55) * (1 - t) ** 1.7 + g * 0.55]; if (p) line(p, e, 0.17, rub, ON - 0.0016); p = e; } } }

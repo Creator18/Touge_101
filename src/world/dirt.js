@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { autumn, straw } from './coast.js';
+import { Cache } from './memory.js';
 
 // A forest track (林道; upgrade item 20, design/zones/dirt-track.md): two pale wheel tracks wandering over darker gravel, a
 // ragged edge of leaves and turf, and broken heaps of graded earth along it; at either end the asphalt breaks up into it.
@@ -46,7 +47,7 @@ export class Sheet {
 }
 
 export function createDirt({ S, DS, HALF, MTN, VAL, section, landPt, pt, dirtW, asphalt, forest, plot, noise, hash, ch }) {
-  const memo = (f, max = 20000) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
+  const memo = (f, max = 20000) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const cK = ch('dirtKind'), cF = ch('dirtFacet'), cD = ch('dirtDrain'), cG = ch('dirtGully'), cH = ch('dirtHeap'), cS = ch('dirtStone'), cB = ch('dirtBits');
   const on = memo((i) => dirtW(i) > 0 || dirtW(i + 1) > 0);
   const dw = (s) => { const i = Math.floor(s), f = s - i; return f < 1e-6 ? dirtW(i) : mix(dirtW(i), dirtW(i + 1), f); };

@@ -15,7 +15,8 @@ const P = {
   trail: 0.25,    // share of braking kept available at the grip limit
   vCap: 90,       // m/s
   margin: 1.15,   // m from the road edge to the car centre on the line
-  driftMargin: 2.5, // same, on clear road with the drift pilot on (at 30° a car's corner is ~1.9 m out;
+  tip: 1.1,       // drift only a car that needs this many times its tyres' grip to tip over
+  driftMargin: 2.034, // same, on clear road with the drift pilot on (at 30° a car's corner is ~1.9 m out;
                   // lab: 1.15 → 2.5 m, drifts lost 23 → 9, barrier 17 → 8 s)
   look: 0.12,     // s of lookahead for steering
   offGain: 1.2,
@@ -107,13 +108,14 @@ const REPLAN = 0.1;
 //            the noise (off with gapM/margin/relK nudged by 1–2 %: 26–27; rear-end 8 → ~6, head-on
 //            12–19 → 16–24 across 8 draws)
 //   runM     m more room to a car passed on the inside of a bend, at the grip limit (less, the easier it is taken)
+//   cutIn    the same on the outside of one, as a share of runM: there it cuts in on its plan (43 cars past one car in a hard bend: 0 45 touches, 0.5 27, 1 4)
 //   tuck     held by a car right in front: keep between where we are and its line (1: a moving one, 2: a stopped one too, 0: off)
 //   swing    pull round a stopped car from close up: 1 on, 0 off. A car x m short of it can be
 //            swingAt(x) m further across by the time it's alongside; with that much room and a
 //            plan that goes clear round, the last-resort brake lets it creep out at creepV m/s
 //            instead of pinning it there for being behind the car now
 //   wreckM   m of clear road kept to a stopped car (a wreck, or one coming that has stopped for us): room to steer round it without reversing
-export const TRAFFIC = { tuck: 1, runM: 0.6, swing: 1, creepV: 3, wreckM: 5.5, calmM: 200, oncT: 0, aSw: 0, wid: 1.85, margin: 0.45, grow: 0.12, oncM: 1, gapM: 2, relK: 0.22, stepK: 3.5, wDev: 0.15, wOnc: 1.2, wSwitch: 1.5, wNarrow: 2, aFol: 0.3, towLat: 0, bendP: 1 };
+export const TRAFFIC = { tuck: 1, runM: 0.6, cutIn: 1, swing: 1, creepV: 3, wreckM: 5.5, calmM: 200, slideT: 0.6, slideM: 11, home: 3, homeM: 1, homeAt: 0.6, oncT: 0, aSw: 0, wid: 1.85, margin: 0.45, grow: 0.12, oncM: 1, gapM: 2, relK: 0.22, stepK: 3.5, wDev: 0.15, wOnc: 1.2, wSwitch: 1.5, wNarrow: 2, aFol: 0.3, towLat: 0, bendP: 1 };
 
 export function createBrain({ road }, opt = {}) {
   const o = { ...P, ...opt };
@@ -136,6 +138,7 @@ export function createBrain({ road }, opt = {}) {
   let W = road.half - o.margin; // (wider margin on clear road when drifting: a car sideways sticks out further)
   const BASE = 10, N = 40000;
   const cx = new Float64Array(N), cz = new Float64Array(N), nxA = new Float64Array(N), nzA = new Float64Array(N);
+  const ex = new Float64Array(N); // (how much further out than half the road goes there: a wide road, driving/carriageway.js)
   const have = new Uint8Array(N);
   const n = new Float64Array(N);       // a free minimum-curvature line: the warm start for plans
   let solvedTo = -1;
@@ -147,6 +150,7 @@ export function createBrain({ road }, opt = {}) {
     if (!have[k]) {
       const p = road.at(i * DS, 0);
       cx[k] = p.x; cz[k] = p.z; nxA[k] = Math.cos(p.heading); nzA[k] = -Math.sin(p.heading);
+      if (road.room) ex[k] = road.room(i * DS) - road.half;
       have[k] = 1;
     }
     return k;
@@ -161,7 +165,7 @@ export function createBrain({ road }, opt = {}) {
         const tz = (4 * (PZ(i - 1) + PZ(i + 1)) - (PZ(i - 2) + PZ(i + 2))) / 6;
         const k = i + BASE;
         const want = (tx - cx[k]) * nxA[k] + (tz - cz[k]) * nzA[k];
-        n[k] = clamp(n[k] + 1.6 * (want - n[k]), -W, W);
+        n[k] = clamp(n[k] + 1.6 * (want - n[k]), -W - ex[k], W + ex[k]);
       }
     }
   }
@@ -194,11 +198,12 @@ export function createBrain({ road }, opt = {}) {
   // headed), keeps the sideways g it was seen taking (a quicker car than traffic) and its
   // cruise (the speed it had while no bend held it). Its path ahead is simulated: m and speed
   // every PDT s. A car first seen in a bend is assumed to stay at its speed after it.
+  const over = (a) => a.over ?? a.lat < 0; // (in the other lane; over: said by whoever measures from elsewhere than the centre line)
   let clock = 0, mem = [];
   function predictAgents(agents) {
     const out = [], next = [];
     for (const a of agents) {
-      const w = { m: a.m, lat: a.lat, vm: a.vm, wreck: a.wreck, tr: null, tv: null };
+      const w = { m: a.m, lat: a.lat, to: a.to, vm: a.vm, wreck: a.wreck, tr: null, tv: null };
       out.push(w);
       if (!T.bendP || a.wreck || a.vm <= 0.5) continue;
       let p = null;
@@ -219,12 +224,33 @@ export function createBrain({ road }, opt = {}) {
     mem = next;
     return out;
   }
+  // Across the road t s on: a car changing lanes (it signals first: a.to) from where it is to as far over as it will have got, and nothing it has left behind.
+  const sideAt = (w, t) => {
+    if (w.to == null || Math.abs(w.to - w.lat) < 0.3) return [w.lat, w.lat];
+    const d = w.to - w.lat, far = w.lat + Math.sign(d) * Math.min(Math.abs(d), 0.5 + 1.5 * t), near = w.lat + Math.sign(d) * Math.min(Math.abs(d), Math.max(0, t - 2.5) * 0.7);
+    return near < far ? [near, far] : [far, near];
+  };
   const mAt = (w, t) => {
     if (!w.tr) return w.m + w.vm * t;
     const f = t / PDT, i = Math.floor(f);
     if (i >= PNS) return w.tr[PNS] + w.tv[PNS] * (t - PNS * PDT);
     return w.tr[i] + (w.tr[i + 1] - w.tr[i]) * (f - i);
   };
+  // Is there room for a slide? Not how far off the next car is, but whether any will be beside us before the bend ahead is over
+  // (with a car always somewhere in the next 200 m, the old rule meant that in traffic it never slid).
+  function slideClear(m, v, agents) {
+    if (!agents.length) return true;
+    let d = 0, e = 0; const K = 1 / 110, far = Math.max(40, v * 3);
+    while (d < far && roadK(m + d) < K) d += 4;
+    if (d < far) { e = d; while (e < d + 200 && (roadK(m + e) >= K || roadK(m + e + 8) >= K)) e += 4; }
+    const on = pilot.state !== 'grip', t = Math.max(on ? 0.8 : 1.5, e / Math.max(8, v * 0.9) + (on ? 0.4 : T.slideT));
+    for (const a of agents) {
+      const g = a.m - m;
+      if (Math.abs(g) < T.slideM) return false; // (beside us, or as good as)
+      if (g > 0 ? g + (a.vm - v) * t < T.slideM : g + (a.vm - v * 0.8) * t > -T.slideM) return false;
+    }
+    return true;
+  }
   const vAt = (w, t) => (w.tr ? w.tv[Math.min(PNS, Math.round(t / PDT))] : w.vm);
 
   const aLatAt = (v) => {
@@ -236,6 +262,7 @@ export function createBrain({ road }, opt = {}) {
   const M = PL + 3;
   const wx = new Float64Array(M), wz = new Float64Array(M), wnx = new Float64Array(M), wnz = new Float64Array(M);
   const lo = new Float64Array(M), hi = new Float64Array(M), cap = new Float64Array(M);
+  const wq = new Float64Array(M), mq = new Float64Array(M); // (at each point: how far out it may go either side; how far our part's middle is from the centre line)
   const pn = new Float64Array(M), trial = new Float64Array(M), best = new Float64Array(M);
   const kq = new Float64Array(M), vq = new Float64Array(M), kr = new Float64Array(M), zero = new Float64Array(M); // kr: the road's own curvature (centre line)
   let pj = -1e9, sinceRe = 9, choice = 'line', engaged = false;
@@ -267,7 +294,7 @@ export function createBrain({ road }, opt = {}) {
   // Where on the road the driver it takes after would be: their place on a straight, going over to their place in a bend.
   const likes = new Float64Array(M), raw = new Float64Array(M);
   function liked() {
-    for (let q = 0; q < M; q++) { const k = kr[Math.min(q, PL + 1)], b = clamp((Math.abs(k) - 1 / 400) / (1 / 120 - 1 / 400), 0, 1); raw[q] = clamp(((1 - b) * Y.home + b * (k > 0 ? Y.cutL : -Y.cutR)) * road.half, -W, W); }
+    for (let q = 0; q < M; q++) { const k = kr[Math.min(q, PL + 1)], b = clamp((Math.abs(k) - 1 / 400) / (1 / 120 - 1 / 400), 0, 1); raw[q] = clamp(((1 - b) * (mq[q] > 2 ? 0 : Y.home) + b * (k > 0 ? Y.cutL : -Y.cutR)) * (wq[q] - W + road.half), -wq[q], wq[q]); }
     for (let q = 0; q < M; q++) { let t = 0, n = 0; for (let u = -4; u <= 4; u++) { const w = 5 - Math.abs(u); t += w * raw[clamp(q + u, 0, M - 1)]; n += w; } likes[q] = t / n; }
   }
   // Speeds along a plan (grip limit, braking backwards, accelerating forwards from v0,
@@ -281,6 +308,7 @@ export function createBrain({ road }, opt = {}) {
       const ck = cornerK(ak);
       let v = Math.sqrt((o.aLat * G * ck) / ak);
       for (let r = 0; r < 3; r++) v = Math.sqrt((aLatAt(v) * G * ck) / ak);
+      if (road.weight && ak > 1 / 600) for (let r = 0; r < 6 && road.weight((pj + q) * DS, v) < 1; r++) v *= 0.94; // (it can't turn where it would be in the air: slow enough to stay down there)
       vq[q] = Math.min(o.vCap, v, cap[q]);
     }
     // a car to follow (cap, and the plan is to follow it: not a pass found past a cap left by
@@ -295,7 +323,7 @@ export function createBrain({ road }, opt = {}) {
     for (let q = PL; q >= 0; q--) {
       const vn = vq[q + 1];
       const lat = (vn * vn * Math.abs(kq[q + 1])) / (aLatAt(vn) * G);
-      const fc = Math.max(o.trail, Math.sqrt(Math.max(0, 1 - lat * lat)));
+      const fc = Math.max(o.trail, Math.sqrt(Math.max(0, 1 - lat * lat))) * (road.weight ? road.weight((pj + q) * DS, vn) : 1);
       vq[q] = Math.min(vq[q], Math.sqrt(vn * vn + 2 * aPlan * G * fc * DS));
     }
     let v = v0, t = 0;
@@ -311,7 +339,8 @@ export function createBrain({ road }, opt = {}) {
     for (let q = 0; q < M; q++) {
       const k = pt(j + q);
       wx[q] = cx[k]; wz[q] = cz[k]; wnx[q] = nxA[k]; wnz[q] = nzA[k];
-      lo[q] = -W; hi[q] = W; cap[q] = Infinity;
+      wq[q] = W + ex[k]; mq[q] = road.mid ? road.mid((j + q) * DS) : 0;
+      lo[q] = -wq[q]; hi[q] = wq[q]; cap[q] = Infinity;
       pn[q] = q + shift >= 0 && q + shift < M - 2 && Math.abs(shift) < 20 ? pn[q + shift] : n[k];
     }
     pj = j;
@@ -337,8 +366,8 @@ export function createBrain({ road }, opt = {}) {
       const qNear = Math.ceil((6 + speed * C.near) / DS);
       for (let q = 2; q <= Math.min(PL, qNear); q++) {
         const band = C.bend * (q - 1);
-        lo[q] = Math.max(lo[q], Math.min(pn[q], W) - band);
-        hi[q] = Math.min(hi[q], Math.max(pn[q], -W) + band);
+        lo[q] = Math.max(lo[q], Math.min(pn[q], wq[q]) - band);
+        hi[q] = Math.min(hi[q], Math.max(pn[q], -wq[q]) + band);
       }
     }
 
@@ -354,7 +383,6 @@ export function createBrain({ road }, opt = {}) {
     const agents = predictAgents(s.agents ?? []);
     blockedAt = -1; blocker = null;
     if (agents.length) {
-      const W0 = W;
       for (let it = 0; it < 3; it++) {
         profile(pn, speed);
         let tt = 0, v = speed; tq[0] = 0; tq[1] = (1 - frac) * DS / Math.max(1, speed);
@@ -365,17 +393,18 @@ export function createBrain({ road }, opt = {}) {
         }
         // free gaps per grid point
         for (let q = 2; q <= PL; q++) {
-          const mq = (j + q) * DS;
+          const at = (j + q) * DS, W0 = wq[q];
           let nb = 0;
           for (const a of agents) {
             const ma = mAt(a, tq[q]), va = vAt(a, tq[q]);
             // (a car coming at us owns its lane oncT s either side of meeting it: it brakes when it sees us in its way)
             const Lc = LEN + T.gapM + T.relK * Math.abs(vq[q] - va) + (a.vm < -0.5 ? (T.oncT + (Y ? Y.oncT * clamp((speed - 8) / 6, 0, 1) : 0)) * (vq[q] - a.vm) : 0);
-            if (Math.abs(ma - mq) >= Lc) continue;
+            if (Math.abs(ma - at) >= Lc) continue;
             const half = T.wid + T.margin + T.grow * Math.min(tq[q], 4) + (a.vm < -0.5 ? T.oncM : 0);
             // (passing it on the inside of a bend taken near the grip limit, the car runs a little wide of its plan: more room there)
             const vHere = Math.min(vq[q], DS / Math.max(0.05, tq[q] - tq[q - 1])), wideBy = T.runM * Math.min(1, (vHere * vHere * Math.abs(kq[q])) / (aLatAt(vHere) * G)) ** 2;
-            if (nb < KB) { bl[nb] = a.lat - half - (kq[q] < 0 ? wideBy : 0); bh[nb] = a.lat + half + (kq[q] > 0 ? wideBy : 0); bAg[nb] = a; nb++; }
+            const [a0, a1] = sideAt(a, tq[q]); // (changing lanes: all it sweeps across on the way)
+            if (nb < KB) { bl[nb] = a0 - half - (kq[q] < 0 ? wideBy : wideBy * T.cutIn); bh[nb] = a1 + half + (kq[q] > 0 ? wideBy : wideBy * T.cutIn); bAg[nb] = a; nb++; }
           }
           // complement of the blocks within the road
           let k = 0, x = -W0;
@@ -410,7 +439,7 @@ export function createBrain({ road }, opt = {}) {
             }
             if (par < 0) { dp[q * KI + k] = Infinity; continue; }
             const dev = Math.max(0, lo_ - nf, nf - hi_);
-            const onc = hi_ < 0 ? T.wOnc * (1 + 3 * (blockedHold > 0)) : 0; // all of it in the other lane
+            const onc = hi_ + mq[q] < 0 ? T.wOnc * (1 + 3 * (blockedHold > 0)) : 0; // all of it in the other lane
             const sw = prev < lo_ - 0.2 || prev > hi_ + 0.2 ? T.wSwitch : 0;
             const narrow = hi_ - lo_ < 0.8 ? T.wNarrow : 0;
             dp[q * KI + k] = best_ + T.wDev * dev + onc + sw + narrow; pr[q * KI + k] = par; any = true;
@@ -440,7 +469,12 @@ export function createBrain({ road }, opt = {}) {
       if (blockedAt > 0 && qTo >= 2) for (let q = qTo + 1; q <= PL; q++) { const g0 = gl[qTo * KI + ch[qTo]], g1 = gh[qTo * KI + ch[qTo]]; lo[q] = Math.max(lo[q], g0); hi[q] = Math.min(hi[q], g1); if (lo[q] > hi[q]) { lo[q] = g0; hi[q] = g1; } }
       // shut right in front of us: no gap to be in, so nothing kept the plan off the other lane, and the free line took it there.
       // Tuck in behind the car we're held by.
-      if (T.tuck && blockedAt > 0 && qTo < 2 && blocker && blocker.vm > (T.tuck > 1 ? -0.5 : 1)) for (let q = 2; q <= PL; q++) { lo[q] = Math.max(-W, Math.min(s.lateral, blocker.lat) - 0.2); hi[q] = Math.min(W, Math.max(s.lateral, blocker.lat) + 0.2); }
+      if (T.tuck && blockedAt > 0 && qTo < 2 && blocker && blocker.vm > (T.tuck > 1 ? -0.5 : 1)) for (let q = 2; q <= PL; q++) { lo[q] = Math.max(-wq[q], Math.min(s.lateral, blocker.lat) - 0.2); hi[q] = Math.min(wq[q], Math.max(s.lateral, blocker.lat) + 0.2); }
+      // Held up out in the other lane with someone coming: back to our own side to wait (unless a car is right beside us there).
+      if (T.home && blockedAt > 0) {
+        const m0 = s.metres, meet = agents.some((a) => a.vm < -0.5 && a.m > m0 - 2 && a.m - m0 < (speed - a.vm) * T.home), beside = agents.some((a) => a.vm > -0.5 && Math.abs(a.m - m0) < LEN + T.homeM && a.lat > s.lateral && a.lat - s.lateral < 5);
+        if (meet && !beside) for (let q = 2; q <= PL; q++) { const f = Math.min(T.homeAt - mq[q], Math.max(s.lateral, pn[1]) + 0.45 * (q - 1)); if (lo[q] < f) lo[q] = f; if (hi[q] < lo[q] + 0.1) hi[q] = Math.min(wq[q], lo[q] + 0.1); }
+      }
       choice = blockedAt > 0 ? 'held' : 'weave';
       // Held behind a car going our way: sit in its wake, within towLat of its line — its
       // slipstream (less drag: the throttle that holds the gap is lighter, and there's more in
@@ -471,17 +505,17 @@ export function createBrain({ road }, opt = {}) {
     step(dt, s) {
       clock += dt;
       const m = s.metres;
-      const calm = !(s.agents ?? []).some((a) => a.m - m > -25 && a.m - m < T.calmM);
-      Object.assign(o, calm ? pushO : gripO);
+      const calm = T.slideT ? slideClear(m, Math.hypot(s.vx, s.vz), s.agents ?? []) : !(s.agents ?? []).some((a) => a.m - m > -25 && a.m - m < T.calmM);
       // the road's grip (wet, snow, dirt) scales every acceleration the plan trusts
-      const mu = s.mu ?? 1;
+      const mu = s.mu ?? 1, tip = (s.can?.tip ?? 9) / mu, slides = tip > o.tip; // (a tall car on sticky tyres, that would sooner tip over than slide, is driven round, and within what tips it)
+      Object.assign(o, calm && slides ? pushO : gripO);
       // (and so does what this car can do: a kei truck plans for less than a supercar)
-      for (const k of ['aLat', 'aLo', 'aHi']) if (o[k] != null) o[k] *= mu * (s.can?.lat ?? 1);
+      for (const k of ['aLat', 'aLo', 'aHi']) if (o[k] != null) o[k] *= mu * (s.can?.lat ?? 1) * Math.min(1, 0.97 * tip);
       o.aBrk = aBrk0 * mu * (s.can?.brk ?? 1); pilot.mu = mu;
       // (with a car to get past, everything it has: slowed for the bend halfway through a pass, it swung back onto the car beside it)
       yCalm = !!Y && calm; yPace = !!Y && !(s.agents ?? []).some((a) => a.vm > -0.5 && a.m - m > -20 && a.m - m < 90);
       aPlan = o.aBrk * (yPace ? Y.brake : 1);
-      let drifts = o.drift !== false;
+      let drifts = o.drift !== false && slides;
       W = road.half - (calm && drifts && !(Y && Y.pull * (1 - Y.drift) > 0.3) ? o.driftMargin : o.margin); // (someone who hardly drifts uses the width)
       const j = Math.floor(m / DS);
       ensure(j);
@@ -508,13 +542,14 @@ export function createBrain({ road }, opt = {}) {
       // the planned line's curvature d m ahead (+ = left)
       const curvAt = (d) => { const qq = qc + frac + d / DS, i = clamp(Math.floor(qq), 1, PL), f = clamp(qq - i, 0, 1); return kq[i] * (1 - f) + kq[at(i + 1)] * f; };
       const roadAt = (d) => { const qq = qc + frac + d / DS, i = clamp(Math.floor(qq), 1, PL), f = clamp(qq - i, 0, 1); return (kr[i - 1] + 2 * kr[i] + kr[i + 1]) / 4 * (1 - f) + (kr[i] + 2 * kr[at(i + 1)] + kr[at(i + 2)]) / 4 * f; };
+      const lineKAt = (d) => (curvAt(d - 6) + 2 * curvAt(d) + curvAt(d + 6)) / 4, slideK = pilot.mix(roadAt, lineKAt); // (what a drift has to turn)
       // this tight bend, drifted or not? (someone who drifts one in three: every third)
       if (Y && calm && drifts && Y.drift < 1) {
         if (slideAt && m > slideAt.to) slideAt = null;
         if (!slideAt) for (let d = 0; d < Math.max(60, speed * 3.5); d += 4) if (Math.abs(roadAt(d)) > 1 / 90 * 0.8) { let e = d; while (e < 400 && Math.abs(roadAt(e)) > 1 / 90 * 0.8) e += 4; owed += Y.drift; slideAt = { to: m + e, go: owed >= 0.999 }; if (slideAt.go) owed -= 1; break; }
         drifts = pilot.state !== 'grip' || !!slideAt?.go;
       }
-      if (calm && drifts) { vt = Math.min(vt, pilot.vCap(roadAt, speed)); vtN = Math.min(vtN, pilot.vCap((d) => roadAt(d + hAhead), speed)); }
+      if (calm && drifts) { vt = Math.min(vt, pilot.vCap(slideK, speed)); vtN = Math.min(vtN, pilot.vCap((d) => slideK(d + hAhead), speed)); }
       if (s.water && !o.feet?.none) { vt = Math.min(vt, s.water(0)); vtN = Math.min(vtN, s.water(hAhead)); } // (no faster into standing water than its tyres can clear it)
       aBs += (Math.max(0, (vt * vt - vtN * vtN) / (2 * hAhead)) - aBs) * Math.min(1, dt / 0.08); // (smoothed: the caps are sampled every few m)
       let aBind = aBs; // m/s²
@@ -533,18 +568,18 @@ export function createBrain({ road }, opt = {}) {
         if (Math.abs(myLat - a.lat) > T.wid + 0.25 && Math.abs(s.lateral - a.lat) > T.wid + 0.25) continue;
         if (tMeet > 4 && gap > 15) continue; // (a car just ahead counts however slowly we close)
         const still = T.swing && Math.abs(a.vm) < 0.5;
-        const room = gap - LEN - (T.swing && a.vm > -4 && a.vm < 0.5 && (a.wreck || a.lat < 0) ? T.wreckM : a.vm < -0.5 ? 2 : Y && a.vm > 0.5 ? Math.max(C.follow * 0.6, Math.min(45, Y.follow * a.vm)) : C.follow * 0.6);
+        const room = gap - LEN - (T.swing && a.vm > -4 && a.vm < 0.5 && (a.wreck || over(a)) ? T.wreckM : a.vm < -0.5 ? 2 : Y && a.vm > 0.5 ? Math.max(C.follow * 0.6, Math.min(45, Y.follow * a.vm)) : C.follow * 0.6);
         if (still && speed < 6) {
           // a stopped car the plan goes clear round: is there room left to swing out past it, to
           // the side the plan takes (no plan round it: the side with the road on it)?
           const pOff = myLat - a.lat, round = Math.abs(pOff) > T.wid + 0.25;
-          const side = round ? Math.sign(pOff) : a.lat < 0 ? 1 : -1, need = T.wid + 0.25 - side * (s.lateral - a.lat);
+          const side = round ? Math.sign(pOff) : over(a) ? 1 : -1, need = T.wid + 0.25 - side * (s.lateral - a.lat);
           // (with the nose already out that way, the way it points carries it across too)
           const out = clamp(side * wrapA(s.heading - s.roadHeading), 0, 0.7), across = Math.max(swingAt(gap - LEN) * (speed > 1 ? 0.7 : 1), 0.9 * (gap - LEN) * Math.tan(out));
           // (far enough across already, whatever the plan does next: straight on past it, slowly)
           if (!round && need <= 0 && gap - LEN < 6 && side * wrapA(s.heading - s.roadHeading) > -0.15) { straight = true; creep = Math.min(creep, T.creepV); continue; }
           if (round && need <= across) { if (need > 0 && gap - LEN < 8) turn = Math.sign(pOff) * Math.min(1, 0.3 + need); creep = Math.min(creep, Math.max(T.creepV, room > 0 ? Math.sqrt(2 * C.kFollow * 1.6 * mu * G * room) : 0)); continue; }
-          if (speed < 1 && (a.wreck || a.lat < 0) && gap - LEN < 6) boxed = { m: a.m, lat: a.lat, side, need };
+          if (speed < 1 && (a.wreck || over(a)) && gap - LEN < 6) boxed = { m: a.m, lat: a.lat, side, need };
         }
         if (room < leadRoom) { leadRoom = room; lead = a; }
       }
@@ -597,7 +632,7 @@ export function createBrain({ road }, opt = {}) {
       let rolling = false, most = yPace ? Y.gas : 1;
       if (yCalm && Y.lift > 0.02 && choice === 'line') {
         const a = 1 / ((1 - Y.lift) / (aPlan * G) + Y.lift / aCoast);
-        rolling = along > (off ? 0.94 : 1) * Math.min(vtPlan(0, a), drifts ? pilot.vCap(roadAt, speed, Math.min(a, 0.35 * mu * G), 300) : Infinity); // (off it, the foot stays off a while: no fluttering along the edge)
+        rolling = along > (off ? 0.94 : 1) * Math.min(vtPlan(0, a), drifts ? pilot.vCap(slideK, speed, Math.min(a, 0.35 * mu * G), 300) : Infinity); // (off it, the foot stays off a while: no fluttering along the edge)
       }
       off = rolling;
       // ... and back on it as far round the bend as they are
@@ -678,7 +713,7 @@ export function createBrain({ road }, opt = {}) {
       if (speed < 1.5 && brake > 0.05) return { throttle: 0, brake: 0, steer, handbrake: 1, direct: true };
       // Clear road and a bend worth it: the drift pilot takes the wheel (driftpilot.js).
       if (drifts) {
-        const d = pilot.step(dt, { s, speed, beta, vh, lineHead, latErr: s.lateral - lineOff, curvAt: roadAt, lineAt, calm: calm && choice === 'line', lock: 0.6 });
+        const d = pilot.step(dt, { s, speed, beta, vh, lineHead, latErr: s.lateral - lineOff, curvAt: roadAt, lineK: lineKAt, vt, lineAt, calm: calm && (T.slideT ? choice !== 'held' : choice === 'line'), lock: 0.6 });
         if (d) {
           if (!d.handbrake) { d.throttle = feet.slide(d.throttle); d.brake = feet.brake(d.brake); }
           if (L) gas = d.handbrake ? 0 : d.throttle; // (handing back, the foot comes off from where it is: a dropped throttle snaps the tail round)

@@ -4,7 +4,7 @@ Asked for by the owner, 2026-12-30: keep only the immediate vicinity of the worl
 different road; forks, kept while they are in the vicinity and perhaps gone or different after; a minimap that shows the road coming up
 whichever way you drive, out to the vicinity, so the world never changes in sight, on camera or on the map.
 
-Not started. This is the first research and the plan; each item does its own deeper research before it is built.
+160 and the two-way part of 162 are built (30 December 2026, "As built" at the end). The forks and crossroads are next.
 
 ## What the game does today (read and measured, 30 Dec 2026)
 
@@ -55,6 +55,22 @@ Not started. This is the first research and the plan; each item does its own dee
 - Real ones first: mountain forks in Japan and England from photos: angle, island, markings, signs and how far ahead they stand. (A first search gave no usable figures.)
 - Then: traffic on both arms and giving way at the join, auto drive and rivals choosing an arm, the wedge's barriers, wrong-side driving after a join.
 
+### 170. Four-way crossroads (asked for by the owner, 2026-12-30)
+
+Built with or straight after the forks: a crossroads is a fork with one more arm, and follows the same rule.
+
+- **All four arms stay while they are within the vicinity.** Turn back in time and every one is as you left it. Past it they are forgotten: another
+  crossroads, a fork or plain road may be there. As everywhere, nothing changes in sight or on the minimap.
+- **You choose by where you drive**: straight on, left or right. The arm driven becomes the road; the metres count on along it.
+- **Where they fit:** first on level ground (city, town, village, market town), where a side street closes itself off from view within 150 to 300 m by a
+  bend and houses. In the hills the uphill arm needs a cutting or tunnel and the seaward arm a bend or bridge, the same land problem as the forks.
+- **From any arm it must look right**: four approaches, each with its own stop line, signs, paint, corners and lights.
+- **Traffic** crosses too: a main road and a side road that gives way (English and Japanese rules and signs differ), signals in the city (with item 167).
+  Auto drive must see crossing cars, and stop or time its gap.
+- **Minimap:** all four arms drawn as far as the vicinity, with its own call (`CROSSROADS 300 m`); the arms not taken stay until they leave the panel.
+- **Races:** the way of the race is marked; the other arms are closed with barriers.
+- **Tests:** drive every arm in from every other (12 ways); out past the vicinity and back; memory level after 100 crossroads; no hole at the corners.
+
 ### 162. The minimap both ways
 
 - Draws **the road there is around the car**, in every direction the panel shows, not metres counted up. Straight up is still where you look.
@@ -73,3 +89,33 @@ Not started. This is the first research and the plan; each item does its own dee
 - Memory flat (±5 %) over 500 km; the car's position numbers never past a few km.
 - No longer frame at a cut or a regrow than an ordinary new chunk.
 - All existing zone checks clean on regrown road; the traffic, race and two-player tests no worse.
+
+## As built: 160, and the map both ways (30 December 2026)
+
+**The road** (`makePath` in world.js). It is kept in two lists that meet at a movable middle, so either end can be dropped. `cut(side, sample)` drops everything
+past a tunnel 3.2 km or more from the camera, only once that far side has been visited or was in sight. What grows there next is drawn with a number of its own (its *era*):
+other bends, other zones, other bridges. Kept stretches are frozen as they are first. Countries go by the stretch's number, so the shore road still lies between any two.
+Between 5 and 7 km of road is kept once driven away from the start (the road picked over for a random start, ahead of the car, stays until it is passed).
+
+**What is remembered** beside the road (`memory.js`): 60 or so tables kept by sample number are all emptied at a cut and fill again as they are asked for.
+
+**The same road again**: `course.past` is the list of cuts; `createWorld(seed, { past, near })` gives the same road. Used by the dev server's reload, and sent to a guest who joins a room (network version now 3).
+
+**When not**: races, rooms, a split screen and the drift road never forget. RESTART moves to the oldest open road when the place the drive began has gone.
+
+**The map** draws the road 330 m both ways; the part behind the car is grey, and that follows the way it is driven. The corner call looks the way the car is going, left and right the right way round.
+
+**Found on the way, and fixed**
+- A 5 m step in the road where a very short stretch lay between two places with heights of their own (seed 7, 8.9 km behind the start): the nearer one now wins outright beside it.
+- Auto drive kept its road by metres from 0 up, so behind the start it backed and stopped (69 s reversing in 26 runs, 63 km/h); it now counts from where it takes over (0 s, 111 km/h). Ahead of the start it drives exactly as before.
+
+**Checked** (`build-zone/scripts/forget-lab.js`)
+- Old roads: 4 seeds, 18,000 points each, the same as before the change.
+- At 21 cuts in 5 roads: nothing within 1.9 km changed (117 chunks made afresh before and after, and 14,000 points of the road and its heights).
+- The same cuts give the same road: 10 of 10.
+- 80 to 200 km of wandering in each of 9 roads, about 1,900 stretches: never the same zone twice running, never two countries without the shore, no steps.
+- Memory level over 300 km: 109 to 116 MB. The longest frame at a cut in the running game: 27 ms (1 in 100 ordinary frames there takes 26).
+- Trembling: a still car at 3, 60, 130 and 260 km from the start; the picture is as steady at 260 as at 3, so the start point was **not** moved.
+
+**Not checked**: two real players joining on a road that has forgotten; a weak laptop.
+**Seen, left as it is**: a stretch of England can be only 140 m long when a bridge and a tunnel fall close together.

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { crownFacets } from './mountain.js';
+import { Cache } from './memory.js';
 
 // The slope from the road down to the sea (design/zones/slope.md). Low spurs and hollows run down it: pale
 // wind-cropped grass on the backs of the spurs, dark scrub crowded in the hollows, rock breaking out on the
@@ -37,7 +38,7 @@ export const straw = (c) => autumn(c, 0.97);
 export function createCoast({ DS, HALF, VAL, OFFS, S, landPt, base, slope, busy, taken = () => false, beach = null, noise, hash, ch }) {
   // A cell (four samples) is drawn here where the slope runs all through it. Beside a house, a stream or a
   // tunnel's mouth it is `tight`: drawn sample by sample on the plain section, with no relief.
-  const cells = new Map();
+  const cells = new Cache();
   function cell(i) {
     const k = Math.floor(i / CELL);
     let v = cells.get(k);
@@ -52,7 +53,7 @@ export function createCoast({ DS, HALF, VAL, OFFS, S, landPt, base, slope, busy,
   }
   const own = (i) => cell(i) > 0, loose = (i) => cell(i) === 2;
   // How much relief sample i may have: none along the edge of a cell drawn plainly.
-  const holds = new Map();
+  const holds = new Cache();
   function hold(i) {
     let v = holds.get(i);
     if (v !== undefined) return v;
@@ -65,7 +66,7 @@ export function createCoast({ DS, HALF, VAL, OFFS, S, landPt, base, slope, busy,
     return v;
   }
   // Where the turf ends: wandering, and never above the height the sea reaches in a storm.
-  const edges = new Map();
+  const edges = new Cache();
   function edge(f) {
     const i = Math.round(f);
     let e = edges.get(i);
@@ -117,7 +118,7 @@ export function createCoast({ DS, HALF, VAL, OFFS, S, landPt, base, slope, busy,
     return [{ i, o: 4.2 }, ...[8.5, 13.5, 19.5, 27, 35, 43].map((o, n) => ({ i: i + J(n, 2), o: o + J(n + 10, 0.32 * o ** 0.75) })), { i: i + J(7, 2), o: e - 13 }, { i: i + J(8, 1.6), o: e - 5 }, { i, o: e }, { i, o: e + 1.3 }, { i, o: FOOT }];
   }
   // The facets of the cell at i: triples of points { i, o, y }, each point shared with its neighbours.
-  const meshes = new Map(), pts = (v) => { v.y ??= height(v.i, v.o); return v; };
+  const meshes = new Cache(), pts = (v) => { v.y ??= height(v.i, v.o); return v; };
   function facets(i0) {
     let out = meshes.get(i0);
     if (out) return out;
@@ -157,7 +158,7 @@ export function createCoast({ DS, HALF, VAL, OFFS, S, landPt, base, slope, busy,
     }
     return null;
   }
-  const outcrops = new Map();
+  const outcrops = new Cache();
   function outcrop(k) { // rock on a spur's nose: at most one to each 26 samples
     if (outcrops.has(k)) return outcrops.get(k);
     const h = (q) => hash(ch('outcrop'), k, q);

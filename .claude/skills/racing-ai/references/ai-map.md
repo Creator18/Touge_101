@@ -11,14 +11,15 @@
 | `src/driving/turnround.js` | Turning round when it faces the wrong way: plans full-lock moves inside the barriers and round stopped cars, drives one, plans again (`TURN` knobs; `design/driving/157-turning-round.md`). |
 | `src/driving/style.js` | How the owner drives: learns their habits, turns them into brain settings (`opt.style`; `design/driving/156-drives-like-you.md`). No style = plain auto drive, input for input. |
 | `src/world/traffic.js` | Traffic. `get agents()` → `[{ m, lat, vm, wreck }]` (metres along the road, lateral (+ = left = our way), speed along the road (negative = oncoming)). Lanes ±2.2 m; road half-width 4.5. Cars stop for the player when the player is in their lane ahead. |
+| `src/world/junction.js` | Crossroads: which way each traffic car takes and who may go. `traffic.waitAt(course, m, dir, v)` tells auto drive to stop at the line when someone is going over; it does not stop for a red light with nobody there. |
 | `index.html` | `setAuto(on)`: makes the auto driver and the cinematic camera; `window.__autopilot` feeds the inputs; auto drive has no reset. |
 | `src/render/cinecam.js` | Auto drive's camera (not AI, but in the same mode): shots, line-of-sight checks (gridded triangles for big meshes), full-car framing. |
 | `.claude/skills/racing-ai/scripts/traffic-lab.js` | The headless lab. |
 
 ## Brain, per step
 
-1. **Mode**: any agent from 25 m behind to `calmM` ahead → grip settings (`P`), else
-   `PUSH` (slides allowed).
+1. **Mode**: `slideClear`: nobody within `slideM` of us before the bend ahead is over (+ `slideT` s) → `PUSH` (slides allowed), else
+   grip settings (`P`). (Until 30 Dec 2026: no car from 25 m behind to 200 m ahead, which the game's traffic never allowed.)
 2. **Re-plan** every 0.1 s (`replan`):
    - offsets `pn[q]` on a 6 m grid, `PL` = 70 points (420 m), minimum curvature within
      `lo..hi`; speed profile `vq` (corner limit `aLat`, braking `aBrk`);
@@ -97,13 +98,14 @@ scripted 0 contacts except towOncoming 1 (6.5 km/h).
 
 ## Knobs (current)
 
-`TRAFFIC = { calmM: 200, oncT: 0, aSw: 0, wid: 1.85, margin: 0.45, grow: 0.12, oncM: 1, gapM: 2, relK: 0.22, stepK: 3.5, wDev: 0.15, wOnc: 1.2, wSwitch: 1.5, wNarrow: 2, aFol: 0.3, towLat: 0, runM: 0.6, tuck: 1 }`
+`TRAFFIC = { slideT: 0.6, slideM: 11, home: 3, homeM: 1, homeAt: 0.6, cutIn: 1, calmM: 200 (only with slideT 0), oncT: 0, aSw: 0, wid: 1.85, margin: 0.45, grow: 0.12, oncM: 1, gapM: 2, relK: 0.22, stepK: 3.5, wDev: 0.15, wOnc: 1.2, wSwitch: 1.5, wNarrow: 2, aFol: 0.3, towLat: 0, runM: 0.6, tuck: 1 }`
 
 Pedals (`P`): `aCoast [0.5, 0.00035], kSpeed 1.2, vTol 0.8, brakeOn 8, brakeOff 5, kThr 0.4, kHoldI 0.25, holdMax 0.9, gasOn 2.5, gasOff 4`.
 
 `PUSH = { aLat: 1.2, aLo: 1.22, aHi: 1.2, slipOk: 12, slideFrom: 10, slideSpan: 18 }` (grip `P`: 1.1 / 1.15 / 1.1, 4, 4, 10)
 
-`DRIFT` (driftpilot.js): `aD 0.9, aDwet 1.7, aApp 0.35, beta 0.38, betaMin 0.2, hbMin 0.4, hbMax 0.45, kPath 3, kR 0.5, kBeta 1, kLine 4, kBrake 0.25, kEntryThr 0.3, farSee 1, hbYaw 0.5, again 0.9`; `P.driftMargin` 2.5 m.
+`DRIFT` (driftpilot.js): learnt, 30 Dec 2026 (`design/driving/173-tight-drifts.md`): the values and what each does are in the file; they were learnt together, so changing one alone
+usually makes it worse. Set by hand after: `plan` 1.08, `kFast` 0.3. `driftMargin` 2.034, `tip` 1.1 (autobrain.js).
 
 Ablations kept as comments in autobrain.js. Tried and dropped:
 - `aSw` 4 (reach clip): medium 3→4 contacts.
@@ -118,6 +120,11 @@ Ablations kept as comments in autobrain.js. Tried and dropped:
 ## Every car, every part
 
 `scripts/car-matrix.js`: `await M.start({ rows, froms, cars, opts, autodrive })`, `M.table()`, `M.worst(row, 'spinS')`, `await M.why(row, carId, from)` (what led to the spin). Ten builds and roads × 43 cars × 3 stretches takes ~5 min. Before and after: `design/driving/159-auto-drive-every-car.md`. `opts: { push: { ...PUSH, feet: { none: true } }, drift: { farSee: 0 }, pools: { bend: 9, film: -1 } }` is close to the old driver.
+
+## Bends
+
+`scripts/bend-lab.js`: `bends({ road, style, from, seconds, carId, env, wet, autodrive, opts })` → every bend of a run by the widest radius the car can make of it; `table(rows)`, `score(row)`.
+The drift suites below run on an empty road: always check with `medium` / `high` traffic too (`S.cornersDrifted`, `S.driftS`), or on screen.
 
 ## Lab
 

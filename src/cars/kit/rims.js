@@ -5,7 +5,7 @@ export const RIM_STYLES = ['stock', 'tri-spoke', 'five-spoke', 'split-spoke', 'm
 
 // Builds a rim of outer radius R in "face space": the outer face is the z = 0 plane and
 // the rim extends back toward -z. The caller turns +z to face out of the car.
-export function buildRim(style, R) {
+export function buildRim(style, R, hub = 0.2) {
   const g = new THREE.Group();
   g.name = `rim-${style}`;
   if (style === 'stock') return g;
@@ -72,13 +72,14 @@ export function buildRim(style, R) {
       g.add(mesh(cap(R * 0.18, 0.04, -0.01), 'chrome'));
       break;
     case 'deep-dish': {
-      // Recessed centre: a step barrel down to six spokes set well back.
+      // Recessed centre: a step barrel down to six spokes set well back, but never behind the car's own hub (hub: m in from the face).
+      const set = Math.max(-0.08, 0.022 - hub);
       const step = new THREE.CylinderGeometry(R * 0.62, R * 0.62, 0.08, 16, 1, true);
       step.rotateX(Math.PI / 2);
       step.translate(0, 0, -0.07);
       g.add(mesh(step, 'rimInner'));
-      spokes(6, () => taper(0.03, 0.022, R * 0.1, R * 0.64, 0.03, -0.08));
-      g.add(mesh(cap(R * 0.16, 0.05, -0.07), 'chrome'));
+      spokes(6, () => taper(0.03, 0.022, R * 0.1, R * 0.64, 0.03, set));
+      g.add(mesh(cap(R * 0.16, 0.05, set + 0.01), 'chrome'));
       break;
     }
     case 'turbofan': {

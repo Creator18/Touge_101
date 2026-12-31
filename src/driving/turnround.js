@@ -21,11 +21,12 @@ export const TURN = {
   gas: 0.4, most: 1, // pedal per m/s short of that, and the most of it
   gap: 0.3,     // m kept from a barrier
   near: 0.45,   // m kept from another car
+  post: 0.15,   // m kept from what stands in a lay-by
   moves: 5, stop: 1.1, // most moves, and what each change of direction costs, s
 };
 const D = 0.25; // m between looks along a move
 
-export function createTurnRound({ course, car, driver }) {
+export function createTurnRound({ course, world, car, driver }) { // (world: the car's own view of it, for what stands in a lay-by)
   const o = car.userData.outline ?? {}, hw = Math.min(1.1, o.left != null ? Math.abs(o.left - o.right) / 2 : 0.9), L = driver.state.wheelbase ?? 2.6;
   const front = clamp(o.front ?? 2.15, 1.6, 2.6), rear = clamp(Math.abs(o.rear ?? 2.15), 1.6, 2.6), axle = L / 2, lock = driver.spec?.steerLock ?? 0.6;
   const corners = [[front, hw], [front, -hw], [-rear, hw], [-rear, -hw]], middle = [front - hw, 0, hw - rear];
@@ -41,6 +42,11 @@ export function createTurnRound({ course, car, driver }) {
     for (const a of P.cars) for (const f of middle) for (const g of [-1.3, 0, 1.3]) {
       const dx = x + s * f - (a.x + P.k * a.y * a.y / 2), dy = y + c * f - (a.y + g);
       if (dx * dx + dy * dy < 9) least = Math.min(least, Math.hypot(dx, dy) - hw - 0.92 - TURN.near);
+    }
+    for (const b of P.posts) { // (its corners, and circles along it: a box can come between two corners)
+      const near = (f, w) => { const dx = x + s * f + c * w - b.x, dy = y + c * f - s * w - b.y, u = Math.abs(dx * b.ax + dy * b.ay) - b.hl, v = Math.abs(dx * b.ay - dy * b.ax) - b.hw; return u > 0 || v > 0 ? Math.hypot(Math.max(0, u), Math.max(0, v)) : Math.max(u, v); };
+      for (const [f, w] of corners) least = Math.min(least, near(f, w) - TURN.post);
+      for (const f of middle) least = Math.min(least, near(f, 0) - hw - TURN.post);
     }
     return least;
   }
@@ -97,7 +103,9 @@ export function createTurnRound({ course, car, driver }) {
       if (Math.abs(h) < TURN.done && along > -0.3) return end();
       const edge = (side) => { const at = [-6, -3, 0, 3, 6].map((d) => course.edgeAt?.(metres + d, side) ?? HALF + 0.8); return (y) => at[clamp(Math.round(y / 3) + 2, 0, 4)]; };
       const a0 = course.at(metres - 6, 0).heading, a1 = course.at(metres + 6, 0).heading, k = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)) / 12;
-      const P = { k, left: edge(1), right: edge(-1), cars: agents.filter((a) => Math.abs(a.m - metres) < 14 && Math.abs(a.vm) < 1).map((a) => ({ x: a.lat, y: a.m - metres })) };
+      const H = course.at(metres, 0).heading, sH = Math.sin(H), cH = Math.cos(H), at = car.position; // (what stands in a lay-by, in the road's terms, from where the car really is)
+      const posts = (world?.solids?.(at.x, at.z) ?? []).filter((b) => Math.hypot(b.x - at.x, b.z - at.z) < 12 + b.hl).map((b) => ({ x: lateral + (b.x - at.x) * cH - (b.z - at.z) * sH, y: (b.x - at.x) * sH + (b.z - at.z) * cH, ax: b.ax * cH - b.az * sH, ay: b.ax * sH + b.az * cH, hl: b.hl, hw: b.hw }));
+      const P = { k, posts, left: edge(1), right: edge(-1), cars: agents.filter((a) => Math.abs(a.m - metres) < 14 && Math.abs(a.vm) < 1).map((a) => ({ x: a.lat, y: a.m - metres })) };
       const here = { x: lateral, y: 0, h };
       if (!move) {
         moves = plan(P, here, barred) ?? plan(P, here, 0) ?? plan(P, here, 0, -0.25) ?? plan(P, here, barred, -0.25, true) ?? plan(P, here, 0, -0.25, true) ?? []; least = P.least;

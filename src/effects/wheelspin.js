@@ -79,7 +79,7 @@ let blank = null;
 function build(w, toonFrom) {
   const side = Math.sign(w.userData.home?.x ?? w.position.x) || 1, T = w.userData.rimR; w.updateWorldMatrix(true, true);
   const meshes = []; w.traverse((o) => { if (!o.isMesh || o.userData.whirl) return; for (let p = o; p !== w; p = p.parent) if (!p.visible) return; meshes.push(o); });
-  const img = meshes.map((m) => { const q = Array.isArray(m.material) ? m.material[0] : m.material; return `${m.geometry.uuid}:${q.color?.getHexString()}:${q.map?.uuid ?? ''}:${q.map?.version ?? ''}`; }).join('|');
+  const img = meshes.map((m) => { const q = Array.isArray(m.material) ? m.material[0] : m.material; return `${m.geometry.uuid}:${m.geometry.userData.shape ?? ''}:${q.color?.getHexString()}:${q.map?.uuid ?? ''}:${q.map?.version ?? ''}`; }).join('|');
   let F = cache.get(img);
   if (!F) {
     const { px, out, spokes } = readFace(w, meshes, side, T), sum = new Float32Array((ANG + 1) * RAD * 4);
@@ -117,7 +117,7 @@ export function createWheelspin({ camera = null, renderer = null, scene = null }
     if (!(dt > 0)) return; made = false; const shut = Math.max(SPIN.shutter, Math.min(dt, 0.05)); if (camera) camera.getWorldPosition(eye);
     for (const car of cars) {
       const t = car?.userData?.tuning; if (!t?.rimMounts || !car.visible) continue;
-      const look = `${t.rimMounts[0]?.style}|${car.userData.config?.rims}|${car.userData.config?.tyres}`; if (car.userData.whirlLook !== look) { fresh(car); car.userData.whirlLook = look; }
+      const look = `${t.rimMounts[0]?.style}|${car.userData.config?.rims}|${car.userData.config?.tyres}|${t.rimMounts[0]?.shape?.key}`; if (car.userData.whirlLook !== look) { fresh(car); car.userData.whirlLook = look; }
       const away = camera && car.getWorldPosition(at).distanceTo(eye) > SPIN.far;
       car.userData.wheels.forEach((w, k) => {
         const S = w.userData, now = w.rotation.x; let d = S.whirl;

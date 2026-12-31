@@ -141,14 +141,23 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
     return best;
   }
 
+  // How far out the road goes on side q at m, where the car is across it, and how high a camera has to be there to stand clear: on a wide road
+  // (world/lanes.js) over the barrier's inner edge (a noise wall stands on it), the middle one on the inner side of our part, never in somebody's lane.
+  let lat = 1.8;
+  const edge = (m, q) => { const w = course.wide?.(m); return !w ? null : w.split && q !== Math.sign(lat) ? 0 : w.half - 0.4; };
+  const across = (m) => { const c = course.at(m, 0), q = course.at(m, 1); return (car.position.x - c.x) * (q.x - c.x) + (car.position.z - c.z) * (q.z - c.z); };
+
   // Where a planted camera could stand: [x, y, z] or null. Tested as the car comes, is near, and leaves.
-  function stand(m, lane, up, watch, over = false) {
+  // (early: where the car will be as the shot begins, which has to be clear whatever else is.)
+  function stand(m, lane, up, watch, over = false, early = null) {
     const p = course.at(m, lane), g = course.ground(p.x, p.z).y, c = course.at(m, 0), road = course.ground(c.x, c.z).y;
     const y = over ? Math.max(road + up, g + 2.2) : Math.max(g, road - 0.5) + up;
     if (over && y - road > 24) return null;
     was.set(p.x, y, p.z);
+    const sees = (w) => { const q = course.at(w, lat); return !hidden(was, q.x, course.ground(q.x, q.z).y, q.z, q.heading, true); };
+    if (early != null && !sees(early)) return null;
     let clear = 0;
-    for (const w of watch) { const q = course.at(w, 1.8); if (!hidden(was, q.x, course.ground(q.x, q.z).y, q.z, q.heading, true)) clear++; }
+    for (const w of watch) if (sees(w)) clear++;
     return clear >= watch.length - (watch.length > 2 ? 1 : 0) ? [p.x, y, p.z] : null;
   }
 
@@ -176,14 +185,14 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
       // The side: the one we're on, unless a neutral shot has just let us change it.
       const sides = D.neutral ? [line] : freed && rnd() < 0.5 ? [-line, line] : freed ? [line, -line] : [line];
       if (D.planted) {
-        const w = bend && name !== 'pass' ? bend : null, at = w ? w.m : m + speed * 2.7, inside = w ? Math.sign(w.k) : 0, near = Math.max(m + speed * 1.1, at - 18);
+        lat = course.wide?.(m) ? across(m) : 1.8; const w = bend && name !== 'pass' ? bend : null, at = w ? w.m : m + speed * 2.7, inside = w ? Math.sign(w.k) : 0, near = Math.max(m + speed * 1.1, at - 18);
         const tries = [];
-        if (kind === 'apex') for (const q of w ? (freed || inside === line ? [inside] : []) : sides) for (const up of [0.5, 1.2]) tries.push([at, q * (HALF + 2.5), up, [near, at - 5, at + 8], false, q]);
-        if (kind === 'head' && w) for (const past of [14, 24]) tries.push([Math.min(w.to + 6, at + past), -inside * (HALF + 0.9), 0.75, [near, at - 4, at + 6], false, -inside]);
-        if (kind === 'hill') for (const q of w ? (freed ? [-inside, inside] : [line]) : sides) for (const [d, up] of [[26, 9], [38, 13], [16, 8]]) tries.push([at + 6, q * (HALF + d), up, [near, at - 6, at + 10], true, q]);
+        if (kind === 'apex') for (const q of w ? (freed || inside === line ? [inside] : []) : sides) for (const up of [0.5, 1.2]) { const e = edge(at, q); tries.push([at, q * (e == null ? HALF + 2.5 : e), e == null ? up : up + 0.95, e == null ? [near, at - 5, at + 8] : [near, at - 14, at - 7, at, at + 8], false, q]); }
+        if (kind === 'head' && w) for (const past of [14, 24]) { const a = Math.min(w.to + 6, at + past), e = edge(a, -inside); tries.push([a, -inside * (e ?? HALF + 0.9), e == null ? 0.75 : 1.5, [near, at - 4, at + 6], false, -inside]); }
+        if (kind === 'hill') for (const q of w ? (freed ? [-inside, inside] : [line]) : sides) for (const [d, up] of course.wide?.(at) ? [[5, 10], [10, 15], [26, 14]] : [[26, 9], [38, 13], [16, 8]]) tries.push([at + 6, q * ((course.wide?.(at)?.half ?? HALF) + d), up, course.wide?.(at) ? [near, at - 12, at - 6, at + 2, at + 10] : [near, at - 6, at + 10], true, q]);
         for (const [a, lane, up, watch, over, q] of tries) {
-          const at3 = stand(a, lane, up, watch, over); yield null;
-          if (at3) return { kind, at: at3, side: q, bend: w, m: a, until: watch[2] };
+          const at3 = stand(a, lane, up, watch, over, Math.min(m + speed * 0.4, near)); yield null;
+          if (at3) return { kind, at: at3, side: q, bend: w, m: a, until: watch.at(-1) };
         }
         continue;
       }
@@ -299,6 +308,12 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
       default: { const a = spin + t * 0.35 * side; pos.set(p.x + Math.sin(a) * 6.8 * big, p.y + 1.5, p.z + Math.cos(a) * 6.8 * big); at(0, 0, 0.6, look); }
     }
     if (mate && wide > 1) look.lerp(aim.copy(mate.position).setY(mate.position.y + 0.7), 0.4);
+    if (course.wide) { // (over the barrier when that is where it comes to be, not behind it)
+      const m = course.metresAt(p.x, p.z), w = course.wide(m); if (w) {
+        const c = course.at(m, 0), q = course.at(m, 1), o = (pos.x - c.x) * (q.x - c.x) + (pos.z - c.z) * (q.z - c.z), own = Math.sign((p.x - c.x) * (q.x - c.x) + (p.z - c.z) * (q.z - c.z)) || 1;
+        const past = Math.max(Math.abs(o) - (w.half - 0.6), w.split ? w.mid + 0.8 - o * own : 0); if (past > 0) pos.y = Math.max(pos.y, p.y + 0.75 + Math.min(1, past / 0.6) * 0.75);
+      }
+    }
     pos.y = Math.max(pos.y, course.ground(pos.x, pos.z).y + 0.3); // never under the ground
   }
   return cam;

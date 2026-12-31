@@ -130,3 +130,40 @@ Find these by name (grep); line numbers drift.
   oriented-box SAT; `where`: 'quay' | 'land' | 'water' | 'edge'). `draw(P, i0, i1)` builds
   the items anchored in a chunk into one `Props` mesh with `userData.final` (skipped by
   `lift()`: built in final coordinates). `footprints(a, b)` feeds the audit.
+
+## The road forgets (item 160)
+
+- Anything kept by sample number beside the road goes in a `Cache` (`memory.js`), not a `Map`: all of them are emptied when a far length of road is dropped and grows again as another one. Things kept by *place in the world*, or a running count over `path.tunnels`, need `memory.onForget`.
+- `path.tunnels` and `path.bridges` keep their numbers; a dropped one is `{ a: Infinity, b: -Infinity }`. Filter with `Number.isFinite(t.a)`.
+- Never call `S(i)` for a sample far outside `path.range()` just to look: it grows the road all the way there. A new hint `{ i: 0 }` given to `climb` is safe.
+- After a change to `makePath`, a zone's own heights or a cache: `scripts/forget-lab.js` (`near`, `replay`, `rules`, `long`).
+
+## Forks (item 161)
+
+- `makePath` in `world.js` lays them (`layFork`, `beyondMid`, `choose`); `path.forks` has `{ F, nose, a, mid, b, e, arms, took, kinds }`. Up to `mid` the numbered samples are `arms[0]`, from there the arm taken: `S(i)` jumps 28 m across at `mid`. For the way driven use `path.route(i)`; for an arm `course.armAt(m, lane, w)`; for a car `course.onArm(x, z)`.
+- Drawn by `fork.js` (surface, island, signs) and `tunnel.js` (`twin`, and the one wall over both mouths). In races and rooms `setForks(false)` shuts the other arm.
+- What a regrown stretch becomes is a chain kept with its side (`chained`, `link`): never look it up from the road as it lies, or two players get different roads.
+- `scripts/fork-holes.js` after any change to the island or its edges (bar: 0). `forget-lab.js` `replay` also takes arms at random.
+- `groundY(x, z)` is the ground at that very point. A thing standing on a ledge takes its height from a point a little inside it (`Solid.nx`, `nz`, or its anchor).
+
+## Crossroads (item 170)
+
+- A crossroads is a fork looking on and a fork looking back that meet at X (`layCross`, `beforeMid`, `putBy`, `choose(…, -1)` in `world.js`). `course.crossroads` lists them; `course.junctions` is who may go when (`course.crossings` is the *level* crossings).
+- `crossroad.js` draws and gives the solids (`build`, `dress` Japan, `dressEnglish`, `light`, `lamps`, `bars` over shut arms); `junctionOf(f, shut)` is what drivers read. `junction.js`: twelve ways, `ask`, `mustWait`, `meet`.
+- A new kind of ground (`cross`) must be known to every builder that asks for the kind: `moor.js` (`tame`), `shingle.js`, the mountain's blend, `asphalt.js`, `paint.js`. One that doesn't know it leaves a cliff, a hole or an error.
+- Corners of different meshes that meet need shared points or a strip under the seam: hairlines there cost 462 to 965 specks before.
+- `__dev.placeAt(m, lane, arm)` puts the car on any arm. `clash-audit.js` doesn't see `crossroad.js`: look by eye.
+
+## Crests to jump over (item 172)
+
+- `jumps.js`: one crest at most in each 240 samples, added to `elevation()` (`rise`). `course.jumps.marks(a, b)` lists them (samples); `wall(i, side)` is how high something must stand there; `fly(c)` every flight; `jumps.flat = true` takes them away, for comparing.
+- `crestwall.js` draws those walls and the signs. Anything that draws a wall, hedge or fence on the barrier's line must leave it out where `crest.high(i, side) > 0` (england.js does).
+- After a change to the road's bends, heights or limits: `car-physics/scripts/jump-lab.js` (`one`, `sweep`), launched crooked at the edges.
+
+## Wide roads (items 165 to 169)
+
+- `HALF` is the ordinary road only. Anything beside the road asks `course.wide(m)` (or `wideAt(i)` inside `world.js`) for the real edge, and the belt behind an avenue's kerb with `outBy(p, side)`. `design/world/165-wide-roads.md` has the design.
+- `lanes.js` cross-sections and courses; `wide.js` tarmac, lines, barriers; `freeway.js`, `avenue.js` what stands along them; `flow.js` traffic in lanes; `carriageway.js` how a driver sees its own side.
+- A reset, a join or a start: `placeAt` moves a car out of the middle. Don't put one down with `course.at(m, 1.8)` yourself.
+- What the host's traffic sends a guest is `snapshotFor`; a new thing a car shows (a lamp, a signal) has to be added there and in `take`.
+- `__dev.course().avenuePlan(m)` and `stands(m0, m1)` list an avenue's crossings, footbridge and cars at the kerb. `racing-ai/scripts/flow-lab.js` runs the traffic by itself.

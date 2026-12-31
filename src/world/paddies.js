@@ -2,6 +2,7 @@ import { WATER, WATER_GLSL } from './water.js';
 import * as THREE from 'three';
 import { straw } from './coast.js';
 import { planter } from './pine.js';
+import { Cache } from './memory.js';
 
 // Rice paddies (design/zones/paddy.md): a village's land on both sides of the road, stepping down to a bluff over the
 // sea on one side and gently up to the wood on the other. Every field is dead level, held by a grassy bank (aze) or a
@@ -33,7 +34,7 @@ export function createPaddies({ S, DS, HALF, MTN, VAL, SEA, OFFS, landPt, sectio
   const base = (i, side) => HALF + (side === VAL ? S(i).lay : 0);
   const drop = (Y, z) => { const e = elevation(z); return Y >= e ? Y - e : Y <= SEA ? Y : SEA + ((Y - SEA) * -SEA) / Math.max(1, e - SEA); };
   const along = (sec, off) => { let k = 1; while (k < sec.length - 1 && sec[k][0] < off) k++; const a = sec[k - 1], b = sec[k]; return mix(a[1], b[1], clamp((off - a[0]) / Math.max(1e-6, b[0] - a[0]))); };
-  const own4 = new Map();
+  const own4 = new Cache();
   function own(i, side) {
     const q = Math.floor(i / CELL), key = q * 2 + (side === VAL ? 1 : 0); let v = own4.get(key);
     if (v === undefined) { v = side === VAL || mountain.on(Math.floor((q * CELL) / 8)) && mountain.on(Math.floor((q * CELL + 3) / 8)); for (let n = 0; n <= CELL && v; n++) v = village(q * CELL + n); if (own4.size > 20000) own4.clear(); own4.set(key, v); }
@@ -46,7 +47,7 @@ export function createPaddies({ S, DS, HALF, MTN, VAL, SEA, OFFS, landPt, sectio
   const plainY = (i, side, o, raw = true) => { const f = Math.floor(i + 1e-6), t = i - f, y = t < 1e-5 ? flat(f, side, o, raw) : mix(flat(f, side, o, raw), flat(f + 1, side, o, raw), t); return liftY(y, place(i, side, o)[1]); };
 
   // ---- the plan of one run of paddies, tunnel to tunnel ----
-  const runs = new Map();
+  const runs = new Cache();
   function run(i, side) {
     if (!own(i, side)) return null;
     let a = Math.floor(i / CELL) * CELL, b = a + CELL; const k0 = a * 2 + (side === VAL ? 1 : 0), hit = runs.get(k0); if (hit) return hit;

@@ -27,6 +27,8 @@ export const LAB_ROAD = 7;
 const roads = {};
 const roadFor = (seed) => (seed === 'screen' ? window.__dev?.course?.() : (roads[seed] ??= createWorld(seed, { style: 'coast' })));
 
+export const addRoad = (name, course) => { roads[name] = course; }; // (bend-lab.js)
+
 const LANE = 2.2, LEN = 4.4, WID = 1.85, LAT_A = 2.6, BRAKE_A = 3.5;
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const mulberry = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

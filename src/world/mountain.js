@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Cache } from './memory.js';
 
 // The mountain above the cliffs, up to the ridge (design/zones/mountain.md). Spurs run down from a rising
 // and falling ridge with steep gullies between them, small ribs on the big ones, and the whole of it is
@@ -61,7 +62,7 @@ export function createMountain({ S, DS, S_CAP, RING_D, cliffTop, ringY, ringPoin
   // How the ground of sample i runs inland: where it starts, its heights at the rings, how much of the
   // relief it may have (none beside a bridge's valley or over a plain) and how near it is to the plain
   // facets of the next region (there it must lie exactly along their edge).
-  const cols = new Map();
+  const cols = new Cache();
   function col(i) {
     let c = cols.get(i);
     if (c) return c;
@@ -110,7 +111,7 @@ export function createMountain({ S, DS, S_CAP, RING_D, cliffTop, ringY, ringPoin
     return h < 0.4 ? 'cedar' : h < 0.45 ? 'young' : 'wood';
   }
   // Bare rock towers near the peaks: one place in each stretch of 40 samples at most.
-  const cragCache = new Map();
+  const cragCache = new Cache();
   function crag(k) {
     if (cragCache.has(k)) return cragCache.get(k);
     const h = (q) => hash(ch('crag'), k, q), i = k * 40 + 6 + h(0) * 28;
@@ -122,7 +123,7 @@ export function createMountain({ S, DS, S_CAP, RING_D, cliffTop, ringY, ringPoin
     return best;
   }
   // A landslip's scar down a gully: [i of its middle at d] between d0 and d1.
-  const slipCache = new Map();
+  const slipCache = new Cache();
   function slip(k) {
     if (slipCache.has(k)) return slipCache.get(k);
     const h = (q) => hash(ch('slip'), k, q);

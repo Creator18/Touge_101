@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { crownFacets } from './mountain.js';
 import { straw } from './coast.js';
 import { planter } from './pine.js';
+import { Cache } from './memory.js';
 
 // The headland past a sea-side cliff (design/zones/headland.md): from the top of the roadside rock out
 // over a wooded back to the brow, then sheer down to the sea. The rock stands in upright buttresses with
@@ -42,7 +43,7 @@ function makeShapes() {
 }
 
 export function createHeadland({ S, DS, HALF, VAL, SEA, elevation, OFFS, landPt, base, section, cliffness, clear, kindOf, noise, hash, ch }) {
-  const memo = (max, f) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
+  const memo = (max, f) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const cell = memo(20000, (k) => { let any = false; for (let q = 0; q <= CELL; q++) { if (!clear(k * CELL + q)) return false; any ||= cliffness(k * CELL + q, VAL) > 0; } return any; });
   const own = (i) => cell(Math.floor(i / CELL));
   const w = (X) => { const a = Math.floor(X), f = X - a; return f < 1e-6 ? cliffness(a, VAL) : mix(cliffness(a, VAL), cliffness(a + 1, VAL), f); };

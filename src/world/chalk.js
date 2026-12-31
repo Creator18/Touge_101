@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { straw } from './coast.js';
+import { Cache } from './memory.js';
 
 // England's chalk downs (design/zones/chalk-downs.md), the sea side: smooth turf running out to the edge of a white
 // cliff. The edge winds in and out (bays and headlands) and rises and falls in a slow wave, so that the next white face
@@ -54,7 +55,7 @@ export function downland({ hash, ch, DS }) {
 
 export function createChalk({ S, DS, HALF, VAL, SEA, OFFS, landPt, section, ravine, regionW, liftY, elevation, hash, ch, land, hillAt, clear }) {
   const { n1, n2, turf, steep } = land;
-  const memo = (max, f) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
+  const memo = (max, f) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const drop = (Y, z) => { const e = elevation(z), y = SEA + Y; return y >= e && e > SEA ? y - e : y <= SEA ? y : SEA + (Y * -SEA) / Math.max(1, e - SEA); }; // (what lift() will make Y of)
   const base = (i) => HALF + S(i).lay;
   const cell = memo(20000, (q) => { for (let n = 0; n <= CELL; n++) { const i = q * CELL + n; if (regionW(i, 'downs') < 0.999 || S(i).tun >= 0 || ravine(i) > 0) return false; } return true; });

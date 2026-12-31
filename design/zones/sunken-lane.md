@@ -283,3 +283,21 @@ old pollard, arching tree), `england.js` (draws trees, hedges, gates, cottages),
   as if under trees; autumn was lemon yellow instead of copper.
 - **Not done:** deer, bluebells, milestone, letter box, log stack, lychgate, estate wall, faded road lines. **Colours come from the
   written research; no lane photos seen yet.** Compare when they arrive.
+
+## Upgrade pass (2026-12-30)
+
+What was wrong: the sunken part's walls were a camouflage of flat teal and brown triangles; the beech wood was open to the sky with a
+flat orange floor; hedge banks were a green patchwork; the end view was empty grass.
+
+- **Walls** (`BEDS`, `blockOf`, `face`): three sandstone beds with mossy ledges between, broken at joints into blocks of 2 to 6 m, a dark
+  undercut at each foot, earth above, ivy in ragged tongues over the lip, more ferns, and four to six roots running down from the trees.
+- **Beech wood:** a new roadside beech (`beechOver`: toes, clean stem, limbs up and over the road) both sides, so the road runs in an aisle.
+  Floor in broad brown patches with some copper and faded moss.
+- **From the photos** (six roads under trees came from Commons): sunlit leaves glow yellow-green among dark ones; gaps in the roof let light
+  through; green covers the walls to the ground; beech leaves are a light green.
+- **Banks and view:** uneven hedges, cow parsley and foxgloves, field hedges across the open slopes, a lone old beech and a bench.
+- **Checked:** seed 42: 0 holes in 551,533 points, 0 cracks in 215,404; seed 12: 0 holes in 499,374, 0 cracks; realm laws clean; nothing
+  solid into anything else by more than 0.5 m; lowest branch over the tarmac 4.6 m; p99 streaming frame 9 ms with one of 30 ms (terrain).
+  1920 x 1080 about 6 to 9 ms a frame when the laptop is free, up to 14 when it is busy. Day, evening, night, autumn, snow looked at.
+- **Not checked:** a drive at speed, a weak laptop. **Not built:** deer, bluebells, letter box, milestone. Flowers stay out in winter.
+

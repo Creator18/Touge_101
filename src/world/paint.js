@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Cache } from './memory.js';
 
 // The road's paint (design/zones/road-paint.md), laid flat on asphalt.js's sheet as part of the same mesh, so rain, snow,
 // night and tyre marks treat it as the road. Japan: white edges, white dashes or an orange line down the middle, orange
@@ -42,8 +43,8 @@ const FINE = 0.085, G = { // letter: strokes, [pen]
 
 const FLAT = { S: 0.1, L: 0.1, W: 0.1, 4: 0.12 }; // (these are stretched further: their strokes across, thinner)
 
-export function createPaint({ S, DS, HALF, VAL, path, regionW, eng, dirtW, absK, pt, tunnelNear, railNear, asphalt, hash, ch, noise, gone }) {
-  const memo = (f, max = 20000) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
+export function createPaint({ memory, S, DS, HALF, VAL, path, regionW, eng, dirtW, absK, pt, tunnelNear, railNear, asphalt, hash, ch, noise, gone }) {
+  const memo = (f, max = 20000) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const cW = ch('paintWear'), cB = ch('paintBend'), cX = ch('paintCross'), LANE = HALF / 2;
   const col = (hex) => new THREE.Color(hex), white = col(WHITE), orange = col(ORANGE), lemon = col(LEMON);
   const clear = (a, b) => { for (let j = Math.floor(Math.min(a, b)) - 1; j <= Math.ceil(Math.max(a, b)) + 1; j++) if (S(j).tun >= 0 || S(j).br >= 0 || dirtW(j) > 0.02 || asphalt.drain(j) || railNear(j, 5) || crossNear(j, 5)) return false; return true; };
@@ -166,8 +167,8 @@ export function createPaint({ S, DS, HALF, VAL, path, regionW, eng, dirtW, absK,
     }
     return out;
   });
-  const limits = new Set(); let seen = 0; // (the 40s: past the start and at both ends of every tunnel)
-  const isLimit = (i) => { S(i + 12); S(i - 12); while (seen < path.tunnels.length) { const t = path.tunnels[seen++]; limits.add(`${t.b + 10}:1`); limits.add(`${t.a - 10}:-1`); } return [1, -1].filter((d) => (d > 0 && i === 14) || limits.has(`${i}:${d}`)); };
+  const limits = new Set(); let seen = 0; memory.onForget(() => { limits.clear(); seen = 0; }); // (the 40s: past the start and at both ends of every tunnel)
+  const isLimit = (i) => { S(i + 12); S(i - 12); while (seen < path.tunnels.length) { const t = path.tunnels[seen++]; if (Number.isFinite(t.a)) { limits.add(`${t.b + 10}:1`); limits.add(`${t.a - 10}:-1`); } } return [1, -1].filter((d) => (d > 0 && i === 14) || limits.has(`${i}:${d}`)); };
 
   const free = (s, dir) => { for (let j = Math.floor(s) - 5; j <= s + 5; j++) if (isLimit(j).includes(dir)) return false; return true; }; // (no 40 there)
 
@@ -182,13 +183,14 @@ export function createPaint({ S, DS, HALF, VAL, path, regionW, eng, dirtW, absK,
     return a <= 20 && b <= 20 ? 'double' : a <= 20 ? 'up' : b <= 20 ? 'down' : Math.min(a, b) <= 42 ? 'warn' : 'long';
   });
 
-  function build(i0, i1, T) {
+  // omit(i, what): true where a line is left out ('mid', 'edge1', 'edge-1', 'words': at a fork, where one arm lies over the other).
+  function build(i0, i1, T, omit = () => false) {
     for (let i = i0; i < i1; i++) {
       const j = i + 1, en = eng(i) > 0.5;
       if ((dirtW(i) + dirtW(j)) / 2 <= 0.35) {
         const cross = crossNear(i, 1), m = middle(i), D = 0.155;
         // the middle
-        if (cross === null) {
+        if (cross === null && !omit(i, 'mid')) {
           if (m === 'orange') run(T, i, j, 0, 0.17, orange, 'mid');
           else if (m === 'solid') run(T, i, j, 0, 0.15, white, 'mid');
           else if (m === 'dash') dashes(T, i, 5, 10, 0, 0.15, white, 'mid');
@@ -203,12 +205,13 @@ export function createPaint({ S, DS, HALF, VAL, path, regionW, eng, dirtW, absK,
         // the edges
         const lane = regionW(i, 'cotswold') > 0.5 && S(i).tun < 0, town = regionW(i, 'boulevard') + regionW(i, 'market') > 0.5 && S(i).tun < 0, front = regionW(i, 'shore') > 0.5 && S(i).tun < 0;
         for (const s of [1, -1]) {
-          if (lane) continue;
+          if (lane || omit(i, `edge${s}`)) continue;
           if (town || (front && s === VAL)) { for (const o of [0.2, 0.42]) run(T, i, j, s * (HALF - o), 0.1, lemon, `yellow${s}${o}`); continue; }
-          const at0 = S(i).lay, open = s === VAL && (at0 > 0 || S(j).lay > 0) && (en || !(S(i - 3).lay > 5.99 && S(i + 4).lay > 5.99)); // (a lay-by: dashes only where cars go in and out; England's all along)
+          const at0 = S(i).lay, open = s === VAL && S(i).gap === undefined &&  (at0 > 0 || S(j).lay > 0) && (en || !(S(i - 3).lay > 5.99 && S(i + 4).lay > 5.99)); // (a lay-by: dashes only where cars go in and out; England's all along)
           if (open) dashes(T, i, 1, 2, s * (HALF - 0.245), 0.15, white, `edge${s}`); else run(T, i, j, s * (HALF - 0.245), 0.15, white, `edge${s}`);
         }
       }
+      if (omit(i, 'words')) continue;
       // a crossing that begins here: bars, stop lines, and two diamonds coming up to it on each side
       const k = Math.floor(i / CELL);
       if (crossOf(k) === i) {
@@ -221,7 +224,7 @@ export function createPaint({ S, DS, HALF, VAL, path, regionW, eng, dirtW, absK,
       }
       const r = railNear(i, 0); // a level crossing here: STOP before its line, both ways
       if (r) for (const dir of [1, -1]) word(T, '止まれ', i - dir * (3.25 + 0.75 + 0.2 + rows('止まれ')), dir);
-      const B = bendOf(i); if (B) for (const o of B) approach(T, o);
+      const B = bendOf(i); if (B) for (const o of B) if (![o.s, o.at, o.at - o.dir * 2].some((q) => omit(Math.floor(q), 'words'))) approach(T, o);
       if (!en) for (const dir of isLimit(i)) if (clear(i, i + dir * 2.5)) { const w = worn(i, 'word') * 0.8, c = shade(orange, i, w); old(T, place(i, dir * LANE - dir * -0.5, dir), '4', 0.72, 5, c, w); old(T, place(i, dir * LANE - dir * 0.5, dir), '0', 0.72, 5, c, w); }
     }
   }

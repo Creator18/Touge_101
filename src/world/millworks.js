@@ -8,8 +8,8 @@
 
 const mix = (a, b, t) => a + (b - a) * t, pick = (a, q) => a[Math.min(a.length - 1, Math.floor(q * a.length))];
 const dim = (hex, k) => { const f = (s) => Math.min(255, Math.round(((hex >> s) & 255) * k)); return (f(16) << 16) | (f(8) << 8) | f(0); };
-const GLASS = 0x363c46, WARM = 0xffd890, DARK = 0x0d1018, FRAME = 0xd9d5c8, SLATE = [0x4a4d55, 0x52555d, 0x44474f, 0x585a60], STONESLATE = [0x6f6857, 0x7d7562, 0x746c5a, 0x6a6c50], IRON = 0x24272a;
-export const SOOTY = [0x776c59, 0x6f6452, 0x7f745f], MID = [0x8a816c, 0x958b75], CLEAN = [0xa3977d, 0x9a8c70];
+const GLASS = 0x363c46, WARM = 0xffd890, DARK = 0x0d1018, FRAME = 0xd9d5c8, SLATE = [0x4a4d55, 0x52555d, 0x44474f, 0x585a60], STONESLATE = [0x6f6857, 0x7d7562, 0x746c5a, 0x6a6c50], IRON = 0x24272a, SOOT = 0x3f3c3a, BRICK = [0x8f4f3c, 0x9c5a42, 0x834a3c];
+export const SOOTY = [0x716a5f, 0x69635a, 0x7a7266], MID = [0x868072, 0x91897a], CLEAN = [0x9f9783, 0x978e7b];
 const DOORS = [0x2a4a5c, 0x7a2f28, 0x22302a, 0xb08a34, 0x35507a, 0x4a2f4a, 0xd8d4c6, 0x2f5a54], BOATS = [[0x23412f, 0xb03a2c], [0x24345a, 0xc9a13c], [0x6a2426, 0x2f4a3a], [0x2c2f33, 0xb03a2c], [0xb5802e, 0x24345a]];
 
 export function millWorks(D, E, { drop }) {
@@ -18,14 +18,23 @@ export function millWorks(D, E, { drop }) {
   const stoneOf = (q, t) => (q < 0.55 ? pick(SOOTY, t) : q < 0.85 ? pick(MID, t) : pick(CLEAN, t));
   function frame(s, Y = s.Y) { B.anchor = [s.x, s.z]; B.k = 1; B.yaw = Math.atan2(s.w[0], s.w[1]); B.o = [s.x, Y, s.z]; const [a, b] = s.u, [c, d] = s.w; B.F = (u, v, w) => [s.x + a * u + c * w, drop(Y + v, s.z), s.z + b * u + d * w]; }
   // An opening with a window in it: middle u, sill v; a stone sill, a flush lintel, a few bars.
-  const win = (r, u, v, w, h, { nx = 2, ny = 2, lit = 0.3, st, frameHex = FRAME, blind = 0.1 } = {}) => ({ u0: u - w / 2, u1: u + w / 2, v0: v, v1: v + h, d: 0.13, fill: (H, z) => {
+  const win = (r, u, v, w, h, { nx = 2, ny = 2, lit = 0.3, st, frameHex = FRAME, blind = 0.1, cap = dim(st, 1.16) } = {}) => ({ u0: u - w / 2, u1: u + w / 2, v0: v, v1: v + h, d: 0.13, fill: (H, z) => {
     if (r() < blind) strip(H.u0, H.u1, H.v0, H.v1, z + 0.05, dim(st, 0.86)); else { pane(H.u0, H.u1, H.v0, H.v1, z, r() < lit); const t = 0.028; for (let k = 1; k < nx; k++) { const x = mix(H.u0, H.u1, k / nx); strip(x - t, x + t, H.v0, H.v1, z + 0.02, frameHex); } for (let k = 1; k < ny; k++) { const y = mix(H.v0, H.v1, k / ny); strip(H.u0, H.u1, y - t, y + t, z + 0.018, frameHex); } }
-    strip(H.u0 - 0.13, H.u1 + 0.13, H.v1, H.v1 + 0.24, z + 0.142, dim(st, 1.16)); quad([H.u0 - 0.1, H.v0 - 0.15, z + 0.2], [H.u1 + 0.1, H.v0 - 0.15, z + 0.2], [H.u1 + 0.1, H.v0, z + 0.2], [H.u0 - 0.1, H.v0, z + 0.2], dim(st, 1.2)); quad([H.u0 - 0.1, H.v0, z + 0.2], [H.u1 + 0.1, H.v0, z + 0.2], [H.u1, H.v0, z], [H.u0, H.v0, z], dim(st, 1.28));
+    strip(H.u0 - 0.13, H.u1 + 0.13, H.v1, H.v1 + 0.24, z + 0.142, cap); quad([H.u0 - 0.1, H.v0 - 0.15, z + 0.2], [H.u1 + 0.1, H.v0 - 0.15, z + 0.2], [H.u1 + 0.1, H.v0, z + 0.2], [H.u0 - 0.1, H.v0, z + 0.2], dim(cap, 1.04)); quad([H.u0 - 0.1, H.v0, z + 0.2], [H.u1 + 0.1, H.v0, z + 0.2], [H.u1, H.v0, z], [H.u0, H.v0, z], dim(cap, 1.1));
   } });
+  // Coursed stone on a front from −a to a, y0 to y1, clear of its openings: stones a shade off their neighbours, and lengths of the
+  // joints between courses where the soot has washed out or gathered. n: stones to a square metre.
+  function courses(r, a, y0, y1, w, st, holes, n = 1.3, ch = 0.3) {
+    const N = Math.round(2 * a * (y1 - y0) * n), clear = (x0, x1, y, h) => !holes.some((o) => x1 > o.u0 - 0.2 && x0 < o.u1 + 0.2 && y + h > o.v0 - 0.22 && y < o.v1 + 0.34);
+    for (let k = 0; k < N; k++) { const c = Math.floor(r() * (y1 - y0) / ch), y = y0 + c * ch, x = mix(-a + 0.02, a - 0.72, r()), l = 0.32 + 0.38 * r(), q = r(); if (!clear(x, x + l, y, ch)) continue; if (q < 0.62) strip(x, x + l, y + 0.015, y + ch - 0.02, w + 0.009, dim(st, q < 0.3 ? 0.84 : q < 0.5 ? 1.12 : 0.91)); else { const m = Math.min(a - 0.02, x + l * 2.2); if (clear(x, m, y - 0.03, 0.06)) strip(x, m, y - 0.014, y + 0.014, w + 0.011, dim(st, 0.68)); } }
+  }
   // The same drawn on the wall, for the sides nobody comes near: at w, facing −w if back.
-  const flatWin = (r, u, v, w, h, z, back, st, lit = 0.25) => { const s = back ? -1 : 1, q = (a, b, c, d, e, hex) => (back ? quad([b, c, e], [a, c, e], [a, d, e], [b, d, e], hex) : strip(a, b, c, d, e, hex)); q(u - w / 2 - 0.12, u + w / 2 + 0.12, v - 0.14, v + h + 0.22, z + s * 0.012, dim(st, 1.14)); (back ? paneR : pane)(u - w / 2, u + w / 2, v, v + h, z + s * 0.03, r() < lit); q(u - 0.03, u + 0.03, v, v + h, z + s * 0.045, FRAME); q(u - w / 2, u + w / 2, v + h * 0.5 - 0.03, v + h * 0.5 + 0.03, z + s * 0.045, FRAME); };
+  const flatWin = (r, u, v, w, h, z, back, st, lit = 0.25, cap = dim(st, 1.14)) => { const s = back ? -1 : 1, q = (a, b, c, d, e, hex) => (back ? quad([b, c, e], [a, c, e], [a, d, e], [b, d, e], hex) : strip(a, b, c, d, e, hex)); q(u - w / 2 - 0.12, u + w / 2 + 0.12, v - 0.14, v + h + 0.22, z + s * 0.012, cap); (back ? paneR : pane)(u - w / 2, u + w / 2, v, v + h, z + s * 0.03, r() < lit); q(u - 0.03, u + 0.03, v, v + h, z + s * 0.045, FRAME); q(u - w / 2, u + w / 2, v + h * 0.5 - 0.03, v + h * 0.5 + 0.03, z + s * 0.045, FRAME); };
   const gable = (s, a, H, rise, f, hex, foot) => B.poly([[s * a, foot, -f], [s * a, foot, f], [s * a, H, f], [s * a, H + rise, 0], [s * a, H, -f]], hex, [0, 1, 0]);
   const pitch = (a, H, rise, f, over, rows, cols, L, r, back = rows) => { for (const g of [1, -1]) { const e = f + over, y = H - (over * rise) / f; slope([-g * a, y, g * e], [g * a, y, g * e], [g * a, H + rise + 0.05, 0], [-g * a, H + rise + 0.05, 0], g > 0 ? rows : back, cols, L, r, { lip: 0.035, grade: 0.92 }); } bar([-a, H + rise + 0.07, 0], [a, H + rise + 0.07, 0], 0.13, 0.3, dim(L[0], 1.15)); };
+
+  // A row's own habits, from its tone: stacks of brick with tall dark pots or of its stone, lintels and sills black with soot or pale.
+  const habit = (run, st) => { const g = (k) => (run * k) % 1, brick = g(31) < 0.34; return { stack: brick ? BRICK[Math.floor(g(61) * 3)] : dim(st, 0.9), top: brick ? dim(BRICK[0], 0.8) : dim(st, 1.05), pots: brick ? [0x5a3230, 0x4c2c2c, 0x643832] : [0xb5673f, 0xa85c38, 0xc9a77a], tall: brick ? 0.3 : 0, cap: g(53) < 0.36 ? SOOT : undefined }; };
 
   // ---- a mill: N floors of fh, bays of `bay`, along the water ----
   function mill(s, r) {
@@ -37,7 +46,7 @@ export function millWorks(D, E, { drop }) {
     for (let k = 1; k < N; k++) box(-a, a, k * fh + sill - 0.3, k * fh + sill - 0.13, f - 0.02, f + 0.055, dim(st, 1.14), { open: 'rle' }); // (a band of stone under each row of sills)
     box(-a - 0.1, a + 0.1, H - 0.22, H + 0.02, f, f + 0.3, dim(st, 1.12), { open: 'r' }); for (let b = 0; b <= n; b++) for (const e of [-0.22, 0.22]) box(-a + b * bw + e - 0.09, -a + b * bw + e + 0.09, H - 0.55, H - 0.22, f, f + 0.24, dim(st, 1.04), { open: 'rt' });
     for (const g of [-1, 1]) for (let k = 0; k < H / 0.62 - 1; k++) { const l = k % 2 ? 0.75 : 0.42; strip(Math.min(g * a, g * (a - l)), Math.max(g * a, g * (a - l)), k * 0.62, k * 0.62 + 0.59, f + 0.014, dim(st, 1.09 + 0.05 * (k % 3))); }
-    for (let k = 0; k < n * 3; k++) { const x = mix(-a, a - 1.2, r()), y = r() * (H - 1), l = 0.4 + 0.7 * r(); if (!holes.some((h) => x + l > h.u0 - 0.2 && x < h.u1 + 0.2 && y > h.v0 - 0.4 && y < h.v1 + 0.4)) strip(x, x + l, y, y + 0.28, f + 0.009, dim(st, r() < 0.6 ? 0.84 : 1.12)); }
+    courses(r, a, 0, H - 0.5, f, st, holes, big ? 0.5 : 1.1, 0.31);
     pitch(a + 0.15, H, rise, f, 0.32, big ? 9 : 7, Math.round(W / 3), L, r, 4);
     { const u = -a + (load + 0.5) * bw; box(u - 0.95, u + 0.95, H - 0.1, H + 1.9, f - 2.2, f + 0.12, dim(st, 1.03)); quad([u - 0.6, H + 0.1, f + 0.13], [u + 0.6, H + 0.1, f + 0.13], [u + 0.6, H + 1.6, f + 0.13], [u - 0.6, H + 1.6, f + 0.13], 0x232625); for (const g of [-1, 1]) quad([u, H + 2.75, f + 0.7], [u, H + 2.75, f - 3], [u + g * 1.2, H + 1.8, f - 3], [u + g * 1.2, H + 1.8, f + 0.7], pick(L, r()), [u, H, f - 1]); B.tri([u - 1, H + 1.88, f + 0.11], [u + 1, H + 1.88, f + 0.11], [u, H + 2.7, f + 0.11], dim(st, 1.03), [u, H + 2, 0]); bar([u, H + 2.2, f - 0.5], [u, H + 2.2, f + 1.5], 0.22, 0.2, IRON); bar([u, H + 2.1, f + 1.35], [u, H + 0.9, f + 1.35], 0.04, 0.04, IRON); } // (the hoist's own little roof)
     if (tw) { // the stair tower, its water tank on top
@@ -66,16 +75,29 @@ export function millWorks(D, E, { drop }) {
 
   // ---- one house of a plain terrace, nF floors to the front; up: the street behind is that much higher (0: a yard) ----
   function house(s, r) {
-    const { W, D: dp, nF, up } = s, a = W / 2, f = dp / 2, fh = 2.75, H = nF * fh + 0.3, q = r(), run = s.tone, st = dim(q < 0.16 ? pick(CLEAN, r()) : q < 0.45 ? stoneOf(r() * 0.85, r()) : stoneOf(run, (run * 7) % 1), 0.93 + 0.15 * r()), L = run < 0.6 ? SLATE : STONESLATE, rise = f * Math.tan((dp > 9 ? 27 : 32) * Math.PI / 180), dS = Math.floor(run * 97) % 2 ? 1 : -1, du = dS * (a - 0.95), wu = -dS * (a - 1.55), holes = [], fr = r() < 0.7 ? 0xeeeae0 : 0x3f4a44, W1 = 1.05;
-    holes.push(E.door(r, du, 0.02, { w: 0.92, h: 2.02, fan: 0.34, d: 0.2, hex: pick(DOORS, r()) }), win(r, wu, 0.85, 1.35, 1.35, { st, frameHex: fr, lit: 0.45, blind: 0 }));
-    for (let k = 1; k < nF; k++) for (const u of [wu, du + dS * -0.15]) holes.push(win(r, u, k * fh + 0.75, u === wu ? 1.2 : W1 * 0.9, 1.4, { st, frameHex: fr, lit: 0.35, blind: 0.02 }));
-    face(-a, a, -2.4, H, f, st, holes, { reveal: dim(st, 0.82) }); strip(du - 0.7, du + 0.7, 2.42, 2.7, f + 0.012, dim(st, 1.18));
+    if (s.far) return farHouse(s, r);
+    const { W, D: dp, nF, up } = s, a = W / 2, f = dp / 2, fh = 2.75, H = nF * fh + 0.3, q = r(), run = s.tone, st = dim(q < 0.16 ? pick(CLEAN, r()) : q < 0.45 ? stoneOf(r() * 0.85, r()) : stoneOf(run, (run * 7) % 1), 0.93 + 0.15 * r()), L = run < 0.6 ? SLATE : STONESLATE, rise = f * Math.tan((dp > 9 ? 27 : 32) * Math.PI / 180), dS = Math.floor(run * 97) % 2 ? 1 : -1, du = dS * (a - 0.95), wu = -dS * (a - 1.55), holes = [], hb = habit(run, st), cap = hb.cap, fr = cap || r() < 0.7 ? 0xeeeae0 : 0x3f4a44, W1 = 1.05;
+    holes.push(E.door(r, du, 0.02, { w: 0.92, h: 2.02, fan: 0.34, d: 0.2, hex: pick(DOORS, r()) }), win(r, wu, 0.85, 1.35, 1.35, { st, cap, frameHex: fr, lit: 0.45, blind: 0 }));
+    for (let k = 1; k < nF; k++) for (const u of [wu, du + dS * -0.15]) holes.push(win(r, u, k * fh + 0.75, u === wu ? 1.2 : W1 * 0.9, 1.4, { st, cap, frameHex: fr, lit: 0.35, blind: 0.02 }));
+    face(-a, a, -2.4, H, f, st, holes, { reveal: dim(st, 0.82) }); strip(du - 0.7, du + 0.7, 2.42, 2.7, f + 0.012, cap || dim(st, 1.18));
     quad([a, -2.4, -f], [-a, -2.4, -f], [-a, H, -f], [a, H, -f], dim(st, 0.96)); for (let k = 0; k < nF; k++) { const y = k * fh; if (y < up - 1) continue; const atStreet = up && Math.abs(y - up) < 1; flatWin(r, wu, y + 0.8, 1.15, 1.35, -f, true, st, 0.35); if (atStreet || (!up && k === 0)) { const c = pick(DOORS, r()); quad([du + 0.45, y + 0.05, -f - 0.02], [du - 0.45, y + 0.05, -f - 0.02], [du - 0.45, y + 2.05, -f - 0.02], [du + 0.45, y + 2.05, -f - 0.02], c); } else flatWin(r, du, y + 0.9, 0.85, 1.2, -f, true, st, 0.3); }
-    for (const g of [-1, 1]) gable(g, a, H, rise, f, dim(st, 0.95), -2.4);
+    for (const g of [-1, 1]) { gable(g, a, H, rise, f, dim(st, 0.95), -2.4); if (g < 0 ? s.first : s.last) gableWins(s, r, g, a, nF, fh, st); }
     pitch(a + (s.first || s.last ? 0.04 : 0), H, rise, f, 0.22, 6, 3, L, r, 3); box(-a, a, H - 0.14, H + 0.0, f + 0.02, f + 0.16, IRON, { open: 'r' }); bar([dS * -(a - 0.12), 0, f + 0.07], [dS * -(a - 0.12), H - 0.1, f + 0.07], 0.09, 0.09, IRON);
-    { const x = -a, y = H + rise; box(x - 0.32, x + 0.32, y - 1.1, y + 1.05, -0.65, 0.65, dim(st, 0.9)); box(x - 0.4, x + 0.4, y + 1.05, y + 1.2, -0.73, 0.73, dim(st, 1.05), { open: '' }); for (let k = 0; k < 4; k++) box(x - 0.1, x + 0.1, y + 1.2, y + 1.55 + 0.12 * (k % 2), -0.56 + k * 0.32, -0.36 + k * 0.32, [0xb5673f, 0xa85c38, 0xc9a77a][k % 3]); }
-    box(du - 0.62, du + 0.62, -0.6, 0.02, f, f + 0.34, 0xa7a196, { open: 'rb' }); for (let k = 0; k < 5; k++) { const x = mix(-a + 0.1, a - 0.9, r()), y = 0.3 + r() * (H - 1); if (!holes.some((h) => x + 0.7 > h.u0 - 0.15 && x < h.u1 + 0.15 && y > h.v0 - 0.35 && y < h.v1 + 0.35)) strip(x, x + 0.4 + 0.3 * r(), y, y + 0.22, f + 0.009, dim(st, r() < 0.6 ? 0.86 : 1.12)); }
+    { const x = -a, y = H + rise; box(x - 0.32, x + 0.32, y - 1.1, y + 1.05, -0.65, 0.65, hb.stack); box(x - 0.4, x + 0.4, y + 1.05, y + 1.2, -0.73, 0.73, hb.top, { open: '' }); for (let k = 0; k < 4; k++) box(x - 0.1, x + 0.1, y + 1.2, y + 1.55 + hb.tall + 0.12 * (k % 2), -0.56 + k * 0.32, -0.36 + k * 0.32, hb.pots[k % 3]); }
+    box(du - 0.62, du + 0.62, -0.6, 0.02, f, f + 0.34, 0xa7a196, { open: 'rb' }); courses(r, a, 0, H - 0.3, f, st, holes);
   }
+  // The same seen from across the valley: its windows drawn on the wall, its roof in fewer rows; an end house has a window or two in its gable.
+  function farHouse(s, r) {
+    const { W, D: dp, nF, up } = s, a = W / 2, f = dp / 2, fh = 2.75, H = nF * fh + 0.3, q = r(), run = s.tone, st = dim(q < 0.16 ? pick(CLEAN, r()) : q < 0.45 ? stoneOf(r() * 0.85, r()) : stoneOf(run, (run * 7) % 1), 0.93 + 0.15 * r()), L = run < 0.6 ? SLATE : STONESLATE, rise = f * Math.tan(32 * Math.PI / 180), dS = Math.floor(run * 97) % 2 ? 1 : -1, du = dS * (a - 0.95), wu = -dS * (a - 1.55), hb = habit(run, st), cap = hb.cap;
+    strip(-a, a, -2.6, H, f, st); quad([a, -2.6, -f], [-a, -2.6, -f], [-a, H, -f], [a, H, -f], dim(st, 0.96)); strip(-a, a, H - 0.16, H, f + 0.03, IRON);
+    for (let k = 0; k < nF; k++) { flatWin(r, wu, k * fh + 0.8, k ? 1.15 : 1.3, 1.4, f, false, st, 0.4, cap); if (k) flatWin(r, du - dS * 0.15, k * fh + 0.8, 0.95, 1.4, f, false, st, 0.35, cap); if (k * fh > up - 1) { flatWin(r, wu, k * fh + 0.85, 1.1, 1.3, -f, true, st, 0.3); flatWin(r, du, k * fh + 0.95, 0.85, 1.1, -f, true, st, 0.3); } }
+    strip(du - 0.62, du + 0.62, 0, 2.62, f + 0.012, dim(st, 1.18)); strip(du - 0.46, du + 0.46, 0.05, 2.1, f + 0.026, pick(DOORS, r())); strip(du - 0.46, du + 0.46, 2.14, 2.44, f + 0.026, 0x363c46); box(du - 0.6, du + 0.6, -0.7, 0.03, f, f + 0.36, 0xa7a196, { open: 'rb' });
+    for (const g of [-1, 1]) { gable(g, a, H, rise, f, dim(st, 0.95), -2.6); if (g < 0 ? s.first : s.last) gableWins(s, r, g, a, nF, fh, st); }
+    pitch(a + (s.first || s.last ? 0.05 : 0), H, rise, f, 0.22, 3, 2, L, r, 2);
+    { const x = -a, y = H + rise; box(x - 0.32, x + 0.32, y - 1.1, y + 1.05, -0.65, 0.65, hb.stack); box(x - 0.4, x + 0.4, y + 1.05, y + 1.2, -0.73, 0.73, hb.top); for (let k = 0; k < 3; k++) box(x - 0.11, x + 0.11, y + 1.2, y + 1.58 + hb.tall, -0.48 + k * 0.36, -0.24 + k * 0.36, hb.pots[k]); }
+  }
+  // Windows in the end wall of a row: g -1 its left end, 1 its right.
+  function gableWins(s, r, g, a, nF, fh, st) { for (let k = 0; k < nF; k++) { if (r() < 0.25) continue; const w = (r() - 0.5) * 1.6, y = k * fh + 0.9, x = g * (a + 0.015), P = (e, y0, y1, d) => (g > 0 ? [[x + d, y0, w + e], [x + d, y0, w - e], [x + d, y1, w - e], [x + d, y1, w + e]] : [[x - d, y0, w - e], [x - d, y0, w + e], [x - d, y1, w + e], [x - d, y1, w - e]]); quad(...P(0.62, y - 0.14, y + 1.52, 0), dim(st, 1.14)); glow(...P(0.48, y, y + 1.3, 0.016), GLASS, r() < 0.3 ? WARM : DARK); quad(...P(0.03, y, y + 1.3, 0.03), FRAME); } }
   // A ginnel: worn steps up between two rows, a handrail.
   function steps(s) { const { W, D: dp, rise } = s, n = 30, f = dp / 2; for (let k = 0; k < n; k++) { const z1 = f - (k * dp) / n, y = ((k + 1) * rise) / n; quad([-W / 2, y - rise / n, z1], [W / 2, y - rise / n, z1], [W / 2, y, z1], [-W / 2, y, z1], 0x77705f); quad([-W / 2, y, z1], [W / 2, y, z1], [W / 2, y, z1 - dp / n], [-W / 2, y, z1 - dp / n], k % 3 ? 0xa39c8c : 0x958e7e); } bar([W / 2 - 0.25, 0.95, f], [W / 2 - 0.25, rise + 0.95, -f], 0.05, 0.05, IRON); for (let k = 0; k <= 5; k++) { const z = mix(f - 0.1, -f + 0.1, k / 5), y = mix(0, rise, k / 5); bar([W / 2 - 0.25, y, z], [W / 2 - 0.25, y + 0.95, z], 0.05, 0.05, IRON); } }
 

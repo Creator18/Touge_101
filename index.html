@@ -142,7 +142,7 @@
     import { FX, setTremble } from './src/render/fx.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
     import { createCar } from './src/cars/car.js';
-    import { MODELS, loadCar, applyConfig, setGlassEnvironment, defaultConfigFor, ensureDonors, setBrakeLights, headLamps } from './src/cars/cars.js';
+    import { MODELS, loadCar, applyConfig, setGlassEnvironment, defaultConfigFor, ensureDonors, setBrakeLights, runningLamps, headLamps } from './src/cars/cars.js';
     import { createGarage } from './src/cars/garage.js';
     import { createDriver } from './src/driving/drive.js';
     import { createChaseCamera, CAM, VIEWS as CAM_VIEWS, save as saveCam } from './src/driving/chase.js';
@@ -744,11 +744,14 @@
     let skyUniforms = null, skyMesh = null;
     let lastRegion = null;
     // style: 'coast' (the usual road) or 'drift' (twistier, for drift races).
-    function buildRoad(seed, placeOnStart, style = 'coast') {
+    // past, near: a road that has already forgotten some of itself, as it was (world.js), and the metres to build it round.
+    function buildRoad(seed, placeOnStart, style = 'coast', past = [], near = 0) {
       if (course) { scene.remove(course.group); course.dispose(); }
       traffic?.clear();
       railway?.clear();
-      course = createWorld(seed, { style });
+      course = createWorld(seed, { style, past, near });
+      course.onForget = () => { driver.setStart(course.start); state.past = course.past; };
+      state.past = course.past;
       scene.add(course.group);
       state.trackSeed = seed;
       state.trackStyle = style;
@@ -819,7 +822,7 @@
       if (state.driving) buildLeft();
       if (state.driving) {
         if (!course) {
-          buildRoad(state.trackSeed ?? 1 + Math.floor(Math.random() * 99999), !state.onTrack, state.trackStyle ?? 'coast');
+          buildRoad(state.trackSeed ?? 1 + Math.floor(Math.random() * 99999), !state.onTrack, state.trackStyle ?? 'coast', ...(state.keepPlace && state.past?.length ? [state.past, state.at] : []));
         }
         enterWorld();
         traffic?.prepare();
@@ -897,16 +900,18 @@
     // ---- pause menu and two-player rooms (single-car views) ----
     // Put the car on the road `m` metres along, `lane` m off the centre line, still; the
     // start the car goes back to (pause → RESTART) stays the road's own.
-    function placeAt(m, lane) {
+    // (arm: at a fork, which of the two; nothing: the one the road takes)
+    function placeAt(m, lane, arm = -1) {
       if (!course) return;
-      const p = course.at(m, lane);
+      const W = arm < 0 ? course.wide?.(m) : null; if (W?.split && Math.abs(lane) < W.in + 1) lane = W.lanes[lane < 0 ? 0 : 1]; // (a wide road: a lane of our own side, clear of what stands between the ways)
+      const p = arm >= 0 ? course.armAt(m, lane, arm) : course.at(m, lane);
       driver.setStart({ x: p.x, z: p.z, heading: p.heading });
       driver.reset();
       driver.setStart(course.start);
       chase.reset(); skids.breakAll(); rings.clear(); wake?.clear();
     }
     const metresNow = () => (course && driveCar ? course.metresAt(driveCar.position.x, driveCar.position.z) : 0);
-    window.__dev = { course: () => course, placeAt: (m, lane) => placeAt(m, lane), driver: () => driver, car: () => driveCar, camera: () => camera, mp: () => mp, intro: () => intro, traffic: () => traffic, gfx, applyGfx, setAuto, renderer, scene, gearbox: gearboxView, style: () => learner }; // (dev)
+    window.__dev = { course: () => course, placeAt: (m, lane, arm) => placeAt(m, lane, arm), buildRoad: (seed) => buildRoad(seed, true), driver: () => driver, car: () => driveCar, camera: () => camera, mp: () => mp, intro: () => intro, traffic: () => traffic, gfx, applyGfx, setAuto, renderer, scene, gearbox: gearboxView, style: () => learner }; // (dev)
     const mpHud = createMpHud(), firstDrive = driveCar ? createFirstDrive() : null;
     const driftHud = createDriftHud();
     // Points (points.js): the run and the all-time total, scored any time you drive.
@@ -932,7 +937,8 @@
       driverName: () => localStorage.getItem('touge101-driver') || '',
       metres: metresNow,
       seed: () => state.trackSeed,
-      buildRoad: (seed, style) => { buildRoad(seed, true, style); saveView(); },
+      past: () => course?.past ?? [],
+      buildRoad: (seed, style, past, near) => { buildRoad(seed, true, style, past, near); saveView(); },
       place: placeAt,
       // A rolling start beside the other car: the lane on its far side, its heading, its speed.
       // m off the centre line (+ = left), as race/race.js measures it.
@@ -971,6 +977,7 @@
     document.body.appendChild(cineBars);
     function setAuto(on) {
       if (on && driveCar && course && !autoOn) {
+        { const from = course.takeArm?.(driveCar.position.x, driveCar.position.z, true); if (from) traffic?.dropPast(from); } // (it keeps to the road: switched on in a fork's other arm, that one is it at once)
         const brain = () => { driver.setAuto(true); return createAutoDrive({ course, car: driveCar, driver, traffic, style: style.as === 'own' ? null : styleFor(learner.save(), { calmer: style.as === 'calmer' ? 1 : 0 }) }); }; // (the AI doesn't change gear itself)
         let ad = brain();
         autoRefit = (otherCar) => { if (otherCar) { setAuto(false); setAuto(true); } else ad = brain(); };
@@ -999,7 +1006,7 @@
     const pause = driveCar ? createPauseMenu({
       mp,
       actions: {
-        resetCar: () => { mp?.carReset(); pointsReset(); placeAt(metresNow(), 1.8); },
+        resetCar: () => { mp?.carReset(); pointsReset(); const at = course?.onArm?.(driveCar.position.x, driveCar.position.z); placeAt(metresNow(), 1.8, at?.arm); },
         autoDrive: () => !!autoOn,
         toggleAuto: () => setAuto(!autoOn),
         driftRun: (min) => mp?.soloDrift(min),
@@ -1267,7 +1274,7 @@
     }
     let going = false;
     // Driver names that start the drive in a zone.
-    const WARPS = { SAKANA: 'harbour', KONTENA: 'port', ZOSEN: 'shipyard', TOKYO: 'city', MACHI: 'town', MURA: 'village', MIYAKO: 'oldcap', UMI: 'causeway', MORI: 'forest', KOJO: 'industry', CHA: 'tea', SEAWALL: 'shore', BOULEVARD: 'boulevard', COTSWOLD: 'cotswold', MOOR: 'moor', DOWNS: 'downs', GORGE: 'gorge', HOLLOWAY: 'holloway', COVE: 'cove', LAKE: 'lake', MARKET: 'market', MILL: 'mill' };
+    const WARPS = { SAKANA: 'harbour', KONTENA: 'port', ZOSEN: 'shipyard', TOKYO: 'city', MACHI: 'town', MURA: 'village', MIYAKO: 'oldcap', UMI: 'causeway', MORI: 'forest', KOJO: 'industry', CHA: 'tea', SEAWALL: 'shore', BOULEVARD: 'boulevard', COTSWOLD: 'cotswold', MOOR: 'moor', DOWNS: 'downs', GORGE: 'gorge', HOLLOWAY: 'holloway', COVE: 'cove', LAKE: 'lake', MARKET: 'market', MILL: 'mill', TSUJI: 'tsuji', CROSSROADS: 'cross' };
     async function driveSelected() {
       if (going || !selected?.userData.tuning) return;
       going = true;
@@ -1454,7 +1461,8 @@
       const want = THREE.MathUtils.smoothstep(kmh, 40, 200);
       lensAmount += (want - lensAmount) * Math.min(1, dt * 2.5);
       const fov = autoOn ? autoOn.cam.fov : BASE_FOV + 13 * lensAmount + chase.lens + (chase.inside ? 8 : 0);
-      if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      const near = !autoOn && chase.inside ? 0.1 : 0.35; // (the further out it starts, the finer the depth far away: at 0.1 distant towers' faces swapped places)
+      if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
       v.copy(driveCar.position).setY(driveCar.position.y + 0.6).project(camera);
       const cx = v.x * 0.5 + 0.5, cy = v.y * 0.5 + 0.5;
       // The sun on screen, for the god rays: they show while it's ahead (they fade as it
@@ -1649,7 +1657,7 @@
         // pop-up shows the free-roam drifts unless a drift race has it.
         if (points && !paused) {
           const others = [...(window.__otherCars ?? []), ...(traffic?.cars ?? [])];
-          for (const e of points.update(dt, { state: driver.state, car: driveCar, others, contact: Math.max(traffic?.lastHit ?? 0, mp?.lastHit ?? 0, railway?.lastHit ?? 0) })) pointsHud.event(e);
+          for (const e of points.update(dt, { state: driver.state, car: driveCar, others, contact: Math.max(traffic?.lastHit ?? 0, mp?.lastHit ?? 0, railway?.lastHit ?? 0), wide: !!course?.wide?.(metresNow())?.split })) pointsHud.event(e);
           for (const r of railEvents) pointsHud.event(points.award(...r));
           const pv = points.view();
           pointsHud.update(pv);
@@ -1670,14 +1678,20 @@
           // Into a town or a village: its name called out.
           const reg = course.regionAt?.(metresNow());
           const regKey = reg ? reg.kind + reg.stretch : null;
-          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.old ? 'OLD CAPITAL' : reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT', causeway: 'SEA ROAD', forest: 'FOREST TRACK', industry: 'INDUSTRIAL BAY', tea: 'TEA TERRACES', shore: 'SHORE ROAD', boulevard: 'BOULEVARD', cotswold: 'VILLAGE', moor: 'FELL PASS', downs: 'CHALK DOWNS', gorge: 'LIMESTONE GORGE', mill: 'MILL VALLEY', holloway: 'SUNKEN LANE', cove: 'FISHING COVE', lake: 'LAKESIDE', market: 'MARKET TOWN' })[reg.kind]}`); lastRegion = regKey; }
+          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.old ? 'OLD CAPITAL' : reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT', causeway: 'SEA ROAD', forest: 'FOREST TRACK', industry: 'INDUSTRIAL BAY', tea: 'TEA TERRACES', shore: 'SHORE ROAD', boulevard: 'BOULEVARD', cotswold: 'VILLAGE', moor: 'FELL PASS', downs: 'CHALK DOWNS', gorge: 'LIMESTONE GORGE', mill: 'MILL VALLEY', holloway: 'SUNKEN LANE', cove: 'FISHING COVE', lake: 'LAKESIDE', market: 'MARKET TOWN', tsuji: 'CROSSROADS', cross: 'CROSSROADS' })[reg.kind]}`); lastRegion = regKey; }
           const lamps = Math.min(1, cv.night * 1.1 + (1 - cv.sunVisible) * 0.35 + (course.shade ?? 0) * 0.5);
           headlight?.forEach((l) => { l.intensity = 35 * lamps; });
-          nightNow = nightPaper(lamps);
+          nightNow = nightPaper(lamps); runningLamps(lamps);
+          if (traffic) traffic.lamps = lamps;
           otherLights?.update([...(window.__otherCars ?? []), ...(traffic?.cars ?? [])], lamps, driveCar.position);
         } else hemi.intensity = 0.6 * (1 - 0.8 * (course?.shade ?? 0));
         lap?.('climate');
         INK.h.value = TONE[0] = renderer.domElement.height;
+        const alone = !window.__split && !window.__raceInput && !mp?.linking && !mp?.racing && !document.getElementById('race');
+        course?.setForget?.(alone); // (a drive alone: item 160)
+        // At a fork, the arm driven into is the road from then on (item 161); with others on the road only the one that leads on is open.
+        course?.setForks?.(alone);
+        if (alone && state.driving && driveCar) { const from = course?.takeArm?.(driveCar.position.x, driveCar.position.z);  if (from) traffic?.dropPast(from); }
         course?.update(dt, camera, window.__split?.cameras ?? []);
         lap?.('course');
         if (intro.on) {
@@ -1826,6 +1840,7 @@
       if (keepCamera) Object.assign(state, { cam: camera.position.toArray(), target: controls.target.toArray() });
       state.rotY = Object.fromEntries(cars.map((c) => [c.name, c.rotation.y]));
       if (driver) state.drive = driver.pose();
+      if (course && driveCar) state.at = metresNow();
       sessionStorage.setItem(VIEW_KEY, JSON.stringify(state));
     }
 
@@ -1867,7 +1882,7 @@
           if (kind === 'shipyard' && k === 'port') {
             const berth = course.footprints(r.from / DS, r.to / DS).find((f) => f.kind === 'berth');
             if (berth) return course.metresAt(berth.x, berth.z) - 120; // the yard just ahead
-          } else if (k === kind && r.to - r.from > 300) return r.from + 150;
+          } else if (k === kind && r.to - r.from > (k === 'tsuji' || k === 'cross' ? 100 : 300)) return r.from + (k === 'tsuji' || k === 'cross' ? 12 : 150);
         }
       }
       return null;

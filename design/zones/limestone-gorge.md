@@ -201,5 +201,29 @@ upper edges; small caves at road level; blocks along the verge. The report's col
   10.9 ms, 1.17 M triangles loaded (downs 1.03 M); Japan's first realm identical on seeds 7, 42, 101; summer, autumn,
   evening, night and morning looked at.
 - **Snow:** looked at half settled: white on the verge and ledges, the faces bare, ash trees leafless.
-- **Not done:** no through-arch, no lay-bys, no jackdaws; colours still to be compared with
-  the rest of the photo set, which Commons is sending slowly.
+- **Not done then:** through-arch and lay-bys (see the upgrade pass below), jackdaws.
+
+## Upgrade pass (2026-12-30)
+
+**What was wrong** (nine driver's views): big blank slab faces; ivy in ruler-straight rectangles; walls meeting the turf in a clean
+line; lonely grey cubes on the verge; no lay-bys, no arch.
+
+**What the photos do** (Cheddar, Trow Gill, Cave Dale): faces split by upright joints into ribs, long bed cracks sloping slightly right
+across, a toothed skyline, ivy hanging in ragged drapes, fans of white stone through the turf at the foot, scrub in the clefts,
+gravel lay-bys with cars in a row under the wall.
+
+**Built** (`limestone.js`, `layby.js`, `world.js`):
+- each mass is 2 to 5 **ribs**, each up to 1 m proud or back, its top broken off at its own height (a sixth of them stand 2 to 5 m up as teeth);
+- a dark tapering **crack** where ribs meet; **beds** at one set of heights for the whole gorge, 5.5 % along the road, every fourth unbroken;
+- **ivy** hangs from cleft rims in tongues of small leaves, laid on the rock itself;
+- **foot:** stone fans under clefts, chips and a few boulders thickest at the wall, brambles along it, white stones through the slope's turf;
+- a **natural arch** out on the first ledge, about one every 900 m (sky shows through it from the road);
+- **lay-bys**: on straights of 54 m or more, 4.9 m of trodden stone, up to seven bays, about half taken, P sign and bin.
+
+**A trap fixed:** the rock's triangles chose their front by a rough point behind the wall. The side walls of clefts run nearly across the
+road, where that point is ambiguous, so some faced backwards and showed sky. They now take their front from the sheet's own order (`back()`).
+
+**Checked:** 0 holes in 513,620 points (seed 49183) and 335,013 (seed 21), 0 cracks in 150,780; 10,000 level rays, 0 real see-through
+places in those followed up; 0 clashes on both seeds; realm laws, leaks and overlaps 0 (seed 7); worst streaming step 10.2 ms (another
+system's house); 1920 x 1080 rockiest view 6.05 to 6.99 ms. Day, evening, night, autumn and settling snow looked at.
+**Not checked:** a live drive at speed, a weak laptop, auto drive past the lay-bys. **Not done:** jackdaws.

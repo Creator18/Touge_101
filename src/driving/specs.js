@@ -689,18 +689,19 @@ const DRIVER = 75, SEAT = 0.1; // kg; how far a seated driver's middle is over t
 // to the stops, squashed and hanging; wheel: kg of one wheel and what moves with it, front and rear (under 1: × the car's quarter);
 // tyre: N/m of the tyre as a spring. anti: share of the dive the front links carry, of the tail's rise in braking, and of its
 // squat under power (a stock GT86 57 %, a C4 Corvette 51-62 %).
+// damping: share of critical, slowly (body leaning and settling, up to .08 m/s), and for what is quicker than that (bumps, kerbs): 137-suspension.md, Bounce.
 const RIDES = {
-  kei: { hz: [1.5, 1.9], damping: 0.3, gap: 0.06, droop: 0.06, wheel: [22, 30], tyre: 157e3, anti: [0.2, 0.2, 0.2] },
-  muscle: { hz: [1.2, 1.35], damping: 0.28, gap: 0.07, droop: 0.08, wheel: [38, 60], tyre: 200e3, anti: [0.2, 0.2, 0.4] }, // (a live axle: heavy behind)
-  classic: { hz: [1.2, 1.35], damping: 0.28, gap: 0.07, droop: 0.08, wheel: [32, 34], tyre: 180e3, anti: [0.2, 0.25, 0.2] },
-  light: { hz: [1.5, 1.4], damping: 0.28, gap: 0.07, droop: 0.08, wheel: [22, 26], tyre: 165e3, anti: [0.2, 0.1, 0.1] },
-  hachi: { hz: [1.3, 1.5], damping: 0.32, gap: 0.06, droop: 0.08, wheel: [27, 42], tyre: 190e3, anti: [0.2, 0.2, 0.4] },
-  sports: { hz: [1.5, 1.65], damping: 0.35, gap: 0.05, droop: 0.07, wheel: [0.105, 0.105], tyre: 210e3, anti: [0.25, 0.3, 0.5] },
+  kei: { hz: [1.5, 1.9], damping: [0.48, 0.2], gap: 0.06, droop: 0.06, wheel: [22, 30], tyre: 157e3, anti: [0.2, 0.2, 0.2] },
+  muscle: { hz: [1.2, 1.35], damping: [0.45, 0.2], gap: 0.07, droop: 0.08, wheel: [38, 60], tyre: 200e3, anti: [0.2, 0.2, 0.4] }, // (a live axle: heavy behind)
+  classic: { hz: [1.2, 1.35], damping: [0.48, 0.2], gap: 0.07, droop: 0.08, wheel: [32, 34], tyre: 180e3, anti: [0.2, 0.25, 0.2] },
+  light: { hz: [1.5, 1.4], damping: [0.52, 0.22], gap: 0.07, droop: 0.08, wheel: [22, 26], tyre: 165e3, anti: [0.2, 0.1, 0.1] },
+  hachi: { hz: [1.3, 1.5], damping: [0.56, 0.23], gap: 0.06, droop: 0.08, wheel: [27, 42], tyre: 190e3, anti: [0.2, 0.2, 0.4] },
+  sports: { hz: [1.5, 1.65], damping: [0.65, 0.28], gap: 0.05, droop: 0.07, wheel: [0.105, 0.105], tyre: 210e3, anti: [0.25, 0.3, 0.5] },
   // (the engine behind: a light nose needs the stiffer springs, or it stands up under power. A 996's front works out at 1.7, an NSX's at 1.6)
-  tail: { hz: [1.7, 1.6], damping: 0.35, gap: 0.05, droop: 0.07, wheel: [0.105, 0.105], tyre: 210e3, anti: [0.25, 0.3, 0.4] },
-  hatch: { hz: [1.55, 1.7], damping: 0.38, gap: 0.05, droop: 0.07, wheel: [0.11, 0.11], tyre: 260e3, anti: [0.2, 0.3, 0.5] },
-  super: { hz: [1.8, 2.0], damping: 0.42, gap: 0.04, droop: 0.055, wheel: [0.108, 0.108], tyre: 273e3, anti: [0.3, 0.3, 0.5] },
-  race: { hz: [2.8, 3.0], damping: 0.55, gap: 0.025, droop: 0.035, wheel: [38, 42], tyre: 305e3, anti: [0.4, 0.4, 0.4] },
+  tail: { hz: [1.7, 1.6], damping: [0.65, 0.28], gap: 0.05, droop: 0.07, wheel: [0.105, 0.105], tyre: 210e3, anti: [0.25, 0.3, 0.4] },
+  hatch: { hz: [1.55, 1.7], damping: [0.68, 0.3], gap: 0.05, droop: 0.07, wheel: [0.11, 0.11], tyre: 260e3, anti: [0.2, 0.3, 0.5] },
+  super: { hz: [1.8, 2.0], damping: [0.7, 0.32], gap: 0.04, droop: 0.055, wheel: [0.108, 0.108], tyre: 273e3, anti: [0.3, 0.3, 0.5] },
+  race: { hz: [2.8, 3.0], damping: [0.66, 0.38], gap: 0.025, droop: 0.035, wheel: [38, 42], tyre: 305e3, anti: [0.4, 0.4, 0.4] },
 };
 const RIDE_OF = {
   'suzuki-carry-truck': 'kei', 'suzuki-carry-van': 'kei', 'ford-mustang-67': 'muscle', 'nissan-fairlady-z-s30': 'classic', 'alpine-a110': 'light', 'toyota-ae86': 'hachi',

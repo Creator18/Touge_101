@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { straw, autumn } from './coast.js';
+import { Cache } from './memory.js';
 
 // England's open land (design/zones/moor.md): the moor and the pasture, from the verge down to the sea and from the
 // verge up over the fell. Big drifts of heather, bleached grass and bracken with clean edges; broad backs with narrow
@@ -29,16 +30,16 @@ const PASTURE = [0x6f9a45, 0x82ac50, 0x628e40, 0x8cae58, 0x779f4a, 0x84a453], HA
 const WALL = [0x8a8274, 0x7c7567, 0x968e7e], COTS = [0xc2a878, 0xb59b6c, 0xccb486];
 
 export function createMoor({ market, mere, downs, chalk, lime, mill, holl, cove, S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section, ringY, ringPoint, valley, ravine, regionW, eng, liftY, elevation, clear, hash, ch }) {
-  const memo = (max, f) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
+  const memo = (max, f) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const n2 = (name, x, y, sx, sy) => { // smooth noise over a plane, -1 … 1
     const c = ch(name), u = x / sx, v = y / sy, a = Math.floor(u), b = Math.floor(v), s = ease(0, 1, u - a), t = ease(0, 1, v - b);
     return mix(mix(hash(c, a, b), hash(c, a + 1, b), s), mix(hash(c, a, b + 1), hash(c, a + 1, b + 1), s), t) * 2 - 1;
   };
-  const base = (i, side) => HALF + (side === VAL ? S(i).lay : 0);
+  const base = (i, side) => HALF + (side === VAL ? S(i).lay : S(i).lm ?? 0);
   const drop = (Y, z) => { const e = elevation(z); return Y >= e ? Y - e : Y <= SEA ? Y : SEA + ((Y - SEA) * -SEA) / Math.max(1, e - SEA); }; // (what lift() will make Y of)
   const up = (p, dy) => [p[0], drop(liftY(p[1], p[2]) + dy, p[2]), p[2]];
   const lifted = (p) => [p[0], liftY(p[1], p[2]), p[2]];
-  const wild = (i) => regionW(Math.round(i), 'moor'), tame = (i) => regionW(Math.round(i), 'cotswold'), down = (i) => regionW(Math.round(i), 'downs'), deep = (i) => regionW(Math.round(i), 'gorge'), lane = (i) => regionW(Math.round(i), 'holloway'), port = (i) => regionW(Math.round(i), 'cove'), mart = (i) => regionW(Math.round(i), 'market'), tarn = (i) => regionW(Math.round(i), 'lake'), vale = (i) => regionW(Math.round(i), 'mill') + lane(i) + port(i) + mart(i) + tarn(i); // (vale: the mill valley, mill.js, the same way) (deep: the limestone gorge; its walls are limestone.js, the hill behind them is here)
+  const wild = (i) => regionW(Math.round(i), 'moor'), tame = (i) => regionW(Math.round(i), 'cotswold') + regionW(Math.round(i), 'cross'), down = (i) => regionW(Math.round(i), 'downs'), deep = (i) => regionW(Math.round(i), 'gorge'), lane = (i) => regionW(Math.round(i), 'holloway'), port = (i) => regionW(Math.round(i), 'cove'), mart = (i) => regionW(Math.round(i), 'market'), tarn = (i) => regionW(Math.round(i), 'lake'), vale = (i) => regionW(Math.round(i), 'mill') + lane(i) + port(i) + mart(i) + tarn(i); // (vale: the mill valley, mill.js, the same way) (deep: the limestone gorge; its walls are limestone.js, the hill behind them is here)
   const theirs = (i) => (deep(i) > 0.5 && lime().own(i)) || (vale(i) > 0.5 && (mill().own(i) || holl().own(i) || cove().own(i) || market().own(i) || mere().own(i))); // (down: the chalk's land side; its sea side is chalk.js)
   const land = memo(40000, (i) => wild(i) + tame(i) + down(i) + deep(i) + vale(i) > 0.999);
   const hill = memo(8000, (m) => { for (let n = 0; n <= S_CAP; n++) if (eng(m * S_CAP + n) < 0.999) return false; return true; }); // (behind England's towns and its shore road too)
@@ -126,7 +127,7 @@ export function createMoor({ market, mere, downs, chalk, lime, mill, holl, cove,
 
   // ---- what grows where ----
   const lineAt = memo(4000, (n) => { // where field wall n (straight out from the road, england.js) meets the hill's foot
-    const i = n * FIELD + FIELD_AT, p = S(i), o = HALF + 17, x = p.x + Math.cos(p.h) * o * MTN, z = p.z - Math.sin(p.h) * o * MTN; let best = [i, 1e9];
+    const i = n * FIELD + FIELD_AT, p = S(i), o = HALF + (p.lm ?? 0) + 17, x = p.x + Math.cos(p.h) * o * MTN, z = p.z - Math.sin(p.h) * o * MTN; let best = [i, 1e9];
     for (let q = -16; q <= 16; q += 0.5) { if (!hill(Math.floor((i + q) / S_CAP))) continue; const s = spot(i + q, MTN, 17), e = Math.abs(s[2] - z); if (e < best[1]) best = [i + q, e]; }
     return { i: best[0], x, z };
   });

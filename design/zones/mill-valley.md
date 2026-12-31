@@ -369,3 +369,20 @@ behind), `surf.js` (`canal` water), `pavement.js` (flags), `world.js` (kind `mil
   three rows deep cost 0.4 M triangles (front row only now).
 - **Not done:** the river, a railway ledge, the square corner, smoke from stacks and boats, milestones, a chapel. **Colours come from
   the written research; no mill photos seen yet** (Commons is still sending the gorge set). Compare when they arrive.
+
+## Upgrade pass (2026-12-30)
+
+What was wrong: the houses stood along the road only, on flat ground, and the slope across the water was empty wood.
+
+- **Streets cut into the slope** (`P.hangs`): two or three terraces one above the other across the canal, each on its own shelf and
+  retaining wall, 48 to 90 m out. **Streets that climb** (`P.climbs`): two rows face to face up a setted lane, each house stepped up
+  from the last. On seed 42: 5 hillside streets, 6 climbing ones, 694 houses. The roadside wall opens where a lane meets the road.
+- **Each row has its own habits** (`habit`), after a photo of a Yorkshire row: a third have stacks of brick with tall dark pots, a third
+  soot-black lintels and sills; the rest are stone and pale. Stone greyer than before; coursed stone on near fronts; windows in end gables.
+- **Lighter far things:** `farHouse`, and `plainFar` in trees.js (same crown, few boughs) for woods more than 38 m out.
+- **Fixed:** a phone box stood round a lamp column at 6,174 m on seed 42 (boxes now go midway between lamps).
+- **Checked (seed 42):** 0 holes in 466,861 points; nothing over 0.5 m into anything else except the big mill's hoist, which hangs
+  over a boat as it should; nothing in the road; realm laws 0 on seeds 42 and 101; worst streaming frame 11.7 ms, p99 7.4.
+  At 1920 x 1080 on this laptop 6.5 to 8.7 ms a frame (7.0 on the moor just before). Day, evening, night, autumn, snow looked at.
+- **Not checked:** a drive at speed, a weak laptop. **Not built:** river, railway ledge, smoke, milestones, chapel. Only nine photos
+  arrived from Commons (one told us much).

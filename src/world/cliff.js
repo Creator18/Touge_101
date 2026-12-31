@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { straw } from './coast.js';
+import { Cache } from './memory.js';
 
 // The bare rock of the roadside cliffs (design/zones/cliff.md). world.js lays the cliff out as a
 // plain sloping face (section()); this builds the rock itself on it, the way real rock breaks:
@@ -36,7 +37,7 @@ export function createCliffs({ S, DS, HALF, MTN, VAL, landPt, section, hash, ch,
   const kb = (i, side) => (side === MTN && (inCove(i) || inCove(i + 1)) ? 5 : 4);
   const kindOf = (i) => { const h = hash(ch('rockKind'), S(i).st); return h < 0.34 ? 'columns' : h < 0.67 ? 'beds' : 'blocks'; };
   // How much relief at sample i: none where the bare rock ends, little under a net.
-  const reliefs = new Map();
+  const reliefs = new Cache();
   const relief = (i, side) => {
     const key = i * 2 + (side === VAL ? 1 : 0);
     let a = reliefs.get(key);
@@ -101,7 +102,7 @@ export function createCliffs({ S, DS, HALF, MTN, VAL, landPt, section, hash, ch,
   }
 
   // The beds of a stretch: heights of their boundaries, thick and thin.
-  const bedCache = new Map();
+  const bedCache = new Cache();
   function bedsOf(st, kind) {
     const key = `${st}${kind}`;
     if (!bedCache.has(key)) {

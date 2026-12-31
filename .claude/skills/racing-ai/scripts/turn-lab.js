@@ -1,4 +1,4 @@
-// left standing at an angle to the road: default({ yaws, lats, froms, cars, autodrive, traffic }) → s until it is on its way again
+// left standing at an angle to the road: default({ yaws, lats, froms, with: { carId, autodrive, agents } }) → s until it is on its way again
 import { createWorld } from '/src/world/world.js';
 import { loadCar } from '/src/cars/cars.js';
 import { createDriver } from '/src/driving/drive.js';

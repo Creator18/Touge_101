@@ -8,6 +8,7 @@
 // moor(a, b): the same for England's moor and pasture (moor.js), from 95 m down to 340 m up over the fell.
 // chalk(a, b): the same for the chalk downs (chalk.js), from the beach at the cliff's foot, over the cliff and road, 300 m up the down.
 // mill(a, b): the same for the mill valley (mill.js), from the ridge over the terraces, road and canal to the sea cliff.
+// limestone(a, b): the same for the limestone gorge (limestone.js), both walls and the cliff to the sea.
 // lane(a, b): the same for the sunken lane and beech wood (holloway.js).
 // market(a, b): the same for the market town (market.js), its street, gardens and hill.
 // cove(a, b): the same for the fishing cove (cove.js), its quay, sand and hill.
@@ -55,6 +56,7 @@ export const moor = (a, b, o = {}) => village(a, b, { ...o, inland: 340, foot: (
 export const shingle = (a, b, o = {}) => village(a, b, { ...o, inland: 0, foot: (c, i) => (c.shingleOwn(i) ? HALF + Math.min(c.shingleEdge(i), c.shingleEdge(i + 1)) : null) });
 export const chalk = (a, b, o = {}) => village(a, b, { ...o, inland: 300, foot: (c, i) => (c.chalkOwn(i) && c.chalkOwn(i + 1) ? Math.min(c.chalkFoot(i), c.chalkFoot(i + 1)) : null) });
 export const mill = (a, b, o = {}) => village(a, b, { ...o, inland: 100, foot: (c, i) => (c.millOwn(i) && c.millOwn(i + 1) ? Math.min(c.millFoot(i), c.millFoot(i + 1), HALF + 140) : null) });
+export const limestone = (a, b, o = {}) => village(a, b, { ...o, inland: 130, foot: (c, i) => (c.limeOwn(i) && c.limeOwn(i + 1) ? Math.min(c.limeFoot(i) ?? 999, c.limeFoot(i + 1) ?? 999) : null) });
 export const lane = (a, b, o = {}) => village(a, b, { ...o, inland: 160, foot: (c, i) => (c.hollOwn(i) && c.hollOwn(i + 1) ? Math.min(c.hollFoot(i) ?? 99, c.hollFoot(i + 1) ?? 99) : null) });
 export const market = (a, b, o = {}) => village(a, b, { ...o, inland: 160, foot: (c, i) => (c.marketOwn(i) && c.marketOwn(i + 1) ? Math.min(c.marketFoot(i) ?? 999, c.marketFoot(i + 1) ?? 999) : null) });
 export const cove = (a, b, o = {}) => village(a, b, { ...o, inland: 160, foot: (c, i) => (c.coveOwn(i) && c.coveOwn(i + 1) ? Math.min(c.coveFoot(i) ?? 999, c.coveFoot(i + 1) ?? 999) : null) });

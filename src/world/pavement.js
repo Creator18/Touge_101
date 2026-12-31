@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { Tris } from './track.js';
+import { Cache } from './memory.js';
+import { beltOf } from './lanes.js';
 
 // Pavements (upgrade item 23, design/zones/pavement.md): a city street's walk behind its kerb, and England's flagstones
 // along a boulevard and a promenade.
@@ -31,10 +33,12 @@ const KINDS = { // tones of each band
 const ENG = { boulevard: [0xb1a593, 0xa89d8d, 0xb9ad9b, 0x9a9184], prom: [0xa99c88, 0x9d9484, 0xb2a48e, 0x918b7f], market: [0xa09c91, 0x969288, 0xaaa59a, 0x89857b], mill: [0x9b9589, 0x8f897d, 0xa7a196, 0x857f73] }, BRICK = [0x85604f, 0x7b5848, 0x8f6a57];
 
 export function createPavement({ S, DS, HALF, MTN, VAL, OFFS, section, pt, landPt, regionW, path, tunnelNear, ravine, sites, noise, hash, ch }) {
-  const memo = (f, max = 20000) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
+  const memo = (f, max = 20000) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const cK = ch('paveKind'), cT = ch('paveTone'), cF = ch('paveFlag'), cB = ch('paveBits'), id = (i, side) => i * 2 + (side > 0 ? 1 : 0);
   const C = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k), pick = (L, r) => L[Math.floor(r * 0.999 * L.length)];
 
+  // On an avenue (lanes.js) the kerb is further out, and a strip for trees opens behind it: what lies beyond TOP is that much further still.
+  const kerbAt = (i) => (S(i).wk ? HALF + S(i).lay : HALF), belt = (i) => (S(i).wk ? beltOf(S(i).wk, S(i).wd) : 0), from = (i) => kerbAt(i) + belt(i);
   const city = memo((i) => regionW(i, 'town') > 0.99 && !!path.cityOf(S(i).st) && !tunnelNear(i, 2));
   const eng = memo((k) => { // at a sample: which of England's, on that side
     const i = k >> 1, side = k & 1 ? VAL : MTN, kind = regionW(i, 'boulevard') === 1 ? 'boulevard' : regionW(i, 'shore') === 1 && side === VAL ? 'prom' : regionW(i, 'mill') === 1 ? 'mill' : regionW(i, 'market') === 1 ? 'market' : '';
@@ -51,8 +55,8 @@ export function createPavement({ S, DS, HALF, MTN, VAL, OFFS, section, pt, landP
   // How far the kerb is down at sample i: 0 up, 1 at a drive. And 0 at a street's end, 1 from two samples in.
   const drop = memo((k) => { const i = k >> 1, side = k & 1 ? VAL : MTN; let d = 0; for (const s of sites(i, side)) d = Math.max(d, 1 - clamp((Math.abs(i - s.i) - s.half) / 1)); return d; });
   const near = memo((k) => { const i = k >> 1, side = k & 1 ? VAL : MTN; let n = 0; while (n < 2 && own(i - n - 1, side) && own(i + n, side)) n++; return n / 2; });
-  const plain = (i, side, o) => { const q = section(i, side); if (o <= q[0][0] - HALF) return mix(0.015, q[0][1], clamp(o / (q[0][0] - HALF))); for (let k = 1; k < q.length; k++) if (o <= q[k][0] - HALF) return mix(q[k - 1][1], q[k][1], (o + HALF - q[k - 1][0]) / (q[k][0] - q[k - 1][0])); return q.at(-1)[1]; };
-  const at = (s, side, o, y) => { const i = Math.floor(s + 1e-7), f = s - i, P = o > 1.2 ? landPt : (j, sd, off, h) => pt(j, sd * off, h), a = P(i, side, HALF + o, y); if (f < 1e-6) return a; const b = P(i + 1, side, HALF + o, y); return [mix(a[0], b[0], f), y, mix(a[2], b[2], f)]; };
+  const plain = (i, side, o) => { const q = section(i, side), H = from(i); if (o <= q[0][0] - H) return mix(0.015, q[0][1], clamp(o / (q[0][0] - H))); for (let k = 1; k < q.length; k++) if (o <= q[k][0] - H) return mix(q[k - 1][1], q[k][1], (o + H - q[k - 1][0]) / (q[k][0] - q[k - 1][0])); return q.at(-1)[1]; };
+  const at = (s, side, o, y) => { const i = Math.floor(s + 1e-7), f = s - i, P = o > 1.2 ? landPt : (j, sd, off, h) => pt(j, sd * off, h), H = o > TOP + 0.02 ? from : kerbAt, a = P(i, side, H(i) + o, y); if (f < 1e-6) return a; const b = P(i + 1, side, H(i + 1) + o, y); return [mix(a[0], b[0], f), y, mix(a[2], b[2], f)]; };
   // Heights over sample i: top of the kerb, of the walk.
   const tops = memo((k) => {
     const i = k >> 1, side = k & 1 ? VAL : MTN, r = near(k), d = drop(k), K = KINDS[kindOf(i)], t = mix(0.15, 0.055, d), w = Math.min(K.h, t);
@@ -88,7 +92,8 @@ export function createPavement({ S, DS, HALF, MTN, VAL, OFFS, section, pt, landP
       face(u0, u1, [FACE, T], [TOP, T], c);
     }
     // the joint behind it, and (where the walk is lower) the kerb's back
-    face(0, 1, [TOP, T], [TOP + 0.03, (s) => W(s) + 0.002], C(DARK, 1.15));
+    if (belt(i) + belt(i + 1) > 0.1) for (const [u0, u1, q] of [[0, 0.5, i * 2], [0.5, 1, i * 2 + 1]]) face(u0, u1, [TOP, T], [TOP + 0.03, (s) => W(s) + 0.002], C((K.edge ?? K.walk[0])[0], 0.92 + 0.05 * hash(cF, q, 77 + side))); // (an avenue's strip between: avenue.js plants it)
+    else face(0, 1, [TOP, T], [TOP + 0.03, (s) => W(s) + 0.002], C(DARK, 1.15));
     const yw = (o) => (s) => W(s) + (0.012 * (o - TOP) / (WALL - TOP)) * R(s), patch = hash(cB, i >> 2, side + 9) < 0.035 && i % 4 < 3; // (…a trench dug up and filled with asphalt)
     const band = (o0, o1, cells, tone) => { for (const [u0, u1, q] of cells) face(u0, u1, [o0, yw(o0)], [o1, yw(o1)], tone(q)); };
     const thirds = (sh) => (sh ? [[0, 1 / 6, i * 3], [1 / 6, 0.5, i * 3 + 1], [0.5, 5 / 6, i * 3 + 2], [5 / 6, 1, i * 3 + 3]] : [[0, 1 / 3, i * 3], [1 / 3, 2 / 3, i * 3 + 1], [2 / 3, 1, i * 3 + 2]]);
@@ -173,7 +178,7 @@ export function createPavement({ S, DS, HALF, MTN, VAL, OFFS, section, pt, landP
     if (city(i)) {
       const [T, W, R] = lerped(s, side);
       P.put(0.1, mix(0.034, 0.03, R) * e); P.put(DUTY, 0.024 * e); P.zone(DUTY, 'kerb');
-      P.put(FACE, T * e); P.put(TOP, T * e); P.put(TOP + 0.03, W * e); P.put(WALL, (W + 0.012 * R) * e);
+      P.put(FACE, T * e); const B = mix(belt(i), belt(i + 1), t); P.put(TOP, T * e); P.put(TOP + 0.03 + B, W * e); P.put(WALL + B, (W + 0.012 * R) * e);
     } else {
       const r = mix(near(id(i, side)), near(id(i + 1, side)), t), low = (o) => mix(plain(i, side, o), plain(i + 1, side, o), t);
       P.put(0.09, 0.012 * e); P.put(0.11, mix(low(0.25), 0.155, r) * e); P.put(0.41, mix(low(0.41), 0.158, r) * e);

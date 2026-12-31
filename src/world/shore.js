@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { straw } from './coast.js';
 import { planter } from './pine.js';
 import { surfGeometry } from './surf.js';
+import { Cache } from './memory.js';
 
 // The shore below the slope (design/zones/beach.md): from the foot of the sea-side slope to the water, and the
 // shallows. It curves in bays. One kind runs into the next along the coast:
@@ -37,7 +38,7 @@ const REEF = [0x4a8b9c, 0x43818f], FOAM = [0xf3f8f6, 0xe9f1f1];
 const ROWS = [[0, 0, 0, 0], [0.2, 3.1, 3.4, 2.8], [0.42, 2.3, 3.3, 2], [0.62, 1.75, 2, 1.5], [0.8, 0.95, 1.1, 0.8], [0.92, 0.32, 0.4, 0.3], [1, 0.02, 0.02, 0.02]];
 
 export function createShore({ S, DS, HALF, VAL, SEA, OFFS, landPt, section, open, taken, stream, blocky, elevation, footY, bank, noise, hash, ch }) {
-  const memo = (max, f) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
+  const memo = (max, f) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const cell = memo(20000, (k) => { if (taken(k * CELL)) return false; for (let q = 0; q <= CELL; q++) if (!open(k * CELL + q)) return false; return true; });
   const own = (i) => cell(Math.floor(i / CELL));
   const K0 = OFFS.indexOf(FROM);

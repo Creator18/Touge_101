@@ -1,4 +1,4 @@
-# New zones: England, then the Riviera
+# New zones: England, then the Riviera, then Greece
 
 Asked for by the owner on 2026-12-29: survey what more European or English places the road
 could have, then research and build them one by one down this list. Built the same way as
@@ -44,9 +44,9 @@ to the standard of `upgrade-list.md`: houses and how they stand on their ground,
 
 - [x] E5 fishing cove: houses and their ground, quay, walls, sand, water (boats wait for the owner's models)
 - [x] E1 chalk downs
-- [ ] E2 limestone gorge
-- [ ] E3 mill valley (terraces and mills on the slope first)
-- [ ] E4 sunken lane and beech wood
+- [x] E2 limestone gorge
+- [x] E3 mill valley (streets cut into the slope and climbing it)
+- [x] E4 sunken lane and beech wood (bedded walls, roots, the beech aisle, the view)
 
 ## The Riviera and the Maritime Alps (a third country)
 
@@ -56,6 +56,15 @@ to the standard of `upgrade-list.md`: houses and how they stand on their ground,
 - [ ] **R3. Red gorge.** Short raw-rock tunnels one after another.
 - [ ] **R4. Forest pass.** Tall conifers, a rally road.
 - [ ] **R5. High pass.** Guard stones, snow peaks, long 9 % sweeps instead of stacked hairpins; hairpins only as far scenery.
+
+## Greece (a fourth country)
+
+Asked for by the owner on 2026-12-30, to come after the Riviera: its architecture, landscapes and zones.
+
+- [ ] **G0. Survey.** Real Greek roads and places (coast, islands, mountains, villages, ruins), sorted by landscape as England's were, and the zones chosen
+  from them: each with its architecture, its land, what the road there can and cannot do, and what would repeat a zone we have. Then the zones, listed here.
+- [ ] **G1 on.** The chosen zones, one at a time, each with its own photo research first and the upgrade pass in the same go. R0 should be built for any
+  number of countries, not three.
 
 ## Looked at and left out
 

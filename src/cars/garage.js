@@ -1,4 +1,5 @@
 import { RIM_STYLES, AERO_OPTIONS, MODELS } from './cars.js';
+import { TYRE_WALLS } from './kit/wheels.js';
 import { partsFor, statsFor } from '../driving/specs.js';
 
 // Tuning panel for a car. Calls onChange(config) whenever anything changes.
@@ -15,7 +16,7 @@ const opts = (list) => list.map((o) => (Array.isArray(o) ? o : [o, o]));
 
 const PAINTS = ['#f4f1e8', '#101012', '#8a8d91', '#3b3e44', '#c4111d', '#6e0f1f', '#e2541c', '#f2c230',
   '#2a9d4b', '#1f4d2e', '#457dba', '#1d6fd6', '#1d3f8f', '#7b2cbf', '#d4af37'];
-const RIMS = ['#8a8d91', '#c9ccd2', '#f0f0f0', '#2a2c30', '#4a4d52', '#d4af37', '#b8732e', '#d62828'];
+const RIMS = ['#8a8d91', '#c9ccd2', '#f0f0f0', '#2a2c30', '#4a4d52', '#101012', '#d4af37', '#8a6a3a', '#b8732e', '#d62828', '#e2541c', '#f2c230', '#2f7d4a', '#1d6fd6', '#1d3f8f', '#7b2cbf', '#e88fae'];
 const TRIMS = ['#1c1c1c', '#2e2e30', '#5a5d63', '#8a8d91'];
 const TYRES = ['#1c1c1c', '#2a2a2a', '#3a3a3a'];
 const TINTS = ['#2e4152', '#1c3f5c', '#1f3d2b', '#4a3a1c', '#3a2d4f', '#333333'];
@@ -35,7 +36,9 @@ const HINTS = {
   paint: 'Body colour. The first swatch is the factory colour.',
   rims: 'Wheel colour.', trim: 'Bumpers, grilles and other plastic parts.', tyres: 'Tyre sidewall colour.',
   windowTint: 'Glass colour.', glassTint: 'How dark the windows are.', headlights: 'Headlight brightness at night.',
-  rimStyle: 'Wheel design.', wheelScale: 'Bigger or smaller wheels. Looks only.',
+  rimStyle: 'Wheel design.', wheelScale: 'The whole wheel, tyre and all, bigger or smaller. Looks only.',
+  rimSize: 'A bigger rim leaves a thinner tyre; a smaller one a taller tyre. Looks only.', tyreWidth: 'Wider or narrower tyres and rims. Looks only.',
+  tyreWall: 'The side of the tyre: black, a thin white line, or a white wall.',
   rideHeight: 'Lower or raise the body. Looks only.', track: 'Push the wheels out toward the arches. Looks only.',
   camber: 'Tilt the wheels in at the top, the stance look. Looks only.',
   spoiler: 'Rear wing: rear downforce at speed, and drag. Alone it pushes the nose wide: balance it with a splitter.', hood: 'Bonnet style.', splitter: 'Front lip: front downforce at speed.', skirts: 'Side skirts: seal the floor, a little downforce.',
@@ -61,7 +64,6 @@ function fields(id, defaults) {
     ...partsFor(id).map((p) => ({ key: p.key, label: p.label, type: 'choice', options: p.options, perf: true })),
     { tab: 1 },
     { key: 'paint', label: 'Body', type: 'swatch', options: sw('paint', PAINTS) },
-    { key: 'rims', label: 'Wheels', type: 'swatch', options: sw('rims', RIMS) },
     { key: 'trim', label: 'Trim', type: 'swatch', options: sw('trim', TRIMS) },
     { key: 'tyres', label: 'Tyres', type: 'swatch', options: sw('tyres', TYRES) },
     { key: 'windowTint', label: 'Glass', type: 'swatch', options: sw('windowTint', TINTS) },
@@ -69,6 +71,10 @@ function fields(id, defaults) {
     { key: 'headlights', label: 'Headlights', type: 'range', min: 0, max: 5, step: 0.1, fmt: (v) => `${v.toFixed(1)}×` },
     { tab: 2 },
     { key: 'rimStyle', label: 'Rim style', type: 'choice', options: opts(RIM_STYLES) },
+    { key: 'rims', label: 'Rim colour', type: 'swatch', options: sw('rims', RIMS) },
+    { key: 'rimSize', label: 'Rim size', type: 'range', min: -2, max: 3, step: 1, fmt: (v) => (v ? `${v > 0 ? '+' : '−'}${Math.abs(v)} in` : 'Stock') },
+    { key: 'tyreWidth', label: 'Tyre width', type: 'range', min: -30, max: 60, step: 10, fmt: (v) => (v ? `${v > 0 ? '+' : '−'}${Math.abs(v)} mm` : 'Stock') },
+    { key: 'tyreWall', label: 'Tyre wall', type: 'choice', options: TYRE_WALLS },
     { key: 'wheelScale', label: 'Wheel size', type: 'range', min: 0.85, max: 1.25, step: 0.01, fmt: pct },
     { key: 'rideHeight', label: 'Ride height', type: 'range', min: -0.08, max: 0.15, step: 0.005, fmt: (v) => cm(v, true) },
     { key: 'track', label: 'Wheels out', type: 'range', min: -0.04, max: 0.15, step: 0.005, fmt: (v) => cm(v, true) },
@@ -311,6 +317,9 @@ export function createGarage(container, config, defaults, onChange, id) {
       track: Math.round(range(0, 0.1) * 200) / 200,
       camber: Math.round(range(-8, 0) * 2) / 2,
       rimStyle: pick(RIM_STYLES),
+      rimSize: pick([-1, 0, 0, 1, 2]),
+      tyreWidth: pick([0, 0, 10, 20, 30, 40]),
+      tyreWall: pick(['black', 'black', 'black', 'line', 'white', 'wide']),
       spoiler: pick(AERO_OPTIONS.spoiler),
       hood: pick(AERO_OPTIONS.hood),
       splitter: pick(AERO_OPTIONS.splitter),

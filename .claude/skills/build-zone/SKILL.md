@@ -172,6 +172,17 @@ camera), at the zone's entry tunnel, and day plus night plus one non-spring seas
 Compare side by side with the reference photos. Anything that reads wrong at speed
 gets fixed before polish.
 
+### Nothing may be see-through
+
+A face is drawn from one side. Where its back is what the camera meets first, the thing looks hollow. The user has asked for none of this, in any zone.
+
+- **Look for it**: `scripts/see-through.js` (usage at its top). Call `trace()` before the road is made and each fault names the line of code that drew it. `show(m, view)` paints the faults magenta. Look from both ways along the road, both sides, above and low.
+- **Why it happens**: `Solid` faces look away from `ref`. One `ref` in the middle of a long thing turns the slanted faces near its ends the wrong way: give each piece its own. In a mirrored frame the winding flips (`Solid` allows for it, hand-made geometry doesn't). `box` leaves its bottom out only when it stands on the ground, and a `lathe` has none unless asked.
+- **The net**: `world.js` `twoSided(o)` draws the back of any scenery mesh as well, so what is missed still looks solid. It is a net, not the cure: wrong faces are still lit from the wrong side. `userData.oneSided = true` opts out. Never put two faces back to back in one plane under it: they flicker.
+- A new scenery material opts out of the outline pass (`userData.outlineParameters = { visible: false }`).
+- After changes to the road's own surface also run `scripts/road-holes.js` (gaps in the tarmac), and `other-road.js` with `{ past }` for the arms of a fork.
+- Season and snow turn over a few seconds: wait about 20 s after `setLock('season', …)` before judging a picture.
+
 ## Performance
 
 Measured in a city: about 372k triangles and ~100 draw calls at the 144 fps cap. A new

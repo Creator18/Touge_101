@@ -22,6 +22,7 @@ import * as THREE from 'three';
 // it (the shore road runs 2.6 m above the sea, and what lies between is squashed 17 to 1). All from hash(), no rand().
 
 import { surfGeometry } from './surf.js';
+import { Cache } from './memory.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
 const ease = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -44,9 +45,9 @@ const TIMBER = [0x8d7c66, 0x7f705c, 0x988872, 0x75664f], SOAKED = [0x4c4a35, 0x4
 const EARTH = [0xb48d5c, 0xa98254, 0xbf9966], LIME = [0xc9b68c, 0xbda97e, 0xd3c29b, 0xb3a077], GRIT = [0x756e62, 0x675f54, 0x827a6d], TURF = [0x6f9a45, 0x76a04b, 0x67913f];
 
 export function createShingle({ S, DS, HALF, VAL, SEA, OFFS, landPt, section, regionW, eng, taken, liftY, elevation, turf, noise, hash, ch }) {
-  const memo = (max, f) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
+  const memo = (max, f) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const drop = (Y, z) => { const e = elevation(z), y = SEA + Y; return y >= e && e > SEA ? y - e : y <= SEA ? y : SEA + (Y * -SEA) / Math.max(1, e - SEA); }; // (what lift() will make Y of)
-  const base = (i) => HALF + S(i).lay, share = memo(40000, (i) => { let s = null; for (const q of [0, 1, -1, 2, -2, 3, -3, 4, -4]) { s = NAMES.map((k) => regionW(i + q, k)); if (s.some((v) => v > 0)) break; } return s; }); // (just past England's border: its last sample's)
+  const base = (i) => HALF + S(i).lay, share = memo(40000, (i) => { let s = null; for (const q of [0, 1, -1, 2, -2, 3, -3, 4, -4]) { s = NAMES.map((k) => regionW(i + q, k) + (k === 'cotswold' ? regionW(i + q, 'cross') : 0)); /* (England's crossroads: the same coast as the stone villages') */ if (s.some((v) => v > 0)) break; } return s; }); // (just past England's border: its last sample's)
   const cell = memo(20000, (q) => { let some = false; for (let n = 0; n <= 4; n++) { const i = q * 4 + n; if (taken(i)) return false; if (eng(i) > 0) some = true; } return some; });
   const own = (i) => cell(Math.floor(i / 4));
   const from = memo(40000, (i) => { const a = share(i), b = share(i + 1); return Math.min(...NAMES.map((k, n) => (a[n] > 0 || b[n] > 0 ? KIND[k].from : 999))); });

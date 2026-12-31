@@ -510,6 +510,16 @@ html.hud-clean #freeroam:not(.race), html.hud-clean :is(.pt-run, .pt-bar, .pt-to
 #points .pt-bar i { background: var(--ink); }
 #points .pt-bar i.charging { background: repeating-linear-gradient(-45deg, var(--ink) 0 2px, transparent 2px 4px); opacity: 1; }
 #points .pt-total { background: none; color: var(--ink); transform: none; margin-right: 0; padding-right: 2px; font: 900 18.5px var(--body); text-shadow: 2px 0 0 var(--paper), -2px 0 0 var(--paper), 0 2px 0 var(--paper), 0 -2px 0 var(--paper); }
+/* the weaving chain (item 169): loose ink with a paper edge, no box; under it a stroke that runs out */
+#points .pt-weave { display: grid; grid-template-columns: auto auto; justify-content: end; align-items: baseline; column-gap: 10px; margin-top: 6px; line-height: 1; text-shadow: 2px 0 0 var(--paper), -2px 0 0 var(--paper), 0 2px 0 var(--paper), 0 -2px 0 var(--paper), 2px 2px 0 var(--paper), -2px -2px 0 var(--paper), 2px -2px 0 var(--paper), -2px 2px 0 var(--paper); }
+#points .pt-weave[hidden] { display: none; }
+#points .pt-weave b { font: 900 18.5px var(--body); letter-spacing: .06em; align-self: center; }
+#points .pt-weave em { font: 400 44px/1 var(--display); font-style: normal; }
+#points .pt-weave em.bump { animation: pt-bump .3s cubic-bezier(.2,1.6,.4,1); }
+#points .pt-weave span { grid-column: 1 / -1; font: 400 30px/1 var(--display); }
+#points .pt-weave i { grid-column: 1 / -1; display: block; width: 150px; height: 5px; margin: 5px 0 0 auto; background: var(--ink); transform-origin: right; clip-path: polygon(0 40%, 100% 0, 100% 100%, 0 65%); }
+#points .pt-weave.won b, #points .pt-weave.lost b { grid-column: 1 / -1; font-size: 22px; }
+#points .pt-weave.lost b { text-decoration: line-through 3px; }
 #points .pt-pop { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); transform: none; }
 #points .pt-pop b { font: 900 18.5px var(--body); }
 #points .pt-pop span { color: var(--ink); font: 400 27px/1 var(--display); }

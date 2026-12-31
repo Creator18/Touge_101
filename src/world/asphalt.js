@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Cache } from './memory.js';
 
 // The road's surface (design/zones/asphalt.md): lengths laid at different times, each one even colour with a straight
 // cut to the next; long worn bands where the wheels run; repairs cut square to the road with a sealed edge; cracks
@@ -35,7 +36,7 @@ const KINDS = { // young … old, and how the wheels show: over 1 paler than the
 const RED = 0x74483f, BUFF = 0xa39068, IRON = 0x3a3b3c, IRON2 = 0x4b4b49, STEEL = 0x8f9294, CONCRETE = 0x99948a, RUBBER = 0x2b2c2e, SEAL = 0x2d2f32;
 
 export function createAsphalt({ S, HALF, VAL, DS, path, regionW, eng, dirtW, absK, pt, hash, ch, noise }) {
-  const memo = (f, max = 20000) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
+  const memo = (f, max = 20000) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const cL = ch('roadLength'), cA = ch('roadAge'), cC = ch('roadCrack'), cP = ch('roadPatch'), cN = ch('roadNet'), cH = ch('roadHole'), cM = ch('roadCover'), cG = ch('roadGrip'), cF = ch('roadFacet'), cD = ch('roadDrain');
   const col = (hex) => new THREE.Color(hex);
   let track = { on: () => false, dust: () => 0 }; // (dirt.js, once it is made: breaks())
@@ -47,7 +48,7 @@ export function createAsphalt({ S, HALF, VAL, DS, path, regionW, eng, dirtW, abs
     const p = S(i);
     if (p.tun >= 0) return 'tunnel';
     if (p.br >= 0) return 'bridge';
-    if (eng(i) > 0.5) return regionW(i, 'cotswold') > 0.5 ? 'lane' : 'dressed';
+    if (eng(i) > 0.5) return regionW(i, 'cotswold') + regionW(i, 'cross') > 0.5 ? 'lane' : 'dressed';
     if (regionW(i, 'town') > 0.5) return 'town';
     if (regionW(i, 'port') > 0.5 || regionW(i, 'industry') > 0.5 || regionW(i, 'harbour') > 0.5) return 'dock';
     if (regionW(i, 'causeway') > 0.5) return 'causeway';

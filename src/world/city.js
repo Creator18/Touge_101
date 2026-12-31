@@ -71,7 +71,7 @@ const FACADE = /* glsl */ `
 
 export function createCity({ toon, skin, CL }) {
   const quiet = (m) => { m.userData.outlineParameters = { visible: false }; return m; };
-  const wallMat = skin(toon({ vertexColors: true })), prev = wallMat.onBeforeCompile, key = wallMat.customProgramCacheKey();
+  const wallMat = quiet(skin(toon({ vertexColors: true }))), prev = wallMat.onBeforeCompile, key = wallMat.customProgramCacheKey();
   wallMat.onBeforeCompile = (s, R) => {
     prev.call(wallMat, s, R); s.uniforms.uLamps = CL.uRetro;
     s.vertexShader = 'attribute vec3 fac; flat varying vec3 vFac; varying vec2 vBay;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFac = fac; vBay = uv;');
