@@ -20,6 +20,7 @@ import { marketWorks } from './marketworks.js';
 import { lakeWorks } from './lakeworks.js';
 import { millWorks } from './millworks.js';
 import { redWorks } from './redworks.js';
+import { frontWorks } from './frontworks.js';
 import { Cache } from './memory.js';
 
 const GRID = 12; // samples per site cell (24 m)
@@ -41,7 +42,8 @@ function obbOverlap(a, b, grow = 0) {
 }
 
 export function createEngland(ctx) {
-  const { crestWall, chalk, lime, mill, holl, cove, market, lake, red, hillAt, S, DS, HALF, VAL, MTN, pt, landPt, liftY, landHeightXZ, heightAt, nearest, limit, regionW, eng, random, hash, ch, tunnelNear, absK, noise } = ctx;
+  const { crestWall, chalk, lime, mill, holl, cove, market, lake, red, front, hillAt, S, DS, HALF, VAL, MTN, pt, landPt, liftY, landHeightXZ, heightAt, nearest, limit, regionW, eng, random, hash, ch, tunnelNear, absK, noise } = ctx;
+  const HUES = { datepalm: 0x568f5a, fanpalm: 0x5f9a5c, palm: 0x5c9160, cypress: 0x2f5f49, umbrella: 0x4f8a4e };
   const KINDS = ['boulevard', 'cotswold', 'moor', 'shore', 'downs', 'gorge', 'mill', 'holloway', 'cove', 'market', 'lake'];
   const cache = new Cache(), churchCache = new Cache();
   const TERRACE = new Set(['georgian', 'victorian', 'villa', 'row']);
@@ -355,7 +357,7 @@ export function createEngland(ctx) {
     // trees and rocks off the road: oaks in the village's fields (never two crowns in one), a lone
     // thorn and crags on the moor (clear of the walls)
     yield 'england fields';
-    yield* valley(); yield* lane(); yield* harbour(); yield* town(); yield* shoreside(); yield* redcoast();
+    yield* valley(); yield* lane(); yield* harbour(); yield* town(); yield* shoreside(); yield* redcoast(); yield* seafront();
     for (let k = Math.floor(i0 / chalk.SIGHT) - 1; k <= Math.floor(i1 / chalk.SIGHT); k++) { // a clump of beeches on the brow of a down
       const s = chalk.sight(k); if (!s || s.kind !== 'clump' || s.X < i0 || s.X >= i1) continue; const put = [];
       for (let q = 0; q < 34; q++) { const h = (n) => hash(ch('beech'), k * 64 + q, n), a = h(0) * 6.283, t = Math.sqrt(h(1)) * 23, p = hillAt(s.X + (Math.cos(a) * t) / DS, s.d + Math.sin(a) * t * 0.8); if (put.some((e) => Math.hypot(e[0] - p[0], e[1] - p[2]) < 5.2)) continue; put.push([p[0], p[2]]); const z = (1.25 + 0.35 * h(2)) * (1.12 - 0.4 * (t / 23) ** 2); grove.put('oak', h(3), p[0], p[1] - 0.3, p[2], h(4) * 6.28, z, z * 1.12, [0x5c7a3c, 0x66843f, 0x547038][Math.floor(h(5) * 3)], 0.9 + 0.1 * h(6)); }
@@ -415,6 +417,13 @@ export function createEngland(ctx) {
       const Ps = lake.near(i0, i1); if (!Ps.length) return; const W = lakeWorks(kit, E, lake), rs = (n) => random(Math.floor(hash(ch('lakeWork'), n) * 4294967296) | 0), here = (X) => X >= i0 && X < i1;
       for (const P of Ps) { const V = lake.things(P), id = P.st * 512; for (const g of W.walls(P, i0, i1)) yield g; for (const g of W.crag(P, i0, i1)) yield g; for (const [k, what] of ['boathouse', 'hotel', 'jetty'].entries()) if (here(V[what].X)) { W[what](V[what], rs(id + k)); yield 'lake ' + what; } for (const [k, b] of V.boats.entries()) if (here(b.X)) { W.boat(b, rs(id + 20 + k)); yield 'lake boat'; } W.bits(P, here, rs(id + 60)); yield 'lake bits'; }
       let c = 0; for (const t of lake.trees(i0, i1)) { const [x, y, z] = t.p; grove.put(t.kind, t.q, x, y - 0.25, z, t.yaw, t.z, t.zy, t.hex, t.mh); if (++c % 25 === 0) yield 'lake trees'; }
+    }
+    // The Riviera's sea front (seafront.js lays it out, frontworks.js builds it).
+    function* seafront() {
+      if (![i0, (i0 + i1) >> 1, i1 - 1].some((i) => front.own(i))) return; const W = frontWorks(kit, front), R = redWorks(kit, front), rs = (n) => random(Math.floor(hash(ch('frontWork'), n) * 4294967296) | 0);
+      for (const l of front.lots(i0, i1)) { const r = rs(l.k); if (l.kind === 'palace') for (const g of W.palace(l, r)) yield g; else if (l.kind === 'block') W.block(l, r); else if (l.kind === 'modern') W.modern(l, r); else if (l.kind === 'villa') R.villa({ ...l, lo: l.Y - 0.3 }, r); yield 'front ' + l.kind; }
+      W.rail(i0, i1); yield 'front rail'; let c = 0; for (const w of front.walk(i0, i1)) { W.item(w); if (++c % 12 === 0) yield 'front walk'; }
+      B.k = 1; kit.place(0, 0, 0, 0); for (const t of front.trees(i0, i1)) grove.put(t.kind, t.q, t.p[0], t.p[1] - 0.1, t.p[2], t.yaw, t.z, t.zy, t.hex ?? HUES[t.kind], -1); yield 'front palms';
     }
     // The Riviera's red corniche (redcoast.js lays it out, redworks.js builds it).
     function* redcoast() {

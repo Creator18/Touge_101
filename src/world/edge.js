@@ -41,7 +41,7 @@ export function faces(P) { // (steep stretches, joined up)
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 const REACH = 0.8; // m in from the edge: nothing out there touches a wheel nearer the middle than this
 
-export function createEdge({ S, HALF, VAL, TUNNEL_W, verge, pave, kerbs, hairKerb, bridgeAt }) {
+export function createEdge({ S, HALF, VAL, TUNNEL_W, verge, pave, front, kerbs, hairKerb, bridgeAt }) {
   const out = (s) => { const p = S(Math.floor(s + 1e-7)); return p.wk ? p.lay + 2 : 0; };
   function fill(s, side, P) {
     const i = Math.floor(s + 1e-7), t = clamp(s - i), p = S(i); if (p.wk === 'freeway') return; // (walls: wide.js)
@@ -58,7 +58,7 @@ export function createEdge({ S, HALF, VAL, TUNNEL_W, verge, pave, kerbs, hairKer
     const k = hairKerb(i, side), q = k ? k.sec(s) : null;
     if (q) { P.put(kerbs.FOOT, 0); P.put(q[0], Math.max(0, q[1] - 0.01)); P.zone(kerbs.FOOT, ''); P.zone(q[2], 'paint'); P.put(q[2], Math.max(0, q[3] - 0.01)); }
     else { if (p.wk) P.base = mix(p.lay, S(i + 1).lay, t); P.put(0, 0); }
-    if (pave.profile(s, side, P)) return;
+    if (front.profile(s, side, P) || pave.profile(s, side, P)) return;
     P.base = side === VAL ? mix(p.lay, S(i + 1).lay, t) : 0;
     if (P.base && P.n === 1) { P.n = 0; P.put(0, 0); }
     if (!verge.gutter.profile(s, side, P)) { if (q) P.put(q[2] + 0.015 - P.base, 0.02); else P.n = 0; }

@@ -206,7 +206,7 @@ export function createPaint({ memory, S, DS, HALF, VAL, path, regionW, eng, azur
         const lane = regionW(i, 'cotswold') > 0.5 && S(i).tun < 0, town = regionW(i, 'boulevard') + regionW(i, 'market') > 0.5 && S(i).tun < 0, front = regionW(i, 'shore') > 0.5 && S(i).tun < 0;
         for (const s of [1, -1]) {
           if (lane || omit(i, `edge${s}`)) continue;
-          if (town || (front && s === VAL)) { for (const o of [0.2, 0.42]) run(T, i, j, s * (HALF - o), 0.1, lemon, `yellow${s}${o}`); continue; }
+          if (town || (front && s === VAL && !(azur(i) > 0.5))) { for (const o of [0.2, 0.42]) run(T, i, j, s * (HALF - o), 0.1, lemon, `yellow${s}${o}`); continue; }
           const at0 = S(i).lay, open = s === VAL && S(i).gap === undefined &&  (at0 > 0 || S(j).lay > 0) && (en || !(S(i - 3).lay > 5.99 && S(i + 4).lay > 5.99)); // (a lay-by: dashes only where cars go in and out; England's all along)
           if (open) dashes(T, i, 1, 2, s * (HALF - 0.245), 0.15, white, `edge${s}`); else run(T, i, j, s * (HALF - 0.245), 0.15, white, `edge${s}`);
         }

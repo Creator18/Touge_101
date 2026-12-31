@@ -14,6 +14,7 @@
 // cove(a, b): the same for the fishing cove (cove.js), its quay, sand and hill.
 // lake(a, b): the same for the lakeside (lake.js), its hill, its shore and its bed.
 // red(a, b): the same for the Riviera's red corniche (redcoast.js), from the water's edge up the hill.
+// seafront(a, b): the same for the Riviera's sea front (seafront.js), from the water's edge over the walk, the road and the hotels' yards up the hill.
 // shingle(a, b): the same from England's road down to the water, over its sea wall and beaches (shingle.js).
 //   const H = (await import('/.claude/skills/build-zone/scripts/hole-test.js')).default;  H(900, 1300)
 import { HALF } from '/src/world/track.js';
@@ -63,6 +64,7 @@ export const market = (a, b, o = {}) => village(a, b, { ...o, inland: 160, foot:
 export const cove = (a, b, o = {}) => village(a, b, { ...o, inland: 160, foot: (c, i) => (c.coveOwn(i) && c.coveOwn(i + 1) ? Math.min(c.coveFoot(i) ?? 999, c.coveFoot(i + 1) ?? 999) : null) });
 export const lake = (a, b, o = {}) => village(a, b, { ...o, inland: 150, foot: (c, i) => (c.lakeOwn(i) && c.lakeOwn(i + 1) ? HALF + 95 : null) }); // (out over the lake's bed as well)
 export const red = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.redOwn(i) && c.redOwn(i + 1) ? Math.min(c.redFoot(i) ?? 999, c.redFoot(i + 1) ?? 999) : null) });
+export const seafront = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.frontOwn(i) && c.frontOwn(i + 1) ? Math.min(c.frontFoot(i) ?? 999, c.frontFoot(i + 1) ?? 999) : null) });
 export function village(a, b, { step = 0.61, out = 0.73, past = 0, inland = 100, foot: footAt = (c, i) => c.paddyFoot(i) } = {}) {
   const c = __dev.course(), t0 = performance.now(), z0 = c.at(a, 0).z, z1 = c.at(b, 0).z, bins = land(c, Math.min(z0, z1) - 8, Math.max(z0, z1) + 8), bad = []; let points = 0;
   for (let m = a; m < b; m += step) {

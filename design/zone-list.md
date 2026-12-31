@@ -52,7 +52,7 @@ to the standard of `upgrade-list.md`: houses and how they stand on their ground,
 
 - [x] **R0. Any number of countries.** The realm layer, the backdrop and the checks (world/r0-countries.md, zones/riviera-skyline.md). The Riviera is
   in the list but closed: no road goes there until its places are built (`open` in src/world/realms.js).
-- [ ] **R0b. Its sea front.** The shore road where it meets the Riviera: palms, white railings, pale hotels. Now it is a bare sea wall. Before opening the country.
+- [x] **R0b. Its sea front.** (zones/sea-front.md) The shore road where it meets the Riviera: palms, white railings, pale hotels, a pebble beach with its clubs.
 - [x] **R1. Red-rock corniche.** (zones/red-corniche.md) Red crags, umbrella pines, stone parapet, an arched rail viaduct over a cove.
 - [ ] **R2. Perched village and olive terraces.** Tiled houses stacked on a spur under one bell tower; cypresses.
 - [ ] **R3. Red gorge.** Short raw-rock tunnels one after another.

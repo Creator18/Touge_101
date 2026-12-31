@@ -300,13 +300,23 @@ function kit() {
       for (let k = 0; k < 3; k++) { const A = P[k], B2 = P[k + 1], e = (p, g) => [p[0] - g * cz * p[3], p[1] - 0.34 * p[3] * 1.4, p[2] + g * cx * p[3]], under = [A[0], A[1] - 5, A[2]]; for (const g of [1, -1]) for (const t of [[A.slice(0, 3), B2.slice(0, 3), e(B2, g)], [A.slice(0, 3), e(B2, g), e(A, g)]]) G.push({ v: face(...t, under).v, s: (0.78 + 0.3 * (1 - q / 17)) * r2(0.93, 1.08) }); } }
     return tree(W, [], G); };
 
+  // The sea fronts' palms (seafront.js). A date palm: a thick stem, rough with cut stalks, a full ball of fronds.
+  const blade = (G, b, H, a, up, l, fall, wide, s) => { const cx = Math.cos(a), cz = Math.sin(a), P = [0, 0.3, 0.64, 1].map((t, n) => [b + cx * l * t * (1 - 0.2 * t), H + up * l * t * 0.8 - fall * t * t, cz * l * t * (1 - 0.2 * t), [0.08, wide, wide * 0.86, 0.02][n]]); for (let k = 0; k < 3; k++) { const A = P[k], B2 = P[k + 1], e = (p, g) => [p[0] - g * cz * p[3], p[1] - 0.42 * p[3], p[2] + g * cx * p[3]], under = [A[0], A[1] - 5, A[2]]; for (const g of [1, -1]) for (const t of [[A.slice(0, 3), B2.slice(0, 3), e(B2, g)], [A.slice(0, 3), e(B2, g), e(A, g)]]) G.push({ v: face(...t, under).v, s: s * r2(0.93, 1.08) }); } };
+  const datepalm = () => { const H = r2(8, 9.6), W = [], G = [], stem = [[0, -0.6, 0, 0.5], [0, 0.2, 0, 0.42]]; for (let y = 0.22; y < H - 0.7; y += 0.62) stem.push([0, y, 0, 0.335], [0, y + 0.6, 0, 0.385]); W.push(limb(stem, 0x997c5e, 7)); W.push(limb([[0, H - 0.9, 0, 0.42], [0, H, 0, 0.72], [0, H + 0.7, 0, 0.3]], 0xa98d5c, 7));
+    for (let q = 0; q < 46; q++) { const f = q / 46; blade(G, 0, H + 0.4, q * 2.4 + r2(-0.14, 0.14), 1.7 - f * 2.0, r2(3.7, 4.5), 2.5 - 0.5 * f, r2(0.2, 0.27), 0.7 + 0.46 * (1 - f)); } return tree(W, [], G); };
+  // A fan palm: tall and thin, a small round head of fans, a skirt of dead ones under it.
+  const fanpalm = () => { const H = r2(11.5, 15), b = r2(-0.5, 0.5), W = [limb([[0, -0.6, 0, 0.36], [0, 0.6, 0, 0.27], [b * 0.4, H * 0.5, 0, 0.19], [b, H - 1.1, 0, 0.18]], 0x9a8468, 6), limb([[b, H - 2.3, 0, 0.24], [b, H - 1.0, 0, 0.5], [b, H - 0.2, 0, 0.3]], 0xa98c62, 7)], G = [];
+    for (let q = 0; q < 26; q++) { const f = q / 26, a = q * 2.4 + r2(-0.15, 0.15), up = 1.3 - f * 1.75, cx = Math.cos(a), cz = Math.sin(a), l = r2(1.0, 1.45), c = [b + cx * l * Math.cos(up), H + l * Math.sin(up), cz * l * Math.cos(up)], d = [cx * Math.cos(up), Math.sin(up), cz * Math.cos(up)], s = [-cz, 0, cx], R2 = r2(1.05, 1.4), tone = 0.72 + 0.4 * (1 - f), under = [b, H - 6, 0];
+      W.push(limb([[b, H - 0.3, 0, 0.05], [...c, 0.03]], 0x7f8f4c, 3)); const rim = [-1.25, -0.75, -0.25, 0.25, 0.75, 1.25].map((t, k) => { const w = R2 * (k % 5 ? 1 : 0.82), x = Math.sin(t) * w, z = Math.cos(t) * w; return [c[0] + s[0] * x + d[0] * z, c[1] + d[1] * z - 0.16 * Math.abs(x) - 0.12 * z * z, c[2] + s[2] * x + d[2] * z]; }); for (let k = 0; k < 5; k++) G.push({ v: face(c, rim[k], rim[k + 1], under).v, s: tone * (k & 1 ? 0.9 : 1.05) }); }
+    return tree(W, [], G); };
+
   return {
     yew: many(3, yew), niwaki: many(4, niwaki), dome: many(6, domes),
     wall: many(6, wall), vase: many(4, vase), layered: many(4, layered), plain: many(5, plain),
     cherry: many(4, () => cherry(true)), smallCherry: many(3, () => cherry(false)), wildCherry: many(3, wildCherry),
     cedar: many(5, () => cedar(15.5 + R() * 1.5, 7.6 + R(), 1.75)), edgeCedar: many(4, () => cedar(15.5 + R() * 1.5, 7.2 + R(), 1.8, 2.4)), youngCedar: many(3, () => cedar(6.2 + R(), 0.9, 1.45)), giant: many(2, giant),
     oak: many(4, oak), plane: many(4, plane), thorn: many(4, thorn),
-    ledge: many(5, ledge), beech: many(5, beech), beechFar: many(5, beechFar), pollard: many(2, pollard), arch: many(6, arch), scots: many(4, scots), birch: many(6, birch), larch: many(3, larch), plainFar: many(5, plainFar), beechOver: many(5, beechOver), umbrella: many(5, umbrella), aleppo: many(6, aleppo), cypress: many(3, cypress), palm: many(4, palm), // (last, so that nothing drawn before it changes)
+    ledge: many(5, ledge), beech: many(5, beech), beechFar: many(5, beechFar), pollard: many(2, pollard), arch: many(6, arch), scots: many(4, scots), birch: many(6, birch), larch: many(3, larch), plainFar: many(5, plainFar), beechOver: many(5, beechOver), umbrella: many(5, umbrella), aleppo: many(6, aleppo), cypress: many(3, cypress), palm: many(4, palm), datepalm: many(4, datepalm), fanpalm: many(4, fanpalm), // (last, so that nothing drawn before it changes)
   };
 }
 // Facets into flat arrays: { wood: { v, c }, leaves: { v, s, d }, green: { v, s } }.
