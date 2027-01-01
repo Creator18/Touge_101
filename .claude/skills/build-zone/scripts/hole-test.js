@@ -68,6 +68,7 @@ export const cove = (a, b, o = {}) => village(a, b, { ...o, inland: 160, foot: (
 export const lake = (a, b, o = {}) => village(a, b, { ...o, inland: 150, foot: (c, i) => (c.lakeOwn(i) && c.lakeOwn(i + 1) ? HALF + 95 : null) }); // (out over the lake's bed as well)
 export const red = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.redOwn(i) && c.redOwn(i + 1) ? Math.min(c.redFoot(i) ?? 999, c.redFoot(i + 1) ?? 999) : null) });
 export const perche = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.perOwn(i) && c.perOwn(i + 1) ? Math.min(c.perFoot(i) ?? 999, c.perFoot(i + 1) ?? 999) : null) });
+export const quay = (a, b, o = {}) => { const q = __dev.course().quayFront(); return village(a, b, { ...o, inland: 158, foot: (c, i) => (q.own(i) && q.own(i + 1) && q.edge(i) && q.edge(i + 1) ? Math.min(q.edge(i).o, q.edge(i + 1).o) - 0.1 : null) }); }; // (Greece's sea front, quayfront.js: walk, quay, rocky ramps, the hill)
 export const seafront = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.frontOwn(i) && c.frontOwn(i + 1) ? Math.min(c.frontFoot(i) ?? 999, c.frontFoot(i + 1) ?? 999) : null) });
 export function village(a, b, { step = 0.61, out = 0.73, past = 0, inland = 100, foot: footAt = (c, i) => c.paddyFoot(i) } = {}) {
   const c = __dev.course(), t0 = performance.now(), z0 = c.at(a, 0).z, z1 = c.at(b, 0).z, bins = land(c, Math.min(z0, z1) - 8, Math.max(z0, z1) + 8), bad = []; let points = 0;

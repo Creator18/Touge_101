@@ -69,7 +69,7 @@ Asked for by the owner on 2026-12-30, to come after the Riviera: its architectur
 - [x] **G0. Survey.** Done 1 January 2027: zones/greece-survey.md. Five places, a sea front and a far land, in this order; each with its own photo research first and the upgrade pass in the same go.
   Greece stays closed (`open: false` in realms.js) until G1 to G7 stand.
 - [x] **G1. Greece's entry and its far land.** (done 1 January 2027: zones/greece-skyline.md) The country in realms.js, its tunnels' names, signs, scrub and roadside shrines; on the horizon bare grey-blue island ridges, a rock standing in the sea, a white town on a dark cliff.
-- [ ] **G2. Its sea front.** The shore road where it meets Greece: a stone quay, tall pastel houses with shutters and balconies, palms, taverna tables, a fortress above (boats wait for the owner's models).
+- [x] **G2. Its sea front.** (done 1 January 2027: zones/greek-seafront.md) The shore road where it meets Greece: a stone quay, tall pastel houses with shutters and balconies, palms, taverna tables, a fortress above (boats wait for the owner's models).
 - [ ] **G3. The white rim.** A white town along the edge of a red and black banded cliff: cubes in steps, blue domes, windmills. Both ends of every visit.
 - [ ] **G4. Tower coast.** Bare stone mountain and sea, villages of square stone towers, dry stone walls.
 - [ ] **G5. Rock pillars.** The road winding between huge streaked pillars with monasteries on top, forest at their feet.
