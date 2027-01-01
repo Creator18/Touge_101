@@ -86,7 +86,7 @@ export function createTunnels({ S, DS, HALF, TW, VAL, MTN, ptF, landPt, heightAt
       const top = kind === 'grit' ? 8.35 : kind === 'stone' ? 8.3 : 9.1 + 0.7 * hash(key, t.a, 22 + e), cut = {}; for (const s of [-1, 1]) cut[s] = kind === 'wall' && open[s] && hash(key, t.a, 24 + e * 2 + s) < 0.7 ? 2.3 + 0.8 * hash(key, t.a, 30 + e) : 0;
       return { e, i, f, dir: e ? 1 : -1, english, open, kind, top, cut, half: kind === 'arch' ? WA : WE, sub: ['grand', 'named', 'plain'][Math.floor(h(3) * 2.999)], face: english ? 'grass' : h(5 + e) < 0.42 && kind !== 'arch' && kind !== 'stone' ? 'lattice' : 'rock' };
     };
-    const low = ['town', 'village', 'tea', 'cotswold', 'downs', 'mill', 'holloway', 'cove', 'market', 'lake', 'corniche', 'perche', 'rim', 'mani', 'pillars', 'clue', 'firs', 'alpe', 'boulevard', 'shore', 'harbour', 'port', 'industry', 'causeway'].reduce((s, k) => Math.max(s, (regionW(ta, k) + regionW(tb, k)) / 2), 0);
+    const low = ['town', 'village', 'tea', 'cotswold', 'downs', 'mill', 'holloway', 'cove', 'market', 'lake', 'corniche', 'perche', 'rim', 'mani', 'pillars', 'ruins', 'clue', 'firs', 'alpe', 'boulevard', 'shore', 'harbour', 'port', 'industry', 'causeway'].reduce((s, k) => Math.max(s, (regionW(ta, k) + regionW(tb, k)) / 2), 0);
     const p = { n, t, L, h, F, te, took: F ? (te ? F.tookB : F.took) : 0, D: F ? S(ta).gap ?? F.arms[0][ta - F.F].gap : 0, from: F && te && F.tookB !== (twin ? 1 : 0) ? F.m0 - 40 - t.a : 0, stop: F && !te && F.took !== (twin ? 1 : 0) ? F.mid + 40 - t.a : Infinity, name: F ? (te ? F.namesB : F.names)[twin ? 1 : 0] : t.name, ends: [mouth(0), mouth(1)], crest: mix(24, 18, low) + 4 * (h(4) - 0.5), inside: stone ? 'stone' : wood ? 'bare' : 'panel', stripe: h(6) < 0.3, light: city && h(7) < 0.5 ? 'white' : wood || h(7) < 0.2 ? 'stagger' : 'pair' };
     plans.set(n, p);
     return p;
@@ -196,7 +196,7 @@ export function createTunnels({ S, DS, HALF, TW, VAL, MTN, ptF, landPt, heightAt
       land.quad(P(x0, top - 2.3, -0.35), P(x1, top - 2.3, -0.35), P(x1, top + 0.1, -0.35), P(x0, top + 0.1, -0.35), C(0x7d7a72), IN, 1);
     }
     // the wall's back, so nothing shows between it and the hill
-    { const xs = [-E, -6.4, -3, 0, 3, 6.4, E]; for (let k = 0; k < xs.length - 1; k++) { const y = (x) => outline(m, x * 0.9999) + 0.1; land.quad(P(xs[k], y(xs[k]) - 2.4, -0.35), P(xs[k + 1], y(xs[k + 1]) - 2.4, -0.35), P(xs[k + 1], y(xs[k + 1]), -0.35), P(xs[k], y(xs[k]), -0.35), C(0x7d7a72), IN, 1); } }
+    { const xs = [-E, -6.4, -5.4, -4.5, -3.6, -2.7, -1.8, -0.9, 0, 0.9, 1.8, 2.7, 3.6, 4.5, 5.4, 6.4, E]; for (let k = 0; k < xs.length - 1; k++) { const y = (x) => outline(m, x * 0.9999) + 0.1, y0 = (x) => Math.min(y(x) - 0.05, Math.max(y(x) - 2.4, Math.abs(x) < TW + 0.1 ? CY + 0.06 + Math.sqrt((TW + 0.1) ** 2 - x * x) : -9)); /* (never down into the bore) */ land.quad(P(xs[k], y0(xs[k]), -0.35), P(xs[k + 1], y0(xs[k + 1]), -0.35), P(xs[k + 1], y(xs[k + 1]), -0.35), P(xs[k], y(xs[k]), -0.35), C(0x7d7a72), IN, 1); } }
     // open ground beside it: the earth held by a wing wall that falls away toward the driver
     for (const s of [-1, 1]) if (m.open[s] && m.kind !== 'arch') {
       const top = outline(m, s * E) - (masonry ? 0.9 : 0.15), far = top / 0.85, gy = (d) => Math.min(atF(i + (m.dir * d) / DS, (j) => landY(j, s * E + over - midway(p, m.e ? p.L : 0))), 0) - 1.2, N = 5, c = (k) => (masonry ? C(pick(stone.block, h(17, k + s * 7)), 0.98) : C(pick(WALL, h(18, k)), 0.96));
@@ -238,7 +238,7 @@ export function createTunnels({ S, DS, HALF, TW, VAL, MTN, ptF, landPt, heightAt
     const inTw = TW - 0.045, wall = (f) => [[TW - 0.35, 0.012], [TW - 0.35, 0.15], [TW - 0.3, 0.19], [inTw, 0.19], [inTw, 0.52], [inTw, fringe(f)], [inTw, 1.0], [inTw, 1.13], [inTw, CY], [TW - 0.15, 2.5]];
     const KERB = [0x8d897f, 0xb8b4a9, 0x9a968b];
     for (let k = 0; k < cuts.length - 1 && cuts[k] < p.stop; k++) {
-      if (cuts[k] < p.from) continue;
+      if (p.from && cuts[k] < p.from) continue; // (only a fork's second bore begins inside: every other starts at its mouth, 0.5 m before its first sample)
       const a = cuts[k], b = cuts[k + 1], s = clamp(Math.floor((a + b) / 2), 0, len - 1), en = english(p, s), brick = en || p.inside === 'stone', bare = p.inside === 'bare' || brick, M = W((a + b) / 2, 0, 2.6), pour = Math.floor(s / 5), width = b - a, joint = width < 0.03 ? 1 : width < 0.06 ? 2 : 0, stain = !joint && Math.abs(a - (pour * 5 + 0.045)) < 1e-6;
       const mouth = 1 - clamp((Math.min(a, len - b) * DS) / 13), tone = (pour & 1 ? 0.94 : 1) * (0.98 + 0.04 * h(2, s)), bad = [-1, 1].map((g) => stain && h(3, pour * 2 + (g + 1) / 2) < (bare ? 0.6 : 0.36)), lime = h(4, pour) < 0.3;
       for (const g of [-1, 1]) {
@@ -253,7 +253,7 @@ export function createTunnels({ S, DS, HALF, TW, VAL, MTN, ptF, landPt, heightAt
         // the panels' top edge, dirt lying along it; the gutter's lids at the kerb's foot
         bore.quad(W(a, g * (TW - 0.15), 2.5), W(a, g * (TW - 0.11), 2.5), W(b, g * (TW - 0.11), 2.5), W(b, g * (TW - 0.15), 2.5), C(0x5c584e), [M[0], 9, M[2]], 1);
         // the floor from the asphalt to the kerb is the tunnel's own: the land under it is already turning into the next stretch's, ditch and all
-        { const a = k && cuts[k - 1] < p.from ? p.from - 0.06 : cuts[k]; bore.quad(W(a, g * (HALF - 0.2), 0.013), W(a, g * (TW - 0.3), 0.021), W(b, g * (TW - 0.3), 0.021), W(b, g * (HALF - 0.2), 0.013), C(0x73716b, tone), W((a + b) / 2, g * (HALF + 0.3), 3), 1); }
+        { const a = p.from && k && cuts[k - 1] < p.from ? p.from - 0.06 : cuts[k]; bore.quad(W(a, g * (HALF - 0.2), 0.013), W(a, g * (TW - 0.3), 0.021), W(b, g * (TW - 0.3), 0.021), W(b, g * (HALF - 0.2), 0.013), C(0x73716b, tone), W((a + b) / 2, g * (HALF + 0.3), 3), 1); }
         if (joint !== 1) bore.quad(W(a, g * (TW - 0.64), 0.028), W(a, g * (TW - 0.355), 0.028), W(b, g * (TW - 0.355), 0.028), W(b, g * (TW - 0.64), 0.028), joint ? C(0x24231f) : C(s & 1 ? 0x55534d : 0x5d5b54));
       }
       for (let q = 0; q < ARC; q++) {

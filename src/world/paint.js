@@ -43,10 +43,10 @@ const FINE = 0.085, G = { // letter: strokes, [pen]
 
 const FLAT = { S: 0.1, L: 0.1, W: 0.1, 4: 0.12 }; // (these are stretched further: their strokes across, thinner)
 
-export function createPaint({ memory, S, DS, HALF, VAL, path, regionW, eng, azur = () => 0, dirtW, absK, pt, tunnelNear, railNear, asphalt, hash, ch, noise, gone }) {
+export function createPaint({ memory, S, DS, HALF, VAL, path, regionW, eng, azur = () => 0, gold = () => false, dirtW, absK, pt, tunnelNear, railNear, asphalt, hash, ch, noise, gone }) {
   const memo = (f, max = 20000) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const cW = ch('paintWear'), cB = ch('paintBend'), cX = ch('paintCross'), LANE = HALF / 2;
-  const col = (hex) => new THREE.Color(hex), white = col(WHITE), orange = col(ORANGE), lemon = col(LEMON);
+  const col = (hex) => new THREE.Color(hex), white = col(WHITE), orange = col(ORANGE), lemon = col(LEMON), amber = col(0xe3b93c);
   const clear = (a, b) => { for (let j = Math.floor(Math.min(a, b)) - 1; j <= Math.ceil(Math.max(a, b)) + 1; j++) if (S(j).tun >= 0 || S(j).br >= 0 || dirtW(j) > 0.02 || asphalt.drain(j) || railNear(j, 5) || crossNear(j, 5)) return false; return true; };
 
   // ---- laying it: a convex shape [[s, off], …], cut where it crosses a sample so that it lies on the road ----
@@ -176,6 +176,7 @@ export function createPaint({ memory, S, DS, HALF, VAL, path, regionW, eng, azur
   const bendy = (i) => absK(i, 12) > 1 / 110 || S(i).tun >= 0;
   const middle = memo((i) => {
     if (eng(i) <= 0.5) return bendy(i) ? 'orange' : crossNear(i, 16) !== null || railNear(i, 18) ? 'solid' : 'dash';
+    if (gold(i)) return 'double';
     const town = regionW(i, 'boulevard') > 0.5 || regionW(i, 'market') > 0.5 || regionW(i, 'cotswold') > 0.5;
     if (bendy(i)) return town && S(i).tun < 0 ? 'near' : 'double';
     let a = 99, b = 99; for (let d = 1; d <= 42; d++) { if (a > 42 && bendy(i + d)) a = d; if (b > 42 && bendy(i - d)) b = d; }
@@ -207,8 +208,8 @@ export function createPaint({ memory, S, DS, HALF, VAL, path, regionW, eng, azur
         for (const s of [1, -1]) {
           if (lane || omit(i, `edge${s}`)) continue;
           if (town || (front && s === VAL && !(azur(i) > 0.5))) { for (const o of [0.2, 0.42]) run(T, i, j, s * (HALF - o), 0.1, lemon, `yellow${s}${o}`); continue; }
-          const at0 = S(i).lay, open = s === VAL && S(i).gap === undefined &&  (at0 > 0 || S(j).lay > 0) && (en || !(S(i - 3).lay > 5.99 && S(i + 4).lay > 5.99)); // (a lay-by: dashes only where cars go in and out; England's all along)
-          if (open) dashes(T, i, 1, 2, s * (HALF - 0.245), 0.15, white, `edge${s}`); else run(T, i, j, s * (HALF - 0.245), 0.15, white, `edge${s}`);
+          const edgeC = gold(i) ? amber : white, at0 = S(i).lay, open = s === VAL && S(i).gap === undefined &&  (at0 > 0 || S(j).lay > 0) && (en || !(S(i - 3).lay > 5.99 && S(i + 4).lay > 5.99)); // (a lay-by: dashes only where cars go in and out; England's all along)
+          if (open) dashes(T, i, 1, 2, s * (HALF - 0.245), 0.15, edgeC, `edge${s}`); else run(T, i, j, s * (HALF - 0.245), 0.15, edgeC, `edge${s}`);
         }
       }
       if (omit(i, 'words')) continue;
