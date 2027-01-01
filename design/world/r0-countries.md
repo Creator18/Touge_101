@@ -36,3 +36,17 @@ First version moved one road in twelve: an English visit is also counted from Ja
 
 ## Not done
 No forks or crossroads on the Riviera (`ways`, `crosses`): they part on open country, and it has none.
+
+## Greece opened (1 January 2027)
+- `pickG` in world.js: position 0 and 6 of a visit are the white rim, 1 to 5 a hand dealt for that visit (`odyssey`): tower coast, rock pillars, ruins, slate villages, and one of them again, each in its turn. Never two alike side by side.
+- **Every zone past the first Japanese stretch has moved on every road**, as when the Riviera opened. What is built in Japan near the start is the same.
+- The random start looks 76 km ahead (52 before), so it reaches all four countries. Banners: CLIFF TOWN, TOWER COAST, ROCK PILLARS, ANCIENT RUINS, SLATE VILLAGE. Driver names that go straight there: CALDERA, TOWERS, PILLARS, RUINS, SLATE.
+
+| Check | Result |
+|---|---|
+| Laws with four countries, 3 roads, 70 km ahead and some behind | 0 broken |
+| The six joins of one visit (road 12), both mouths: holes, cracks, missing road; looked at | 0; all read well |
+| Forgetting, forking and turning back, played back on 6 roads, over 200 cuts each | the same road at every point |
+| Auto drive with traffic through a whole visit: 3 cars dry, 1 wet, 1 in snow, 101 km, in the lab | 0 hard hits; in snow 8.5 s of leaning on a wall |
+
+Not checked: a live drive on the screen (the browser pane was hidden and ran at one frame a second), so no frame times; the other orders of the zones.

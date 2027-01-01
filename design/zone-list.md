@@ -67,7 +67,6 @@ to the standard of `upgrade-list.md`: houses and how they stand on their ground,
 Asked for by the owner on 2026-12-30, to come after the Riviera: its architecture, landscapes and zones.
 
 - [x] **G0. Survey.** Done 1 January 2027: zones/greece-survey.md. Five places, a sea front and a far land, in this order; each with its own photo research first and the upgrade pass in the same go.
-  Greece stays closed (`open: false` in realms.js) until G1 to G7 stand.
 - [x] **G1. Greece's entry and its far land.** (done 1 January 2027: zones/greece-skyline.md) The country in realms.js, its tunnels' names, signs, scrub and roadside shrines; on the horizon bare grey-blue island ridges, a rock standing in the sea, a white town on a dark cliff.
 - [x] **G2. Its sea front.** (done 1 January 2027: zones/greek-seafront.md) The shore road where it meets Greece: a stone quay, tall pastel houses with shutters and balconies, palms, taverna tables, a fortress above (boats wait for the owner's models).
 - [x] **G3. The white rim.** (done 1 January 2027: zones/greek-rim.md) A white town along the edge of a red and black banded cliff: cubes in steps, blue domes, windmills. Both ends of every visit.
@@ -75,7 +74,8 @@ Asked for by the owner on 2026-12-30, to come after the Riviera: its architectur
 - [x] **G5. Rock pillars.** The road winding between huge streaked pillars with monasteries on top, forest at their feet.
 - [x] **G6. Ruins above the olive sea.** Grey cliffs, three standing columns and a stepped round base, a plain of olives down to a gulf.
 - [x] **G7. Slate villages.** Grey stone and slate under rock towers, thin arched bridges over a green river, a great plane tree.
-- [ ] **G8. Greece opens;** how often each place comes up; forks and crossroads there.
+- [x] **G8a. Greece opens** (1 January 2027). Japan, England, Riviera, Greece in turn on every road. Each visit: the white rim at both ends, between them the other four in changing order, one of them twice. How: world/r0-countries.md.
+- [ ] **G8b. Greece's open country, with forks and crossroads on it.** A sixth place to part on (olive hills by the sea, to be researched first). All of Greece's and the Riviera's places begin and end 37 m up, so an arm may lead to any of them: the road before the fork feels the same. The Riviera's forks the same way after it.
 - [ ] **G9. Perhaps: a bridge over a canal cut** sheer through pale rock.
 
 ## Looked at and left out

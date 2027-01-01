@@ -486,8 +486,14 @@ function makePath(seed, style = 'coast', countries = null) {
     tours.set(v, h); return h;
   }
   const pickR = (st) => { const p = realmPos(st); return st === 0 ? null : p === 0 || p === RB - 2 ? 'corniche' : tour(realms.visit(st, 'riviera'))[p - 1]; };
-  // Greece's: the white rim at either end, off the shore road (the places between them are still to come: design/zone-list.md).
-  const pickG = (st) => { const p = realmPos(st); return st === 0 ? null : p === 0 || p === RB - 2 ? 'rim' : p === 1 ? 'mani' : p === 2 ? 'pillars' : p === 3 ? 'ruins' : p === 4 ? 'slate' : null; };
+  // Greece's: the white rim at either end, off the shore road; between them all four other places in a visit and one of them twice (in turn), never two alike side by side.
+  const HELLAS = ['mani', 'pillars', 'ruins', 'slate'], odysseys = new Map();
+  function odyssey(v) {
+    let h = odysseys.get(v); if (h) return h; const L = [...HELLAS, HELLAS[((Math.floor(v) % 4) + 4) % 4]], n = L.length;
+    for (let t = 0; t < 60; t++) { h = L.slice(); for (let k = n - 1; k > 0; k--) { const q = Math.floor(mix((seed * 6857 + Math.floor(v * 64) * 48271 + t * 15731 + k * 7349 + 211) | 0) * (k + 1)); [h[k], h[q]] = [h[q], h[k]]; } if (h.every((k, q) => k !== h[q + 1])) break; }
+    odysseys.set(v, h); return h;
+  }
+  const pickG = (st) => { const p = realmPos(st); return st === 0 ? null : p === 0 || p === RB - 2 ? 'rim' : odyssey(realms.visit(st, 'greece'))[p - 1]; };
   // Grown again (era > 0): a visit's places from a hand of their own, none that this visit has already, none like its neighbour, and nothing with its own
   // heights against a kept market town that was built to meet the open country. All of a side's kinds are one chain from where it began, worked out from
   // what was put down there and then (had: the visit's kinds so far; near, high: its last neighbour): asked for from the road as it lies, they would

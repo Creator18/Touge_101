@@ -15,7 +15,7 @@ export const REALMS = [
     tunnels: [[null, 'HOLLINS'], [null, 'FELLGATE'], [null, 'ASHCOMBE'], [null, 'GREYSTONE'], [null, 'WINDY NAB']] },
   { id: 'riviera', open: true, shore: 1, towns: false, ways: null, crosses: null,
     tunnels: [[null, 'ROCHE ROUSSE'], [null, 'MALPEY'], [null, 'LES CIGALES'], [null, 'SAINT-ELME'], [null, 'COL DU PIN']] },
-  { id: 'greece', open: false, shore: 1.5, towns: false, ways: null, crosses: null,
+  { id: 'greece', open: true, shore: 1.5, towns: false, ways: null, crosses: null,
     tunnels: [['ΑΣΠΡΟΒΡΑΧΟΣ', 'ASPROVRACHOS'], ['ΠΥΡΓΑΚΙ', 'PYRGAKI'], ['ΠΛΑΤΑΝΟΣ', 'PLATANOS'], ['ΜΑΥΡΗ ΠΕΤΡΑ', 'MAVRI PETRA'], ['ΑΝΕΜΟΣ', 'ANEMOS']] },
 ];
 const mod = (a, n) => ((a % n) + n) % n;
