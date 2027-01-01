@@ -74,7 +74,7 @@ Asked for by the owner on 2026-12-30, to come after the Riviera: its architectur
 - [x] **G4. Tower coast.** (done 1 January 2027: zones/greek-towers.md) Bare stone mountain and sea, villages of square stone towers, dry stone walls.
 - [x] **G5. Rock pillars.** The road winding between huge streaked pillars with monasteries on top, forest at their feet.
 - [x] **G6. Ruins above the olive sea.** Grey cliffs, three standing columns and a stepped round base, a plain of olives down to a gulf.
-- [ ] **G7. Slate villages.** Grey stone and slate under rock towers, thin arched bridges over a green river, a great plane tree.
+- [x] **G7. Slate villages.** Grey stone and slate under rock towers, thin arched bridges over a green river, a great plane tree.
 - [ ] **G8. Greece opens;** how often each place comes up; forks and crossroads there.
 - [ ] **G9. Perhaps: a bridge over a canal cut** sheer through pale rock.
 

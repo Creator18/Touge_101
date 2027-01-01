@@ -82,7 +82,7 @@ export function createBackdrop({ random, SEA, season, fog }) {
     for (let j = 0; j <= n; j++) {
       const step = (o.az[1] - o.az[0]) / n, az = o.az[0] + step * (j + (j && j < n ? (R() - 0.5) * 0.7 : 0)); let k = 0.22 + 0.5 * big(j * 0.13) + 0.3 * mid(j * 0.37) + 0.22 * small(j * 0.93) * o.rough; for (const [b, w, l] of o.gaps) k *= l + (1 - l) * ss(w * 0.55, w * 1.35, Math.abs(az - b));
       const H = o.lo + (o.hi - o.lo) * k * 1.15, spur = Math.max(0, push(j * 0.55) * 1.7 - 0.45), lean = (drift(j * 0.21) - 0.5) * 9 * step, fing = (push(j * 0.55 + 0.4) - 0.5) * -0.22 + (R() - 0.5) * 0.08;
-      const q = o.gaps.reduce((m, [b, w, l]) => Math.min(m, l + (1 - l) * ss(w * 0.55, w * 1.35, Math.abs(az - b))), 1), HH = o.gaps.length ? Math.max(-20, H * q) : H;
+      const q = o.gaps.reduce((m, [b, w, l]) => Math.min(m, l + (1 - l) * ss(w * 0.55, w * 1.35, Math.abs(az - b))), 1), HH = (o.gaps.length ? Math.max(-20, H * q) : H) * ss(0, 0.3, Math.min(az - o.az[0], o.az[1] - az)) ** 0.8; // (run down to nothing at both ends: never cut off upright)
       P.push(rows.map((f0, r) => { const f = r && r < 5 ? f0 + (R() - 0.5) * 0.13 : f0, d = o.dist - o.deep * (1 - f) ** 1.25 * (0.55 + spur * Math.sin(Math.PI * Math.min(1, f + 0.15))) + (R() - 0.5) * 30, a = az + lean * (1 - f) + (r && r < 5 ? (R() - 0.5) * step * 0.3 : 0), y = SEA - 3 + HH * f * (r === 5 ? 1 : 1 - 0.2 * (1 - Math.min(1, spur)) * Math.sin(Math.PI * f)); return [Math.sin(a) * d, y, Math.cos(a) * d, f * HH / o.hi + 0.0, fing]; }));
     }
     for (let j = 0; j < n; j++) for (let r = 0; r < 5; r++) {

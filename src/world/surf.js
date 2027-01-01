@@ -54,7 +54,7 @@ export function surfMaterials(toon) {
       sh.vertexShader = vert + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${begin}`);
       sh.fragmentShader = frag[0] + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${frag[1]}\n    { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, l * vec3(0.86, 1.0, 1.04), 0.6 * uDull); } // (under a grey sky the blue goes out of it)`);
       if (frag[2]) sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', frag[2]);
-      if (key === 'surf-sea' || key === 'surf-lake') Object.assign(sh.uniforms, SKY); if (key === 'surf-lake') Object.assign(sh.uniforms, { uHigh: lakeMap.high, uHue: lakeMap.hue, uBox: lakeMap.box, uLamp: lakeMap.lamps });
+      if (key === 'surf-river') Object.assign(sh.uniforms, archAt); if (key === 'surf-sea' || key === 'surf-lake') Object.assign(sh.uniforms, SKY); if (key === 'surf-lake') Object.assign(sh.uniforms, { uHigh: lakeMap.high, uHue: lakeMap.hue, uBox: lakeMap.box, uLamp: lakeMap.lamps });
     };
     m.customProgramCacheKey = () => key;
     return m;
@@ -198,12 +198,14 @@ export function surfMaterials(toon) {
       #endif
     }`]);
   // aR: metres across the river, metres downstream, m from its bank, how steep it runs (less than nothing: flat, and grey with rock flour).
-  const river = make('surf-river', { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, 'attribute vec4 aR; varying vec4 vR;\n', 'vR = aR;', [`${COMMON}\nvarying vec4 vR;\n`, `
+  const archAt = { uSpan: { value: new THREE.Vector4() }, uArch: { value: new THREE.Vector4() } }; // (the old bridge a river runs under, in its water upside down: slate.js. Its middle x, z and the way it goes; half its span (0: none), its crown, the water's height, half its length)
+  const river = make('surf-river', { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, 'attribute vec4 aR; varying vec4 vR; varying vec3 vW;\n', 'vR = aR; vW = (modelMatrix * vec4(transformed, 1.0)).xyz;', [`${COMMON}\nvarying vec4 vR; varying vec3 vW; uniform vec4 uSpan, uArch;\n`, `
     float steep = smoothstep(0.12, 0.4, vR.w), v = vR.y, near = 1.0 - smoothstep(60.0, 160.0, length(vViewPosition));
     float slow = 0.6 * facets(vec2(vR.x * 0.4, v * 0.13 - uT * 0.3)) + 0.4 * facets(vec2(vR.x * 1.0 + 5.0, v * 0.3 - uT * 0.72));
     float fast = 0.6 * facets(vec2(vR.x * 0.9, v * 0.11 - uT * 0.62)) + 0.4 * mix(0.5, facets(vec2(vR.x * 1.9 + 5.0, v * 0.24 - uT * 1.4)), near);
     float n = steep > 0.5 ? fast : slow, bank = vR.z - 0.9 * n, foam = mix(0.95, 0.56, steep);
-    vec3 c = bank < mix(-0.4, -0.12, steep) ? uFoam : water(n, vR.z > 0.8 ? 0.36 : 0.0, mix(0.74, 0.6, steep), foam, vec3(0.5, 0.585, 0.6), vR.w < -0.02 ? 0.62 : 0.0);
+    vec3 c = bank < mix(-0.4, -0.12, steep) ? uFoam : water(n, vR.z > 0.8 ? 0.36 : 0.0, mix(0.74, 0.6, steep), foam, vR.w < -0.2 ? vec3(0.42, 0.8, 0.58) : vec3(0.5, 0.585, 0.6), vR.w < -0.2 ? 0.8 : vR.w < -0.02 ? 0.62 : 0.0); // (-0.1: slate water in a slot; -0.3: green)
+    if (uArch.x > 0.0 && vR.w < -0.2 && bank > 0.3) { vec2 go = vW.xz - cameraPosition.xz, across = vec2(-uSpan.w, uSpan.z); float t = dot(uSpan.xy - vW.xz, across) / (dot(go, across) + 1e-5); if (t > 0.0) { float u = dot(vW.xz + go * t - uSpan.xy, uSpan.zw) + 1.3 * (n - 0.5), h = (cameraPosition.y - vW.y) * t + 0.5 * (n - 0.5); if (abs(u) < uArch.w && h < uArch.y + 1.3 - 0.16 * pow(abs(u), 1.5) && u * u / (uArch.x * uArch.x) + h * h / (uArch.y * uArch.y) > 1.0) c = mix(c, vec3(0.3, 0.33, 0.31), 0.78); } }
     diffuseColor.rgb = c; normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);`]);
   // A canal (mill.js): still, brown-green, the sky lying in it in long flat pieces, what stands on the far bank in it upside down.
   // aR: metres across, metres along, m from the far bank, how dark what stands there is.
@@ -281,7 +283,7 @@ export function surfMaterials(toon) {
     if (v < 3.4 && off < 0.1 + 0.42 * (1.0 - smoothstep(-0.5, 3.4, v)) * (0.45 + 1.1 * m)) { c = uFoam; on = true; }
     if (!on) discard;
     diffuseColor.rgb = c; normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);`]);
-  return { wave, sheet, sea, river, canal, pier, lake, lakeMap, all: [wave, sheet, sea, river, canal, pier, lake], tick: (t) => { U.uT.value = t % 3575; } }; // (a whole number of waves)
+  return { wave, sheet, sea, river, canal, pier, lake, lakeMap, archAt, all: [wave, sheet, sea, river, canal, pier, lake], tick: (t) => { U.uT.value = t % 3575; } }; // (a whole number of waves)
 }
 
 // Facets for samples i0 … i1. on(i): drawn over i … i+1; at(i, d): the point d m out from the water's edge (d < 0: on the

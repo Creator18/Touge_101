@@ -387,7 +387,7 @@ export function createTrees({ toon, addSeason, CL }) {
     function put(kind, q, x, y, z, yaw, s, sy, hex, mh = -1, bark = 1) {
       const set = shapes[kind], S = set[Math.min(set.length - 1, Math.floor(q * set.length))], c = Math.cos(yaw), n = Math.sin(yaw);
       const verts = (v, out) => { for (let k = 0; k < v.length; k += 3) { const a = v[k] * s, b = v[k + 2] * s; out.pos.push(x + a * c + b * n, y + v[k + 1] * sy, z - a * n + b * c); out.an.push(x, z); } };
-      verts(S.wood.v, E); for (let k = 0; k < S.wood.c.length; k += 3) { const r = S.wood.c[k] * bark, g = S.wood.c[k + 1] * bark, b = S.wood.c[k + 2] * bark; E.rgb.push(r, g, b, r, g, b, r, g, b); }
+      if (bark) verts(S.wood.v, E); if (bark) for (let k = 0; k < S.wood.c.length; k += 3) { const r = S.wood.c[k] * bark, g = S.wood.c[k + 1] * bark, b = S.wood.c[k + 2] * bark; E.rgb.push(r, g, b, r, g, b, r, g, b); }
       C.set(hex); verts(S.green.v, E); for (const e of S.green.s) { const r = C.r * e, g = C.g * e, b = C.b * e; E.rgb.push(r, g, b, r, g, b, r, g, b); }
       verts(S.leaves.v, L); for (let k = 0; k < S.leaves.s.length; k++) { const e = S.leaves.s[k], b = C.b * e, g = C.g * e, r = nudge(C.r * e, b, mh), d = S.leaves.d[k]; L.rgb.push(r, g, b, r, g, b, r, g, b); L.drop.push(d, d, d); }
     }
