@@ -8,13 +8,17 @@ export const NAMES = [
   ['ORCHARD TEA ROOMS', 4], ['BY THE BOOK', 5], ['PASCO & PIKE FISH', 2], ['COBBLEDICK SHOES', 0], ['THE CORNER LOAF', 3], ['OTTER & ELM', null], ['SLATE & PENCIL', null], ['HONEYCOTE BAKERS', 3]];
 export const boardOf = (paint) => ((((paint >> 16) & 255) + ((paint >> 8) & 255)) < 260 ? 0.72 : 0.42); // how much darker than its shop front a board is
 const Y0 = 1024;
-export const MSIGN = { name: (k) => [(k & 1) * 512 + 2, Y0 + (k >> 1) * 48 + 2, 508, 44], picture: (k) => [k * 128 + 2, Y0 + 770, 124, 156], inn: [2, Y0 + 930, 700, 60] }; // (a hair inside, or a neighbour's colour shows)
+export const MSIGN = { name: (k) => [(k & 1) * 512 + 2, Y0 + (k >> 1) * 48 + 2, 508, 44], picture: (k) => [k * 128 + 2, Y0 + 770, 124, 156], inn: [2, Y0 + 930, 700, 60] };
+export const PSIGN = { high: [2, Y0 + 994, 348, 28], refuge: [354, Y0 + 994, 348, 28], pass: [706, Y0 + 930, 140, 92], hotel: [[850, Y0 + 930, 172, 44], [850, Y0 + 978, 172, 44]] }; // (the forest pass: firworks.js; invented too) // (a hair inside, or a neighbour's colour shows)
 
 export function drawMarketSigns(g, SHOPS) {
   const css = (hex, k = 1) => { const f = (s) => Math.min(255, Math.round(((hex >> s) & 255) * k)); return `rgb(${f(16)},${f(8)},${f(0)})`; }, INK = '#1d1a1a';
   const text = (t, c, x, y, px, max) => { g.font = `700 ${px}px Georgia, "Times New Roman", serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(t, x, y, max); };
   NAMES.forEach(([t], k) => { const x = (k & 1) * 512, y = Y0 + (k >> 1) * 48, p = SHOPS[k % 8]; g.fillStyle = css(p, boardOf(p)); g.fillRect(x, y, 512, 48); text(t, 'rgba(0,0,0,.5)', x + 258, y + 28, 37, 480); text(t, k % 3 ? '#e9d9a8' : '#f1ece0', x + 256, y + 26, 37, 480); });
   g.fillStyle = '#26221f'; g.fillRect(0, Y0 + 928, 704, 64); text('THE MOON & ROOK INN', '#e6c77c', 352, Y0 + 962, 50, 660);
+  ['COL DE LA SERRE  2361 m', 'REFUGE DU COL'].forEach((t, k) => { g.fillStyle = k ? '#8e3328' : '#e9ece6'; g.fillRect(k * 352, Y0 + 992, 352, 32); if (!k) { g.fillStyle = '#2c5a50'; g.fillRect(4, Y0 + 996, 344, 24); } text(t, '#f4f2e8', 176 + k * 352, Y0 + 1009, k ? 24 : 21, 330); });
+  g.fillStyle = '#e9ece6'; g.fillRect(704, Y0 + 928, 144, 96); g.fillStyle = '#2c5a50'; g.fillRect(710, Y0 + 934, 132, 84); [['COL DE', 20, 950], ['MALAVENTE', 21, 973], ['1607 m', 24, 1001]].forEach(([t, px, y]) => text(t, '#f4f2e8', 776, Y0 + y, px, 124));
+  ['HÔTEL DES SAPINS', 'AUBERGE DU TÉTRAS'].forEach((t, k) => { g.fillStyle = '#5a3a2a'; g.fillRect(848, Y0 + 928 + k * 48, 176, 48); text(t, '#f1e3bd', 936, Y0 + 953 + k * 48, 21, 166); });
   const draw = [
     (l) => { l([[-14, -52], [14, -52], [12, 2], [40, 16], [46, 34], [-16, 34], [-16, 10]], '#6d3f2a'); l([[-18, 34], [48, 34], [48, 42], [-18, 42]], INK); for (const y of [-34, -20, -6]) l([[0, y], [13, y + 3]], null, '#e9d9a8'); }, // a boot
     (l, c) => { c(0, -34, 20, '#d6b25a'); c(0, -34, 9, '#2f4a40'); l([[-5, -14], [5, -14], [5, 50], [-5, 50]], '#d6b25a'); l([[5, 26], [24, 26], [24, 36], [5, 36]], '#d6b25a'); l([[5, 40], [20, 40], [20, 50], [5, 50]], '#d6b25a'); }, // a key

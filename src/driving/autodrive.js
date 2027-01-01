@@ -71,28 +71,35 @@ export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tun
   if (style) drift = { ...drift, beta: DRIFT.beta * style.beta, betaMin: DRIFT.betaMin * style.beta, aD: DRIFT.aD * style.aD };
   // (the brain keeps the road by the metre from 0 up: it is given its own metres, from a little behind where it takes over. The road
   // goes back past 0 too, and may start far from it)
-  const M0 = (() => { const m = world.metresAt(car.position.x, car.position.z); return m >= 0 && m < 4000 ? 0 : Math.floor((m - 600) / 600) * 600; })();
-  const way = createWay(course); // (our part of the road: on a wide one, our own side of the barrier)
+  const start = () => { const m = world.metresAt(car.position.x, car.position.z); return m >= 0 && m < 4000 ? 0 : Math.floor((m - 600) / 600) * 600; };
+  let M0, way, water, brain, turns; const round = createTurnRound({ course, world, car, driver });
+  // (all of these keep the road ahead by the metre: at a fork it becomes another road, and they start again. Else it drives on by the old one, into the wall)
+  function read() {
+  M0 = start(); turns = course.turns ?? 0; way = createWay(course); // (our part of the road: on a wide one, our own side of the barrier)
   const road = {
     at: (m, lane = 0) => way.at(m + M0, lane),
     curvature: (q, m = q + M0) => wrapA(course.at(m + STEP, 0).heading - course.at(m - STEP, 0).heading) / (2 * STEP),
     half: HALF, step: STEP, room: (m) => way.room(m + M0), mid: (m) => way.mid(m + M0),
     weight: (m, v) => weightAt(course, m + M0, v), // (over a crest)
   };
-  const water = createWaterWatch(course, world, driver, { ...WATER, ...pools }, way.own);
-  const brain = Brain.createBrain({ road }, { ...push, traffic: tune, drift, style });
+  water = createWaterWatch(course, world, driver, { ...WATER, ...pools }, way.own);
+  brain = Brain.createBrain({ road }, { ...push, traffic: tune, drift, style });
+  }
+  read();
   // (backing out again at the same spot — two cars each waiting for the other: further each time, until the other can go by)
   let tries = 0, lastOut = -1e9; const again = (m) => { tries = Math.abs(m - lastOut) < 30 ? Math.min(3, tries + 1) : 0; lastOut = m; return 3.5 * (1 + tries); };
   let stuck = 0, back = 0, box = 0, nose = null, unsticks = 0, mu = -1;
-  const from = { x: 0, z: 0 }, round = createTurnRound({ course, world, car, driver });
+  const from = { x: 0, z: 0 };
 
   const lateralOf = (x, z, m) => { const c = course.at(m, 0); return (x - c.x) * Math.cos(c.heading) - (z - c.z) * Math.sin(c.heading); };
 
   return {
     step(dt) {
       const s = driver.state, p = car.position;
+      if ((course.turns ?? 0) !== turns) read();
       const metres = world.metresAt(p.x, p.z), lateral = lateralOf(p.x, p.z, metres);
       const agents = traffic?.agents ?? [];
+      if (Math.abs(lateral) > 7 && course.takeArm) { const f = course.takeArm(p.x, p.z, true); if (f) traffic?.dropPast?.(f); if (course.turns !== turns) return this.step(dt); } // (knocked into a fork's other arm: that one is the road now)
       const ctr = course.at(metres, 0);
       // Stuck (integrated, not one tick): slow for 3 s with nothing ahead to wait for (a
       // barrier, a spin; time spent waiting on purpose behind traffic in our own lane

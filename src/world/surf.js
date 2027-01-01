@@ -197,13 +197,13 @@ export function surfMaterials(toon) {
         gl_FragColor.rgb *= 1.0 - 0.13 * (1.0 - smoothstep(0.009, 0.012, e)) * (1.0 - mist);
       #endif
     }`]);
-  // aR: metres across the river, metres downstream, m from its bank, how steep it runs.
+  // aR: metres across the river, metres downstream, m from its bank, how steep it runs (less than nothing: flat, and grey with rock flour).
   const river = make('surf-river', { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, 'attribute vec4 aR; varying vec4 vR;\n', 'vR = aR;', [`${COMMON}\nvarying vec4 vR;\n`, `
     float steep = smoothstep(0.12, 0.4, vR.w), v = vR.y, near = 1.0 - smoothstep(60.0, 160.0, length(vViewPosition));
     float slow = 0.6 * facets(vec2(vR.x * 0.4, v * 0.13 - uT * 0.3)) + 0.4 * facets(vec2(vR.x * 1.0 + 5.0, v * 0.3 - uT * 0.72));
     float fast = 0.6 * facets(vec2(vR.x * 0.9, v * 0.11 - uT * 0.62)) + 0.4 * mix(0.5, facets(vec2(vR.x * 1.9 + 5.0, v * 0.24 - uT * 1.4)), near);
     float n = steep > 0.5 ? fast : slow, bank = vR.z - 0.9 * n, foam = mix(0.95, 0.56, steep);
-    vec3 c = bank < mix(-0.4, -0.12, steep) ? uFoam : water(n, vR.z > 0.8 ? 0.36 : 0.0, mix(0.74, 0.6, steep), foam, vec3(1.0), 0.0);
+    vec3 c = bank < mix(-0.4, -0.12, steep) ? uFoam : water(n, vR.z > 0.8 ? 0.36 : 0.0, mix(0.74, 0.6, steep), foam, vec3(0.5, 0.585, 0.6), vR.w < -0.02 ? 0.62 : 0.0);
     diffuseColor.rgb = c; normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);`]);
   // A canal (mill.js): still, brown-green, the sky lying in it in long flat pieces, what stands on the far bank in it upside down.
   // aR: metres across, metres along, m from the far bank, how dark what stands there is.

@@ -24,6 +24,15 @@ Japan, England, Riviera in turn: what lay behind the start (England) becomes the
 
 First version moved one road in twelve: an English visit is also counted from Japanese stretches, as a half; kept as it was.
 
+## The Riviera opened (31 December 2026)
+- `pickR` in world.js: position 0 and 6 of a visit are the corniche, 1 to 5 a hand dealt for that visit (`tour`): perched village, gorge and forest pass, the high pass, and one of the first
+  three again. Never two alike side by side; the high pass never next to the coast.
+- **Every zone past the first Japanese stretch has moved on every road.** With `countries: ['japan', 'england']` the 18 old roads are still exactly the same.
+- **Over its tunnels** the seaward land was England's chalk cliff, a flat pale slab, with one blue strip where two places weigh the same. It has a profile of its own now (`CAPE_V`, `cape()`): a
+  broken green hill down to rocks. Six joins on road 2 checked: no holes, no cracks.
+- A drive can start in any of its places: the random start looks 52 km ahead (3 ms), not 40. The banners name them (HILL VILLAGE, RED GORGE, FOREST PASS, HIGH PASS); the expressway's banner had
+  no words either.
+- Laws with three countries, 4 roads x 60 km: 0 broken. Forgetting and forking played back on 8 roads, 120 km each: the same road at every point.
+
 ## Not done
-The Riviera has no places of its own: its land is still the bare Japanese mountain road without the Japanese things (cedars on the slopes, wooden poles). R1 on.
-No forks or crossroads there until it has places for them to lead to (`ways`, `crosses`).
+No forks or crossroads on the Riviera (`ways`, `crosses`): they part on open country, and it has none.

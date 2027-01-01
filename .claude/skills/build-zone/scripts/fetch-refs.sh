@@ -3,6 +3,7 @@
 #   scripts/fetch-refs.sh "fishing port Japan" harbour [count] [outdir]
 #   scripts/fetch-refs.sh "Category:Oshinkoshin Falls" oshin 8     every file in a Commons category: steadier
 #                                                                 than searching, and all one real place
+# At most 50 a time: Commons describes no more files than that in one answer.
 # Run one at a time (Commons turns away parallel requests).
 # Saves <name>-<n>.jpg (about 960 px wide) plus <name>.txt listing each file's Commons title and URL
 # (keep it: it's the attribution). Then Read each jpg to look at it.
@@ -24,7 +25,7 @@ for try in 1 2 3 4 5; do
   [ "$try" = 5 ] && { echo "$name: Commons search gave no answer: $(head -c 160 "$out/$name.json")" >&2; rm -f "$out/$name.json"; exit 1; }
   sleep $((try * 3))
 done
-"$PY" -c "import json,sys; d=json.load(sys.stdin); [print(p['title']+'\t'+(p['imageinfo'][0].get('thumburl') or p['imageinfo'][0]['url'])) for p in d.get('query',{}).get('pages',{}).values()]" \
+"$PY" -c "import json,sys; d=json.load(sys.stdin); [print(p['title']+'\t'+(p['imageinfo'][0].get('thumburl') or p['imageinfo'][0]['url'])) for p in d.get('query',{}).get('pages',{}).values() if p.get('imageinfo')]" \
   < "$out/$name.json" > "$out/$name.txt"
 rm -f "$out/$name.json"
 k=0

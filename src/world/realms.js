@@ -13,7 +13,7 @@ export const REALMS = [
   { id: 'japan', open: true, shore: 0, towns: false, ways: ['town', 'village', 'tea', 'forest', 'freeway', null], crosses: ['town', 'village', 'tea', 'forest', null], tunnels: null },
   { id: 'england', open: true, shore: 2, towns: true, ways: ['cotswold', 'moor', 'downs', 'gorge', 'holloway'], crosses: ['cotswold', 'moor', 'downs', 'gorge', 'holloway', 'mill'],
     tunnels: [[null, 'HOLLINS'], [null, 'FELLGATE'], [null, 'ASHCOMBE'], [null, 'GREYSTONE'], [null, 'WINDY NAB']] },
-  { id: 'riviera', open: false, shore: 1, towns: false, ways: null, crosses: null,
+  { id: 'riviera', open: true, shore: 1, towns: false, ways: null, crosses: null,
     tunnels: [[null, 'ROCHE ROUSSE'], [null, 'MALPEY'], [null, 'LES CIGALES'], [null, 'SAINT-ELME'], [null, 'COL DU PIN']] },
 ];
 const mod = (a, n) => ((a % n) + n) % n;

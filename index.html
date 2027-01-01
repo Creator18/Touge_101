@@ -1274,7 +1274,7 @@
     }
     let going = false;
     // Driver names that start the drive in a zone.
-    const WARPS = { SAKANA: 'harbour', KONTENA: 'port', ZOSEN: 'shipyard', TOKYO: 'city', MACHI: 'town', MURA: 'village', MIYAKO: 'oldcap', UMI: 'causeway', MORI: 'forest', KOJO: 'industry', CHA: 'tea', SEAWALL: 'shore', BOULEVARD: 'boulevard', COTSWOLD: 'cotswold', MOOR: 'moor', DOWNS: 'downs', GORGE: 'gorge', HOLLOWAY: 'holloway', COVE: 'cove', LAKE: 'lake', CORNICHE: 'corniche', MARKET: 'market', MILL: 'mill', TSUJI: 'tsuji', CROSSROADS: 'cross' };
+    const WARPS = { SAKANA: 'harbour', KONTENA: 'port', ZOSEN: 'shipyard', TOKYO: 'city', MACHI: 'town', MURA: 'village', MIYAKO: 'oldcap', UMI: 'causeway', MORI: 'forest', KOJO: 'industry', CHA: 'tea', SEAWALL: 'shore', BOULEVARD: 'boulevard', COTSWOLD: 'cotswold', MOOR: 'moor', DOWNS: 'downs', GORGE: 'gorge', HOLLOWAY: 'holloway', COVE: 'cove', LAKE: 'lake', CORNICHE: 'corniche', PERCHE: 'perche', CLUE: 'clue', SAPINS: 'firs', COL: 'alpe', MARKET: 'market', MILL: 'mill', TSUJI: 'tsuji', CROSSROADS: 'cross' };
     async function driveSelected() {
       if (going || !selected?.userData.tuning) return;
       going = true;
@@ -1604,7 +1604,7 @@
         }
         setBrakeLights(driveCar, Math.max(driver.state.braking, points?.drifting ? 1 : 0), dt); // (lit through a drift too: the afterimages carry the glow)
         // Sound: left speaker in a split screen (this car has the left half).
-        carVoice?.update(dt, driver.state, { pan: window.__split ? -0.55 : 0, tunnel: course?.shade ?? 0 });
+        carVoice?.update(dt, driver.state, { pan: window.__split ? -0.55 : 0, tunnel: course?.echo ?? 0 });
         if (driver.state.impact?.dv > (wasHit ? 2 : 0.3)) audio.thud(Math.min(12, driver.state.impact.dv), window.__split ? -0.55 : 0); // (as hard as the hit, not as fast as the car)
         wasHit = driver.state.hit > 0.005;
         soundHint.style.display = audio.needsGesture && audio.on ? '' : 'none';
@@ -1678,7 +1678,7 @@
           // Into a town or a village: its name called out.
           const reg = course.regionAt?.(metresNow());
           const regKey = reg ? reg.kind + reg.stretch : null;
-          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.old ? 'OLD CAPITAL' : reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT', causeway: 'SEA ROAD', forest: 'FOREST TRACK', industry: 'INDUSTRIAL BAY', tea: 'TEA TERRACES', shore: 'SHORE ROAD', boulevard: 'BOULEVARD', cotswold: 'VILLAGE', moor: 'FELL PASS', downs: 'CHALK DOWNS', gorge: 'LIMESTONE GORGE', mill: 'MILL VALLEY', holloway: 'SUNKEN LANE', cove: 'FISHING COVE', lake: 'LAKESIDE', corniche: 'RED COAST ROAD', market: 'MARKET TOWN', tsuji: 'CROSSROADS', cross: 'CROSSROADS' })[reg.kind]}`); lastRegion = regKey; }
+          if (regKey !== lastRegion) { if (reg) mpHud.toast(`${reg.name} · ${reg.old ? 'OLD CAPITAL' : reg.city ? 'CITY' : ({ town: 'TOWN', village: 'VILLAGE', harbour: 'FISHING PORT', port: 'PORT', causeway: 'SEA ROAD', forest: 'FOREST TRACK', industry: 'INDUSTRIAL BAY', tea: 'TEA TERRACES', shore: 'SHORE ROAD', boulevard: 'BOULEVARD', cotswold: 'VILLAGE', moor: 'FELL PASS', downs: 'CHALK DOWNS', gorge: 'LIMESTONE GORGE', mill: 'MILL VALLEY', holloway: 'SUNKEN LANE', cove: 'FISHING COVE', lake: 'LAKESIDE', corniche: 'RED COAST ROAD', perche: 'HILL VILLAGE', clue: 'RED GORGE', firs: 'FOREST PASS', alpe: 'HIGH PASS', freeway: 'EXPRESSWAY', market: 'MARKET TOWN', tsuji: 'CROSSROADS', cross: 'CROSSROADS' })[reg.kind]}`); lastRegion = regKey; }
           const lamps = Math.min(1, cv.night * 1.1 + (1 - cv.sunVisible) * 0.35 + (course.shade ?? 0) * 0.5);
           headlight?.forEach((l) => { l.intensity = 35 * lamps; });
           nightNow = nightPaper(lamps); runningLamps(lamps);
@@ -1862,11 +1862,11 @@
     if (intro.on && soloDrive()) setAuto(true); // (the loading sketch plays in auto drive)
     // The drive's own start, in the left lane at m metres: RESTART comes back here.
     function startFrom(m) { const p = course.at(m, 1.8); course.start = { x: p.x, z: p.z, heading: p.heading }; placeAt(m, 1.8); }
-    // A random kind of zone within 40 km, never the kind of the last drive; then any one of that kind. The open mountain road
+    // A random kind of zone within 52 km (all three countries), never the kind of the last drive; then any one of that kind. The open mountain road
     // between the zones is one of the kinds. (Math.random: where you start is not part of the road.)
     function randomStart() {
       if (state.trackStyle === 'drift') return null;
-      const KEY = 'touge101-startzone', L = course.regions(0, 20000), by = new Map(), put = (k, m) => by.set(k, [...(by.get(k) ?? []), m]);
+      const KEY = 'touge101-startzone', L = course.regions(0, 26000), by = new Map(), put = (k, m) => by.set(k, [...(by.get(k) ?? []), m]);
       L.forEach((q, n) => {
         if (q.to - q.from > 300) put(q.kind === 'town' ? (q.old ? 'oldcap' : q.city ? 'city' : 'town') : q.kind, q.from + 150);
         const next = L[n + 1], m = next ? q.to + (next.from - q.to) * 0.4 : 0; if (next && next.from - q.to > 900 && !course.regionAt(m) && [-60, 0, 60, 120].every((d) => !course.inTunnel(m + d))) put('pass', m);

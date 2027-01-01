@@ -50,14 +50,17 @@ to the standard of `upgrade-list.md`: houses and how they stand on their ground,
 
 ## The Riviera and the Maritime Alps (a third country)
 
-- [x] **R0. Any number of countries.** The realm layer, the backdrop and the checks (world/r0-countries.md, zones/riviera-skyline.md). The Riviera is
-  in the list but closed: no road goes there until its places are built (`open` in src/world/realms.js).
+- [x] **R0. Any number of countries.** The realm layer, the backdrop and the checks (world/r0-countries.md, zones/riviera-skyline.md). The Riviera
+  was closed until its places were built; open since 31 Dec 2026.
 - [x] **R0b. Its sea front.** (zones/sea-front.md) The shore road where it meets the Riviera: palms, white railings, pale hotels, a pebble beach with its clubs.
 - [x] **R1. Red-rock corniche.** (zones/red-corniche.md) Red crags, umbrella pines, stone parapet, an arched rail viaduct over a cove.
-- [ ] **R2. Perched village and olive terraces.** Tiled houses stacked on a spur under one bell tower; cypresses.
-- [ ] **R3. Red gorge.** Short raw-rock tunnels one after another.
-- [ ] **R4. Forest pass.** Tall conifers, a rally road.
-- [ ] **R5. High pass.** Guard stones, snow peaks, long 9 % sweeps instead of stacked hairpins; hairpins only as far scenery.
+- [x] **R2. Perched village and olive terraces.** (zones/perched-village.md) Tiled houses stacked on a spur under one bell tower; cypresses.
+- [x] **R3. Red gorge.** Short raw-rock tunnels one after another. Done 31 Dec 2026: design/zones/red-gorge.md.
+- [x] **R4. Forest pass.** Tall conifers, a rally road. Done 31 Dec 2026: design/zones/forest-pass.md.
+- [x] **R5. High pass.** Guard stones, old barracks, snow, long sweeps; hairpins only as far scenery. Done 31 Dec 2026: design/zones/high-pass.md.
+- [x] **The Riviera is open** (31 Dec 2026). Japan, England, Riviera in turn on every road. Each visit: the red coast at both ends, between them the village, the gorge,
+  the forest pass and the high pass in changing order, one of the lower three twice. How: world/r0-countries.md.
+- [ ] **Riviera forks and crossroads.** Not built: they need a stretch of open country there to part on, and it has none (`ways`, `crosses` in realms.js).
 
 ## Greece (a fourth country)
 

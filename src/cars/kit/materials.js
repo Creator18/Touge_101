@@ -13,6 +13,10 @@ const HATCH_U = [new Float32Array(3), new Float32Array(3)]; // (what the shaders
 export function setHatch(o = {}) { Object.assign(HATCH, o); HATCH_U[0].set([HATCH.ink, HATCH.thin, HATCH.thick]); HATCH_U[1].set([HATCH.near, HATCH.far, HATCH.gap]); }
 setHatch();
 
+// Roofs of rock over the road (the red gorge's ribs), for their shade beyond the reach of the sun's shadow map: how many, then for each
+// [ax, az, ux, uz, long, from, to, its underside's y]: a box on the ground plan, u along it, from..to across it (m). world.js keeps it.
+export const ROOFS = 8, ROOF = new Float32Array(1 + ROOFS * 8);
+
 // Three-band light ramp shared by every cel material.
 export const GRADIENT = (() => {
   const t = new THREE.DataTexture(new Uint8Array([90, 170, 255]), 3, 1, THREE.RedFormat);
@@ -41,7 +45,7 @@ const UNDER_Y = 0.3; // m: the body below this is underside (diffuser, exhaust, 
   const line = C.lights_fragment_begin.split('\n').find((l) => l.includes('getShadow( directionalShadowMap'));
   if (!line) return;
   C.lights_fragment_begin = C.lights_fragment_begin.replace(line,
-    `#ifdef TOON\n${line.replace('directLight.color *=', 'toonShadow =')}\n#else\n${line}\n#endif`);
+    `#ifdef TOON\n${line.replace('directLight.color *=', 'toonShadow =')}\n#if defined( INKED )\n\ttoonShadow = min( toonShadow, rockShade( directLight.direction ) );\n#endif\n#else\n${line}\n#endif`);
   // A lamp that is off costs nothing: its whole block is stepped over (the number of lights never changes, or every
   // program would be compiled again). For all lit materials.
   for (const k of ['point', 'spot']) {
@@ -78,6 +82,20 @@ const UNDER_Y = 0.3; // m: the body below this is underside (diffuser, exhaust, 
 	varying vec3 vInkW;
 #endif
 `;
+  THREE.ShaderLib.toon.uniforms.uRoof = { value: ROOF };
+  C.lights_toon_pars_fragment = C.lights_toon_pars_fragment + `
+#if defined( INKED )
+	uniform float uRoof[ ${1 + ROOFS * 8} ];
+	float rockShade( vec3 toSun ) { // 0: the ray to the sun goes up into a roof of rock
+		if ( uRoof[ 0 ] < 0.5 ) return 1.0;
+		vec3 L = inverseTransformDirection( toSun, viewMatrix ); if ( L.y < 0.05 ) return 1.0;
+		for ( int k = 0; k < ${ROOFS}; k ++ ) { if ( float( k ) + 0.5 > uRoof[ 0 ] ) break;
+			int o = 1 + k * 8; float up = uRoof[ o + 7 ] - vInkW.y; if ( up < 0.0 || up > 60.0 ) continue;
+			vec2 q = vInkW.xz + L.xz * up / L.y - vec2( uRoof[ o ], uRoof[ o + 1 ] ), u = vec2( uRoof[ o + 2 ], uRoof[ o + 3 ] ); float a = dot( q, u ), b = q.x * u.y - q.y * u.x;
+			if ( a > 0.0 && a < uRoof[ o + 4 ] && b > uRoof[ o + 5 ] && b < uRoof[ o + 6 ] ) return 0.0; }
+		return 1.0;
+	}
+#endif`;
   C.lights_toon_pars_fragment = C.lights_toon_pars_fragment + `
 #if defined( INKED ) && INKED != 2
 	uniform float uInkH[ 1 ], uAnime[ 1 ]; uniform float uHatchA[ 3 ], uHatchB[ 3 ];

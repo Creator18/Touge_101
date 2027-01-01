@@ -10,7 +10,9 @@ const G = 9.81;
 const P = {
   aLat: 1.1, aLo: 1.15, aHi: 1.1,     // g used for the corner-speed limit
   aBrk: 1.05,     // g used for braking
-  trail: 0.25,    // share of braking kept available at the grip limit
+  trail: 0.1,     // share of braking kept available at the grip limit
+  // Not into the wall (as auto drive's, driving/autobrain.js has the reasons; design/driving/174-into-the-wall.md):
+  planBrk: 0.8, planLow: 0.8, tightK: 1, kinkK: 0.75, kinkV: 0.1, both: 1, onLine: 1, offMax: 0.6, guard: 1,
   vCap: 90,       // m/s
   margin: 1.15,   // m from the road edge to the car centre on the line
   look: 0.12,     // s of lookahead for steering
@@ -126,7 +128,8 @@ export function createBrain({ road }, opt = {}) {
   const lo = new Float64Array(M), hi = new Float64Array(M), cap = new Float64Array(M);
   const wq = new Float64Array(M); // (how far out it may go at each point)
   const pn = new Float64Array(M), trial = new Float64Array(M), best = new Float64Array(M);
-  const kq = new Float64Array(M), vq = new Float64Array(M);
+  const kq = new Float64Array(M), vq = new Float64Array(M), kr = new Float64Array(M), krS = new Float64Array(M), zero = new Float64Array(M); // (kr: the road's own curvature)
+  let aPlan = o.aBrk; // g of braking the plan counts on
   let pj = -1e9, sinceRe = 9, choice = 'line', engaged = false;
   const X = (a, q) => wx[q] + a[q] * wnx[q], Z = (a, q) => wz[q] + a[q] * wnz[q];
   function curvOf(a, q) {
@@ -152,18 +155,19 @@ export function createBrain({ road }, opt = {}) {
     for (let q = 1; q <= PL + 1; q++) kq[q] = curvOf(a, q);
     kq[0] = kq[1];
     for (let q = 0; q <= PL + 1; q++) {
-      const k = (kq[Math.max(0, q - 1)] + 2 * kq[q] + kq[Math.min(PL + 1, q + 1)]) / 4;
-      const ak = Math.max(Math.abs(k), 1e-5);
+      const k = (kq[Math.max(0, q - 1)] + 2 * kq[q] + kq[Math.min(PL + 1, q + 1)]) / 4, tight = Math.abs(kq[q]);
+      const ak = Math.max(Math.abs(k) + Math.max(0, tight - Math.abs(k)) * o.tightK * clamp((tight - 1 / 40) / (1 / 15 - 1 / 40), 0, 1), o.kinkK * krS[q], 1e-5);
       let v = Math.sqrt((o.aLat * G) / ak);
       for (let r = 0; r < 3; r++) v = Math.sqrt((aLatAt(v) * G) / ak);
       if (road.weight && ak > 1 / 600) for (let r = 0; r < 6 && road.weight((pj + q) * DS, v) < 1; r++) v *= 0.94; // (it can't turn where it would be in the air: jumps.js)
+      if (krS[q] > 0) v *= 1 - o.kinkV * clamp((krS[q] - 1 / 40) / (1 / 15 - 1 / 40), 0, 1);
       vq[q] = Math.min(o.vCap, v, cap[q]);
     }
     for (let q = PL; q >= 0; q--) {
       const vn = vq[q + 1];
       const lat = (vn * vn * Math.abs(kq[q + 1])) / (aLatAt(vn) * G);
-      const fc = Math.max(o.trail, Math.sqrt(Math.max(0, 1 - lat * lat))) * (road.weight ? road.weight((pj + q) * DS, vn) : 1);
-      vq[q] = Math.min(vq[q], Math.sqrt(vn * vn + 2 * o.aBrk * G * fc * DS));
+      const fc = Math.max(o.trail, Math.max(0, 1 - lat * lat) ** o.both) * (road.weight ? road.weight((pj + q) * DS, vn) : 1);
+      vq[q] = Math.min(vq[q], Math.sqrt(vn * vn + 2 * aPlan * G * fc * DS));
     }
     let v = v0, t = 0;
     for (let q = 1; q <= PL; q++) { v = Math.min(vq[q], Math.sqrt(v * v + 2 * C.accel * G * DS)); t += DS / Math.max(1, v); }
@@ -183,6 +187,9 @@ export function createBrain({ road }, opt = {}) {
       pn[q] = q + shift >= 0 && q + shift < M - 2 && Math.abs(shift) < 20 ? pn[q + shift] : n[k];
     }
     pj = j;
+    for (let q = 1; q <= PL + 1; q++) kr[q] = curvOf(zero, q);
+    kr[0] = kr[1];
+    for (let q = 0; q <= PL + 1; q++) { const k = Math.abs(kr[Math.max(0, q - 1)] + 2 * kr[q] + kr[Math.min(PL + 1, q + 1)]) / 4; krS[q] = k * clamp((k - 1 / 40) / (1 / 20 - 1 / 40), 0, 1); }
     // Start from the last plan where the car is still on it (the tracker takes out small
     // errors); strayed from it (a slide, a hit, a big correction), start from where the
     // car is and the way it's going.
@@ -278,7 +285,7 @@ export function createBrain({ road }, opt = {}) {
     profile(pn, speed);
   }
 
-  let gas = 0, foot = 0, hold = 0, aBs = 0, lastGear = 0, sinceShift = 9, armed = true;
+  let guardT = 0, gas = 0, foot = 0, hold = 0, aBs = 0, lastGear = 0, sinceShift = 9, armed = true;
   let road_ = 1;
   const GEARS = [3.15, 2.18, 1.57, 1.19, 0.94, 0.76]; // (the GT86's: only if the car doesn't give its own)
   const feet = createFeet(o.feet); // (auto drive's: driving/feet.js)
@@ -288,6 +295,7 @@ export function createBrain({ road }, opt = {}) {
     step(dt, s) {
       if (s.can && !own) { own = true; for (const k of ['aLat', 'aLo', 'aHi']) if (o[k] != null) o[k] *= s.can.lat; o.aBrk *= s.can.brk; } // (plans from its own car's grip)
       { const g = s.mu ?? 1; if (g !== road_) { for (const k of ['aLat', 'aLo', 'aHi', 'aBrk']) if (o[k] != null) o[k] *= g / road_; road_ = g; } } // (…on this road, as it is now)
+      aPlan = o.aBrk * o.planBrk * (1 - (1 - o.planLow) * clamp((0.8 - (s.mu ?? 1)) / 0.45, 0, 1));
       const m = s.metres;
       const j = Math.floor(m / DS);
       ensure(j);
@@ -302,7 +310,7 @@ export function createBrain({ road }, opt = {}) {
       const vtPlan = (x) => {
         const qx = qc + frac + x / DS, qi = Math.floor(qx);
         let v = Infinity;
-        for (let q = qi + 1; q <= PL; q++) v = Math.min(v, Math.sqrt(vq[q] * vq[q] + 2 * o.aBrk * G * Math.max(0, (q - qx) * DS)));
+        for (let q = qi + 1; q <= PL; q++) v = Math.min(v, Math.sqrt(vq[q] * vq[q] + 2 * aPlan * G * Math.max(0, (q - qx) * DS)));
         const i = clamp(qi, 0, PL + 1);
         return Math.min(v, vq[i] + (vq[at(i + 1)] - vq[i]) * (qx - qi));
       };
@@ -332,18 +340,46 @@ export function createBrain({ road }, opt = {}) {
       }
 
       // steering: follow the plan
-      const lq = qc + frac + (2 + speed * o.look) / DS;
+      // Where it is on its line, and how far off it: measured to the line itself, not along the middle of the road. Hugging the inside of a
+      // 10 m corner a car passes the road's metres half as fast again as its own, and the line looked bent the wrong way half way round.
+      let lq = qc + frac + (2 + speed * o.look) / DS, astray = s.lateral - lineOff;
+      if (o.onLine) {
+        let bd = Infinity, bq = 0, bu = 0, bL = DS;
+        for (let q = Math.max(0, qc - 2); q <= Math.min(PL, qc + 3); q++) {
+          const ax = X(pn, q), az = Z(pn, q), ux = X(pn, q + 1) - ax, uz = Z(pn, q + 1) - az, l2 = ux * ux + uz * uz, u = clamp(((s.x - ax) * ux + (s.z - az) * uz) / l2, 0, 1), dx = s.x - ax - ux * u, dz = s.z - az - uz * u, d = dx * dx + dz * dz;
+          if (d < bd) { bd = d; bq = q; bu = u; bL = Math.sqrt(l2); astray = (dx * uz - dz * ux) / bL + ((kq[q] * (1 - u) + kq[at(q + 1)] * u) * l2 * u * (1 - u)) / 2; } // (+ = left of it; the line bows out from the straight between two points)
+        }
+        let left = 2 + speed * o.look + bu * bL; lq = bq;
+        while (lq < PL) { const l = Math.hypot(X(pn, lq + 1) - X(pn, lq), Z(pn, lq + 1) - Z(pn, lq)); if (left < l) { lq += left / l; break; } left -= l; lq++; }
+      }
       const li = clamp(Math.floor(lq), 1, PL), lf = clamp(lq - li, 0, 1);
-      const hx = X(pn, li + 1) - X(pn, li), hz = Z(pn, li + 1) - Z(pn, li);
-      const lineHead = Math.atan2(hx, hz);
+      const headOf = (q) => Math.atan2(X(pn, q + 1) - X(pn, q), Z(pn, q + 1) - Z(pn, q));
+      let lineHead = headOf(li);
+      if (o.onLine) { const n = clamp(lf < 0.5 ? li - 1 : li + 1, 0, PL); lineHead += wrapA(headOf(n) - lineHead) * Math.abs(lf - 0.5); } // (a stretch's heading is its middle's)
       const kl = kq[li] * (1 - lf) + kq[at(li + 1)] * lf;
+      // Will it meet a wall whatever it does with the wheel? (as auto drive's)
+      let danger = false;
+      if (o.guard && speed > 5) {
+        const a = aLatAt(speed) * G * 0.95, th0 = wrapA(Math.atan2(s.vx, s.vz) - s.roadHeading), kNow = clamp(s.yaw / speed, -0.12, 0.12), wait = speed * 0.12, far = Math.min(90, speed * 1.8), dec = 2 * 0.6 * o.aBrk * G;
+        for (const w of [1, -1]) {
+          let x = s.lateral, h = th0, on = 0; // (on: m along the centre line; inside a bend the road goes by faster than the car)
+          for (let d = 0; d < far && !danger; d += 1.5) {
+            const qq = clamp(qc + frac + on / DS, 0, PL), qi = Math.floor(qq), k = kr[qi] + (kr[qi + 1] - kr[qi]) * (qq - qi), go = (1.5 * Math.max(0, Math.cos(h))) / Math.max(0.4, 1 - k * x), v2 = Math.max(25, vq[qi] * vq[qi], speed * speed - dec * d), turn = d < wait ? kNow : -w * Math.min(a / v2, 0.16);
+            h += turn * 1.5 - k * go; on += go; if (h * w < -0.15) h = -0.15 * w;
+            x += Math.sin(h) * 1.5;
+            if (x * w > road.half + ex[pt(pj + qi)] + 0.1 && h * w > 0.12) danger = true;
+          }
+          if (danger) break;
+        }
+      }
+      guardT = danger ? guardT + dt : 0;
       const vh = speed > 2 ? Math.atan2(s.vx, s.vz) : s.heading;
       const beta = speed > 2 ? Math.atan2(s.slip, Math.max(0.5, s.speed)) : 0;
       const bDeg0 = Math.abs(beta) * 57.3;
       const trackW = clamp(1 - (bDeg0 - o.slideFrom) / o.slideSpan, o.trackMin, 1); // sliding: catching it comes first
       const kHere = kq[at(qc)] * (1 - frac) + kq[at(qc + 1)] * frac;
       const yawErr = speed * kHere - s.yaw; // + = turning less left than the line
-      const steerRad = trackW * (wrapA(lineHead - vh) - Math.atan((o.offGain * (s.lateral - lineOff)) / (speed + 2))) + Math.atan(2.74 * kl) + beta * o.cs + o.yawGain * yawErr;
+      const steerRad = trackW * (wrapA(lineHead - vh) - clamp(Math.atan((o.offGain * astray) / (speed + 2)), -o.offMax, o.offMax)) + Math.atan(2.74 * kl) + beta * o.cs + o.yawGain * yawErr;
       let sr = steerRad;
       if (o.fSlip > 0 && s.speed > 5) {
         // don't steer the fronts past their grip peak (more lock only scrubs)
@@ -369,6 +405,7 @@ export function createBrain({ road }, opt = {}) {
       // ease the brake with cornering load and slide (the rear goes light)
       const latNow = (speed * Math.abs(s.yaw)) / G;
       brake *= clamp(1 - (latNow / (o.aLat * o.brakeFadeAt)) ** 2, o.brakeFloor, 1) * clamp(1 - (Math.abs(beta) * 57.3 - o.betaFade) / 8, 0.2, 1);
+      if (guardT > 0.04) brake = 1; // (feet.js gives what the tyres have left)
       // a foot, not a switch: on in ~0.12 s, off in ~0.2 s
       brake = brake > foot ? Math.min(brake, foot + o.brakeOn * dt) : Math.max(brake, foot - o.brakeOff * dt);
       if (brake < 0.02) brake = 0;

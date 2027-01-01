@@ -243,12 +243,13 @@ export async function duel(V, url, { carA = 'toyota-gt86', carB = 'toyota-gt86',
   const R = { t: 0, contacts: 0, incidents: [] };
   const dt = 1 / 60;
   let passT = null, aheadSince = null;
-  const trace = [];
+  const trace = [], walls = [];
   while (R.t < seconds) {
     if (Math.round(R.t * 60) % 60 === 0) trace.push(`${R.t.toFixed(0)}s gap${(B.metres - A.metres).toFixed(0)} A${Math.round(A.driver.state.vel.length() * 3.6)}@${(A.lateral ?? 0).toFixed(1)} B${Math.round(B.driver.state.vel.length() * 3.6)}@${(B.lateral ?? 0).toFixed(1)}${A.driver.state.hit > 0 ? ' Ahit' : ''}`);
     stepEntrant(A, B, R.t, dt, road);
     stepEntrant(B, A, R.t, dt, road);
     R.t += dt;
+    for (const e of [A, B]) { const I = e.driver.state.impact; if (I && I.dv > 1) { if (R.t - (e.wallT ?? -9) > 1.5) walls.push({ who: e.name, t: +R.t.toFixed(1), m: Math.round(e.metres), dv: +I.dv.toFixed(1), head: +(Math.max(0, I.nose) * I.dv).toFixed(1), kmh: Math.round(e.driver.state.vel.length() * 3.6) }); e.wallT = R.t; } } // (what they hit that stands still)
     const hitV = carContact(A, B);
     if (hitV > 0.3) judge(R, A, B, hitV);
     slipstream(A, B, dt); slipstream(B, A, dt);
@@ -256,7 +257,7 @@ export async function duel(V, url, { carA = 'toyota-gt86', carB = 'toyota-gt86',
     // a pass: A clear ahead (by more than a car) and staying there 3 s
     if (A.metres - B.metres > 5) { aheadSince ??= R.t; if (passT == null && R.t - aheadSince > 3) passT = aheadSince; } else aheadSince = null;
   }
-  return { passT, gap: +(A.metres - B.metres).toFixed(1), contacts: R.contacts, incidents: R.incidents, penA: A.pen, penB: B.pen, barrierA: +A.hits.toFixed(2), barrierB: +B.hits.toFixed(2), resets: A.resets + B.resets, trace };
+  return { passT, gap: +(A.metres - B.metres).toFixed(1), walls, km: +((A.metres + B.metres - 2 * from - gapB) / 1000).toFixed(2), contacts: R.contacts, incidents: R.incidents, penA: A.pen, penB: B.pen, barrierA: +A.hits.toFixed(2), barrierB: +B.hits.toFixed(2), resets: A.resets + B.resets, trace };
 }
 
 // What an engineer gets to work with (race/engineer-*.js): the cars, and test drives with

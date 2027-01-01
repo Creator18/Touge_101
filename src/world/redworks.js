@@ -7,10 +7,10 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) 
 const dim = (hex, k) => { const f = (s) => Math.min(255, Math.round(((hex >> s) & 255) * k)); return (f(16) << 16) | (f(8) << 8) | f(0); };
 const pick = (a, q) => a[Math.min(a.length - 1, Math.floor(q * a.length))];
 const BRICK = [0xc98871, 0xc2806a, 0xcf917a], STONE = [0xe6d8b6, 0xdccca6, 0xeadfc2], UNDER = 0xa3705f, GREY = 0xd8d0bc, BALLAST = 0x9a8f86, STEEL = 0x8d9698;
-const TAN = [0xd9bf92, 0xd1b587, 0xe0c89e], COPE = 0xe9d7b3, WHITE = 0xf6f2e6, TILE = [0xcf6e42, 0xda7f50, 0xc46239, 0xe09262], TRIM = 0xf6f0e0, GLASS = 0x39505c, WARM = 0xffd28a, DARK = 0x1b242c;
+const TAN0 = [0xd9bf92, 0xd1b587, 0xe0c89e], COPE0 = 0xe9d7b3, WHITE = 0xf6f2e6, TILE = [0xcf6e42, 0xda7f50, 0xc46239, 0xe09262], TRIM = 0xf6f0e0, GLASS = 0x39505c, WARM = 0xffd28a, DARK = 0x1b242c;
 
 export function redWorks(D, red) {
-  const { B, glow } = D, drop = red.drop, box = (...a) => B.box(...a), quad = (...a) => B.quad(...a), bar = (...a) => B.bar(...a);
+  const { B, glow } = D, TAN = red.tan ?? TAN0, COPE = red.cope ?? COPE0, drop = red.drop, box = (...a) => B.box(...a), quad = (...a) => B.quad(...a), bar = (...a) => B.bar(...a);
   const at = (x, z, Y, t, n) => { B.anchor = [x, z]; B.k = 1; B.yaw = Math.atan2(n[0], n[1]); B.o = [x, Y, z]; B.F = (u, v, w) => [x + t[0] * u + n[0] * w, drop(Y + v, z), z + t[1] * u + n[1] * w]; };
   const world = () => { B.anchor = null; B.k = 1; B.F = (x, Y, z) => [x, drop(Y, z), z]; }, rnd = (i, n) => { const x = Math.sin(i * 91.7 + n * 173.3) * 43758.5453; return x - Math.floor(x); };
 
@@ -81,7 +81,7 @@ export function redWorks(D, red) {
 
   // ---- the parapet: low, tan, in lengths with gaps between, each end painted white; along the beach a white rail on it ----
   function* parapet(P, i0, i1) {
-    const always = (i) => red.wallAt(i) > 1.1, here = (i) => i > P.a + 3 && i < P.b - 4 && (always(i) || (((i % 19) + 19) % 19 > 2 && rnd(Math.floor(i / 19), P.st) < 0.86)), G = (X, o) => { const p = red.at(X, 1, o); return p && [p[0], red.real(p), p[2]]; }; let c = 0;
+    const always = (i) => red.railed?.(i) || red.wallAt(i) > 1.1, here = (i) => i > P.a + 3 && i < P.b - 4 && !red.bare?.(i) && (always(i) || (((i % 19) + 19) % 19 > 2 && rnd(Math.floor(i / 19), P.st) < 0.86)), G = (X, o) => { const p = red.at(X, 1, o); return p && [p[0], red.real(p), p[2]]; }; let c = 0;
     for (let i = Math.max(i0, P.a + 3); i < Math.min(i1, P.b - 3); i++) {
       if (!here(i)) continue; const A = G(i, 1.3), Z = G(i + 1, 1.3), A2 = G(i, 2.1), Z2 = G(i + 1, 2.1); if (!A || !Z || !A2 || !Z2) continue; world();
       const nn = (p, q) => { const l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1; return [(q[0] - p[0]) / l, (q[2] - p[2]) / l]; }, na = nn(A, A2), nz = nn(Z, Z2), sand = red.sandAt(i) > 0.4, h = sand ? 0.42 : 0.6, w = 0.2, r = (n) => rnd(i, n), M = [(A[0] + Z[0]) / 2, (A[1] + Z[1]) / 2 + 0.3, (A[2] + Z[2]) / 2];

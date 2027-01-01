@@ -1568,14 +1568,17 @@ export function createDriver(car, pose = {}) {
   // What this car can do on dry asphalt, held round a bend and braking. The AI drivers plan from it.
   const can = (() => {
     const worth = (Fz) => Fz * Math.max(0.5, 1 - T.loadSensitivity * (Fz / nominal - 1));
-    let lat = 1, brk = 1;
+    let lat = 1, brk = 1, bal = 1;
     for (let i = 0; i < 12; i++) {
       const axle = (share, front) => { const N = m * G * share, dF = Math.min(N / 2, (lat * G * m * share * cgHeight) / track); return (T.mu * (front ? 1 : T.rearGrip) * (worth(N / 2 + dF) + worth(N / 2 - dF))) / N; };
       lat = Math.min(axle(fw, true), axle(1 - fw, false));
       const Nf = m * G * Math.min(1, fw + (brk * cgHeight) / wheelbase), Nr = m * G - Nf;
       brk = (T.muLong * 2 * (worth(Nf / 2) + worth(Nr / 2))) / (m * G);
+      // (and no more than when the first axle locks: with the brakes' balance off the load's, the other never gives all it has)
+      bal = Math.min((T.muLong * 2 * worth(Nf / 2)) / Math.max(0.05, brakeFront), (T.muLong * 2 * worth(Nr / 2)) / Math.max(0.05, 1 - brakeFront)) / (m * G);
+      brk = Math.min(brk, bal);
     }
-    return { lat: lat / 1.05, brk: brk / 1.19, tip: track / (2 * cgHeight) / lat }; /* tip: the g that would tip it over, for each g its tyres hold: near 1, a tall car on sticky tyres goes over rather than slides */ // (against the GT86 the AI drivers' plans were tuned on)
+    return { lat: lat / 1.05, brk: brk / 1.06, tip: track / (2 * cgHeight) / lat }; /* tip: the g that would tip it over, for each g its tyres hold: near 1, a tall car on sticky tyres goes over rather than slides */ // (against the GT86 the AI drivers' plans were tuned on)
   })();
 
   parts.settle = release;

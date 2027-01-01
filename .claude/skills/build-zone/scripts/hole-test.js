@@ -15,6 +15,9 @@
 // lake(a, b): the same for the lakeside (lake.js), its hill, its shore and its bed.
 // red(a, b): the same for the Riviera's red corniche (redcoast.js), from the water's edge up the hill.
 // seafront(a, b): the same for the Riviera's sea front (seafront.js), from the water's edge over the walk, the road and the hotels' yards up the hill.
+// firs(a, b): the same for its forest pass (firpass.js).
+// clue(a, b): the same for its red gorge (redgorge.js), over both walls and the ridge beyond.
+// perche(a, b): the same for the Riviera's perched village (perche.js), from the water's edge over the spur and the road up the terraces.
 // shingle(a, b): the same from England's road down to the water, over its sea wall and beaches (shingle.js).
 //   const H = (await import('/.claude/skills/build-zone/scripts/hole-test.js')).default;  H(900, 1300)
 import { HALF } from '/src/world/track.js';
@@ -64,6 +67,7 @@ export const market = (a, b, o = {}) => village(a, b, { ...o, inland: 160, foot:
 export const cove = (a, b, o = {}) => village(a, b, { ...o, inland: 160, foot: (c, i) => (c.coveOwn(i) && c.coveOwn(i + 1) ? Math.min(c.coveFoot(i) ?? 999, c.coveFoot(i + 1) ?? 999) : null) });
 export const lake = (a, b, o = {}) => village(a, b, { ...o, inland: 150, foot: (c, i) => (c.lakeOwn(i) && c.lakeOwn(i + 1) ? HALF + 95 : null) }); // (out over the lake's bed as well)
 export const red = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.redOwn(i) && c.redOwn(i + 1) ? Math.min(c.redFoot(i) ?? 999, c.redFoot(i + 1) ?? 999) : null) });
+export const perche = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.perOwn(i) && c.perOwn(i + 1) ? Math.min(c.perFoot(i) ?? 999, c.perFoot(i + 1) ?? 999) : null) });
 export const seafront = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.frontOwn(i) && c.frontOwn(i + 1) ? Math.min(c.frontFoot(i) ?? 999, c.frontFoot(i + 1) ?? 999) : null) });
 export function village(a, b, { step = 0.61, out = 0.73, past = 0, inland = 100, foot: footAt = (c, i) => c.paddyFoot(i) } = {}) {
   const c = __dev.course(), t0 = performance.now(), z0 = c.at(a, 0).z, z1 = c.at(b, 0).z, bins = land(c, Math.min(z0, z1) - 8, Math.max(z0, z1) + 8), bad = []; let points = 0;
@@ -90,3 +94,6 @@ export default function holes(a, b, { from = 17, step = 0.47, out = 0.83, past =
   }
   return { points, bad: bad.length, ms: Math.round(performance.now() - t0), first: bad.slice(0, 14) };
 }
+export const highs = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.highOwn(i) && c.highOwn(i + 1) ? Math.min(c.highFoot(i) ?? 999, c.highFoot(i + 1) ?? 999) : null) });
+export const firs = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.firOwn(i) && c.firOwn(i + 1) ? Math.min(c.firFoot(i) ?? 999, c.firFoot(i + 1) ?? 999) : null) });
+export const clue = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.clueOwn(i) && c.clueOwn(i + 1) ? Math.min(c.clueFoot(i) ?? 999, c.clueFoot(i + 1) ?? 999) : null) });

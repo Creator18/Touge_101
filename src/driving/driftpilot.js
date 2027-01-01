@@ -89,6 +89,8 @@ export const DRIFT = {
   kTurn: 0.339,    // throttle per rad/s it turns less than asked, sliding (spinning rears let go sideways, and the car turns; lifting has them bite and it stops turning)
   kFast: 0.3,      // throttle off per m/s faster than the road ahead allows, in a slide (a slide held on the power into a tighter bend)
   plan: 1.08,      // times the plan's own speed here it goes by at most, in a slide
+  quit: 3,         // m/s over what the road ahead allows at which a slide is given up for the brakes (0: never), and the power is all off: going in, as much more as `gate` lets it
+  over: 1,         // (0: an entry that brought no slide goes on for its 2.5 s, whatever the road does meanwhile)
   retry: 0.439,    // s after a pull of the handbrake that brought no slide before the next
   bWide: 0.196,    // rad more of slide per rad it runs wide (more angle scrubs more speed)
   floor: 0.042,    // least throttle in a slide short of its angle, however wide it runs: the rears kept loose
@@ -98,7 +100,7 @@ export const DRIFT = {
 
 export function createDriftPilot(opt = {}) {
   const K = { ...DRIFT, ...opt };
-  let state = 'grip', side = 0, t = 0, I = 0, prevB = 0, dB = 0, linking = false, dead = 0, hbT = 0, drag = 0, rest = 0, idle = 0;
+  let state = 'grip', side = 0, t = 0, I = 0, prevB = 0, dB = 0, tIn = 0, linking = false, dead = 0, hbT = 0, drag = 0, rest = 0, idle = 0;
   const go = (st) => { state = st; t = 0; };
   const dbg = { fv: 0, path: 0, rWant: 0, front: 0 };
 
@@ -141,8 +143,9 @@ export function createDriftPilot(opt = {}) {
         const b = nextBend(curvAt, speed * K.lead + 4);
         if (!b || speed > Math.min(this.vCap(lineK, speed), (c.vt ?? Infinity) * K.plan) * K.gate) return null; // (still braking for it: grip driving brakes)
         if (speed < K.slow * this.vCap(lineK, speed)) return null; // (from a standing start: up to speed first)
-        side = b.side; I = 0; linking = false; hbT = 0; go('entry');
+        side = b.side; I = 0; linking = false; hbT = 0; tIn = 0; go('entry');
       }
+      tIn += dt;
       const fv = Math.atan2(s.slip + FRONT * s.yaw, Math.max(1, s.speed)); // where the fronts are going (rad, + = left of the car's nose)
       const lagged = fv - side * clamp(K.kLag * dB, -0.35, 0.35), aBack = K.aBack || K.aMax; // (where they will be going by the time the wheel is there)
       // The line asks for a yaw rate: the bend's (speed × its tightest curvature in the next
@@ -158,6 +161,8 @@ export function createDriftPilot(opt = {}) {
       // speed profile that brought the car in assumed it'd be braked to
       const vBend = Math.min(this.vCap(lineK, speed), (c.vt ?? Infinity) * K.plan); // (the plan knows more of the road: standing water, a bend after this one)
       const lfb = clamp((speed - vBend - 1) * K.kBrake, 0, K.brakeMax); // left foot: scrub speed, rears still driven
+      const fast_ = K.quit ? clamp(2 - (2 * (speed - vBend)) / K.quit, 0, 1) : 1; // (how much of the least throttle a slide is held with is still right: none, far too fast)
+      if (K.quit && state !== 'recover' && Math.abs(beta) < 0.3 && speed - vBend > K.quit + (K.gate - 1) * vBend * clamp(1 - tIn / 1.2, 0, 1)) { go('grip'); side = 0; return null; }
       const out = (steerRad, throttle, handbrake = 0, brake = 0) => ({ throttle: clamp(throttle, 0, 1), brake, steer: clamp(steerRad / c.lock, -1, 1), handbrake, direct: true });
 
       if (state === 'recover') {
@@ -174,17 +179,18 @@ export function createDriftPilot(opt = {}) {
         dbg.le = c.latErr; dbg.path = path;
         if (bm > 0.15 + K.tillT * tight && t > 0.1) go('hold');
         else if (bm > 0.15 && t > 0.1 && (hbT === 0 || hbT > K.hbMin)) go('hold');
+        else if (K.over && bm < 0.15 && t > (linking ? K.linkT : 0.15) && kMax < K.kIn && lineK(speed * 0.35) * side < -K.kIn) { go('grip'); side = 0; return null; } // its bend is over and the next one turns the other way: it went on waiting for this slide, at times on full power, into the far wall
         else if (t > 2.5 || (bm < 0.08 && speed < K.slow * 0.8 * vBend)) { go('grip'); side = 0; return null; } // never stepped out: grip it round
         else {
           // braking drift: too fast for the bend, brake while turning in (the rear goes light
           // and steps out, and the speed comes off); at the bend's speed, throttle on, and a
           // handbrake tap if it still won't rotate
           const over = speed - vBend, swing = linking && t < K.linkT;
-          if (over > 1.5 && (hbT === 0 || (hbT > K.hbMin && bm < 0.05 && !linking))) return out(turn, 0.15, 0, clamp(over * K.kEntryBrake, 0.15, K.entryBrake));
+          if (over > 1.5 && (hbT === 0 || (hbT > K.hbMin && bm < 0.05 && !linking))) return out(turn, 0.15 * fast_, 0, clamp(over * K.kEntryBrake, 0.15, K.entryBrake));
           const rWant = Math.abs(speed * kMax);
           // (not while the line still wants the wheel turned away from the bend: a tap then
           // rotates the car the wrong way, and it slides across the road)
-          if (hbT === 0 && !swing && side * path < -K.hbAway) return out(turn, clamp(1 - K.kEntryThr * Math.max(0, over), 0.2, 1));
+          if (hbT === 0 && !swing && side * path < -K.hbAway) return out(turn, clamp(1 - K.kEntryThr * Math.max(0, over), 0.2 * fast_, 1));
           hbT += dt;
           if (swing) hbT = 0;
           if (linking && bm < -0.1) return out(turn, K.swGas);
@@ -192,7 +198,7 @@ export function createDriftPilot(opt = {}) {
           const hb = !swing && hbT < K.hbMax + K.hbLong * tight && side * s.yaw < rWant + K.hbYaw && (hbT < K.hbMin || (bm < K.hbTill + K.tillT * tight && side * s.yaw < K.hbRate * rWant));
           // (off the handbrake, swinging across or waiting for the tail: only as much power as
           // doesn't carry more speed into the bend than it takes)
-          return out(turn, hb ? 1 : clamp(1 - K.kEntryThr * Math.max(0, over), 0.2, 1), hb ? 1 : 0);
+          return out(turn, hb ? 1 : clamp(1 - K.kEntryThr * Math.max(0, over), 0.2 * fast_, 1), hb ? 1 : 0);
         }
       }
       if (state === 'hold' || state === 'exit') {
@@ -214,7 +220,7 @@ export function createDriftPilot(opt = {}) {
         const wide = side * path; // + = the line is inside the travel: running wide
         let thr = (state === 'hold' ? K.thrBase + K.kP * e + K.kI * I - K.kD * dB : 0.35 + K.kP * e) - K.kLine * wide;
         if (state === 'hold') thr += K.kTurn * clamp(side * (rStar - side * K.kBeta * (bm - want) - s.yaw), -1, 1) * clamp(bm / 0.15, 0, 1);
-        if (state === 'hold' && e > 0) thr = Math.max(thr, K.floor);
+        if (state === 'hold' && e > 0) thr = Math.max(thr, K.floor * fast_);
         thr -= K.kFast * Math.max(0, speed - vBend - 1);
         // running wide and the tail not out: another pull of the handbrake swings it round and takes the speed off
         rest -= dt;
@@ -233,7 +239,7 @@ export function createDriftPilot(opt = {}) {
         const brake = lfb * clamp(-over / 0.1, 0, 1);
         Object.assign(dbg, { fv, path, rWant: rStar, front, le: c.latErr });
         if (drag > 0) return out(fv + front, 1, 1);
-        return out(lagged + front, brake > 0 ? Math.max(thr, 0.3) : thr, 0, brake);
+        return out(lagged + front, brake > 0 ? Math.max(thr, 0.3 * fast_) : thr, 0, brake);
       }
       return null;
     },

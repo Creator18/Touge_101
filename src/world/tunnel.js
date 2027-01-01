@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { crownFacets } from './mountain.js';
 import { Cache } from './memory.js';
 import { ROCK as RED } from './redcoast.js';
+import { LIME } from './perche.js';
 
 // The tunnels (upgrade items 29 to 35; design/zones/tunnel-*.md, gritstone-portal.md), each whole, from the chunk it begins in.
 //
@@ -85,7 +86,7 @@ export function createTunnels({ S, DS, HALF, TW, VAL, MTN, ptF, landPt, heightAt
       const top = kind === 'grit' ? 8.35 : kind === 'stone' ? 8.3 : 9.1 + 0.7 * hash(key, t.a, 22 + e), cut = {}; for (const s of [-1, 1]) cut[s] = kind === 'wall' && open[s] && hash(key, t.a, 24 + e * 2 + s) < 0.7 ? 2.3 + 0.8 * hash(key, t.a, 30 + e) : 0;
       return { e, i, f, dir: e ? 1 : -1, english, open, kind, top, cut, half: kind === 'arch' ? WA : WE, sub: ['grand', 'named', 'plain'][Math.floor(h(3) * 2.999)], face: english ? 'grass' : h(5 + e) < 0.42 && kind !== 'arch' && kind !== 'stone' ? 'lattice' : 'rock' };
     };
-    const low = ['town', 'village', 'tea', 'cotswold', 'downs', 'mill', 'holloway', 'cove', 'market', 'lake', 'corniche', 'boulevard', 'shore', 'harbour', 'port', 'industry', 'causeway'].reduce((s, k) => Math.max(s, (regionW(ta, k) + regionW(tb, k)) / 2), 0);
+    const low = ['town', 'village', 'tea', 'cotswold', 'downs', 'mill', 'holloway', 'cove', 'market', 'lake', 'corniche', 'perche', 'clue', 'firs', 'alpe', 'boulevard', 'shore', 'harbour', 'port', 'industry', 'causeway'].reduce((s, k) => Math.max(s, (regionW(ta, k) + regionW(tb, k)) / 2), 0);
     const p = { n, t, L, h, F, te, took: F ? (te ? F.tookB : F.took) : 0, D: F ? S(ta).gap ?? F.arms[0][ta - F.F].gap : 0, from: F && te && F.tookB !== (twin ? 1 : 0) ? F.m0 - 40 - t.a : 0, stop: F && !te && F.took !== (twin ? 1 : 0) ? F.mid + 40 - t.a : Infinity, name: F ? (te ? F.namesB : F.names)[twin ? 1 : 0] : t.name, ends: [mouth(0), mouth(1)], crest: mix(24, 18, low) + 4 * (h(4) - 0.5), inside: stone ? 'stone' : wood ? 'bare' : 'panel', stripe: h(6) < 0.3, light: city && h(7) < 0.5 ? 'white' : wood || h(7) < 0.2 ? 'stagger' : 'pair' };
     plans.set(n, p);
     return p;
@@ -118,7 +119,7 @@ export function createTunnels({ S, DS, HALF, TW, VAL, MTN, ptF, landPt, heightAt
       const u = (US[k] + US[k + 1]) / 2, o = (ROWS[q] + ROWS[q + 1]) / 2, m = p.ends[u < L / 2 ? 0 : 1], v = m.e ? L - u : u;
       const two = p.D && m.e === p.te, oo = two && o > p.D / 2 ? o - p.D : o; if (v < 0.1 && (Math.abs(oo) < m.half || (two && o > 0 && o < p.D))) continue; // (the road and the wall; between two mouths side by side the wall runs on)
       const V = [G[k][q], G[k + 1][q], G[k + 1][q + 1], G[k][q + 1]]; if (V.every((w) => w.y < w.ly - 0.9)) continue;
-      const cut = v > 0 && v < 3.2 && Math.abs(oo) < m.half + 4 && m.face !== 'grass' && m.kind !== 'arch', c = (x) => { const r = hash(key, t.a * 11 + k, q * 2 + x + 400); return cut ? (m.face === 'lattice' ? C(0x5d6b41, 0.94 + 0.12 * r) : C(pick(dry[u < L / 2 ? 0 : 1] ? RED : ROCK, r), 0.95)) : C(v < 0 && m.english === false ? pick(MEADOW, r) : greens(m.i, r, noise('tunHeath', u + o * 1.3 + t.a, 11)), 0.94 + 0.12 * hash(key, t.a + k, q + x * 50 + 500)); };
+      const cut = v > 0 && v < 3.2 && Math.abs(oo) < m.half + 4 && m.face !== 'grass' && m.kind !== 'arch', c = (x) => { const r = hash(key, t.a * 11 + k, q * 2 + x + 400); return cut ? (m.face === 'lattice' ? C(0x5d6b41, 0.94 + 0.12 * r) : C(pick(dry[u < L / 2 ? 0 : 1] ? (regionW(p.ends[u < L / 2 ? 0 : 1].i, 'perche') > 0.5 ? LIME : RED) : ROCK, r), 0.95)) : C(v < 0 && m.english === false ? pick(MEADOW, r) : greens(m.i, r, noise('tunHeath', u + o * 1.3 + t.a, 11)), 0.94 + 0.12 * hash(key, t.a + k, q + x * 50 + 500)); };
       const [a, b, d, e] = V.map((w) => w.p), at3 = (x, y, z, w) => (dry[u < L / 2 ? 0 : 1] && !cut ? rouge().paint([0, 1, 2].map((n) => (x[n] + y[n] + z[n]) / 3), Math.max(0.66, flatOf(x, y, z)), hash(key, t.a + k, q * 2 + w) * 1e6 | 0) : c(w));
       if (Math.abs(a[1] - d[1]) < Math.abs(b[1] - e[1])) { land.tri(a, b, d, at3(a, b, d, 0)); land.tri(a, d, e, at3(a, d, e, 1)); } else { land.tri(a, b, e, at3(a, b, e, 0)); land.tri(b, d, e, at3(b, d, e, 1)); }
     }

@@ -20,6 +20,10 @@ import { marketWorks } from './marketworks.js';
 import { lakeWorks } from './lakeworks.js';
 import { millWorks } from './millworks.js';
 import { redWorks } from './redworks.js';
+import { perchWorks } from './perchworks.js';
+import { gorgeWorks } from './gorgeworks.js';
+import { firWorks } from './firworks.js';
+import { highWorks } from './highworks.js';
 import { frontWorks } from './frontworks.js';
 import { Cache } from './memory.js';
 
@@ -42,7 +46,7 @@ function obbOverlap(a, b, grow = 0) {
 }
 
 export function createEngland(ctx) {
-  const { crestWall, chalk, lime, mill, holl, cove, market, lake, red, front, hillAt, S, DS, HALF, VAL, MTN, pt, landPt, liftY, landHeightXZ, heightAt, nearest, limit, regionW, eng, random, hash, ch, tunnelNear, absK, noise } = ctx;
+  const { crestWall, chalk, lime, mill, holl, cove, market, lake, red, perche, rouge, sapin, alpe, front, hillAt, S, DS, HALF, VAL, MTN, pt, landPt, liftY, landHeightXZ, heightAt, nearest, limit, regionW, eng, random, hash, ch, tunnelNear, absK, noise } = ctx;
   const HUES = { datepalm: 0x568f5a, fanpalm: 0x5f9a5c, palm: 0x5c9160, cypress: 0x2f5f49, umbrella: 0x4f8a4e };
   const KINDS = ['boulevard', 'cotswold', 'moor', 'shore', 'downs', 'gorge', 'mill', 'holloway', 'cove', 'market', 'lake'];
   const cache = new Cache(), churchCache = new Cache();
@@ -357,7 +361,7 @@ export function createEngland(ctx) {
     // trees and rocks off the road: oaks in the village's fields (never two crowns in one), a lone
     // thorn and crags on the moor (clear of the walls)
     yield 'england fields';
-    yield* valley(); yield* lane(); yield* harbour(); yield* town(); yield* shoreside(); yield* redcoast(); yield* seafront();
+    yield* valley(); yield* lane(); yield* harbour(); yield* town(); yield* shoreside(); yield* redcoast(); yield* seafront(); yield* perched(); yield* redgorge(); yield* forestpass(); yield* highpass();
     for (let k = Math.floor(i0 / chalk.SIGHT) - 1; k <= Math.floor(i1 / chalk.SIGHT); k++) { // a clump of beeches on the brow of a down
       const s = chalk.sight(k); if (!s || s.kind !== 'clump' || s.X < i0 || s.X >= i1) continue; const put = [];
       for (let q = 0; q < 34; q++) { const h = (n) => hash(ch('beech'), k * 64 + q, n), a = h(0) * 6.283, t = Math.sqrt(h(1)) * 23, p = hillAt(s.X + (Math.cos(a) * t) / DS, s.d + Math.sin(a) * t * 0.8); if (put.some((e) => Math.hypot(e[0] - p[0], e[1] - p[2]) < 5.2)) continue; put.push([p[0], p[2]]); const z = (1.25 + 0.35 * h(2)) * (1.12 - 0.4 * (t / 23) ** 2); grove.put('oak', h(3), p[0], p[1] - 0.3, p[2], h(4) * 6.28, z, z * 1.12, [0x5c7a3c, 0x66843f, 0x547038][Math.floor(h(5) * 3)], 0.9 + 0.1 * h(6)); }
@@ -424,6 +428,31 @@ export function createEngland(ctx) {
       for (const l of front.lots(i0, i1)) { const r = rs(l.k); if (l.kind === 'palace') for (const g of W.palace(l, r)) yield g; else if (l.kind === 'block') W.block(l, r); else if (l.kind === 'modern') W.modern(l, r); else if (l.kind === 'villa') R.villa({ ...l, lo: l.Y - 0.3 }, r); yield 'front ' + l.kind; }
       W.rail(i0, i1); yield 'front rail'; let c = 0; for (const w of front.walk(i0, i1)) { W.item(w); if (++c % 12 === 0) yield 'front walk'; }
       B.k = 1; kit.place(0, 0, 0, 0); for (const t of front.trees(i0, i1)) grove.put(t.kind, t.q, t.p[0], t.p[1] - 0.1, t.p[2], t.yaw, t.z, t.zy, t.hex ?? HUES[t.kind], -1); yield 'front palms';
+    }
+    // The Riviera's perched village (perche.js lays it out, perchworks.js builds it).
+    function* perched() {
+      const Ps = perche.near(i0, i1); if (!Ps.length) return; const W = perchWorks(kit, perche), R = redWorks(kit, perche), rs = (n) => random(Math.floor(hash(ch('perWork'), n) * 4294967296) | 0), here = (X) => X >= i0 && X < i1; let n = 0;
+      for (const P of Ps) { const V = perche.things(P), id = P.st * 512; yield 'village plan'; for (const g of R.rock(P, i0, i1)) yield g; for (const g of R.parapet(P, i0, i1)) yield g; for (const g of W.walls(P, i0, i1)) yield g;
+        for (const s of [...V.houses, ...V.street, ...V.farms]) if (here(s.X)) { W[s.kind ?? 'house'](s, rs(id + s.k)); if (++n % 4 === 0) yield 'village house'; } if (here(V.church.X)) { W.church(V.church, rs(id + 400)); yield 'village church'; } for (const g of W.square(P, here)) yield g; }
+      B.k = 1; kit.place(0, 0, 0, 0); let c = 0; for (const t of perche.trees(i0, i1)) { const [x, y, z] = t.p; grove.put(t.kind, t.q, x, y - 0.2, z, t.yaw, t.z, t.zy, t.hex, t.mh); if (++c % 25 === 0) yield 'olives'; }
+    }
+    // The Riviera's forest pass (firpass.js lays it out, firworks.js builds it).
+    function* forestpass() {
+      const Ps = sapin.near(i0, i1); if (!Ps.length) return; const W = firWorks(kit, sapin), here = (X) => X >= i0 && X < i1, rs = (n) => random(Math.floor(hash(ch('firWork'), n) * 4294967296) | 0);
+      for (const P of Ps) { const V = sapin.things(P), id = P.st * 512; yield 'pass plan'; for (const g of W.courses(P, i0, i1)) yield g; for (const g of W.parapet(P, i0, i1)) yield g; for (const s of V.shelters) if (here(s.X)) { W.shelter(s); yield 'pass shelter'; } for (const s of V.hotels) if (here(s.X)) { W.hotel(s, rs(id + s.k)); yield 'pass hotel'; } for (const s of V.piles) if (here(s.X)) W.pile(s); for (const s of V.drains) if (here(s.X)) W.drain(s); if (here(V.lift.X)) { W.lift(V.lift); yield 'pass lift'; } if (here(V.stone.X)) W.stone(V.stone); if (here(V.board.X)) W.board(V.board); const group = []; for (const s of V.cars) if (here(s.X)) W.car(s, rs(id + 90 + s.k), group); yield 'pass things'; }
+      B.k = 1; kit.place(0, 0, 0, 0); let c = 0; for (const t of sapin.trees(i0, i1)) { const [x, y, z] = t.p; grove.put(t.kind, t.q, x, y - 0.25, z, t.yaw, t.z, t.zy, t.hex, t.mh); if (++c % 25 === 0) yield 'firs'; }
+    }
+    // The Riviera's high pass (highpass.js lays it out, highworks.js builds it).
+    function* highpass() {
+      const Ps = alpe.near(i0, i1); if (!Ps.length) return; const W = highWorks(kit, alpe), here = (X) => X >= i0 && X < i1, rs = (n) => random(Math.floor(hash(ch('highWork'), n) * 4294967296) | 0);
+      for (const P of Ps) { const V = alpe.things(P), id = P.st * 512; yield 'high plan'; for (const g of W.fir.courses(P, i0, i1)) yield g; for (const g of W.edges(P, i0, i1)) yield g; for (const s of V.camp) if (here(s.X)) { W[s.kind](s, rs(id + s.k)); yield 'high camp'; } if (here(V.refuge.X)) { W.refuge(V.refuge, rs(id + 40)); yield 'high refuge'; } if (here(V.chapel.X)) { W.chapel(V.chapel); yield 'high chapel'; } if (here(V.stone.X)) W.stone(V.stone); if (here(V.board.X)) W.board(V.board); for (const s of V.posts) if (here(s.X)) W.post(s); for (const s of V.drains) if (here(s.X)) W.drain(s); const group = []; for (const s of V.cars) if (here(s.X)) W.car(s, rs(id + 90 + s.k), group); yield 'high things'; }
+      B.k = 1; kit.place(0, 0, 0, 0); let c = 0; for (const t of alpe.trees(i0, i1)) { const [x, y, z] = t.p; grove.put(t.kind, t.q, x, y - 0.25, z, t.yaw, t.z, t.zy, t.hex, t.mh); if (++c % 25 === 0) yield 'larches'; }
+    }
+    // The Riviera's red gorge (redgorge.js lays it out, gorgeworks.js builds it).
+    function* redgorge() {
+      const Ps = rouge.near(i0, i1); if (!Ps.length) return; const W = gorgeWorks(kit, rouge), R = redWorks(kit, rouge), here = (X) => X >= i0 && X < i1;
+      for (const P of Ps) { const V = rouge.things(P); yield 'gorge plan'; for (const g of R.parapet(P, i0, i1)) yield g; for (const g of W.courses(P, i0, i1)) yield g; for (const h of V.holes) if (here(h.X)) for (const g of W.rib(P, h)) yield g; for (const a of V.arches) if (here(a.X)) { W.arch(a); yield 'gorge arch'; } if (here(V.bridge.X)) for (const g of W.bridge(V.bridge)) yield g; if (here(V.head.X)) { W.head(V.head); yield 'gorge head'; } }
+      B.k = 1; kit.place(0, 0, 0, 0); for (const [x, y, z, s, a, b] of W.tufts) grove.put('dome', a, x, y, z, b * 6.283, s, s, [0x5f8a4c, 0x4f7a46, 0x73994f, 0xe0b93a][Math.floor(b * 3.3)], -1); let c = 0; for (const t of rouge.trees(i0, i1)) { const [x, y, z] = t.p; grove.put(t.kind, t.q, x, y - 0.2, z, t.yaw, t.z, t.zy, t.hex, t.mh); if (++c % 25 === 0) yield 'gorge trees'; }
     }
     // The Riviera's red corniche (redcoast.js lays it out, redworks.js builds it).
     function* redcoast() {
