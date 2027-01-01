@@ -13,7 +13,7 @@ const RENDER = [0xf4efe2, 0xf1e8d4, 0xf6f1e6], TIMBER = [0x8a5a3c, 0x7c4f35, 0x9
 
 export function firWorks(D, firs) {
   const { B, glow, glowBox, pool } = D, drop = firs.drop, box = (...a) => B.box(...a), quad = (...a) => B.quad(...a), bar = (...a) => B.bar(...a);
-  const frame = (s) => { const { x, z, Y, t, n } = s; B.anchor = [x, z]; B.k = 1; B.yaw = Math.atan2(n[0], n[1]); const y = drop(Y, z); B.o = [x, y, z]; B.F = (u, v, w) => [x + t[0] * u + n[0] * w, y + v, z + t[1] * u + n[1] * w]; };
+  const frame = (s) => { const { x, z, Y, t, n } = s; B.anchor = [x, z]; B.k = 1; B.yaw = Math.atan2(n[0], n[1]); const y = drop(Y, z); firs.footAt(x, y, z); B.o = [x, y, z]; B.F = (u, v, w) => [x + t[0] * u + n[0] * w, y + v, z + t[1] * u + n[1] * w]; };
   const world = () => { B.anchor = null; B.k = 1; B.F = (x, Y, z) => [x, drop(Y, z), z]; };
   const rnd = (i, n) => { const x = Math.sin(i * 91.7 + n * 173.3) * 43758.5453; return x - Math.floor(x); };
   const spot = (i, r, side) => { const p = firs.row(i, r, side)[1]; return [p[0], firs.real(p), p[2]]; };

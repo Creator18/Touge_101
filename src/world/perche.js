@@ -42,7 +42,7 @@ const SQUARE = [['neck1', 0.35, 0], ['neck1', 1, 21], ['place', 0.1, 24], ['plac
 const FACE = [[O0, 0], [1.6, 0.1], [2.1, 0.7], [2.7, 3.1], [3.3, 5.1], [4, 6.6], [4.8, 7.6], [6.7, 8.6], [9.5, 10.6], [14, 14], [24.5, 21], [42, 32], [72, 50], [120, 78]], BANK = [[O0, 0], [1.6, 0.12], [2.7, 0.7], [4, 1.7], [6.7, 3.4], [9.5, 5.2], [14, 8.4], [24.5, 15.5], [42, 28], [72, 48], [120, 78]];
 const MID = 79, RA = 47, RB = 53, CROWN = 19; // the village's rock: its middle, m from the road's edge; its half breadths along the road and across; how far its top is over the road
 
-export function createPerche({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine, regionW, liftY, elevation, hash, ch, moor, coves, red }) {
+export function createPerche({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine, regionW, liftY, elevation, hash, ch, moor, coves, red, stand: standFoot }) {
   const memo = (max, f) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const n2 = (name, x, y, sx, sy) => { const c = ch(name), u = x / sx, v = y / sy, a = Math.floor(u), b = Math.floor(v), s = ease(0, 1, u - a), t = ease(0, 1, v - b); return mix(mix(hash(c, a, b), hash(c, a + 1, b), s), mix(hash(c, a, b + 1), hash(c, a + 1, b + 1), s), t) * 2 - 1; };
   const n1 = (name, X, s) => n2(name, X, 0, s, 1);
@@ -262,5 +262,5 @@ export function createPerche({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravi
   const rockAt = (X) => { const P = planAt(X); return P ? { w: on(P.cut, P.m(X)) * hold(X), H: 7.6 * (1 + 0.3 * n1('perTall', X, 11)) } : null; }, ROWS = [O0, 1.6, 2.1, 2.7, 3.3, 4, 4.8, 5.7, 6.7, 8, 9.5, 11.5, 14, 17, 20.5, 24.5, 29, 35, 42, 50, 60, 72, 86, 102, 120];
   const square = (i, side) => { const P = own(i) ? plan(i) : null; return P ? on(side === VAL ? P.sqV : P.sqM, P.m(i)) : 0; };
   // (what redworks.js asks of a coast: its rock beside the road, its parapet)
-  return { own, ground, edge, top, back, at, plan, near, hold, build, trees, woods, dress, jade, verge, paint, things, flats, clear, marks, real, roadY, drop, landY, stone, rockAt, square, levelY: yOf, wallAt: (i) => { const P = planAt(i); return P ? (roadY(i) - (levels(P, i, VAL)[0] ? yOf(levels(P, i, VAL)[0][0]) : roadY(i) - 1)) * 0.6 : 0; }, sandAt: () => 0, bare: (i) => square(i, VAL) > 0.8, tan: RUBBLE, cope: 0xe6dcc7, row: (i, q, side = MTN) => [ROWS[q], at(i, side, ROWS[q])] };
+  return { footAt: standFoot, own, ground, edge, top, back, at, plan, near, hold, build, trees, woods, dress, jade, verge, paint, things, flats, clear, marks, real, roadY, drop, landY, stone, rockAt, square, levelY: yOf, wallAt: (i) => { const P = planAt(i); return P ? (roadY(i) - (levels(P, i, VAL)[0] ? yOf(levels(P, i, VAL)[0][0]) : roadY(i) - 1)) * 0.6 : 0; }, sandAt: () => 0, bare: (i) => square(i, VAL) > 0.8, tan: RUBBLE, cope: 0xe6dcc7, row: (i, q, side = MTN) => [ROWS[q], at(i, side, ROWS[q])] };
 }

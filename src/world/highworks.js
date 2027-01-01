@@ -14,7 +14,7 @@ const GREY = [0xaaa79d, 0x9b988f, 0xbab6aa, 0x8d8b85], ROCK = [0x8e8f93, 0x7f818
 
 export function highWorks(D, high) {
   const { B, glow, glowBox, pool } = D, drop = high.drop, box = (...a) => B.box(...a), quad = (...a) => B.quad(...a), bar = (...a) => B.bar(...a), fir = firWorks(D, high);
-  const frame = (s) => { const { x, z, Y, t, n } = s; B.anchor = [x, z]; B.k = 1; B.yaw = Math.atan2(n[0], n[1]); const y = drop(Y, z); B.o = [x, y, z]; B.F = (u, v, w) => [x + t[0] * u + n[0] * w, y + v, z + t[1] * u + n[1] * w]; };
+  const frame = (s) => { const { x, z, Y, t, n } = s; B.anchor = [x, z]; B.k = 1; B.yaw = Math.atan2(n[0], n[1]); const y = drop(Y, z); high.footAt(x, y, z); B.o = [x, y, z]; B.F = (u, v, w) => [x + t[0] * u + n[0] * w, y + v, z + t[1] * u + n[1] * w]; };
   const world = () => { B.anchor = null; B.k = 1; B.F = (x, Y, z) => [x, drop(Y, z), z]; };
   const rnd = (i, n) => { const x = Math.sin(i * 91.7 + n * 173.3) * 43758.5453; return x - Math.floor(x); };
 

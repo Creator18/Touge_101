@@ -13,7 +13,7 @@ const LAVA = [0x5f5b66, 0x6b6671, 0x534f5a, 0x77707a], SLAB = 0xd9d3c8, STRAW = 
 
 export function rimWorks(D, rim) {
   const { B, glow, glowBox, pool } = D, drop = rim.drop, box = (...a) => B.box(...a), quad = (...a) => B.quad(...a), tri = (...a) => B.tri(...a), bar = (...a) => B.bar(...a);
-  const frame = (s, Y = s.Y) => { const { x, z, t, n } = s, y = drop(Y, z); B.anchor = [x, z]; rim.stand(x, y, z); B.k = 1; B.yaw = Math.atan2(n[0], n[1]); B.o = [x, y, z]; B.F = (u, v, w) => [x + t[0] * u + n[0] * w, y + v, z + t[1] * u + n[1] * w]; };
+  const frame = (s, Y = s.Y) => { const { x, z, t, n } = s, y = drop(Y, z); B.anchor = [x, z]; rim.footAt(x, y, z); B.k = 1; B.yaw = Math.atan2(n[0], n[1]); B.o = [x, y, z]; B.F = (u, v, w) => [x + t[0] * u + n[0] * w, y + v, z + t[1] * u + n[1] * w]; };
   const world = () => { B.anchor = null; B.k = 1; B.F = (x, Y, z) => [x, drop(Y, z), z]; };
   const face = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], o = [-e[1], e[0]]; return { l, F: (u, v, d = 0) => [a[0] + e[0] * u + o[0] * d, v, a[1] + e[1] * u + o[1] * d] }; };
   const flat = (F, u0, u1, v0, v1, d, hex, k = 1) => quad(F(u0, v0, d), F(u1, v0, d), F(u1, v1, d), F(u0, v1, d), hex, F((u0 + u1) / 2, (v0 + v1) / 2, d - 3), k);

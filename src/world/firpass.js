@@ -39,7 +39,7 @@ const OPEN = [['wood1', 0.96, 0], ['round1', 0.2, 1], ['round1', 0.85, 1], ['lea
 const SHELTERS = [['round1', 0.5], ['near', 0.34], ['round4', 0.55], ['round5', 0.5]], DRAINS = ['combe1', 'combe2', 'combe3'];
 const THICK = [1.3, 0.7, 1.1, 0.5, 1.5, 0.6, 1.2, 0.8, 1.7, 0.6, 1.3, 1.6], DIP = 0.085; // (and how they tilt along the road) (the limestone's beds, going up)
 
-export function createFirpass({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine, regionW, liftY, elevation, hash, ch, moor, coves }) {
+export function createFirpass({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine, regionW, liftY, elevation, hash, ch, moor, coves, stand: standFoot }) {
   const memo = (max, f) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const n2 = (name, x, y, sx, sy) => { const c = ch(name), u = x / sx, v = y / sy, a = Math.floor(u), b = Math.floor(v), s = ease(0, 1, u - a), t = ease(0, 1, v - b); return mix(mix(hash(c, a, b), hash(c, a + 1, b), s), mix(hash(c, a, b + 1), hash(c, a + 1, b + 1), s), t) * 2 - 1; };
   const n1 = (name, X, s) => n2(name, X, 0, s, 1);
@@ -209,6 +209,6 @@ export function createFirpass({ S, DS, HALF, VAL, MTN, SEA, landPt, section, rav
   }
   const near = (i0, i1) => { const out = new Set(); for (let i = i0; i < i1; i += CELL) { const P = own(i) ? plan(i) : null; if (P) out.add(P); } return [...out]; };
   const marks = (a, b) => near(a, b).map((P) => ({ m: [P.a * DS, P.b * DS], flip: P.flip, at: Object.fromEntries(Object.entries(P.M).map(([k, [p, q]]) => [k, [p, q].map((v) => Math.round(P.X(v) * DS)).sort((x, y) => x - y)])), hotels: things(P).hotels.map((q) => [Math.round(q.X * DS), q.side, q.o]) }));
-  return { own, ground, edge, top, back, at, plan, near, hold, build, trees, woods, dress, jade, verge, paint, things, clear, marks, real, roadY, drop, steps, apron: (i) => { const P = planAt(i); return P ? apron(P, P.m(i)) : 0; }, bedOf, row: (i, q, side = MTN) => col(i, side)[q], start: (i, side) => start(planAt(i), i, side),
+  return { footAt: standFoot, own, ground, edge, top, back, at, plan, near, hold, build, trees, woods, dress, jade, verge, paint, things, clear, marks, real, roadY, drop, steps, apron: (i) => { const P = planAt(i); return P ? apron(P, P.m(i)) : 0; }, bedOf, row: (i, q, side = MTN) => col(i, side)[q], start: (i, side) => start(planAt(i), i, side),
     bare: (i) => { const P = planAt(i); return !P || on(P.lawnV, P.m(i)) > 6; }, hut: (i) => { const P = planAt(i); return !!P && P.huts.some((h) => Math.abs(P.m(i) - h) < 2.6); }, wallAt: (i) => { const P = planAt(i); return P ? on(P.down, P.m(i)) : 0; }, open: (i) => { const P = planAt(i); return P ? on(P.open, P.m(i)) : 0; } };
 }

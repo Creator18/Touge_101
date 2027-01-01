@@ -187,7 +187,7 @@ view across the water, the town with its church and court, three mills, vines, t
 - **About 530 houses** a stretch, five rows of them above the road: many more than the sheet guessed, because with fewer the shelves stood empty and read as a white staircase. Vault, squared front
   and cube as in the sheet; about one in six coloured, more along the street; two floors here and there.
 - **The true size of things below the road.** What is built lower than the road was stretched upward with the land (a 3.4 m house came out at 11). A builder now says where a thing's foot is
-  (`rim.stand`, world.js `stand`) and it rises whole. Older zones with houses below a high road have not been measured for the same fault.
+  (`rim.footAt`, world.js `stand`) and it rises whole. The Riviera's perched village had the same fault (its lower houses 1–6 m too tall) and was mended the same way, with the fir pass and the high pass; the other zones' builders work in real heights and never had it.
 - **Night**: two windows in five lit, a lamp by half the doors, street lamps every 24 m, the light in its lantern.
 - **Checked**: no holes and no cracks over the whole first stretch and the first half of a mirrored one; see-through only in palm leaves; about 1.15 million triangles in view (sea front: 1.02); building while driving no slower than the sea front
   (99 % of frames under 7 ms of it, worst 10); Japan unchanged to the vertex. Seen by day, dusk, night and in snow. Not driven live yet: Greece is still closed.

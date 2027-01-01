@@ -134,7 +134,7 @@ Every clearance is derived from these. Examples: a prop's footprint stays 0.8 m 
   must be marked `userData.final = true` (skipped by `lift`), and its y must come from
   `elevation(z)` and `SEA` directly.
 - **Anchored things lower than a high road are stretched too** unless their builder gives their foot: call world.js's `stand(x, y, z)` with the anchor and the foot's height before the lift
-  (rimworks.js `frame` does). Measure a house's finished height once in every new zone.
+  (rimworks.js `frame` does, by `rim.footAt`), or works in real heights through `drop(Y + v, z)`. Measure a house's finished height once in every new zone.
 - **Land profiles are sampled only at `OFFS[side]`.** A vertical edge (quay wall, sea
   wall) needs two offsets close together, or it becomes a ramp.
 - **Land beyond `NEAR` runs straight across the coast (±x)**, not along the road's

@@ -42,7 +42,7 @@ const FACE = [[O0, 0], [1.6, 0.1], [2.1, 0.7], [2.7, 2.5], [3.3, 3.9], [4.2, 4.9
 // The crater wall's beds from the sea up (m at their top): black lava, brown rubble, the red bed, grey ledges, a pink line, brown again. The cap is pale.
 const WALL = [[1.2, WET], [11, LAVA], [20, BROWN], [33, CINDER], [37.5, LAVA], [52, BROWN], [56, GREY], [60, PINK], [69, GREY], [78, BROWN], [999, PUMICE]];
 
-export function createRim({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine, regionW, liftY, elevation, hash, ch, moor, coves, red, stand }) {
+export function createRim({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine, regionW, liftY, elevation, hash, ch, moor, coves, red, stand: standFoot }) {
   const memo = (max, f) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const n2 = (name, x, y, sx, sy) => { const c = ch(name), u = x / sx, v = y / sy, a = Math.floor(u), b = Math.floor(v), s = ease(0, 1, u - a), t = ease(0, 1, v - b); return mix(mix(hash(c, a, b), hash(c, a + 1, b), s), mix(hash(c, a, b + 1), hash(c, a + 1, b + 1), s), t) * 2 - 1; };
   const n1 = (name, X, s) => n2(name, X, 0, s, 1);
@@ -228,6 +228,6 @@ export function createRim({ S, DS, HALF, VAL, MTN, SEA, landPt, section, ravine,
   const near = (i0, i1) => { const out = new Set(); for (let i = i0; i < i1; i += CELL) { const P = own(i) ? plan(i) : null; if (P) out.add(P); } return [...out]; };
   const marks = (a, b) => near(a, b).map((P) => { const T = things(P), M = (e) => Math.round(e.X * DS); return { m: [P.a * DS, P.b * DS], flip: P.flip, at: Object.fromEntries(Object.entries(P.M).map(([k, [p, q]]) => [k, [p, q].map((v) => Math.round(P.X(v) * DS)).sort((x, y) => x - y)])), houses: T.houses.length, church: M(T.church), mills: T.mills.map(M), light: M(T.light), plug: M(T.plug), quay: M(T.quay), chapels: T.chapels.map(M) }; });
   const weight = (i, what) => { const P = own(i) ? plan(i) : null; return P ? on(P[what], P.m(i)) * (hold(i) >= 1 ? 1 : 0) : 0; }; // ('townV', 'townM', 'vine', 'sqV', 'sqM', 'cut')
-  return { stand, own, ground, edge, top, back, at, plan, near, hold, build, trees, growth, afar, dress, verge, paint, things, flats: flatsOf, shelf, clear, marks, real, roadY, drop, flat, landY, stone, weight, browO, browY, shoreD,
+  return { footAt: standFoot, own, ground, edge, top, back, at, plan, near, hold, build, trees, growth, afar, dress, verge, paint, things, flats: flatsOf, shelf, clear, marks, real, roadY, drop, flat, landY, stone, weight, browO, browY, shoreD,
     shelfStep: STEP, wallAt: () => 2, sandAt: () => 0, bare: (i) => weight(i, 'townV') > 0.02 && weight(i, 'sqV') > 0.5, tan: BLACKWALL, cope: 0xf4f1e8 }; // (what redworks.js's parapet asks of a coast)
 }

@@ -12,7 +12,7 @@ const TILE = [0xd98a5c, 0xcf7a4c, 0xe39c6e, 0xc96f45, 0xdda57c], SHUT = [0x7fa3b
 
 export function perchWorks(D, per) {
   const { B, glow, glowBox, pool } = D, box = (...a) => B.box(...a), quad = (...a) => B.quad(...a), bar = (...a) => B.bar(...a);
-  const frame = (s) => { const { x, z, Y, t, n } = s; B.anchor = [x, z]; B.k = 1; B.yaw = Math.atan2(n[0], n[1]); const y = per.drop(Y, z); B.o = [x, y, z]; B.F = (u, v, w) => [x + t[0] * u + n[0] * w, y + v, z + t[1] * u + n[1] * w]; };
+  const frame = (s) => { const { x, z, Y, t, n } = s; B.anchor = [x, z]; B.k = 1; B.yaw = Math.atan2(n[0], n[1]); const y = per.drop(Y, z); per.footAt(x, y, z); B.o = [x, y, z]; B.F = (u, v, w) => [x + t[0] * u + n[0] * w, y + v, z + t[1] * u + n[1] * w]; };
   const rnd = (i, n) => { const x = Math.sin(i * 91.7 + n * 173.3) * 43758.5453; return x - Math.floor(x); };
 
   // One wall of a house from a to b (left to right seen from outside; [u, w] each): its own little frame for what hangs on it.
