@@ -31,7 +31,7 @@ export function createHellas({ S, DS, VAL, MTN, on, moor, limit, heightAt, pt, t
   function rock(x, Y, z, id) { const bed = Math.floor((Y + 1.6 * n2('greekBed', x + z, Y, 26, 14)) / 3.4), r = hash(ch('greekBeds'), bed); const k = field(LIMESTONE, 'greekRock', x + z * 0.6, Y * 1.5, 12, id), w = ease(0.5, 0.85, n2('greekRust', x + z * 0.8, Y, 20, 60)); return (w > 0 ? k.lerp(field(RUST, 'greekRust2', x, z, 20, id), 0.4 * w) : k).multiplyScalar(0.94 + 0.12 * r); }
   function paint(p, flat, id) {
     const [x, y, z] = p; if (flat < 0.5 + 0.2 * n2('greekBare', x, z, 44, 44)) return rock(x, y, z, id);
-    const v = n2('greekScrub', x, z, 38, 30) + 0.35 * n2('greekScrub2', x, z, 11, 11); return v > 0.42 ? field(LENTISK, 'greekDark', x, z, 24, id) : v > -0.3 ? field(PHRYGANA, 'greekDust', x, z, 26, id) : v > -0.62 ? straw(field(STRAW, 'greekStraw', x, z, 22, id)) : v > -0.8 ? field(SOIL, 'greekSoil', x, z, 16, id) : rock(x, y, z, id);
+    const v = n2('greekScrub', x, z, 38, 30) + 0.35 * n2('greekScrub2', x, z, 11, 11); return v > 0.42 ? field(LENTISK, 'greekDark', x, z, 24, id).lerp(field(PHRYGANA, 'greekDust', x, z, 26, id), 0.55) : v > -0.3 ? field(PHRYGANA, 'greekDust', x, z, 26, id) : v > -0.62 ? straw(field(STRAW, 'greekStraw', x, z, 22, id)) : v > -0.8 ? field(SOIL, 'greekSoil', x, z, 16, id) : rock(x, y, z, id);
   }
   // Its bushes: low cushions of thorn, and dark lentisk taller than a man; none on bare rock.
   function scrub(i0, i1) {

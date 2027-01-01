@@ -1,0 +1,4 @@
+pel-1	File:Ancient Olive Tree in Pelion, Greece.jpg	CC BY-SA 3.0	Dennis koutou	https://commons.wikimedia.org/wiki/File:Ancient_Olive_Tree_in_Pelion,_Greece.jpg
+pel-2	File:Beehives near Trikeri (South Pelion).jpg	CC BY-SA 4.0	Chondriammos	https://commons.wikimedia.org/wiki/File:Beehives_near_Trikeri_(South_Pelion).jpg
+pel-9	File:Τρίκερι DJI 5233.jpg	CC BY-SA 4.0	C messier	https://commons.wikimedia.org/wiki/File:%CE%A4%CF%81%CE%AF%CE%BA%CE%B5%CF%81%CE%B9_DJI_5233.jpg
+pel-10	File:Τρίκερι DJI 5236.jpg	CC BY-SA 4.0	C messier	https://commons.wikimedia.org/wiki/File:%CE%A4%CF%81%CE%AF%CE%BA%CE%B5%CF%81%CE%B9_DJI_5236.jpg

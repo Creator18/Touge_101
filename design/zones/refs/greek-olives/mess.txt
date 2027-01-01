@@ -1,0 +1,10 @@
+mess-1	File:20190508 225 koroni.jpg	CC BY-SA 4.0	Jean Housen	https://commons.wikimedia.org/wiki/File:20190508_225_koroni.jpg
+mess-2	File:20190508 244 koroni.jpg	CC BY-SA 4.0	Jean Housen	https://commons.wikimedia.org/wiki/File:20190508_244_koroni.jpg
+mess-3	File:Agiannakis - panoramio (5).jpg	CC BY-SA 3.0	stathop	https://commons.wikimedia.org/wiki/File:Agiannakis_-_panoramio_(5).jpg
+mess-4	File:Athens Taxi,Travel in Messinia - panoramio.jpg	CC BY-SA 3.0	Basilis petroulakis	https://commons.wikimedia.org/wiki/File:Athens_Taxi,Travel_in_Messinia_-_panoramio.jpg
+mess-7	File:Kalo Nero - panoramio.jpg	CC BY 3.0	darkobajic	https://commons.wikimedia.org/wiki/File:Kalo_Nero_-_panoramio.jpg
+mess-9	File:Koryfasio02.jpg	CC BY-SA 4.0	Geoandrios	https://commons.wikimedia.org/wiki/File:Koryfasio02.jpg
+mess-10	File:Olivenbaum vor Gewitter.JPG	CC BY-SA 3.0	Koppi2	https://commons.wikimedia.org/wiki/File:Olivenbaum_vor_Gewitter.JPG
+mess-11	File:Olives - panoramio.jpg	CC BY 3.0	vdrak	https://commons.wikimedia.org/wiki/File:Olives_-_panoramio.jpg
+mess-12	File:Paralia coastal road.jpg	CC BY 2.0	Νέα Πελοπόννησος	https://commons.wikimedia.org/wiki/File:Paralia_coastal_road.jpg
+mess-14	File:Tsapi Koroni.jpg	GFDL 1.2	Koppi2	https://commons.wikimedia.org/wiki/File:Tsapi_Koroni.jpg

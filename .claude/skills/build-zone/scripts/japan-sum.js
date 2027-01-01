@@ -1,7 +1,7 @@
 // Has anything in Japan moved? Sums every vertex near four places on three roads and compares with what they were (build-zone).
 //   (await import('/.claude/skills/build-zone/scripts/japan-sum.js')).default()      just after a reload, seasons and time as they are
 // Returns [] when all is the same. If a change to Japan was meant, put the new numbers here.
-const WAS = [[7, 800, 1156253, -67279815, 21845497], [42, 700, 1476405, 5797591, 31065730], [101, 900, 1368781, 37542613, 44610035], [101, 2400, 355176, 10679210, 6168692]]; // (Greece opened: its far land is counted too, all else the same. Before that: 1 January 2027, after the tunnels' first half metre of lining came back; otherwise the same as 67fd131)
+const WAS = [[7, 800, 1156253, -67279815, 21845497], [42, 700, 1476405, 5797591, 31065730], [101, 900, 1369081, 37568989, 44605849], [101, 2400, 355176, 10679210, 6168692]]; // (G8b: one tunnel's hill comes down to the land before its mouth, 100 triangles more. Before that: Greece opened: its far land is counted too, all else the same. Before that: 1 January 2027, after the tunnels' first half metre of lining came back; otherwise the same as 67fd131)
 export default async function sums(world = '/src/world/world.js') { // (or an older copy of the code served beside it: compare the two before blaming a change)
   await (await import('./ready.js')).default(); const THREE = await import('three'), W = await import(world), cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.5, 12000), out = []; let c = null, seed = null;
   for (const [s, m, ...was] of WAS) {

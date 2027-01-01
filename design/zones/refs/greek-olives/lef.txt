@@ -1,0 +1,12 @@
+lef-1	File:20140412 lefkada031.JPG	CC BY-SA 3.0	Jean Housen	https://commons.wikimedia.org/wiki/File:20140412_lefkada031.JPG
+lef-2	File:20140412 lefkada078.JPG	CC BY-SA 3.0	Jean Housen	https://commons.wikimedia.org/wiki/File:20140412_lefkada078.JPG
+lef-3	File:20140412 lefkada081.JPG	CC BY-SA 3.0	Jean Housen	https://commons.wikimedia.org/wiki/File:20140412_lefkada081.JPG
+lef-4	File:20140412 lefkada164.JPG	CC BY-SA 3.0	Jean Housen	https://commons.wikimedia.org/wiki/File:20140412_lefkada164.JPG
+lef-5	File:20140412 lefkada263.JPG	CC BY-SA 3.0	Jean Housen	https://commons.wikimedia.org/wiki/File:20140412_lefkada263.JPG
+lef-6	File:20140412 lefkada266.JPG	CC BY-SA 3.0	Jean Housen	https://commons.wikimedia.org/wiki/File:20140412_lefkada266.JPG
+lef-7	File:20140412 lefkada269.JPG	CC BY-SA 3.0	Jean Housen	https://commons.wikimedia.org/wiki/File:20140412_lefkada269.JPG
+lef-8	File:20140412 lefkada319.JPG	CC BY-SA 3.0	Jean Housen	https://commons.wikimedia.org/wiki/File:20140412_lefkada319.JPG
+lef-10	File:34.Drumul catre plaja Kathisma vazut din balcon - panoramio.jpg	CC BY 3.0	spheeris	https://commons.wikimedia.org/wiki/File:34.Drumul_catre_plaja_Kathisma_vazut_din_balcon_-_panoramio.jpg
+lef-11	File:79.Spre plaja Kavalikefta - panoramio.jpg	CC BY 3.0	spheeris	https://commons.wikimedia.org/wiki/File:79.Spre_plaja_Kavalikefta_-_panoramio.jpg
+lef-12	File:Ellomeno, Greece - panoramio.jpg	CC BY 3.0	spheeris	https://commons.wikimedia.org/wiki/File:Ellomeno,_Greece_-_panoramio.jpg
+lef-13	File:Lefkada dromos eisodos.jpg	CC BY-SA 4.0	Antonios Chamaletsos	https://commons.wikimedia.org/wiki/File:Lefkada_dromos_eisodos.jpg

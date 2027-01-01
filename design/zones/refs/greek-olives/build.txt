@@ -1,0 +1,21 @@
+build-1	File:2. The olive nets.jpg	CC BY-SA 3.0	Freideriki Dionysopoulou	https://commons.wikimedia.org/wiki/File:2._The_olive_nets.jpg
+build-2	File:20090729 kosmas06.jpg	CC BY 3.0	Jean Housen	https://commons.wikimedia.org/wiki/File:20090729_kosmas06.jpg
+build-3	File:20090729 kosmas11.jpg	CC BY 3.0	Jeanh Housen	https://commons.wikimedia.org/wiki/File:20090729_kosmas11.jpg
+build-4	File:20211113 artemisio018.jpg	CC BY-SA 4.0	Jean Housen	https://commons.wikimedia.org/wiki/File:20211113_artemisio018.jpg
+build-5	File:7. Olive harvest.jpg	CC BY-SA 3.0	Freideriki Dionysopoulou	https://commons.wikimedia.org/wiki/File:7._Olive_harvest.jpg
+build-6	File:BP filling station, Greece.jpg	CC BY-SA 4.0	NikosLikomitros	https://commons.wikimedia.org/wiki/File:BP_filling_station,_Greece.jpg
+build-7	File:Bags of olives after harvest. Anthidona. Greece.jpg	CC0	Jebulon	https://commons.wikimedia.org/wiki/File:Bags_of_olives_after_harvest._Anthidona._Greece.jpg
+build-8	File:Café Lesbos.jpg	CC BY-SA 4.0	Art Grafix	https://commons.wikimedia.org/wiki/File:Caf%C3%A9_Lesbos.jpg
+build-9	File:Coffee shopl, Mavronors, Grevena, Greece.jpg	CC BY-SA 3.0	ΘΩΜΑΣ ΑΚΡΙΤΙΔΗΣ (Takritidis)	https://commons.wikimedia.org/wiki/File:Coffee_shopl,_Mavronors,_Grevena,_Greece.jpg
+build-10	File:Decaying gas station in Greece (2025).jpg	CC BY-SA 4.0	Sneeuwvlakte	https://commons.wikimedia.org/wiki/File:Decaying_gas_station_in_Greece_(2025).jpg
+build-11	File:Fuel station AVIN, pic1.JPG	CC0	Alf van Beem	https://commons.wikimedia.org/wiki/File:Fuel_station_AVIN,_pic1.JPG
+build-12	File:Fuel station RevOil, pic1.JPG	CC0	Alf van Beem	https://commons.wikimedia.org/wiki/File:Fuel_station_RevOil,_pic1.JPG
+build-13	File:Garage poros.jpg	CC BY-SA 4.0	Art Grafix	https://commons.wikimedia.org/wiki/File:Garage_poros.jpg
+build-14	File:Lafkos KTEL Bus stop 01.jpg	CC BY 4.0	Chondriammos	https://commons.wikimedia.org/wiki/File:Lafkos_KTEL_Bus_stop_01.jpg
+build-15	File:Nymfasia, Arcadia, square.jpg	CC BY 2.5	Παναγόπουλος Στάθης.  Original uploader was Papageorge at el	https://commons.wikimedia.org/wiki/File:Nymfasia,_Arcadia,_square.jpg
+build-16	File:Olive-Harvest-Sitia-Lasithi-Crete-Greece.jpg	CC BY-SA 4.0	Petro Stelte	https://commons.wikimedia.org/wiki/File:Olive-Harvest-Sitia-Lasithi-Crete-Greece.jpg
+build-17	File:Petrol Station Fourni.jpg	CC BY-SA 4.0	Art Grafix	https://commons.wikimedia.org/wiki/File:Petrol_Station_Fourni.jpg
+build-18	File:Petrol station Agathonisi.jpg	CC BY-SA 4.0	Art Grafix	https://commons.wikimedia.org/wiki/File:Petrol_station_Agathonisi.jpg
+build-19	File:Riginaki side.JPG	CC BY-SA 3.0	FocalPoint	https://commons.wikimedia.org/wiki/File:Riginaki_side.JPG
+build-20	File:Three shrines and a pine tree (50841088308).jpg	CC BY-SA 2.0	Julien Seguinot from Lille, France	https://commons.wikimedia.org/wiki/File:Three_shrines_and_a_pine_tree_(50841088308).jpg
+build-21	File:20211113 artemisio028.jpg	CC BY-SA 4.0	Jean Housen	https://commons.wikimedia.org/wiki/File:20211113_artemisio028.jpg

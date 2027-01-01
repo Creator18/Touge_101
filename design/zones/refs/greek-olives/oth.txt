@@ -1,0 +1,11 @@
+oth-1	File:Air Olive 1.JPG	CC BY-SA 3.0	Ввласенко	https://commons.wikimedia.org/wiki/File:Air_Olive_1.JPG
+oth-2	File:Ancient olive tree in Elia village, Lakonia, Greece (1).JPG	CC BY-SA 3.0	ΣΤΡΑΤΗΣ ΣΤΑΜΑΤΑΚΟΣ	https://commons.wikimedia.org/wiki/File:Ancient_olive_tree_in_Elia_village,_Lakonia,_Greece_(1).JPG
+oth-3	File:Archangelos Αρχάγγελος Rhodes Ρόδος 2019-11-27 08 olive harvest.jpg	CC BY-SA 4.0	Manfred Werner (Tsui)	https://commons.wikimedia.org/wiki/File:Archangelos_%CE%91%CF%81%CF%87%CE%AC%CE%B3%CE%B3%CE%B5%CE%BB%CE%BF%CF%82_Rhodes_%CE%A1%CF%8C%CE%B4%CE%BF%CF%82_2019-11-27_08_olive_harvest.jpg
+oth-4	File:Archangelos Αρχάγγελος Rhodes Ρόδος 2019-11-27 10 olive harvest.jpg	CC BY-SA 4.0	Manfred Werner (Tsui)	https://commons.wikimedia.org/wiki/File:Archangelos_%CE%91%CF%81%CF%87%CE%AC%CE%B3%CE%B3%CE%B5%CE%BB%CE%BF%CF%82_Rhodes_%CE%A1%CF%8C%CE%B4%CE%BF%CF%82_2019-11-27_10_olive_harvest.jpg
+oth-5	File:Archangelos Αρχάγγελος Rhodes Ρόδος 2019-11-27 13 olive harvest.jpg	CC BY-SA 4.0	Manfred Werner (Tsui)	https://commons.wikimedia.org/wiki/File:Archangelos_%CE%91%CF%81%CF%87%CE%AC%CE%B3%CE%B3%CE%B5%CE%BB%CE%BF%CF%82_Rhodes_%CE%A1%CF%8C%CE%B4%CE%BF%CF%82_2019-11-27_13_olive_harvest.jpg
+oth-6	File:Cesta do Keri - panoramio.jpg	CC BY 3.0	v.king014	https://commons.wikimedia.org/wiki/File:Cesta_do_Keri_-_panoramio.jpg
+oth-7	File:Corfu olive grove bgiu.jpg	CC BY-SA 2.5	Bogdan Giuşcă	https://commons.wikimedia.org/wiki/File:Corfu_olive_grove_bgiu.jpg
+oth-8	File:Korfu Olivenhain.jpg	Public domain	Jean-Luc 2005	https://commons.wikimedia.org/wiki/File:Korfu_Olivenhain.jpg
+oth-9	File:KorfuÖlbaumhain.jpg	CC BY-SA 3.0	Ziegler175	https://commons.wikimedia.org/wiki/File:Korfu%C3%96lbaumhain.jpg
+oth-10	File:Küste von Sithonia.jpg	CC BY-SA 4.0	Rosa-Maria Rinkl	https://commons.wikimedia.org/wiki/File:K%C3%BCste_von_Sithonia.jpg
+oth-11	File:Road from ferry port to Gaios, Paxos.jpg	CC BY-SA 4.0	Mushushu	https://commons.wikimedia.org/wiki/File:Road_from_ferry_port_to_Gaios,_Paxos.jpg

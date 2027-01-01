@@ -1,0 +1,10 @@
+argo-1	File:Aerial view of Hinitsa Beach in Porto Heli, Greece (48760351622).jpg	CC BY 2.0	dronepicr	https://commons.wikimedia.org/wiki/File:Aerial_view_of_Hinitsa_Beach_in_Porto_Heli,_Greece_(48760351622).jpg
+argo-2	File:Andritsa, Argolida, Greece.jpg	CC BY-SA 4.0	Αρκάς	https://commons.wikimedia.org/wiki/File:Andritsa,_Argolida,_Greece.jpg
+argo-3	File:Argolid Peninsula hills (50451668407).jpg	CC BY-SA 2.0	Julien Seguinot from Lille, France	https://commons.wikimedia.org/wiki/File:Argolid_Peninsula_hills_(50451668407).jpg
+argo-4	File:Church in Fregkaina.jpg	CC0	NikosLikomitros	https://commons.wikimedia.org/wiki/File:Church_in_Fregkaina.jpg
+argo-5	File:Cove in Hinitsa, Porto Heli, Greece (48760330952).jpg	CC BY 2.0	dronepicr	https://commons.wikimedia.org/wiki/File:Cove_in_Hinitsa,_Porto_Heli,_Greece_(48760330952).jpg
+argo-6	File:Didyma argolidas.jpg	CC BY-SA 4.0	Panikas23	https://commons.wikimedia.org/wiki/File:Didyma_argolidas.jpg
+argo-7	File:Kefalovriso-Argolis ecological-terraces Peloponnese.jpg	CC BY-SA 4.0	Ulrichstill	https://commons.wikimedia.org/wiki/File:Kefalovriso-Argolis_ecological-terraces_Peloponnese.jpg
+argo-8	File:Panorama of Tolo.jpg	CC0	NikosLikomitros	https://commons.wikimedia.org/wiki/File:Panorama_of_Tolo.jpg
+argo-9	File:Panoramic view of Fregkaina, Greece.jpg	CC0	NikosLikomitros	https://commons.wikimedia.org/wiki/File:Panoramic_view_of_Fregkaina,_Greece.jpg
+argo-10	File:Tolle Blumen überall. - panoramio.jpg	CC BY-SA 3.0	marchess	https://commons.wikimedia.org/wiki/File:Tolle_Blumen_%C3%BCberall._-_panoramio.jpg

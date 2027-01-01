@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Cache } from './memory.js';
+import { greekSigns, greekFork, GRAVEL, DIRT } from './greekroads.js';
 
 // Forks (item 161; design/world/161-forks.md): two roads parting, and running side by side into two tunnels. Where they lie, and which one goes on:
 // world.js makePath. Here is what is drawn and what is hit between them; the outsides of both are the ordinary road's.
@@ -18,10 +19,11 @@ import { Cache } from './memory.js';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, ease = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const Y = 0.02, ON = 0.028; // (the asphalt's height and the paint's: asphalt.js, paint.js)
 const GRASS = [0x66803f, 0x5d7739, 0x718a47, 0x587136], STONE = [0x978a72, 0xa39677, 0x887b64, 0x7d715c, 0xaa9675], COPING = [0xb0a792, 0xa39a88];
-export const WAY = { town: ['市街', 'TOWN CENTRE'], village: ['山里', 'VILLAGE'], tea: ['茶畑', 'TEA HILLS'], forest: ['林道', 'FOREST ROAD'], null: ['峠', 'MOUNTAIN PASS'], freeway: ['湾岸線', 'EXPRESSWAY'], cotswold: [null, 'NETHERWOLD'], moor: [null, 'HAWKSDALE'], downs: [null, 'HARROW DOWN'], gorge: [null, 'RAVENSCAR'], holloway: [null, 'BADGER HOLLOW'], mill: [null, 'CLOUGHFOLD'] };
-export const wayName = (k) => WAY[k][1];
+export const WAY = { town: ['市街', 'TOWN CENTRE'], village: ['山里', 'VILLAGE'], tea: ['茶畑', 'TEA HILLS'], forest: ['林道', 'FOREST ROAD'], null: ['峠', 'MOUNTAIN PASS'], freeway: ['湾岸線', 'EXPRESSWAY'], cotswold: [null, 'NETHERWOLD'], moor: [null, 'HAWKSDALE'], downs: [null, 'HARROW DOWN'], gorge: [null, 'RAVENSCAR'], holloway: [null, 'BADGER HOLLOW'], mill: [null, 'CLOUGHFOLD'],
+  olives: ['Ελαιώνας', 'ELAIONAS'], mani: ['Πύργοι', 'PYRGOI'], pillars: ['Μοναστήρια', 'MONASTIRIA'], ruins: ['Αρχαίο Θέατρο', 'ANCIENT THEATRE'], slate: ['Πετροχώρι', 'PETROCHORI'], rim: ['Χώρα', 'CHORA'], quay: ['Λιμάνι', 'LIMANI'] };
+export const way = (k) => WAY[k] ?? WAY.null, wayName = (k) => way(k)[1];
 
-export function createForks({ S, path, DS, HALF, TW, VAL, MTN, ptA, ptB, asphaltB, paintB, straw, colour, noise, hash, ch, eng, toon, canvasSign, yawAt }) {
+export function createForks({ S, path, DS, HALF, TW, VAL, MTN, ptA, ptB, asphaltB, paintB, straw, colour, noise, hash, ch, eng, greek = () => 0, toon, canvasSign, yawAt }) {
   const C = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k), pick = (L, r) => L[Math.floor(r * 0.9999 * L.length)], key = ch('fork');
   const near = (i0, i1) => path.forks.filter((f) => !f.x && f.e >= i0 && f.F <= i1);
   // The wedge at sample i: where along the first arm's normal the other's near edge is (null: they still overlap).
@@ -46,10 +48,11 @@ export function createForks({ S, path, DS, HALF, TW, VAL, MTN, ptA, ptB, asphalt
     return { tri, quad: (a, b, c, d, col, ref, sign) => { tri(a, b, c, col, ref, sign); tri(a, c, d, col, ref, sign); }, p: T.p, c: T.c };
   }
 
+  const signs = greekSigns({ toon, canvasSign, way }), gr = (f) => greek(f.X ?? f.F) > 0.5, attic = greekFork({ S, path, DS, HALF, VAL, MTN, inner, at, P, hash, key, signs }); // (greekroads.js)
   const line = (T, A, B, w, c, y = ON) => { const dx = B[0] - A[0], dz = B[2] - A[2], l = Math.hypot(dx, dz) || 1, u = (-dz / l) * w / 2, v = (dx / l) * w / 2; T.quad([A[0] + u, y, A[2] + v], [B[0] + u, y, B[2] + v], [B[0] - u, y, B[2] - v], [A[0] - u, y, A[2] - v], c); };
   function build(i0, i1, { land, road, roadIn }) {
     for (const f of near(i0, i1)) {
-      const en = eng(f.F) > 0.5, a0 = Math.max(i0, f.F), top = f.took === 1 ? f.e : f.mid + 40, a1 = Math.min(i1, top), cut = clipper(road, f), pickRoad = (i) => (i >= f.a ? roadIn : i < f.nose + 1 ? cut : road);
+      const en = eng(f.F) > 0.5, gk = gr(f), a0 = Math.max(i0, f.F), top = f.took === 1 ? f.e : f.mid + 40, a1 = Math.min(i1, top), cut = clipper(road, f), pickRoad = (i) => (i >= f.a ? roadIn : i < f.nose + 1 ? cut : road);
       if (a1 > a0) {
         asphaltB.build(a0, a1, pickRoad);
         paintB.build(a0, a1, pickRoad, (i, what) => (what === 'mid' ? i < f.nose + 3 : what === 'edge-1' ? i < f.nose : what === 'words' ? i < f.nose + 14 : false));
@@ -65,8 +68,8 @@ export function createForks({ S, path, DS, HALF, TW, VAL, MTN, ptA, ptB, asphalt
         const o = inner(f, i), p = inner(f, i + 1); if (o === null && p === null) continue;
         if (i < f.nose) { const O = o ?? HALF, Q = p ?? HALF; road.quad(P(f, i, HALF, Y), P(f, i, O, Y), P(f, i + 1, Q, Y), P(f, i + 1, HALF, Y), base.clone().multiplyScalar(0.97 + 0.05 * hash(key, i, 3))); road.quad(P(f, i, O - 0.1, Y - 0.03), P(f, i, O + 0.35, Y - 0.06), P(f, i + 1, Q + 0.35, Y - 0.06), P(f, i + 1, Q - 0.1, Y - 0.03), base.clone()); continue; }
         // (each row has points of its own, the same from either side, and two rows are zipped together: with points chosen strip by strip the strips came apart)
-        const W0 = o - HALF, W1 = p - HALF, U = cols(W0), V = cols(W1), edge = C(0x7d7a5a);
-        const g = (t, n) => (Math.min(t, 1 - t) * (W0 + W1) / 2 < 0.55 ? edge.clone().lerp(C(pick(GRASS, hash(key, i, n + 40))), 0.45) : colour && !en ? straw(colour(i + 0.5, 4 + 9 * t).clone()) : C(pick(GRASS, hash(key, i, n + 40)))).multiplyScalar(0.94 + 0.12 * hash(key, i * 3, n + 90));
+        const W0 = o - HALF, W1 = p - HALF, U = cols(W0), V = cols(W1), edge = C(gk ? DIRT : 0x7d7a5a);
+        const g = (t, n) => gk ? attic.ground(f, i, n, t) : (Math.min(t, 1 - t) * (W0 + W1) / 2 < 0.55 ? edge.clone().lerp(C(pick(GRASS, hash(key, i, n + 40))), 0.45) : colour && !en ? straw(colour(i + 0.5, 4 + 9 * t).clone()) : C(pick(GRASS, hash(key, i, n + 40)))).multiplyScalar(0.94 + 0.12 * hash(key, i * 3, n + 90));
         for (let u = 0, v = 0; u < U.length - 1 || v < V.length - 1;) {
           const onU = v >= V.length - 1 || (u < U.length - 1 && U[u + 1] + U[u] <= V[v + 1] + V[v]), A = at(f, i, U[u]), E = at(f, i + 1, V[v]);
           if (onU) { land.tri(A, at(f, i, U[u + 1]), E, g((U[u] + U[u + 1]) / 2, u)); u++; } else { land.tri(A, at(f, i + 1, V[v + 1]), E, g((V[v] + V[v + 1]) / 2, v)); v++; }
@@ -76,12 +79,12 @@ export function createForks({ S, path, DS, HALF, TW, VAL, MTN, ptA, ptB, asphalt
       if (f.nose >= i0 && f.nose < i1) {
         const i = f.nose, L = P(f, i, HALF - 0.245, 0), R = P(f, i, inner(f, i) + 0.245, 0), O = P(f, i, HALF, 0.015), I = P(f, i, inner(f, i), 0.015), mid = P(f, i, (HALF + inner(f, i)) / 2, 0.015), bulge = 1.5;
         const arc = (A, B, k) => Array.from({ length: 9 }, (_, q) => { const t = (q / 8) * Math.PI; return [mix(A[0], B[0], (1 - Math.cos(t)) / 2), A[1], mix(A[2], B[2], (1 - Math.cos(t)) / 2) - Math.sin(t) * k]; });
-        const tip = arc(O, I, bulge - 0.4), ring = arc(L, R, bulge); for (let q = 0; q < 8; q++) { land.tri(mid, tip[q], tip[q + 1], C(pick(GRASS, hash(key, i, q)), 0.95)); line(road, ring[q], ring[q + 1], 0.15, worn(q), ON); }
+        const tip = arc(O, I, bulge - 0.4), ring = arc(L, R, bulge); for (let q = 0; q < 8; q++) { land.tri(mid, tip[q], tip[q + 1], C(pick(gk ? GRAVEL : GRASS, hash(key, i, q)), 0.95)); line(road, ring[q], ring[q + 1], 0.15, worn(q), ON); }
         // white bars across the wedge, pointing up the road, inside a white line down each side of it
         let k = 0; for (let s = i - 1.4; ; s -= 1.05, k++) { const q = Math.floor(s), u = s - q, wd = (j) => { const v = inner(f, j); return v === null ? null : v; }, e = wd(q), g = wd(q + 1); if (e === null || g === null) break; const o1 = mix(e, g, u) - 0.05, o0 = HALF + 0.05; if (o1 - o0 < 0.35) break; const V = (ss, o) => { const j = Math.floor(ss), A = P(f, j, o, ON), B = P(f, j + 1, o, ON), t = ss - j; return [mix(A[0], B[0], t), ON, mix(A[2], B[2], t)]; }, m = (o0 + o1) / 2, back = (o1 - o0) * 0.22; road.quad(V(s, o0), V(s + 0.22, o0), V(s + 0.22 - back, m), V(s - back, m), worn(20 + k)); road.quad(V(s - back, m), V(s + 0.22 - back, m), V(s + 0.22, o1), V(s, o1), worn(40 + k)); }
         // where the second arm comes back in: it gives way
         const at2 = (ss, o) => { const j = Math.floor(ss), A = ptB(j, o, ON), B = ptB(j + 1, o, ON), t = ss - j; return [mix(A[0], B[0], t), ON, mix(A[2], B[2], t)]; }, s0 = i + 1.2;
-        if (en) for (const e of [0, 0.22]) for (let n = 0; n < 5; n++) line(road, at2(s0 + e, -0.35 - n * 0.85), at2(s0 + e, -0.35 - n * 0.85 - 0.55), 0.2, worn(60 + n)); else line(road, at2(s0, -0.15), at2(s0, -HALF + 0.35), 0.42, worn(60));
+        if (gk) for (let n = 0; n < 6; n++) line(road, at2(s0, -0.3 - n * 0.7), at2(s0, -0.3 - n * 0.7 - 0.48), 0.5, worn(60 + n)); else if (en) for (const e of [0, 0.22]) for (let n = 0; n < 5; n++) line(road, at2(s0 + e, -0.35 - n * 0.85), at2(s0 + e, -0.35 - n * 0.85 - 0.55), 0.2, worn(60 + n)); else line(road, at2(s0, -0.15), at2(s0, -HALF + 0.35), 0.42, worn(60));
       }
     }
   }
@@ -91,18 +94,19 @@ export function createForks({ S, path, DS, HALF, TW, VAL, MTN, ptA, ptB, asphalt
   const JP = '"Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif', EN = '"Avenir Next", "Trebuchet MS", Arial, sans-serif';
   const fit = (g, t, x, y, px, w, font, weight = 700) => { let s = px; do g.font = `${weight} ${s}px ${font}`; while (g.measureText(t).width > w && (s -= 2) > 10); g.fillText(t, x, y); };
   const arrow = (g, X, w, head) => { g.lineWidth = w; g.lineCap = 'butt'; g.lineJoin = 'round'; g.beginPath(); X.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); const [a, b] = X.slice(-2), l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l; g.beginPath(); g.moveTo(b[0] + u * head, b[1] + v * head); g.lineTo(b[0] - v * head * 0.95 - u * 4, b[1] + u * head * 0.95 - v * 4); g.lineTo(b[0] + v * head * 0.95 - u * 4, b[1] - u * head * 0.95 - v * 4); g.fill(); };
-  const blue = (L, R) => sign(`blue${L}${R}`, 640, 420, (g, w, h) => { g.fillStyle = '#f4f6f4'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f55a5'; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 22); g.fill(); g.fillStyle = g.strokeStyle = '#f7f8f5'; arrow(g, [[320, 402], [320, 318], [206, 218]], 34, 48); arrow(g, [[320, 318], [434, 218]], 34, 48); g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [k, x] of [[L, 158], [R, 482]]) { fit(g, WAY[k][0], x, 78, 76, 270, JP, 800); fit(g, WAY[k][1], x, 142, 34, 280, EN, 700); } });
+  const blue = (L, R) => sign(`blue${L}${R}`, 640, 420, (g, w, h) => { g.fillStyle = '#f4f6f4'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f55a5'; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 22); g.fill(); g.fillStyle = g.strokeStyle = '#f7f8f5'; arrow(g, [[320, 402], [320, 318], [206, 218]], 34, 48); arrow(g, [[320, 318], [434, 218]], 34, 48); g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [k, x] of [[L, 158], [R, 482]]) { fit(g, way(k)[0], x, 78, 76, 270, JP, 800); fit(g, way(k)[1], x, 142, 34, 280, EN, 700); } });
   const both = () => sign('both', 320, 160, (g, w, h) => { g.fillStyle = '#f4f6f4'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f55a5'; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 12); g.fill(); g.fillStyle = g.strokeStyle = '#f7f8f5'; arrow(g, [[172, 82], [250, 82]], 30, 42); arrow(g, [[148, 82], [70, 82]], 30, 42); });
   const yellow = () => sign('yellowY', 256, 256, (g) => { g.fillStyle = '#efb71c'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#17150f'; g.lineWidth = 7; g.strokeRect(16, 16, 224, 224); g.save(); g.translate(128, 128); g.rotate(Math.PI / 4); g.lineWidth = 25; g.lineCap = 'butt'; g.lineJoin = 'miter'; g.strokeStyle = '#17150f'; g.beginPath(); g.moveTo(0, 74); g.lineTo(0, 10); g.lineTo(-52, -52); g.moveTo(0, 10); g.lineTo(52, -52); g.stroke(); g.restore(); });
-  const map = (L, R) => sign(`map${L}${R}`, 640, 460, (g, w, h) => { g.fillStyle = '#17181a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f3f2ea'; g.beginPath(); g.roundRect(9, 9, w - 18, h - 18, 20); g.fill(); g.fillStyle = g.strokeStyle = '#17181a'; arrow(g, [[320, 436], [320, 330], [208, 214]], 26, 0.1); arrow(g, [[320, 330], [432, 214]], 40, 0.1); g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [k, x] of [[L, 160], [R, 480]]) fit(g, WAY[k][1], x, 104, 50, 290, EN, 700); });
-  const finger = (k, miles, left) => sign(`finger${k}${miles}${left}`, 640, 120, (g, w, h) => { g.fillStyle = '#f2f0e6'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1a1a18'; g.lineWidth = 7; g.strokeRect(7, 7, w - 14, h - 14); g.fillStyle = '#1a1a18'; g.textBaseline = 'middle'; g.textAlign = 'left'; fit(g, WAY[k][1], 26, 64, 66, 470, EN, 800); g.textAlign = 'right'; g.font = `800 66px ${EN}`; g.fillText(miles, w - 24, 64); });
+  const map = (L, R) => sign(`map${L}${R}`, 640, 460, (g, w, h) => { g.fillStyle = '#17181a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f3f2ea'; g.beginPath(); g.roundRect(9, 9, w - 18, h - 18, 20); g.fill(); g.fillStyle = g.strokeStyle = '#17181a'; arrow(g, [[320, 436], [320, 330], [208, 214]], 26, 0.1); arrow(g, [[320, 330], [432, 214]], 40, 0.1); g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [k, x] of [[L, 160], [R, 480]]) fit(g, way(k)[1], x, 104, 50, 290, EN, 700); });
+  const finger = (k, miles, left) => sign(`finger${k}${miles}${left}`, 640, 120, (g, w, h) => { g.fillStyle = '#f2f0e6'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1a1a18'; g.lineWidth = 7; g.strokeRect(7, 7, w - 14, h - 14); g.fillStyle = '#1a1a18'; g.textBaseline = 'middle'; g.textAlign = 'left'; fit(g, way(k)[1], 26, 64, 66, 470, EN, 800); g.textAlign = 'right'; g.font = `800 66px ${EN}`; g.fillText(miles, w - 24, 64); });
 
   // The side a driver coming up the stem looks at is −z. left arm: arms[1], the sea's.
-  function detail(i0, i1, { K, addSign, cedar, bush, grove, props, limit, heightAt, closed }) {
+  function detail(i0, i1, { K, addSign, cedar, bush, grove, props, limit, heightAt, closed, tree, shrine }) {
     for (const f of path.forks) {
       if (f.x) continue; const en = eng(f.F) > 0.5, face = Math.PI, h = (q, k = 0) => hash(key, f.F * 7 + q, k + 300), left = f.kinds[1] ?? null, right = f.kinds[0] ?? null, own = (i) => i >= i0 && i < i1;
       const plate = (mat, w, hh, x, y, z, yaw, back = 0x9ea3a3) => { K.at(x, z, () => K.box(x, y, z, yaw, w, hh, 0.03, back)); addSign(mat, w - 0.01, hh - 0.01, x + Math.sin(yaw) * 0.022, y, z + Math.cos(yaw) * 0.022, yaw); };
       const beside = (i, out) => { const off = limit(i, VAL) + out, p = S(i), x = p.x + Math.cos(p.h) * off, z = p.z - Math.sin(p.h) * off; return [x, Math.min(0.1, heightAt(i, VAL, off)), z, yawAt(i) + Math.PI]; };
+      if (gr(f)) { attic.detail(f, i0, i1, { K, addSign, tree, shrine, limit, heightAt, closed, yawAt }); bars(f); continue; }
       // before it, on the driver's left
       const s1 = f.F - 24, s2 = f.F - 52;
       if (own(s1)) { const [x, y, z, yaw] = beside(s1, 1.35); if (en) { K.at(x, z, () => { for (const q of [-0.75, 0.75]) K.tube([[x + Math.cos(yaw) * q, y - 0.3, z - Math.sin(yaw) * q, 0.045], [x + Math.cos(yaw) * q, y + 2.95, z - Math.sin(yaw) * q, 0.045]], 6, 0x7d8182); }); plate(map(left, right), 2.3, 1.65, x + Math.sin(yaw) * 0.07, 2.35, z + Math.cos(yaw) * 0.07, yaw, 0x808688); }
@@ -134,18 +138,21 @@ export function createForks({ S, path, DS, HALF, TW, VAL, MTN, ptA, ptB, asphalt
         if (W > 6.4 && (i - tip) % 3 === 0) for (let k = 0; k * 4.2 < W - 5.6; k++) if (h(90 + k, i) < 0.86) { const t = (2.8 + k * 4.2 + 1.2 * h(100 + k, i)) / W, [x, y, z] = at(f, i, clamp(t, 2.6 / W, 1 - 2.6 / W)); en ? grove(x, y - 0.25, z, h(110 + k, i)) : cedar(x, y - 0.25, z); }
       }
       // shut: barriers across the arm that isn't the road just now
-      if (closed()) { const w = 1 - f.took, i = tip + 7; if (own(i)) for (let k = -1; k <= 1; k++) { const pt = w ? ptB : ptA, [x, , z] = pt(i, k * 2.7, 0), yaw = f.arms[w][i - f.F].h + Math.PI; K.at(x, z, () => { for (const e of [-1, 1]) K.tube([[x + e * Math.cos(yaw) * 1.05, 0, z - e * Math.sin(yaw) * 1.05, 0.04], [x + e * Math.cos(yaw) * 1.05, 1.12, z - e * Math.sin(yaw) * 1.05, 0.04]], 5, 0xb9bcb8); for (const y of [0.55, 0.95]) for (let q = 0; q < 8; q++) { const u = -1.2 + (q + 0.5) * 0.3; K.box(x + Math.cos(yaw) * u, y, z - Math.sin(yaw) * u, yaw, 0.3, 0.2, 0.05, q & 1 ? 0x1f1e1b : 0xeab722); } }); } }
+      bars(f);
+    }
+    function bars(f) { const own = (i) => i >= i0 && i < i1;
+      if (closed()) { const w = 1 - f.took, i = f.nose + 7; if (own(i)) for (let k = -1; k <= 1; k++) { const pt = w ? ptB : ptA, [x, , z] = pt(i, k * 2.7, 0), yaw = f.arms[w][i - f.F].h + Math.PI; K.at(x, z, () => { for (const e of [-1, 1]) K.tube([[x + e * Math.cos(yaw) * 1.05, 0, z - e * Math.sin(yaw) * 1.05, 0.04], [x + e * Math.cos(yaw) * 1.05, 1.12, z - e * Math.sin(yaw) * 1.05, 0.04]], 5, 0xb9bcb8); for (const y of [0.55, 0.95]) for (let q = 0; q < 8; q++) { const u = -1.2 + (q + 0.5) * 0.3; K.box(x + Math.cos(yaw) * u, y, z - Math.sin(yaw) * u, yaw, 0.3, 0.2, 0.05, q & 1 ? 0x1f1e1b : 0xeab722); } }); } }
     }
     function diamondPlate(x, y, z, yaw, s, r) { K.at(x, z, () => { const c = Math.cos(yaw), q = Math.sin(yaw), v = (a, b, d) => [x + c * a + q * d, y + b, z - q * a + c * d]; K.quad(v(0, r, -0.03), v(r, 0, -0.03), v(0, -r, -0.03), v(-r, 0, -0.03), 0x9ea3a3); }); addSign(yellow(), s, s, x, y, z, yaw, Math.PI / 4); }
   }
 
-  const lamps = (i0, i1) => path.forks.filter((f) => !f.x && eng(f.F) <= 0.5 && f.nose + 5 >= i0 && f.nose + 5 < i1).map((f) => at(f, f.nose + 5, 0.5));
+  const lamps = (i0, i1) => path.forks.filter((f) => !f.x && (gr(f) || eng(f.F) <= 0.5) && f.nose + (gr(f) ? 3 : 5) >= i0 && f.nose + (gr(f) ? 3 : 5) < i1).map((f) => (gr(f) ? [...at(f, f.nose + 3, 0.5), -0.25, -0.97, 'wood'] : at(f, f.nose + 5, 0.5)));
 
   // ---- what is hit there ----
   const boxes = new Cache();
   function solids(f) { let L = boxes.get(f.F); if (!L) { const p = P(f, f.nose, (HALF + inner(f, f.nose)) / 2, 0); boxes.set(f.F, L = [{ x: p[0], z: p[2] + 1.2, ax: 0, az: 1, hl: 1.6, hw: 0.85 }]); } return L; }
   function hit(f, x, z) { let w = null; for (const b of solids(f)) { const u = z - b.z, v = x - b.x, pu = b.hl - Math.abs(u), pv = b.hw - Math.abs(v); if (!(pu > 0 && pv > 0)) continue; const pen = Math.min(pu, pv); if (!w || pen > w.pen) w = pu < pv ? { nx: 0, nz: Math.sign(u) || 1, pen, rock: false, kind: 'post' } : { nx: Math.sign(v) || 1, nz: 0, pen, rock: false, kind: 'post' }; } return w; }
   // For the lab and the map: [{ m, nose, mouth, took, kinds }].
-  const marks = () => path.forks.map((f) => ({ m: f.F * DS, nose: f.nose * DS, mouth: f.a * DS, mid: f.mid * DS, end: f.b * DS, took: f.took, ways: f.kinds.map((k) => WAY[k ?? null][1]), ...(f.x ? { x: true, X: f.X * DS, mouthB: f.b0 * DS, midB: f.m0 * DS, endB: f.a0 * DS, tookB: f.tookB } : null) })); // (x: a crossroads, the same behind it)
-  return { build, detail, lamps, solids, hit, inner, marks, at, dispose: () => { for (const m of mats.values()) { m.map?.dispose(); m.dispose(); } } };
+  const marks = () => path.forks.map((f) => ({ m: f.F * DS, nose: f.nose * DS, mouth: f.a * DS, mid: f.mid * DS, end: f.b * DS, took: f.took, ways: f.kinds.map((k) => wayName(k ?? null)), ...(f.x ? { x: true, X: f.X * DS, mouthB: f.b0 * DS, midB: f.m0 * DS, endB: f.a0 * DS, tookB: f.tookB } : null) })); // (x: a crossroads, the same behind it)
+  return { signs, build, detail, lamps, solids, hit, inner, marks, at, dispose: () => { signs.dispose(); for (const m of mats.values()) { m.map?.dispose(); m.dispose(); } } };
 }

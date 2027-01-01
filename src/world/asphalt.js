@@ -31,6 +31,7 @@ const KINDS = { // young … old, and how the wheels show: over 1 paler than the
   tunnel:  { tones: [0x4f4e4d, 0x575553, 0x5e5b57, 0x625f5a], track: [0.94, 0.92], dust: 0x6a665d, dusty: 0.5 },
   bridge:  { tones: [0x5b5c5e, 0x6a6967, 0x787672, 0x827f79], track: [1.02, 0.94], dust: 0x77726a, dusty: 0.3 },
   dressed: { tones: [0x4a4e4f, 0x5e6463, 0x6d726f, 0x787b75], track: [0.93, 0.88], dust: 0x5f5644, dusty: 0.5 },   // (chippings rolled into tar: the tar comes up where the wheels run)
+  pale:    { tones: [0x62626a, 0x7c7b80, 0x908e91, 0x9f9c9c], track: [0.95, 0.91], dust: 0xb49a72, dusty: 0.6 },  // (Greece's olive hills: tar the sun has bleached, its edges full of the fields' dust)
   lane:    { tones: [0x505150, 0x66645d, 0x767369, 0x827e71], track: [0.94, 0.89], dust: 0x6b5f49, dusty: 0.55 },  // (the same, in the Cotswolds' own pale stone)
 };
 const RED = 0x74483f, BUFF = 0xa39068, IRON = 0x3a3b3c, IRON2 = 0x4b4b49, STEEL = 0x8f9294, CONCRETE = 0x99948a, RUBBER = 0x2b2c2e, SEAL = 0x2d2f32;
@@ -48,7 +49,7 @@ export function createAsphalt({ S, HALF, VAL, DS, path, regionW, eng, dirtW, abs
     const p = S(i);
     if (p.tun >= 0) return 'tunnel';
     if (p.br >= 0) return 'bridge';
-    if (eng(i) > 0.5) return regionW(i, 'cotswold') + regionW(i, 'cross') > 0.5 ? 'lane' : 'dressed';
+    if (eng(i) > 0.5) return regionW(i, 'olives') + regionW(i, 'stavri') > 0.5 ? 'pale' : regionW(i, 'cotswold') + regionW(i, 'cross') > 0.5 ? 'lane' : 'dressed';
     if (regionW(i, 'town') > 0.5) return 'town';
     if (regionW(i, 'port') > 0.5 || regionW(i, 'industry') > 0.5 || regionW(i, 'harbour') > 0.5) return 'dock';
     if (regionW(i, 'causeway') > 0.5) return 'causeway';
@@ -59,14 +60,14 @@ export function createAsphalt({ S, HALF, VAL, DS, path, regionW, eng, dirtW, abs
     // (most of a mountain road is old; a town's is dug up and laid again more often)
     const age = kind === 'tunnel' ? 0.3 + r * 0.4 : kind === 'bridge' ? 0.2 + r * 0.5 : kind === 'town' || kind === 'causeway' ? r * 0.85 : r < 0.2 ? r : 0.35 + (r - 0.2) * 0.81;
     const K = KINDS[kind], f = age * 2.999, n = Math.floor(f), base = col(K.tones[n]).lerp(col(K.tones[n + 1]), f - n);
-    return { id: `${kind}${k}`, kind, age, base, K, sealed: hash(cA, k, 1) < 0.4, country: kind === 'touge' || kind === 'dressed' || kind === 'lane' };
+    return { id: `${kind}${k}`, kind, age, base, K, sealed: hash(cA, k, 1) < 0.4, country: kind === 'touge' || kind === 'dressed' || kind === 'lane' || kind === 'pale' };
   });
   const same = (a, b) => length(a).id === length(b).id;
 
   // ---- repairs, cut square to the road: [columns from, to) on side sd, samples [a, b) ----
   const GAP = 24;
   const patchOf = memo((k) => {
-    const a = k * GAP + Math.floor(hash(cP, k) * 10), L = length(a), r = hash(cP, k, 1), odds = { touge: 0.15 + 0.5 * L.age, town: 0.7, dock: 0.7, causeway: 0.2, dressed: 0.12 + 0.4 * L.age, lane: 0.12 + 0.4 * L.age }[L.kind] ?? 0;
+    const a = k * GAP + Math.floor(hash(cP, k) * 10), L = length(a), r = hash(cP, k, 1), odds = { touge: 0.15 + 0.5 * L.age, town: 0.7, dock: 0.7, causeway: 0.2, dressed: 0.12 + 0.4 * L.age, pale: 0.2 + 0.5 * L.age, lane: 0.12 + 0.4 * L.age }[L.kind] ?? 0;
     if (L.age < 0.15 || r > odds) return null;
     const town = L.kind === 'town' || L.kind === 'dock', q = hash(cP, k, 2), sd = hash(cP, k, 3) < 0.5 ? 1 : -1;
     const trench = town && q < 0.45;                                            // a pipe's trench, long and narrow
@@ -98,7 +99,7 @@ export function createAsphalt({ S, HALF, VAL, DS, path, regionW, eng, dirtW, abs
   const worn = (i, sd, t) => {
     const L = length(i); if (drain(i) || drain(i - 1) || L.kind === 'tunnel' || L.kind === 'bridge' || L.age < 0.33 || dirtW(i) > 0.15) return 0;
     if (patchAt(i, sd, t ? 3 : 1) || grip(i)) return 0;
-    const low = L.kind === 'dressed' || L.kind === 'lane' ? 0.16 : 0;
+    const low = L.kind === 'dressed' || L.kind === 'lane' || L.kind === 'pale' ? 0.16 : 0;
     return L.age * 0.8 - 0.36 - low + 0.62 * noise(`crack${sd}${t}`, i, 11) + (t ? 0.06 : -0.06);
   };
   const LONG = 0.28, NET = 0.66;
@@ -131,7 +132,7 @@ export function createAsphalt({ S, HALF, VAL, DS, path, regionW, eng, dirtW, abs
   });
 
   const hole = (i, sd) => {                                                     // is there one at the edge here?
-    const L = length(i); if ((L.kind !== 'dressed' && L.kind !== 'lane') || L.age < 0.3 || hash(cH, i, sd + 1) > 0.05 * (0.4 + L.age)) return false;
+    const L = length(i); if ((L.kind !== 'dressed' && L.kind !== 'lane' && L.kind !== 'pale') || L.age < 0.3 || hash(cH, i, sd + 1) > 0.05 * (0.4 + L.age)) return false;
     const c = cover(Math.floor(i / 17)); return !patchAt(i, sd, 4) && !patchAt(i, sd, 3) && worn(i, sd, 1) < LONG && !(c && c.i === i && c.sd === sd);
   };
 
@@ -139,7 +140,7 @@ export function createAsphalt({ S, HALF, VAL, DS, path, regionW, eng, dirtW, abs
     for (let i = i0; i < i1; i++) {
       const T = pick(i), j = i + 1, L = length(i), dw = (dirtW(i) + dirtW(j)) / 2, g = grip(i), old = L.age;
       // the sheet (where it is breaking up into a forest track: dirt.js)
-      const carried = track.dust(i);
+      const carried = track.dust(i), split = L.K === KINDS.pale && path.forks.some((f) => i >= f.F && i < f.nose); // (where two roads part no dust lies between them)
       if (!track.on(i)) for (const sd of [1, -1]) for (let c = 0; c < 6; c++) {
         const p = patchAt(i, sd, c), what = BAND[c], tint = L.base.clone();
         const wob = (q, n) => (q === 0 || q === 6 ? 0 : patchOf(Math.floor(n / GAP)) || patchOf(Math.floor((n - 1) / GAP)) || grip(n) || grip(n - 1) ? 0 : 0.13 * noise(`band${sd}${q}`, n, 5));
@@ -148,7 +149,7 @@ export function createAsphalt({ S, HALF, VAL, DS, path, regionW, eng, dirtW, abs
         if (what === 'track') k = mix(L.K.track[0], L.K.track[1], old); else if (what === 'oil') k = 0.965; else if (what === 'side') k = 1.015;
         if (p) tint.multiplyScalar(p.f * mix(1, k, 0.4)); else tint.multiplyScalar(k);
         if (!p && what === 'track' && worn(i, sd, c === 3 ? 1 : 0) > NET) tint.multiplyScalar(0.94);
-        if (what === 'edge' && !p) tint.lerp(col(L.K.dust), clamp(L.K.dusty * (0.55 + 0.45 * old + 0.5 * noise(`dust${sd}`, i, 7))));
+        if (what === 'edge' && !p && !split) tint.lerp(col(L.K.dust), clamp(L.K.dusty * (0.55 + 0.45 * old + 0.5 * noise(`dust${sd}`, i, 7))));
         const paint = g?.red && g.red === sd && c < 5 ? RED : 0;
         for (let h = 0; h < 2; h++) {                                            // two facets, each from slow patches of tone
           const v = noise(`road${sd}${c >> 1}`, i + h * 0.6, 6) + 0.5 * noise(`roadfine${sd}${c}`, i + h, 3), n = Math.round(clamp(v, -1, 1) * 2) / 2;
@@ -276,7 +277,7 @@ export function createAsphalt({ S, HALF, VAL, DS, path, regionW, eng, dirtW, abs
   // What a wheel feels of it. Heights in m, places in m from sample i and from the middle; a thing that runs on into the
   // next sample has no edge there (open: 1 at its start, 2 at its end, 3 at both).
   const IRON_DRY = 0.92, IRON_WET = 0.65, COURSE_DRY = 1.03, COURSE_WET = 1.25;
-  const IRI = { tunnel: [2, 0], bridge: [2, 0], touge: [2.2, 3.8], town: [3, 3], dock: [3, 3], causeway: [2, 2], dressed: [3, 3], lane: [3.5, 4] };
+  const IRI = { tunnel: [2, 0], bridge: [2, 0], touge: [2.2, 3.8], town: [3, 3], dock: [3, 3], causeway: [2, 2], dressed: [3, 3], pale: [3, 3.4], lane: [3.5, 4] };
   const felt = memo((i) => {
     if (dirtW(i) > 0.1 || dirtW(i + 1) > 0.1) return track?.felt(i) ?? null; // (dirt.js)
     const L = length(i), [r0, r1] = IRI[L.kind], things = [], net = [0, 0, 0, 0], put = (s0, s1, o0, o1, h, o) => things.push({ s0, s1, o0: Math.min(o0, o1), o1: Math.max(o0, o1), h, ...o });

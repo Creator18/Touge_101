@@ -218,7 +218,7 @@ export function createGorge({ S, DS, HALF, MTN, VAL, SEA, bridges, ravine, landP
           const u = (c) => hash(key + 40 + sd, r * 8 + m, c), a = R.pts[MID + sd * k], b = R.pts[MID + sd * (m === 1 ? k - 1 : k + (m === 0 ? 1 : 0))], close = Math.abs(R.off) < 13;
           const share = (s.english ? 0.22 : s.arch ? [0.75, 0.5, 0.7, 0.6][m] : [0.5, 0.3, 0.4, 0.25][m]) * (noise('gorgeWood', R.off + sd * 40 + s.A, 11) > -0.35 ? 1 : 0.25); if (u(0) > share) continue;
           const t = u(1) * (m < 2 ? 0.5 : 0), x = mix(a.x, b.x, t), y = mix(a.y, b.y, t), o = R.off + (u(2) - 0.5) * 2, p = P(x, o, 0), rr = (close ? 0.8 + 0.5 * u(3) : 1.1 + 1.7 * u(3) ** 1.5) * (m > 1 ? 0.75 : 1);
-          if (Math.abs(R.off) < DECK + 3.5 && y + rr * 2.4 > -2) continue; // (clear of the deck)
+          if (Math.abs(R.off) < DECK + 3.5 && Math.max(y, y * (1 + elevation(p[2]) / -SEA)) + rr * 2.4 > -2) continue; // (clear of the deck, as deep as the valley ends up: lift() flattens it under a low road, the crowns keep their size)
           if (m === 0 && !close && !s.english && u(4) < 0.28) { wood.pine(p[0], y - 0.2, p[2], 5 + 4 * u(5), r * 8 + m + (sd > 0 ? 4000 : 0)); continue; }
           const mh = u(6); C.set(LEAF[Math.floor(u(7) * LEAF.length)]); wood.place(crowns[Math.floor(u(8) * 8)], p[0], y + rr * 0.5, p[2], rr, rr * (1.15 + 0.45 * u(9)), C, 0.95, mh < 0.3 ? 0.2 : mh < 0.7 ? 0.6 : 0.89);
         }

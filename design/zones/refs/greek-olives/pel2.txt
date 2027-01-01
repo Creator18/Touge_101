@@ -1,0 +1,15 @@
+pel2-1	File:Afissos Coast - panoramio.jpg	CC BY 3.0	Tevfik Teker	https://commons.wikimedia.org/wiki/File:Afissos_Coast_-_panoramio.jpg
+pel2-2	File:Argalasti2007 1.JPG	Public domain	Thfasis (talk) (Uploads)	https://commons.wikimedia.org/wiki/File:Argalasti2007_1.JPG
+pel2-3	File:K01 167 Argalastí.jpg	CC BY-SA 4.0	Falk2	https://commons.wikimedia.org/wiki/File:K01_167_Argalast%C3%AD.jpg
+pel2-4	File:K01 168 Wegweiser in Argalastí.jpg	CC BY-SA 4.0	Falk2	https://commons.wikimedia.org/wiki/File:K01_168_Wegweiser_in_Argalast%C3%AD.jpg
+pel2-5	File:Kalamaki Propan Pelion.jpg	CC BY-SA 4.0	Marw69Sam	https://commons.wikimedia.org/wiki/File:Kalamaki_Propan_Pelion.jpg
+pel2-6	File:Lafkos D01 01.jpg	CC BY-SA 4.0	Chondriammos	https://commons.wikimedia.org/wiki/File:Lafkos_D01_01.jpg
+pel2-7	File:Lafkos D02 01.jpg	CC BY-SA 4.0	Chondriammos	https://commons.wikimedia.org/wiki/File:Lafkos_D02_01.jpg
+pel2-8	File:Lafkos Way 01.jpg	CC BY-SA 4.0	Chondriammos	https://commons.wikimedia.org/wiki/File:Lafkos_Way_01.jpg
+pel2-9	File:Lefokastro Pelion.jpg	CC BY-SA 4.0	Eleni Alexiou	https://commons.wikimedia.org/wiki/File:Lefokastro_Pelion.jpg
+pel2-10	File:Pelion, Pagassitikos Gulf and coastline. Photo taken from Lafkos village.jpg	CC BY-SA 4.0	Ioannis Fakis	https://commons.wikimedia.org/wiki/File:Pelion,_Pagassitikos_Gulf_and_coastline._Photo_taken_from_Lafkos_village.jpg
+pel2-11	File:Pilion with monastery pau.JPG	CC BY 2.5	Heidi B	https://commons.wikimedia.org/wiki/File:Pilion_with_monastery_pau.JPG
+pel2-12	File:Platia in Argalasti, Pilion.jpg	CC BY-SA 4.0	Cosa2244	https://commons.wikimedia.org/wiki/File:Platia_in_Argalasti,_Pilion.jpg
+pel2-13	File:Κτίριο παλιού Δημοτικού Σχολείου, Λαύκος 9092.jpg	CC BY-SA 4.0	C messier	https://commons.wikimedia.org/wiki/File:%CE%9A%CF%84%CE%AF%CF%81%CE%B9%CE%BF_%CF%80%CE%B1%CE%BB%CE%B9%CE%BF%CF%8D_%CE%94%CE%B7%CE%BC%CE%BF%CF%84%CE%B9%CE%BA%CE%BF%CF%8D_%CE%A3%CF%87%CE%BF%CE%BB%CE%B5%CE%AF%CE%BF%CF%85,_%CE%9B%CE%B1%CF%8D%CE%BA%CE%BF%CF%82_9092.jpg
+pel2-14	File:Λαύκος DJI 5252.jpg	CC BY-SA 4.0	C messier	https://commons.wikimedia.org/wiki/File:%CE%9B%CE%B1%CF%8D%CE%BA%CE%BF%CF%82_DJI_5252.jpg
+pel2-15	File:Λαύκος DJI 5269.jpg	CC BY-SA 4.0	C messier	https://commons.wikimedia.org/wiki/File:%CE%9B%CE%B1%CF%8D%CE%BA%CE%BF%CF%82_DJI_5269.jpg

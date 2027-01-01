@@ -8,7 +8,7 @@ const dim = (hex, k) => { const f = (s) => Math.min(255, Math.round(((hex >> s) 
 const pick = (a, q) => a[Math.min(a.length - 1, Math.floor(q * a.length))];
 // (No pinks with much blue in them: the season shader takes those for cherry blossom, green from summer on.)
 const WHITE = 0xfbf8f0, TRIM = 0xfff9ea, GLASS = 0x40566a, WARM = 0xffd28a, DARK = 0x1b2230, IRON = 0x39434c, SLATE = [0x5d7186, 0x667b90, 0x56697d], DOME = [0xd98c7c, 0xdf9882, 0xcf8074], LEAD = 0x8fa0ad;
-const CREAM = [0xfff6e2, 0xfffaf0, 0xfdf0d4, 0xfffcf6], WALLS = [0xfffaee, 0xfdecc8, 0xfbdcbc, 0xf8d0b8, 0xfdf3de, 0xfbdfa4], SHUT = [0x7fa3a8, 0x8fae9c, 0x6f93ad, 0xb9c3bf, 0x7d9a86], TILE = [0xcf6e42, 0xda7f50, 0xc46239, 0xe09262];
+const CREAM = [0xfff6e2, 0xfffaf0, 0xfdf0d4, 0xfffcf6], WALLS = [0xfffaee, 0xfdecc8, 0xfbdcbc, 0xf8d0b8, 0xfdf3d4, 0xfbdfa4], SHUT = [0x7fa3a8, 0x8fae9c, 0x6f93ad, 0xb9c3bf, 0x7d9a86], TILE = [0xcf6e42, 0xda7f50, 0xc46239, 0xe09262];
 const AWN = [[0xe9b93f, 0xfaf3e2], [0x3f7fb4, 0xfaf3e2], [0xcf5a4a, 0xfaf3e2], [0x4f9a86, 0xfaf3e2], [0xe58a4a, 0xfaf3e2]], BENCH = 0x2f6fb5, WOOD = 0xb98b5c;
 const NAMES = ['MIRAMAR', 'SPLENDID', 'BELVEDERE', 'BEAU SITE', 'LE GRAND', 'RIVAGE'];
 // Letters as strokes on a field 4 wide and 6 high.
@@ -97,7 +97,7 @@ export function frontWorks(D, front) {
 
   // ---- a block of the sixties: long white balconies floor on floor, glass behind, awnings let down here and there ----
   function modern(l, r) {
-    at(l.x, l.z, l.Y, l.t, l.n); const a = l.W / 2, f = l.D / 2 - 1.5, G = 4.1, H = 3.0, N = 7 + Math.floor(2 * r()), E = G + H * N, wall = pick([0xf6efe0, 0xf3e4cf, 0xfbf7ee], r()), aw = pick(AWN, r()), F = faces(a, f), d = 1.75, n = Math.round(l.W / 4), step = l.W / n;
+    at(l.x, l.z, l.Y, l.t, l.n); const a = l.W / 2, f = l.D / 2 - 1.5, G = 4.1, H = 3.0, N = 7 + Math.floor(2 * r()), E = G + H * N, wall = pick([0xf6efe0, 0xf3e4c6, 0xfbf7ee], r()), aw = pick(AWN, r()), F = faces(a, f), d = 1.75, n = Math.round(l.W / 4), step = l.W / n;
     box(-a, a, 0, E + 0.5, -f - 1.5, f, wall, { open: 'b' }); plinth(a, f, 0.25, dim(wall, 0.8)); for (let k = 0; k < n; k++) { const u = -a + (k + 0.5) * step; pane(F.front, u - step / 2 + 0.25, u + step / 2 - 0.25, 0.35, 3.3, 0.05, r() < 0.8); } for (let k = 0; k <= n; k += 2) { const u = clamp(-a + k * step, -a + 0.3, a - 0.3); box(u - 0.25, u + 0.25, -0.3, G - 0.25, f + d - 0.6, f + d - 0.1, WHITE, { open: 'b' }); }
     for (let q = 0; q <= N; q++) { const v = G + q * H, back = q >= N - 1 ? 0.7 : 0, D2 = d - back; ledge(F.front, -a - 0.15, a + 0.15, v - 0.26, v, D2, WHITE); if (q === N) break; // the slab, the front of the balcony, glass
       flat(F.front, -a - 0.15, a + 0.15, v + 0.12, v + 0.82, D2 - 0.02, WHITE); quad(F.front(-a - 0.15, v + 0.12, D2 - 0.1), F.front(a + 0.15, v + 0.12, D2 - 0.1), F.front(a + 0.15, v + 0.82, D2 - 0.1), F.front(-a - 0.15, v + 0.82, D2 - 0.1), dim(WHITE, 0.82), F.front(0, v, 9)); bar(F.front(-a - 0.15, v + 1.0, D2 - 0.06), F.front(a + 0.15, v + 1.0, D2 - 0.06), 0.07, 0.07, LEAD); for (const g of [-1, 1]) flat(g < 0 ? F.left : F.right, g < 0 ? f : -f - D2, g < 0 ? f + D2 : -f, v, v + 0.82, 0.14, WHITE);

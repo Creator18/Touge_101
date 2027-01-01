@@ -1,0 +1,16 @@
+junc3-1	File:Afandou.jpg	CC BY-SA 3.0	Hombre	https://commons.wikimedia.org/wiki/File:Afandou.jpg
+junc3-2	File:Anopoli Sfakion.jpg	CC BY-SA 4.0	Gerd Kersten	https://commons.wikimedia.org/wiki/File:Anopoli_Sfakion.jpg
+junc3-3	File:Bus Stop 47 at Y Junction Odos to St Paul Bay and Odos Lardou - Lindou Rhodes 25 July 2016.jpg	CC BY-SA 4.0	Pjotr Mahhonin	https://commons.wikimedia.org/wiki/File:Bus_Stop_47_at_Y_Junction_Odos_to_St_Paul_Bay_and_Odos_Lardou_-_Lindou_Rhodes_25_July_2016.jpg
+junc3-4	File:Bus Stop at Ruin of Medieval Castle Lardos near Lardos Rhodes 12 July 2016.jpg	CC BY-SA 4.0	Pjotr Mahhonin	https://commons.wikimedia.org/wiki/File:Bus_Stop_at_Ruin_of_Medieval_Castle_Lardos_near_Lardos_Rhodes_12_July_2016.jpg
+junc3-5	File:Crete Aradaina1 tango7174.jpg	CC BY-SA 4.0	Tango7174	https://commons.wikimedia.org/wiki/File:Crete_Aradaina1_tango7174.jpg
+junc3-6	File:Gerakas Node.jpg	CC BY 3.0	Dimorsitanos	https://commons.wikimedia.org/wiki/File:Gerakas_Node.jpg
+junc3-7	File:Lardos01.JPG	CC BY-SA 3.0	User:Piotrus	https://commons.wikimedia.org/wiki/File:Lardos01.JPG
+junc3-8	File:Mikros Prinos 640 10, Greece - panoramio (1).jpg	CC BY-SA 3.0	Lucian Duma	https://commons.wikimedia.org/wiki/File:Mikros_Prinos_640_10,_Greece_-_panoramio_(1).jpg
+junc3-9	File:Myrtos Pyrgos 02.jpg	CC BY 3.0	Olaf Tausch	https://commons.wikimedia.org/wiki/File:Myrtos_Pyrgos_02.jpg
+junc3-10	File:Olive Trees in Pelion, Greece.jpg	CC BY-SA 3.0	Dennis koutou	https://commons.wikimedia.org/wiki/File:Olive_Trees_in_Pelion,_Greece.jpg
+junc3-11	File:Palekastro R09.jpg	CC BY 3.0	Marc Ryckaert (MJJR)	https://commons.wikimedia.org/wiki/File:Palekastro_R09.jpg
+junc3-12	File:Parakoila Lesvos autumn landscape.jpg	CC BY-SA 4.0	Enginius1	https://commons.wikimedia.org/wiki/File:Parakoila_Lesvos_autumn_landscape.jpg
+junc3-13	File:Parakoila Lesvos coastal aerial view.jpg	CC BY-SA 4.0	Enginius1	https://commons.wikimedia.org/wiki/File:Parakoila_Lesvos_coastal_aerial_view.jpg
+junc3-14	File:Rhodos Eleousa R12.jpg	CC BY 3.0	Marc Ryckaert	https://commons.wikimedia.org/wiki/File:Rhodos_Eleousa_R12.jpg
+junc3-15	File:Richtungsschild auf der Insel Ikaria, 2005.jpg	Public domain	Man77	https://commons.wikimedia.org/wiki/File:Richtungsschild_auf_der_Insel_Ikaria,_2005.jpg
+junc3-16	File:Thasos, Greece - panoramio (43).jpg	CC BY-SA 3.0	Lucian Duma	https://commons.wikimedia.org/wiki/File:Thasos,_Greece_-_panoramio_(43).jpg

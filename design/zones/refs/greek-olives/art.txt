@@ -1,0 +1,9 @@
+art-1	Olives Trees, Crete (Agios Thomas), 15 May 1864 (RISD Museum)	CC0	Edward Lear	https://risdmuseum.org/art-design/collection/olives-trees-crete-7410738
+art-2	File:2017-02 Edward Lear - Mountainous coastline, Corfu.jpg	Public domain	Edward Lear	https://commons.wikimedia.org/wiki/File:2017-02_Edward_Lear_-_Mountainous_coastline,_Corfu.jpg
+art-3	File:Benno Becker, Olivenhain, um 1910.jpg	CC BY-SA 4.0	Benno Becker	https://commons.wikimedia.org/wiki/File:Benno_Becker,_Olivenhain,_um_1910.jpg
+art-4	File:Edward Lear - Corfu - Google Art Project.jpg	Public domain	Edward Lear	https://commons.wikimedia.org/wiki/File:Edward_Lear_-_Corfu_-_Google_Art_Project.jpg
+art-5	File:Edward Lear - From Spartera - 8622.jpg	Public domain	Edward Lear	https://commons.wikimedia.org/wiki/File:Edward_Lear_-_From_Spartera_-_8622.jpg
+art-6	File:Edward Lear sketches dated 15 May 1864, from Paddy Leigh Fermor collection.jpg	Public domain	Edward Lear  (Life time: 1812-1888)	https://commons.wikimedia.org/wiki/File:Edward_Lear_sketches_dated_15_May_1864,_from_Paddy_Leigh_Fermor_collection.jpg
+art-7	File:J C Reinhart Olivenbäume1810.jpg	Public domain	Johann Christian Reinhart	https://commons.wikimedia.org/wiki/File:J_C_Reinhart_Olivenb%C3%A4ume1810.jpg
+art-8	File:Olijvenbos bij Tivoli (originele titel), RP-P-1926-522.jpg	CC0	Rijksmuseum	https://commons.wikimedia.org/wiki/File:Olijvenbos_bij_Tivoli_(originele_titel),_RP-P-1926-522.jpg
+art-9	File:Paul-Camille Guigou - The Olive Trees - NG 2462 - National Galleries of Scotland.jpg	Public domain	Paul Guigou	https://commons.wikimedia.org/wiki/File:Paul-Camille_Guigou_-_The_Olive_Trees_-_NG_2462_-_National_Galleries_of_Scotland.jpg

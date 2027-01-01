@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { WAY } from './fork.js';
+import { way } from './fork.js';
+import { greekSigns, greekCrossing, DIRT } from './greekroads.js';
 
 // Four-way crossroads (item 170; design/world/170-crossroads.md): two roads crossing at a right angle in a hollow between two pairs of tunnels. Where
 // they lie, and which arms are the road: world.js makePath (layCross). Here is what is drawn there and what is hit.
@@ -19,7 +20,7 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) 
 const Y = 0.02, ON = 0.028, SQ = Math.SQRT2;
 const GRASS = [0x66803f, 0x5d7739, 0x718a47, 0x587136];
 
-export function createCrossroads({ S, path, DS, HALF, TW, VAL, MTN, J, R, ptA, ptB, asphalt, asphaltB, paintB, noise, hash, ch, eng, toon, canvasSign, nameOf }) {
+export function createCrossroads({ S, path, DS, HALF, TW, VAL, MTN, J, R, ptA, ptB, asphalt, asphaltB, paintB, noise, hash, ch, eng, greek = () => 0, toon, canvasSign, nameOf }) {
   const C = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k), pick = (L, r) => L[Math.floor(r * 0.9999 * L.length)], key = ch('crossroad');
   const near = (i0, i1) => path.forks.filter((f) => f.x && f.e >= i0 && f.F <= i1), PT = [ptA, ptB], CC = (HALF + R) * SQ; // (a corner's middle, from the junction's)
   const mid = (f) => f.line[f.X - f.F], arm = (f, w, i) => f.arms[w][i - f.F], P = (f, u, v, y) => { const m = mid(f); return [m.x + u, y, m.z + v]; };
@@ -33,8 +34,8 @@ export function createCrossroads({ S, path, DS, HALF, TW, VAL, MTN, J, R, ptA, p
     const s = Math.sign(h.d) || 1; out.pen = Math.abs(h.d) - HALF; out.nx = -s * h.lx; out.nz = -s * h.lz; return out;
   }
   // Japan: the shop stands on one plot (ahead 1, behind -1), its yard open to both roads: a car can cut through between LANE metres from the middle.
-  const shopSide = (f) => (hash(key, f.X * 7 + 1, 300) < 0.5 ? 1 : -1), LANE = [25, 31.4];
-  const yard = (f, x, z) => { if (eng(f.X) > 0.5) return 9; const m = mid(f), u = x - m.x, v = (z - m.z) * shopSide(f); return Math.abs(u) > 30 || v < 12 || v > 44 ? 9 : Math.max(LANE[0] - v, v - LANE[1]); }; // (under 0: in it)
+  const gr = (f) => greek(f.X) > 0.5, shopSide = (f) => (gr(f) ? 1 : hash(key, f.X * 7 + 1, 300) < 0.5 ? 1 : -1), LANE = [25, 31.4];
+  const yard = (f, x, z) => { if (eng(f.X) > 0.5 && !gr(f)) return 9; const m = mid(f), u = x - m.x, v = (z - m.z) * shopSide(f); return Math.abs(u) > 30 || v < 12 || v > 44 ? 9 : Math.max(LANE[0] - v, v - LANE[1]); }; // (under 0: in it)
   const pen = (h, x, z) => { const p = off(h.f, h, x, z).pen; return p > 0 && inner(h) && yard(h.f, x, z) < 0 ? -0.01 : p; }, BAR = 0.85; // (what stops a car stands this far off it)
   const inner = (h) => { const s = Math.sign(h.d) || 1; return s === (h.arm ? MTN : VAL); }; // (what stops a car stands this far off it)
   function hit(h, x, z, boxes, shut) {
@@ -56,7 +57,7 @@ export function createCrossroads({ S, path, DS, HALF, TW, VAL, MTN, J, R, ptA, p
 
   function build(i0, i1, { land, road, roadIn, under }) {
     for (const f of near(i0, i1)) {
-      const en = eng(f.X) > 0.5, spans = (w) => [[w === f.tookB ? f.F : f.m0 - 40, f.X - J], [f.X + J, w === f.took ? f.e : f.mid + 40]].map(([a, b]) => [Math.max(a, i0), Math.min(b, i1)]).filter(([a, b]) => b > a);
+      const en = eng(f.X) > 0.5, gk = gr(f), spans = (w) => [[w === f.tookB ? f.F : f.m0 - 40, f.X - J], [f.X + J, w === f.took ? f.e : f.mid + 40]].map(([a, b]) => [Math.max(a, i0), Math.min(b, i1)]).filter(([a, b]) => b > a);
       for (const [a, b] of spans(1)) { const T = (i) => (S(i).tun >= 0 ? roadIn : road); asphaltB.build(a, b, T); paintB.build(a, b, T, bare); }
       // under the roofs: the strip between road and wall that the land doesn't draw
       for (const w of [0, 1]) for (const [a, b] of [[w === f.tookB ? f.a0 : f.m0 - 40, f.b0 + 1], [f.a, w === f.took ? f.b + 1 : f.mid + 40]]) for (let i = Math.max(i0, a); i < Math.min(i1, b); i++) for (const s of [-1, 1]) {
@@ -64,7 +65,7 @@ export function createCrossroads({ S, path, DS, HALF, TW, VAL, MTN, J, R, ptA, p
         land.quad(pt(i, s * HALF, 0.015), pt(i, s * (TW + 0.05), 0.015), pt(i + 1, s * (TW + 0.05), 0.015), pt(i + 1, s * HALF, 0.015), C(0x77746c, 0.96 + 0.08 * hash(key, i >> 2, s + w * 7)));
       }
       // the plots ahead and behind; what runs in under the tarmac's edges
-      const g = (i, k) => C(pick(GRASS, hash(key, i, k + 40)), 0.94 + 0.12 * hash(key, i * 3, k + 90)), edge = C(0x7d7a5a), COLS = [-1, -0.72, -0.44, -0.16, 0.16, 0.44, 0.72, 1];
+      const g = (i, k) => (gk ? attic.hue(f, i, k) : C(pick(GRASS, hash(key, i, k + 40)), 0.94 + 0.12 * hash(key, i * 3, k + 90))), edge = C(gk ? DIRT : 0x7d7a5a), COLS = [-1, -0.72, -0.44, -0.16, 0.16, 0.44, 0.72, 1];
       const row = (i) => { const W = plot(f, i), v = (i - f.X) * DS; return COLS.map((t) => P(f, t * W, v, 0.015 + 0.03 * Math.min(1, (1 - Math.abs(t)) * W))); };
       for (let i = Math.max(i0, f.b0); i < Math.min(i1, f.a); i++) {
         const s = i < f.X ? -1 : 1, W0 = plot(f, i), W1 = plot(f, i + 1); if (W0 === null || W1 === null) continue;
@@ -84,12 +85,12 @@ export function createCrossroads({ S, path, DS, HALF, TW, VAL, MTN, J, R, ptA, p
           for (let k = 0; k <= 2 * N; k++) { const u = -W + 0.3 + (k / (2 * N)) * (2 * W - 0.6), q = h2(f, 100 + k + v * 40); if (q < 0.08) continue; const c = C([0x5f9a44, 0x7fae4c, 0x477f45][sort], 0.9 + 0.2 * q), l = [0.34, 0.22, 0.46][sort] * (0.8 + 0.4 * q), up = [0.24, 0.3, 0.5][sort]; for (let n = 0; n < 5; n++) { const a = n * 1.257 + q * 6, d = 0.32; land.tri(P(f, u, -e * v, 0.24), P(f, u + Math.cos(a - d) * l, -e * v + Math.sin(a - d) * l, 0.26 + up), P(f, u + Math.cos(a + d) * l, -e * v + Math.sin(a + d) * l, 0.26 + up), c.clone().multiplyScalar(n & 1 ? 1 : 0.88)); } } }
       }
       for (let k = 0; k < 4; k++) { const a = arc(f, k, R + 0.25, 8, 0.008), b = arc(f, k, R - 1.1, 8, 0.004); for (let q = 0; q < 8; q++) land.quad(a[q], a[q + 1], b[q + 1], b[q], edge.clone()); }
-      junction(f, road, en);
+      if (gk) attic.ground(f, land); junction(f, road, en, gk);
     }
   }
 
   const h2 = (f, q) => hash(key, f.X * 7 + q, 900);
-  function junction(f, road, en) {
+  function junction(f, road, en, gk) {
     const base = asphalt.length(f.X).base.clone(), c0 = P(f, 0, 0, Y), ring = [];
     // round it: the sea's corner, the arm ahead on the sea's side, the corner ahead, …
     for (let k = 0; k < 4; k++) { const ahead = k === 0 || k === 1, w = k === 0 || k === 3 ? 1 : 0, pt = PT[w], i = f.X + (ahead ? J : -J); ring.push(...arc(f, k, R, 8, Y).sort(turn(f)), ...[pt(i, HALF, Y), pt(i, -HALF, Y)].sort(turn(f))); }
@@ -101,6 +102,7 @@ export function createCrossroads({ S, path, DS, HALF, TW, VAL, MTN, J, R, ptA, p
     for (const w of [0, 1]) for (const ahead of [false, true]) {
       const n = w * 2 + (ahead ? 1 : 0), at = (m, o) => on(f, w, ahead, m, o), into = ahead ? -1 : 1 /* (which side comes toward the junction: traffic keeps left) */, mine = (o) => o * into;
       const far = 10.5, stop = en ? 10.9 : 17.6; for (const s of [-1, 1]) line(road, at(far - 0.2, s * (HALF - 0.245)), at(12.2, s * (HALF - 0.245)), 0.15, worn(100 + n * 4 + s));
+      if (gk) continue;
       if (!en) { // a zebra, the stop line behind it, a solid middle line up to that
         for (let k = 0; k < 9; k++) { const o = -3.84 + k * 0.96; line(road, at(12.3, o), at(15.5, o), 0.48, worn(120 + n * 12 + k)); }
         line(road, at(stop, mine(0.12)), at(stop, mine(HALF - 0.32)), 0.45, worn(170 + n)); line(road, at(stop, 0), at(23.2, 0), 0.15, worn(180 + n));
@@ -110,7 +112,7 @@ export function createCrossroads({ S, path, DS, HALF, TW, VAL, MTN, J, R, ptA, p
         for (let k = 0; k < 2; k++) line(road, at(stop + 0.5 + k * 6, 0), at(stop + 4.5 + k * 6, 0), 0.12, worn(240 + n * 3 + k));
       } else for (let k = 0; k < 2; k++) line(road, at(11.4 + k * 6, 0), at(15.4 + k * 6, 0), 0.12, worn(250 + n * 3 + k));
     }
-    if (en) for (let k = -1; k <= 1; k++) { const w = major(f) === 0 ? 1 : -1, a = (m) => P(f, (w * m) / SQ, m / SQ, ON); line(road, a(k * 6 - 2), a(k * 6 + 2), 0.12, worn(260 + k)); } // (the greater road's middle line goes on through)
+    if (gk) attic.lines(f, road, worn); else if (en) for (let k = -1; k <= 1; k++) { const w = major(f) === 0 ? 1 : -1, a = (m) => P(f, (w * m) / SQ, m / SQ, ON); line(road, a(k * 6 - 2), a(k * 6 + 2), 0.12, worn(260 + k)); } // (the greater road's middle line goes on through)
   }
   const turn = (f) => (a, b) => { const m = mid(f), t = (p) => { const q = Math.atan2(p[2] - m.z, p[0] - m.x) + Math.PI / 4 + 1e-6; return q < 0 ? q + 2 * Math.PI : q; }; return t(a) - t(b); };
   // What the ordinary lines leave out by a junction.
@@ -126,7 +128,7 @@ export function createCrossroads({ S, path, DS, HALF, TW, VAL, MTN, J, R, ptA, p
 
   // ---- signs ----
   const mats = new Map(), sign = (id, w, h, draw) => { let m = mats.get(id); if (!m) mats.set(id, m = toon({ map: canvasSign(draw, w, h) })); return m; };
-  const JP = '"Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif', EN = '"Avenir Next", "Trebuchet MS", Arial, sans-serif', way = (k) => WAY[k] ?? WAY.null;
+  const JP = '"Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif', EN = '"Avenir Next", "Trebuchet MS", Arial, sans-serif';
   const fit = (g, t, x, y, px, w, font, weight = 700) => { let z = px; do g.font = `${weight} ${z}px ${font}`; while (g.measureText(t).width > w && (z -= 2) > 10); g.fillText(t, x, y); };
   const head = (g, x, y, a, r) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -r); g.lineTo(r, r * 0.7); g.lineTo(-r, r * 0.7); g.fill(); g.restore(); };
   const plan = (g, w, x, y, up, side, px) => { g.lineWidth = px; g.beginPath(); g.moveTo(x, y + up); g.lineTo(x, y - up + px); g.moveTo(x - side + px, y); g.lineTo(x + side - px, y); g.stroke(); };
@@ -140,6 +142,7 @@ export function createCrossroads({ S, path, DS, HALF, TW, VAL, MTN, J, R, ptA, p
   const giveWay = () => sign('giveway', 256, 256, (g) => { g.clearRect?.(0, 0, 256, 256); g.fillStyle = '#c4201f'; g.beginPath(); g.moveTo(2, 10); g.lineTo(254, 10); g.lineTo(128, 236); g.fill(); g.fillStyle = '#f6f5ef'; g.beginPath(); g.moveTo(46, 36); g.lineTo(210, 36); g.lineTo(128, 184); g.fill(); g.fillStyle = '#17181a'; g.textAlign = 'center'; g.font = `800 32px ${EN}`; g.fillText('GIVE', 128, 74); g.fillText('WAY', 128, 108); });
   // Where each arm leads, for someone who comes in by arm w (ahead: from the arm ahead): [left, straight on, right].
   const leads = (f, w, ahead) => { const K = { 1: f.kinds[1], 0: f.kinds[0], 3: f.kindsB[1], 2: f.kindsB[0] }, at = ahead ? w : w + 2, L = { 2: [3, 1, 0], 3: [1, 0, 2], 1: [0, 2, 3], 0: [2, 3, 1] }[at]; return L.map((q) => K[q] ?? null); };
+  const attic = greekCrossing({ DS, HALF, R, CC, VAL, MTN, PT, LANE, P, on, arc, plot, mid, arm, isMajor, leads, beside: (...a) => beside(...a), left: (a) => left(a), hash, key, signs: greekSigns({ toon, canvasSign, way }), line, major, J }); // (greekroads.js)
   const mine = (i0, i1) => path.forks.filter((f) => f.x && f.X >= i0 && f.X < i1);
   const beside = (f, w, ahead, m, o) => { const p = on(f, w, ahead, m, o, 0.03), a = on(f, w, ahead, m - 0.5, 0), b = on(f, w, ahead, m + 0.5, 0); return { p, out: Math.atan2(b[0] - a[0], b[2] - a[2]) }; }; // (out: the way that looks away from the junction)
   // Someone coming in keeps left: that is o < 0 on an arm ahead, o > 0 on one behind.
@@ -209,9 +212,9 @@ export function createCrossroads({ S, path, DS, HALF, TW, VAL, MTN, J, R, ptA, p
   }
 
   // ---- England ----
-  function dressEnglish(i0, i1, { ED, E, K, addSign, grove, lowest, shut }) {
+  function dressEnglish(i0, i1, { ED, E, elia, K, addSign, grove, lowest, shut }) {
     for (const f of mine(i0, i1)) {
-      if (eng(f.X) <= 0.5) continue; const h = (q, k = 0) => hash(key, f.X * 7 + q, k + 300), rnd = (n) => { let q = 0; return () => hash(key, f.X * 13 + n, q++); }, plate = (mat, w, hh, x, y, z, yaw) => { K.at(x, z, () => K.box(x, y, z, yaw, w, hh, 0.03, 0x808688)); addSign(mat, w - 0.01, hh - 0.01, x + Math.sin(yaw) * 0.022, y, z + Math.cos(yaw) * 0.022, yaw); };
+      if (gr(f)) { attic.dress(f, { ED, elia, K, addSign, grove, shut, bars }); continue; } if (eng(f.X) <= 0.5) continue; const h = (q, k = 0) => hash(key, f.X * 7 + q, k + 300), rnd = (n) => { let q = 0; return () => hash(key, f.X * 13 + n, q++); }, plate = (mat, w, hh, x, y, z, yaw) => { K.at(x, z, () => K.box(x, y, z, yaw, w, hh, 0.03, 0x808688)); addSign(mat, w - 0.01, hh - 0.01, x + Math.sin(yaw) * 0.022, y, z + Math.cos(yaw) * 0.022, yaw); };
       if (shut) bars(f, K);
       const flat = () => { ED.place(0, 0, 0, 0); ED.B.anchor = null; }, moor = f.stem === 'moor' || f.stem === 'gorge' || f.stem === 'mill', hex = moor ? 0x7a7260 : 0xbfa271;
       // dry stone walls along every arm; the green (behind or ahead) has posts instead
@@ -252,7 +255,7 @@ export function createCrossroads({ S, path, DS, HALF, TW, VAL, MTN, J, R, ptA, p
     c.shut = shut; return c;
   }
   // Japan: a street lamp at the tip of either plot, over the crossings: [x, y, z, which way it leans out].
-  const lamps = (i0, i1) => mine(i0, i1).filter((f) => eng(f.X) <= 0.5).flatMap((f) => [1, -1].map((s) => { const [x, , z] = P(f, s * 1.7, s * (CC - R + 2.3), 0); return [x, 0.3, z, -0.35 * s, -0.94 * s]; }));
+  const lamps = (i0, i1) => mine(i0, i1).filter((f) => gr(f) || eng(f.X) <= 0.5).flatMap((f) => gr(f) ? [attic.lamp(f)] : [1, -1].map((s) => { const [x, , z] = P(f, s * 1.7, s * (CC - R + 2.3), 0); return [x, 0.3, z, -0.35 * s, -0.94 * s]; }));
   const marks = () => path.forks.filter((f) => f.x).map((f) => ({ m: f.X * DS, from: f.F * DS, to: f.e * DS, took: f.took, tookB: f.tookB, stem: f.stem, ahead: f.kinds, behind: f.kindsB }));
-  return { junctionOf, lamps, build, bare, dress, dressEnglish, light, update, pen, hit, solids, plot, marks, on, major: isMajor, dispose() { for (const m of mats.values()) { m.map?.dispose(); m.dispose(); } for (const L of lens) for (const m of L) m.dispose(); } };
+  return { junctionOf, lamps, build, bare, dress, dressEnglish, light, update, pen, hit, solids, plot, marks, on, major: isMajor, dispose() { attic.signs.dispose(); for (const m of mats.values()) { m.map?.dispose(); m.dispose(); } for (const L of lens) for (const m of L) m.dispose(); } };
 }

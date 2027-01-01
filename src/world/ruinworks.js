@@ -12,7 +12,7 @@ import { parkCar, next } from './parked.js';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2;
 const dim = (hex, k) => { const f = (s) => Math.min(255, Math.round(((hex >> s) & 255) * k)); return (f(16) << 16) | (f(8) << 8) | f(0); };
 const pick = (a, q) => a[Math.min(a.length - 1, Math.floor(q * a.length))], rnd = (a, b) => { const s = Math.sin(a * 12.99 + b * 78.23) * 43758.55; return s - Math.floor(s); };
-const OLDST = [0xcdb592, 0xc3a985, 0xd6c09f], NEWST = [0xece0c8, 0xe4d6ba], STEP = [0x9b9590, 0xa8a29a, 0x8f8a87], STEPTOP = 0xb5aca2, DRUM = [0xcfa67c, 0xc39a70, 0xd9b38b], JOINT = 0x8a6a55, SLAB = [0xd9cbb8, 0xcbbca8, 0xe2d6c4, 0xbfb1a0], BLOCK = [0xa39e9a, 0xb5afa6, 0x94908e, 0xc2baad];
+const OLDST = [0xcdb592, 0xc3a985, 0xd6c09f], NEWST = [0xece0c8, 0xe4d6ba], STEP = [0x9b9590, 0xa8a29a, 0x8f8a87], STEPTOP = 0xb5aca2, DRUM = [0xcfa67c, 0xc39a70, 0xd9b38b], JOINT = 0x8a6a55, SLAB = [0xd9cbb2, 0xcbbca8, 0xe2d6bd, 0xbfb1a0], BLOCK = [0xa39e9a, 0xb5afa6, 0x94908e, 0xc2baad];
 const ASHLAR = [0xa9a49a, 0xb8b2a5, 0x9a968f, 0xc3bcad], REDST = [0xbd917f, 0xb08675, 0xc79d8a, 0xa67e6e], ARCHST = [0xaaa8a2, 0xb6b3aa, 0x9f9d99], PLASTER = [0xf3e7cf, 0xf0d9b0, 0xfaf3e4, 0xe9c9a0, 0xf1dcc6], TILE = [0xc0654a, 0xcc7252, 0xb45a42, 0xd68160], RIDGE = 0x97483a, TIMBER = 0x6b4938;
 const SHUT = [0x8c3f3a, 0x3f6f8f, 0x6d5238, 0x54735f], IRON = 0x2b3036, GLASS = 0x2b3644, LIT = 0xffc67a, NIGHT = 0x161b26, CRAG = [0xaca69f, 0x9c9996, 0xbab3a8, 0x8e8c8f], CAP = [0xe0d9ca, 0xd5cdbb], BUSH = [0x6f8560, 0x7d9168];
 

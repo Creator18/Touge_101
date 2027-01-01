@@ -1,0 +1,8 @@
+terr-1	File:Aerial view of Polylofos Messinias.jpg	CC BY-SA 4.0	Παναγιώτα Καρούτζου	https://commons.wikimedia.org/wiki/File:Aerial_view_of_Polylofos_Messinias.jpg
+terr-2	File:KYTHIRA 017.jpg	CC BY-SA 4.0	Nicolas Hadjidimitriou	https://commons.wikimedia.org/wiki/File:KYTHIRA_017.jpg
+terr-3	File:Karidi sheepfolds near Agios Nikolaos Crete.jpg	CC BY-SA 3.0	This Photo was taken by Wolfgang Moroder.    Feel free to us	https://commons.wikimedia.org/wiki/File:Karidi_sheepfolds_near_Agios_Nikolaos_Crete.jpg
+terr-4	File:Romanos Messenia 04.jpg	CC BY-SA 4.0	Geoandrios	https://commons.wikimedia.org/wiki/File:Romanos_Messenia_04.jpg
+terr-5	File:Siphnos02.jpg	CC BY 3.0	Seawind	https://commons.wikimedia.org/wiki/File:Siphnos02.jpg
+terr-6	File:Wall of Drakospita Kapsala Euboea Greece.jpg	CC0	Jebulon	https://commons.wikimedia.org/wiki/File:Wall_of_Drakospita_Kapsala_Euboea_Greece.jpg
+terr-7	File:Πεζούλες στα Τσικαλιά 0918.jpg	CC BY-SA 4.0	C messier	https://commons.wikimedia.org/wiki/File:%CE%A0%CE%B5%CE%B6%CE%BF%CF%8D%CE%BB%CE%B5%CF%82_%CF%83%CF%84%CE%B1_%CE%A4%CF%83%CE%B9%CE%BA%CE%B1%CE%BB%CE%B9%CE%AC_0918.jpg
+terr-8	File:Πεζούλες στα Τσικαλιά 0919.jpg	CC BY-SA 4.0	C messier	https://commons.wikimedia.org/wiki/File:%CE%A0%CE%B5%CE%B6%CE%BF%CF%8D%CE%BB%CE%B5%CF%82_%CF%83%CF%84%CE%B1_%CE%A4%CF%83%CE%B9%CE%BA%CE%B1%CE%BB%CE%B9%CE%AC_0919.jpg

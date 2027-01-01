@@ -1,0 +1,23 @@
+junc-1	File:Amari Monastiraki 01.jpg	CC BY 3.0	Olaf Tausch	https://commons.wikimedia.org/wiki/File:Amari_Monastiraki_01.jpg
+junc-2	File:Aroniadica from W.jpg	CC BY 3.0	C messier	https://commons.wikimedia.org/wiki/File:Aroniadica_from_W.jpg
+junc-3	File:Chromonastiri sign.jpg	CC BY-SA 3.0	Pelpyr	https://commons.wikimedia.org/wiki/File:Chromonastiri_sign.jpg
+junc-4	File:EKO gas station.jpg	CC0	NikosLikomitros	https://commons.wikimedia.org/wiki/File:EKO_gas_station.jpg
+junc-5	File:Georgioupoli road sign.jpg	CC BY-SA 3.0	Doris Antony, Berlin	https://commons.wikimedia.org/wiki/File:Georgioupoli_road_sign.jpg
+junc-6	File:Greek Provinicial Highway of Rethymno 22.jpg	CC BY-SA 4.0	JTE Dimandix	https://commons.wikimedia.org/wiki/File:Greek_Provinicial_Highway_of_Rethymno_22.jpg
+junc-7	File:Greek road sign showing distances to different towns and cities of Greece.jpg	CC BY 2.0	Jason Walsh	https://commons.wikimedia.org/wiki/File:Greek_road_sign_showing_distances_to_different_towns_and_cities_of_Greece.jpg
+junc-8	File:KeramotoSign.jpg	CC BY-SA 4.0	Awinch1001	https://commons.wikimedia.org/wiki/File:KeramotoSign.jpg
+junc-9	File:Kissamos R06.jpg	CC BY 3.0	Marc Ryckaert	https://commons.wikimedia.org/wiki/File:Kissamos_R06.jpg
+junc-10	File:Kokkini Chani New National Road Exit.jpg	CC BY-SA 4.0	Chatev	https://commons.wikimedia.org/wiki/File:Kokkini_Chani_New_National_Road_Exit.jpg
+junc-11	File:Kotsifou 2.jpg	CC BY-SA 3.0 de	Lapplaender	https://commons.wikimedia.org/wiki/File:Kotsifou_2.jpg
+junc-12	File:Kournas road sign.jpg	CC BY-SA 3.0	Doris Antony, Berlin	https://commons.wikimedia.org/wiki/File:Kournas_road_sign.jpg
+junc-13	File:Lasithi Plateau.jpg	CC BY-SA 2.0	Tim Dobbelaere from Ieper, Belgium	https://commons.wikimedia.org/wiki/File:Lasithi_Plateau.jpg
+junc-14	File:Lefkogia 3.jpg	CC BY-SA 3.0	Olaf Tausch	https://commons.wikimedia.org/wiki/File:Lefkogia_3.jpg
+junc-15	File:Old national road 90 (Battle of Crete avenue) in Misiria.jpg	CC BY-SA 4.0	JTE Dimandix	https://commons.wikimedia.org/wiki/File:Old_national_road_90_(Battle_of_Crete_avenue)_in_Misiria.jpg
+junc-16	File:Panneaux d'indication à Almyrida (Crète).jpg	CC0	Benoît Prieur	https://commons.wikimedia.org/wiki/File:Panneaux_d%27indication_%C3%A0_Almyrida_(Cr%C3%A8te).jpg
+junc-17	File:Sign post - 5km to Plagia.jpg	CC BY 3.0	Malenki	https://commons.wikimedia.org/wiki/File:Sign_post_-_5km_to_Plagia.jpg
+junc-18	File:View from Kalives bus stop-currybet.jpg	CC BY-SA 2.0	Martin Belam from Walthamstow, London	https://commons.wikimedia.org/wiki/File:View_from_Kalives_bus_stop-currybet.jpg
+junc-19	File:Ливадаки, АЗС Aegean, Sabre на крыше.jpg	CC BY-SA 4.0	Nikolai Bulykin	https://commons.wikimedia.org/wiki/File:%D0%9B%D0%B8%D0%B2%D0%B0%D0%B4%D0%B0%D0%BA%D0%B8,_%D0%90%D0%97%D0%A1_Aegean,_Sabre_%D0%BD%D0%B0_%D0%BA%D1%80%D1%8B%D1%88%D0%B5.jpg
+junc-20	File:Ливадаки, АЗС Aegean, колонка.jpg	CC BY-SA 4.0	Nikolai Bulykin	https://commons.wikimedia.org/wiki/File:%D0%9B%D0%B8%D0%B2%D0%B0%D0%B4%D0%B0%D0%BA%D0%B8,_%D0%90%D0%97%D0%A1_Aegean,_%D0%BA%D0%BE%D0%BB%D0%BE%D0%BD%D0%BA%D0%B0.jpg
+junc-21	File:Cross either on left or right road sign in Greece.jpg	CC BY-SA 4.0	International Driving Authority	https://commons.wikimedia.org/wiki/File:Cross_either_on_left_or_right_road_sign_in_Greece.jpg
+junc-22	File:Directional road signs in Greece.jpg	CC BY-SA 4.0	International Driving Authority	https://commons.wikimedia.org/wiki/File:Directional_road_signs_in_Greece.jpg
+junc-23	File:Panneaux Route EO3 - Lamía (GR06) - 2022-03-22 - 1.jpg	CC BY-SA 4.0	Chabe01	https://commons.wikimedia.org/wiki/File:Panneaux_Route_EO3_-_Lam%C3%ADa_(GR06)_-_2022-03-22_-_1.jpg
