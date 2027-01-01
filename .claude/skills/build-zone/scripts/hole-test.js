@@ -98,4 +98,5 @@ export default function holes(a, b, { from = 17, step = 0.47, out = 0.83, past =
 export const highs = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.highOwn(i) && c.highOwn(i + 1) ? Math.min(c.highFoot(i) ?? 999, c.highFoot(i + 1) ?? 999) : null) });
 export const firs = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.firOwn(i) && c.firOwn(i + 1) ? Math.min(c.firFoot(i) ?? 999, c.firFoot(i + 1) ?? 999) : null) });
 export const rim = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.rimOwn(i) && c.rimOwn(i + 1) ? Math.min(c.rimFoot(i) ?? 999, c.rimFoot(i + 1) ?? 999) : null) }); // (Greece's white rim, rim.js: the brow's shelves, the crater's wall, the vine terraces)
+export const mani = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.maniOwn(i) && c.maniOwn(i + 1) ? Math.min(c.maniFoot(i) ?? 999, c.maniFoot(i + 1) ?? 999) : null) }); // (Greece's tower coast, mani.js)
 export const clue = (a, b, o = {}) => village(a, b, { ...o, inland: 158, foot: (c, i) => (c.clueOwn(i) && c.clueOwn(i + 1) ? Math.min(c.clueFoot(i) ?? 999, c.clueFoot(i + 1) ?? 999) : null) });

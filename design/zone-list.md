@@ -71,7 +71,7 @@ Asked for by the owner on 2026-12-30, to come after the Riviera: its architectur
 - [x] **G1. Greece's entry and its far land.** (done 1 January 2027: zones/greece-skyline.md) The country in realms.js, its tunnels' names, signs, scrub and roadside shrines; on the horizon bare grey-blue island ridges, a rock standing in the sea, a white town on a dark cliff.
 - [x] **G2. Its sea front.** (done 1 January 2027: zones/greek-seafront.md) The shore road where it meets Greece: a stone quay, tall pastel houses with shutters and balconies, palms, taverna tables, a fortress above (boats wait for the owner's models).
 - [x] **G3. The white rim.** (done 1 January 2027: zones/greek-rim.md) A white town along the edge of a red and black banded cliff: cubes in steps, blue domes, windmills. Both ends of every visit.
-- [ ] **G4. Tower coast.** Bare stone mountain and sea, villages of square stone towers, dry stone walls.
+- [x] **G4. Tower coast.** (done 1 January 2027: zones/greek-towers.md) Bare stone mountain and sea, villages of square stone towers, dry stone walls.
 - [ ] **G5. Rock pillars.** The road winding between huge streaked pillars with monasteries on top, forest at their feet.
 - [ ] **G6. Ruins above the olive sea.** Grey cliffs, three standing columns and a stepped round base, a plain of olives down to a gulf.
 - [ ] **G7. Slate villages.** Grey stone and slate under rock towers, thin arched bridges over a green river, a great plane tree.
