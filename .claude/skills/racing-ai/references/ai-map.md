@@ -117,6 +117,12 @@ Ablations kept as comments in autobrain.js. Tried and dropped:
   noise or worse. `beta` 0.5: slides reach the 0.6 rad lock and snap back.
 - `PUSH` `aLat` 1.3: spins; `aLat` 1.25 + slipOk 12: oncoming slower, a reset; `slipOk` 16: slow 102→94 km/h, a reset.
 
+## Walls (174)
+
+`scripts/wall-lab.js`: real drives with the game's own traffic, every knock kept with its last 6 s; `mix(n)` = drive number n. `scripts/batch/` runs it and all the other labs several at once in a hidden browser.
+Run `walls` on numbers not used before, old knobs against new: 50 drives prove nothing, 200 do. Knobs in autobrain.js from `planBrk` to `guard`, `guardB`, `quit`, `quitB` and `over` in driftpilot.js, `TURN.walk` in turnround.js: why each is there is in
+`design/driving/174-into-the-wall.md`. Same settings in `race/brain-a.js`. Judge any change to them on `walls`, `corner`, `bend` and `drift` together: the margin for sharp corners once cost 8 km/h on the drift road and only `bend` showed it.
+
 ## Every car, every part
 
 `scripts/car-matrix.js`: `await M.start({ rows, froms, cars, opts, autodrive })`, `M.table()`, `M.worst(row, 'spinS')`, `await M.why(row, carId, from)` (what led to the spin). Ten builds and roads × 43 cars × 3 stretches takes ~5 min. Before and after: `design/driving/159-auto-drive-every-car.md`. `opts: { push: { ...PUSH, feet: { none: true } }, drift: { farSee: 0 }, pools: { bend: 9, film: -1 } }` is close to the old driver.

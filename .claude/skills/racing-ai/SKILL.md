@@ -63,6 +63,7 @@ techniques and sources, `references/research.md`.
 |---|---|
 | Hits the car it is passing | the DP's `wSwitch` / `stepK` (swing back too early), `gapM` + `relK` (nose-to-tail window), `margin` / `grow` |
 | Head-on with oncoming traffic | `oncM`, `wOnc`, oncoming block window; pushed slides near traffic (`calmM`: grip within it) |
+| Drives into a wall, sits against one, backs out again and again | `scripts/batch/` kinds `walls`, `corner`, `busy`; `design/driving/174-into-the-wall.md` lists the twelve causes found |
 | Queues behind slow traffic | gap cost too high (`wOnc`, `wNarrow`), blocker speed cap applied too far back |
 | Reverses / stop-start loops | standstill handling (handbrake hold, not brake: the automatic box turns brake-at-0 into reverse), stuck timer |
 | Spins on its own | `PUSH` (`aLat`, `slipOk`, `slide*`) too hot for the car; drift-push active near traffic |

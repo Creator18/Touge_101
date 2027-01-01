@@ -12,7 +12,7 @@ const P = {
   aBrk: 1.05,     // g used for braking
   trail: 0.1,     // share of braking kept available at the grip limit
   // Not into the wall (as auto drive's, driving/autobrain.js has the reasons; design/driving/174-into-the-wall.md):
-  planBrk: 0.8, planLow: 0.8, tightK: 1, kinkK: 0.75, kinkV: 0.1, both: 1, onLine: 1, offMax: 0.6, guard: 1,
+  planBrk: 0.8, planLow: 0.8, tightK: 1, kinkK: 0.75, kinkV: 0.25, sqA: 0.5, sqB: 0.35, both: 1, onLine: 1, offMax: 0.6, guard: 1,
   vCap: 90,       // m/s
   margin: 1.15,   // m from the road edge to the car centre on the line
   look: 0.12,     // s of lookahead for steering
@@ -151,6 +151,8 @@ export function createBrain({ road }, opt = {}) {
   }
   // Speeds along a plan (grip limit, braking backwards, accelerating forwards from v0,
   // and any cap[q]) into kq/vq; returns the time to the end of the plan.
+  // How far a sharp corner turns in all, 15 m either side: 0 for a kink (the line goes nearly straight through), 1 for a corner.
+  const square = (q) => { let t = 0; for (let i = Math.max(1, q - 2); i <= Math.min(PL + 1, q + 2); i++) t += Math.max(0, kr[i] * Math.sign(kr[q])) * DS; return clamp((t - o.sqA) / o.sqB, 0, 1); };
   function profile(a, v0) {
     for (let q = 1; q <= PL + 1; q++) kq[q] = curvOf(a, q);
     kq[0] = kq[1];
@@ -160,7 +162,7 @@ export function createBrain({ road }, opt = {}) {
       let v = Math.sqrt((o.aLat * G) / ak);
       for (let r = 0; r < 3; r++) v = Math.sqrt((aLatAt(v) * G) / ak);
       if (road.weight && ak > 1 / 600) for (let r = 0; r < 6 && road.weight((pj + q) * DS, v) < 1; r++) v *= 0.94; // (it can't turn where it would be in the air: jumps.js)
-      if (krS[q] > 0) v *= 1 - o.kinkV * clamp((krS[q] - 1 / 40) / (1 / 15 - 1 / 40), 0, 1);
+      if (krS[q] > 0) v *= 1 - o.kinkV * clamp((krS[q] - 1 / 40) / (1 / 15 - 1 / 40), 0, 1) * square(q);
       vq[q] = Math.min(o.vCap, v, cap[q]);
     }
     for (let q = PL; q >= 0; q--) {

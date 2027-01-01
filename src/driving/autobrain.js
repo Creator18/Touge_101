@@ -17,9 +17,11 @@ const P = {
   kinkK: 0.75,    // the straightest line it may count on through a kink of the road (R 40 m down to 20): this share of the road's own curvature
   onLine: 1,      // keeps to its line by the line itself (0: by the road's own metres)
   both: 1,        // braking left while cornering, as (1 - share of grip used)^this: 0.5 would be a perfect tyre circle, used perfectly
-  kinkV: 0.1,     // share of speed kept in hand in a sharp kink (R 15 m): it can't be turning that hard the moment it gets there
+  sqA: 0.5, sqB: 0.35, // rad: a sharp bend turning less than the first is a kink; that much more, a corner
+  kinkV: 0.25,     // share of speed kept in hand in a sharp corner (R 15 m, turning 75 degrees or more): it can't be turning that hard the moment it gets there
   offMax: 0.6,    // rad at most across the road, going back to its line (from a stop, metres off it, it drove straight at the far wall)
   guard: 1,       // the last look: turning away as hard as it can and braking, does it still meet a wall? Then the brakes come first
+  guardB: 0.35,   // rad: a slide further out than this is seen through by the drift pilot even then
   planLow: 0.8,   // ... and of that again where grip is a third of dry (snow, ice): there is no making up for being late
   trail: 0.1,     // share of braking kept available at the grip limit
   vCap: 90,       // m/s
@@ -308,6 +310,8 @@ export function createBrain({ road }, opt = {}) {
   }
   // Speeds along a plan (grip limit, braking backwards, accelerating forwards from v0,
   // and any cap[q]) into kq/vq; returns the time to the end of the plan.
+  // How far a sharp corner turns in all, 15 m either side: 0 for a kink (the line goes nearly straight through), 1 for a corner.
+  const square = (q) => { let t = 0; for (let i = Math.max(1, q - 2); i <= Math.min(PL + 1, q + 2); i++) t += Math.max(0, kr[i] * Math.sign(kr[q])) * DS; return clamp((t - o.sqA) / o.sqB, 0, 1); };
   function profile(a, v0, soft = false) {
     for (let q = 1; q <= PL + 1; q++) kq[q] = curvOf(a, q);
     kq[0] = kq[1];
@@ -318,7 +322,7 @@ export function createBrain({ road }, opt = {}) {
       let v = Math.sqrt((o.aLat * G * ck) / ak);
       for (let r = 0; r < 3; r++) v = Math.sqrt((aLatAt(v) * G * ck) / ak);
       if (road.weight && ak > 1 / 600) for (let r = 0; r < 6 && road.weight((pj + q) * DS, v) < 1; r++) v *= 0.94; // (it can't turn where it would be in the air: slow enough to stay down there)
-      if (krS[q] > 0) v *= 1 - o.kinkV * clamp((krS[q] - 1 / 40) / (1 / 15 - 1 / 40), 0, 1);
+      if (krS[q] > 0) v *= 1 - o.kinkV * clamp((krS[q] - 1 / 40) / (1 / 15 - 1 / 40), 0, 1) * square(q);
       vq[q] = Math.min(o.vCap, v, cap[q]);
     }
     // a car to follow (cap, and the plan is to follow it: not a pass found past a cap left by
@@ -753,7 +757,7 @@ export function createBrain({ road }, opt = {}) {
       if (turn && speed < 1 && Math.abs(steer * 0.6 - (s.steer ?? steer * 0.6)) > 0.2) return { throttle: 0, brake: 0, steer, handbrake: 1, direct: true };
       if (speed < 1.5 && brake > 0.05) return { throttle: 0, brake: 0, steer, handbrake: 1, direct: true };
       // Clear road and a bend worth it: the drift pilot takes the wheel (driftpilot.js).
-      if (drifts && (!wall || Math.abs(beta) > 0.35)) {
+      if (drifts && (!wall || Math.abs(beta) > o.guardB)) {
         const d = pilot.step(dt, { s, speed, beta, vh, lineHead, latErr: astray, curvAt: roadAt, lineK: lineKAt, vt, lineAt, calm: calm && (T.slideT ? choice !== 'held' : choice === 'line'), lock: 0.6 });
         if (d) {
           if (!d.handbrake) { d.throttle = feet.slide(d.throttle); d.brake = feet.brake(d.brake); }

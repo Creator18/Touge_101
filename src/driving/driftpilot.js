@@ -91,6 +91,7 @@ export const DRIFT = {
   plan: 1.08,      // times the plan's own speed here it goes by at most, in a slide
   quit: 3,         // m/s over what the road ahead allows at which a slide is given up for the brakes (0: never), and the power is all off: going in, as much more as `gate` lets it
   over: 1,         // (0: an entry that brought no slide goes on for its 2.5 s, whatever the road does meanwhile)
+  quitB: 0.1,      // rad: only as good as straight (handed over at 12 degrees and more, grip driving snatched the wheel and the car whipped round)
   retry: 0.439,    // s after a pull of the handbrake that brought no slide before the next
   bWide: 0.196,    // rad more of slide per rad it runs wide (more angle scrubs more speed)
   floor: 0.042,    // least throttle in a slide short of its angle, however wide it runs: the rears kept loose
@@ -162,7 +163,7 @@ export function createDriftPilot(opt = {}) {
       const vBend = Math.min(this.vCap(lineK, speed), (c.vt ?? Infinity) * K.plan); // (the plan knows more of the road: standing water, a bend after this one)
       const lfb = clamp((speed - vBend - 1) * K.kBrake, 0, K.brakeMax); // left foot: scrub speed, rears still driven
       const fast_ = K.quit ? clamp(2 - (2 * (speed - vBend)) / K.quit, 0, 1) : 1; // (how much of the least throttle a slide is held with is still right: none, far too fast)
-      if (K.quit && state !== 'recover' && Math.abs(beta) < 0.3 && speed - vBend > K.quit + (K.gate - 1) * vBend * clamp(1 - tIn / 1.2, 0, 1)) { go('grip'); side = 0; return null; }
+      if (K.quit && state !== 'recover' && Math.abs(beta) < K.quitB && speed - vBend > K.quit + (K.gate - 1) * vBend * clamp(1 - tIn / 1.2, 0, 1)) { go('grip'); side = 0; return null; }
       const out = (steerRad, throttle, handbrake = 0, brake = 0) => ({ throttle: clamp(throttle, 0, 1), brake, steer: clamp(steerRad / c.lock, -1, 1), handbrake, direct: true });
 
       if (state === 'recover') {

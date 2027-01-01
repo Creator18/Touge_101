@@ -88,7 +88,7 @@ export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tun
   read();
   // (backing out again at the same spot — two cars each waiting for the other: further each time, until the other can go by)
   let tries = 0, lastOut = -1e9; const again = (m) => { tries = Math.abs(m - lastOut) < 30 ? Math.min(3, tries + 1) : 0; lastOut = m; return 3.5 * (1 + tries); };
-  let stuck = 0, back = 0, box = 0, nose = null, unsticks = 0, mu = -1;
+  let shut = false, push_ = 0, stuck = 0, back = 0, box = 0, nose = null, unsticks = 0, mu = -1;
   const from = { x: 0, z: 0 };
 
   const lateralOf = (x, z, m) => { const c = course.at(m, 0); return (x - c.x) * Math.cos(c.heading) - (z - c.z) * Math.sin(c.heading); };
@@ -109,20 +109,21 @@ export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tun
       // short of a car behind. Then forward again, the brain re-planning from there.
       const v = s.vel.length(), waiting = brain.plan.choice === 'held';
       // Facing the wrong way, or across the road (a spin, a crash): turn it round first (turnround.js).
-      const tr = back > 0 ? null : round.step(dt, { metres, lateral, off: wrapA(s.heading - ctr.heading), v, agents });
+      const tr = back > 0 ? null : round.step(dt, { metres, lateral, off: wrapA(s.heading - ctr.heading), v, agents, free: shut });
+      if (shut && Math.hypot(p.x - from.x, p.z - from.z) > 6) shut = false;
       if (tr) { stuck = box = 0; return tr; }
       stuck = v >= 2 ? Math.max(0, stuck - 2 * dt) : waiting && lateral > 0.5 ? stuck : stuck + (v > 0.5 && s.gear > 0 ? 0.3 : 1) * dt; // (creeping forward round something is getting on, if slowly)
       // Nose up against a stopped car without the room to steer round it: waiting won't make any,
       // so back up at once, only as far as gives that room (aligned with it, ~5.5 m clear).
       box = brain.boxed && v < 1 && Math.cos(s.heading - ctr.heading) > 0.45 ? box + dt : 0;
-      if (back <= 0 && box > 0.6) { box = stuck = 0; back = again(metres); nose = { ...brain.boxed, m: brain.boxed.m + M0, lat: brain.boxed.lat + way.mid(brain.boxed.m + M0) }; unsticks++; from.x = p.x; from.z = p.z; }
-      if (back <= 0 && stuck > 3) { nose = null; stuck = 0; back = again(metres); unsticks++; from.x = p.x; from.z = p.z; }
+      if (back <= 0 && box > 0.6) { box = stuck = 0; back = again(metres); nose = { ...brain.boxed, m: brain.boxed.m + M0, lat: brain.boxed.lat + way.mid(brain.boxed.m + M0) }; unsticks++; from.x = p.x; from.z = p.z; push_ = 0; }
+      if (back <= 0 && stuck > 3) { nose = null; stuck = 0; back = again(metres); unsticks++; from.x = p.x; from.z = p.z; push_ = 0; }
       if (back > 0) {
-        back -= dt;
+        back -= dt; push_ = v < 0.3 ? push_ + dt : 0;
         const behind = agents.some((a) => a.m < metres && a.m > metres - 9 && Math.abs(a.lat - lateral) < 2.2);
         // (room enough to get across by what's still needed, and a third as much again in hand)
         const clear = nose && Brain.swingAt(nose.m - metres - 4.4 - 0.5) * 0.7 > 2.1 - nose.side * (lateral - nose.lat) + 0.2;
-        if (behind || (clear && !tries) || Math.hypot(p.x - from.x, p.z - from.z) > 7 * (1 + tries)) back = 0;
+        if (behind || (clear && !tries) || Math.hypot(p.x - from.x, p.z - from.z) > 7 * (1 + tries) || push_ > 2) { back = 0; if ((behind || push_ > 2) && Math.hypot(p.x - from.x, p.z - from.z) < 0.6) shut = true; } // (a car right behind as well, or it is caught on something and won't go back: turnround.js works it out from between them)
         else {
           // (backing toward our own lane: nose turned away from it, so the tail and the car go
           // its way — stopped nose to nose in the other lane, the oncoming car waits for us)
