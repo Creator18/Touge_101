@@ -205,8 +205,10 @@ export function createWeather(scene) {
       ease(showers.u.amount, 'value', dev.showers ?? (sm(W.cloud, 0.5, 0.65) * (1 - 0.6 * after) * (1 - Math.min(1, W.fog * 1.6)) * (1 - mood * 0.6) * (W.snow > 0.05 ? 0 : 1)), dt / 8);
       showers.mesh.visible = showAll || showers.u.amount.value > 0.12;
       const mist = dev.mist ?? sm(morningMist, 0.12, 0.6) * (1 - Math.min(1, W.rain * 2)) * (1 - 0.6 * sm(W.storm, 0, 0.5)) * (1 - W.fog);
-      mistU.strong.value = mist; mistU.drift.value += dt * 0.8; for (const m of mists) m.visible = showAll || mist > 0.02;
+      const low = VALLEY.at !== null, full = low ? mist * VALLEY.more : mist; // (a zone may lay them in its own valley, thicker)
+      mistU.strong.value = full; mistU.drift.value += dt * 0.8; for (const [n, m] of mists.entries()) { m.visible = showAll || full > 0.02; m.material.uniforms.level.value = low ? VALLEY.at + 9 * n : [-34, -22][n]; }
     },
   };
 }
+export const VALLEY = { at: null, more: 1 }; // where a zone's own valley mist lies (world y of the lower sheet), and how much thicker it is: world.js, each frame
 export const dev = {}; // (looking at one of them: dev.rays = 1, dev.showers = 1, dev.mist = 1)

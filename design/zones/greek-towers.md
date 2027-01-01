@@ -9,8 +9,8 @@ each one taller than it needs to be and with hardly a window.
 
 Marks: **[S]** sourced, from search summaries, pages not opened; **[M]** measured from a photo against a door or car, about ±20 %; **[E]** estimate by eye.
 
-**References.** `refs/greek-towers/` (pictures on this machine only, lists with links in the `.txt` files), 110 files, about 95 useful and not doubles, all looked at: `vat` `vtt` Vathia, `are` Areopoli, `kit` Kitta, `flo` Flomochori, `lag` Lagia, `lim` Limeni, `ger` `gerb` Gerolimenas,
-`pk` Porto Kagio, `kar` Kardamyli's new town (ordinary two-floor houses, little use), `tai` the cape, `chu` churches, `oit` Kelefa, `opu` prickly pear (islands), `nig` Areopoli by night. Names `vathia-`, `areopoli-`, `maniroad-` are in `refs/greece-survey/`. Text sources are linked in the scale table.
+**References.** `refs/greek-towers/` (pictures on this machine only, lists with links in the `.txt` files), 136 files (129 different), about 105 of use, all looked at: `vat` `vtt` Vathia, `are` Areopoli, `kit` Kitta, `flo` Flomochori, `lag` Lagia, `lim` Limeni, `ger` `gerb` Gerolimenas,
+`pk` `pkc` Porto Kagio, `mez` Mezapos, `oity` Oitylo, `kar` Kardamyli's new town (ordinary two-floor houses, little use), `tai` the cape, `chu` churches, `oit` Kelefa, `opu` prickly pear (islands), `nig` Areopoli by night. Names `vathia-`, `areopoli-`, `maniroad-` are in `refs/greece-survey/`. Text sources are linked in the scale table.
 
 ## What every real one does
 1. **A tower is a plain square shaft** that narrows slightly all the way up (2 to 3 in 100 each side, [M] `vathia-3`; plain to see in `tai-1`, `kit-5`), straight, never curved or stepped. Its top is torn into two or three rough bites or cut flat: no cornice, no roof seen from below.
@@ -114,6 +114,8 @@ Marks: **[S]** sourced, from search summaries, pages not opened; **[M]** measure
 - **Hillsides** (`tai-2`, `tai-3`, `pk-1`): gold grass, grey stones showing through everywhere, and old terrace walls as **broken, nearly level lines of white rubble**, fallen in places; here and there one dark round bush. No trees at all above the villages.
 - **Cliff bands** (`lim-2`, `ger-7`, `ger-10`): a long grey wall 30-60 m high stands over the road, with rust-orange stains and dark hollows, scrub slope above and below it. The shore is a low shelf of pale broken rock, white at the water's edge.
 - **Harbours** (`ger-3`, `ger-4`, `lim-1`): stone houses right at the water on a rough plinth, a plain concrete quay with a pale edge, white pebbles at the head of the bay; the water there is clear green over stones.
+- **Undercut shore cliffs** (`mez-1`, `mez-2`): 10 to 20 m of cream rock in level beds, each bed worn back to a different depth, dark hollows at the waterline, scrub slope on top, green water under it. A low version of the big cliff, good inside coves.
+- **Pipes, meters and wires** hang on the outside of old stone walls (`oity-2`); lanes are two arm-spans wide between blind walls (`oity-4`).
 - **Churches** (`ger-8`): a low plastered box, a wide shallow apse with one slit window, over the other end a single-arch stone bell gable with a pointed top.
 - **Blue** is the one accent: doors and shutters in clear or faded blue on a few houses (`flo-1`, `flo-2`, `flo-5`), orange shutters now and then (`ger-4`).
 - **Colour of stone in shade** is blue-violet grey in every photo; the sunlit stone stays warm.
