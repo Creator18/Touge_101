@@ -1,3 +1,4 @@
+import { glare, lensGeometry, lensMaterial } from '../effects/lamps.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -901,7 +902,7 @@ function addTailGlow(material, uniform) {
         float isTail = smoothstep(0.2, 0.4, tailTex.r - max(tailTex.g, tailTex.b) * 2.0);
         totalEmissiveRadiance *= mix(1.0, tailGlow, isTail);
         // Lit, the lamp runs hot: a little orange-white in the core, not just flat red.
-        totalEmissiveRadiance += isTail * smoothstep(1.0, 6.0, tailGlow) * vec3(0.0, 0.32, 0.2);
+        totalEmissiveRadiance += isTail * smoothstep(1.0, 6.0, tailGlow) * vec3(0.0, 0.12, 0.03);
         // Off, a tail lamp is deep red, not lit-looking: darken its own colour too.
         diffuseColor.rgb *= mix(1.0, clamp(0.3 + tailGlow * 0.12, 0.0, 1.0), isTail);
       #endif`);
@@ -964,10 +965,11 @@ export function headLamps(car) {
   }
   if (!pts) {
     const box = new THREE.Box3();
-    car.traverse((o) => { if (o.isMesh && o.name !== 'headlight-beam') box.expandByObject(o, false); });
+    car.traverse((o) => { if (o.isMesh && !o.userData.light) box.expandByObject(o, false); });
     const sz = box.getSize(new THREE.Vector3());
     pts = [-1, 1].map((s) => new THREE.Vector3(s * sz.x * 0.33, box.min.y + sz.y * 0.42, box.max.z - 0.12));
   }
+  const inv = body ? body.matrixWorld.clone().invert() : null;
   // Bulbs set back in an open pod (no lens, e.g. the 4C): out to the pod's rim, so the
   // beam starts at the skin, not inside the nose. (Moves no other car.)
   const bp = geo?.attributes.position, v = new THREE.Vector3();
@@ -981,7 +983,9 @@ export function headLamps(car) {
   }
   car.position.copy(pos0); car.rotation.copy(rot0); car.scale.copy(sc0);
   car.updateWorldMatrix(true, true);
-  car.userData.headLamps = { key, pts };
+  for (const q of pts) { const s = q.shape; if (!s) q.shape = { x: q.x, y: q.y, z: q.z, w: 0.13, h: 0.13, sx: 0, sy: 0, n: new THREE.Vector3(0, 0, 1), tris: null }; }
+  // (what they hang on: the sprung body, as it lies now)
+  car.userData.headLamps = { key, pts, on: body ?? car, inv: body ? inv : new THREE.Matrix4() };
   return pts;
 }
 // Lamps out of lit triangles: the pieces that touch (a shared corner, to the cm) are one
@@ -1000,20 +1004,30 @@ function lampsOf(tris) {
   const lamps = new Map();
   tris.forEach((tr, i) => {
     const r = find(i);
-    if (!lamps.has(r)) lamps.set(r, { c: new THREE.Vector3(), area: 0, front: -Infinity });
-    const l = lamps.get(r);
+    if (!lamps.has(r)) lamps.set(r, { c: new THREE.Vector3(), area: 0, front: -Infinity, tris: [] });
+    const l = lamps.get(r); l.tris.push(tr);
     l.c.addScaledVector(tr.ctr, tr.area);
     l.area += tr.area;
     l.front = Math.max(l.front, ...tr.p.map((p) => p.z));
   });
   const pts = [];
   for (const side of [-1, 1]) {
-    const list = [...lamps.values()].map((l) => ({ area: l.area, c: l.c.clone().divideScalar(l.area).setZ(l.front) })).filter((l) => l.c.x * side > 0.1).sort((a, b) => b.area - a.area);
+    const list = [...lamps.values()].map((l) => ({ area: l.area, tris: l.tris, c: l.c.clone().divideScalar(l.area).setZ(l.front) })).filter((l) => l.c.x * side > 0.1).sort((a, b) => b.area - a.area);
     if (!list.length) return null;
     const big = list.filter((l) => l.area >= list[0].area * 0.35), top = big.reduce((m, l) => (l.c.y > m.c.y ? l : m));
-    pts.push(...big.filter((l) => Math.abs(l.c.y - top.c.y) < 0.12).slice(0, 2).map((l) => l.c));
+    pts.push(...big.filter((l) => Math.abs(l.c.y - top.c.y) < 0.12).slice(0, 2).map((l) => Object.assign(l.c, { shape: lampShape(l.tris) })));
   }
   return pts;
+}
+
+// How big a lamp's glass is and how it lies: { x, y, z (the middle of its face), w, h, sx, sy (z = … + sx x + sy y: how it is swept back), n (out of it), tris }. Null: nothing of it looks ahead.
+function lampShape(list) {
+  const box = new THREE.Box3(), n = new THREE.Vector3(), e = new THREE.Vector3(), f = new THREE.Vector3(), tris = []; let A = 0, X = 0, Y = 0, Z = 0;
+  for (const { p, ctr, area } of list) { e.subVectors(p[1], p[0]).cross(f.subVectors(p[2], p[0])).normalize(); if (e.z < 0) e.negate(); if (e.z < 0.25) continue; n.addScaledVector(e, area); for (const q of p) box.expandByPoint(q); tris.push(p); const a = area * e.z; A += a; X += a * ctr.x; Y += a * ctr.y; Z += a * ctr.z; }
+  if (!A) return null; X /= A; Y /= A; Z /= A; let xx = 1e-5, yy = 1e-5, xy = 0, xz = 0, yz = 0;
+  for (const p of tris) for (const q of p) { const x = q.x - X, y = q.y - Y, z = q.z - Z; xx += x * x; yy += y * y; xy += x * y; xz += x * z; yz += y * z; }
+  const D = xx * yy - xy * xy, lim = (v) => THREE.MathUtils.clamp(v, -1.4, 1.4), sx = D > 1e-9 ? lim((xz * yy - yz * xy) / D) : 0, sy = D > 1e-9 ? lim((yz * xx - xz * xy) / D) : 0, x = (box.min.x + box.max.x) / 2, y = (box.min.y + box.max.y) / 2;
+  return { x, y, z: Z + sx * (x - X) + sy * (y - Y), w: THREE.MathUtils.clamp(box.max.x - box.min.x, 0.06, 0.6), h: THREE.MathUtils.clamp(box.max.y - box.min.y, 0.04, 0.34), sx, sy, n: n.normalize(), tris };
 }
 
 export function setBrakeLights(car, pedal, dt = 1 / 60) {
@@ -1023,37 +1037,15 @@ export function setBrakeLights(car, pedal, dt = 1 / 60) {
   const want = pedal > 0.02 ? TAIL_ON : TAIL_OFF + (TAIL_RUN - TAIL_OFF) * running;
   u.value += (want - u.value) * (1 - Math.exp(-dt / 0.03));
   const lit = (u.value - TAIL_OFF) / (TAIL_ON - TAIL_OFF);
-  const { lenses, halos } = tailLamps(t);
-  for (const lens of lenses) {
-    lens.material.opacity = 0.15 + 0.85 * lit;
-    lens.material.color.setRGB(0.25 + 0.75 * lit, 0.02 + 0.08 * lit, 0.02 + 0.06 * lit);
-  }
-  for (const halo of halos) {
-    halo.material.opacity = 0.85 * lit;
-    halo.visible = lit > 0.01;
-  }
+  for (const [g, k] of [[t.windowGlass, 1.6], [t.lampGlass, 2]]) if (g) g.envMapIntensity = k * (1 - 0.95 * running); // (the sky its glass mirrors is a day's: next to nothing of it after dark or in a tunnel)
+  tailLamps(t);
+  if (t.lampLevel) t.lampLevel.value = Math.max(lit, Math.min(1, lit / 0.24) * 0.42); // (burning low: well lit, but no white heart)
 }
 
 // Where a car's tail lamps are, in its own space (traffic.js: lamps and indicators of cars far off). Null: none found.
 export function tailPoints(car) {
   const t = car?.userData?.tuning, mesh = t?.asm?.body; if (!mesh) return null; const { halos } = tailLamps(t); if (!halos.length) return null;
   car.updateWorldMatrix(true, true); const m = car.matrixWorld.clone().invert().multiply(mesh.matrixWorld); return halos.map((h) => h.position.clone().applyMatrix4(m));
-}
-
-let haloTexture = null;
-function haloMap() {
-  if (haloTexture) return haloTexture;
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  r.addColorStop(0, 'rgba(255,255,255,1)');
-  r.addColorStop(0.25, 'rgba(255,255,255,0.55)');
-  r.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = r;
-  g.fillRect(0, 0, 64, 64);
-  haloTexture = new THREE.CanvasTexture(c);
-  return haloTexture;
 }
 
 // The tail lamps, found from the body triangles whose glow texel is red, grouped into
@@ -1063,7 +1055,8 @@ function haloMap() {
 function tailLamps(t) {
   const mesh = t.asm?.body, geo = mesh?.geometry;
   if (!geo || t.lensKey === geo.uuid) return { lenses: t.lenses ?? [], halos: t.halos ?? [] };
-  for (const l of [...(t.lenses ?? []), ...(t.halos ?? [])]) { l.removeFromParent(); l.geometry.dispose(); l.material.dispose(); }
+  for (const l of [...(t.lenses ?? []), ...(t.halos ?? [])]) { l.removeFromParent(); if (l.name === 'tail-halo') l.material.dispose(); else l.geometry.dispose(); }
+  t.lampLevel ??= { value: 0 }; t.lampMat ??= lensMaterial(0xffc49a, 0xff2210, 0xa80a0a, t.lampLevel);
   t.lensKey = geo.uuid;
   t.lenses = [];
   t.halos = [];
@@ -1129,26 +1122,23 @@ function tailLamps(t) {
     const hit = ray.intersectObject(probe, false)[0];
     const face = hit ? hit.point.clone() : centre.clone();
 
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: haloMap(), color: 0xff3020, blending: THREE.AdditiveBlending,
-      transparent: true, opacity: 0, depthWrite: false, toneMapped: false,
-    }));
-    halo.name = 'tail-halo';
-    halo.raycast = () => {}; // not a surface: never picked or hit
+    // Shaped like the lamp: a round lamp gets a round dazzle, a slim strip a streak.
+    if (size.x > 3 * size.y) { const c = new THREE.Vector3(); let d = Infinity; for (const [p, q, r] of lamp) { c.copy(p).add(q).add(r).divideScalar(3); const e = Math.abs(c.x - centre.x); if (e < d) { d = e; face.copy(c); } } } // (a strip that bends round the tail: on it, not in its hollow)
+    const halo = glare([Math.min(0.62, Math.max(0.24, size.x * 1.7)), Math.min(0.5, Math.max(0.15, size.y * 2.1))], 0xff2a18, normal, { level: t.lampLevel });
+    halo.name = 'tail-halo'; halo.userData.light = true;
     halo.position.copy(face).addScaledVector(normal, 0.05);
-    // Shaped like the lamp: a round lamp gets a round glow, a slim strip a streak.
-    halo.scale.set(Math.min(0.5, Math.max(0.2, size.x * 1.5)), Math.min(0.4, Math.max(0.1, size.y * 1.8)), 1);
-    halo.renderOrder = 3;
-    halo.visible = false;
     mesh.add(halo);
     t.halos.push(halo);
+    // Its red glass, lit: a skin over it.
+    const mid = box.getCenter(new THREE.Vector3()), skin = new THREE.Mesh(lensGeometry(lamp, { x: mid.x, y: mid.y, w: size.x, h: size.y }, normal), t.lampMat);
+    skin.name = 'tail-lens-skin'; skin.userData.light = true; skin.raycast = () => {}; skin.renderOrder = 2; mesh.add(skin); t.lenses.push(skin);
 
     // A lamp whose face is red all over glows by itself (the shader): no lens needed.
     if (hit && isRed(hit.face.a) && isRed(hit.face.b) && isRed(hit.face.c)) continue;
     // Nor does a slim strip: a disc only fits a lamp it sits inside.
     if (radius > 0.6 * Math.min(size.x, size.y)) continue;
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(radius, 24),
-      new THREE.MeshBasicMaterial({ color: 0x400404, transparent: true, opacity: 0.15, depthWrite: false, toneMapped: false }));
+    const disc = new THREE.CircleGeometry(radius, 24), q = disc.attributes.position, rim = new Float32Array(q.count * 2); for (let k = 0; k < q.count; k++) { rim[k * 2] = q.getX(k) / radius; rim[k * 2 + 1] = q.getY(k) / radius; } disc.setAttribute('rim', new THREE.BufferAttribute(rim, 2));
+    const lens = new THREE.Mesh(disc, t.lampMat); lens.userData.light = true; lens.raycast = () => {};
     lens.name = 'tail-lens';
     lens.position.copy(face).addScaledVector(normal, 0.006);
     lens.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);

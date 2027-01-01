@@ -22,7 +22,7 @@ export function marketWorks(D, E, market) {
   function lantern(u, v, w, y) {
     const o = w + 0.62; bar([u, v, w], [u, v, o + 0.04], 0.05, 0.05, IRON); box(u - 0.05, u + 0.05, v - 0.34, v + 0.1, w, w + 0.03, IRON); bar([u, v - 0.3, w + 0.02], [u, v - 0.1, w + 0.2], 0.03, 0.03, IRON); bar([u, v - 0.1, w + 0.2], [u, v - 0.02, w + 0.42], 0.03, 0.03, IRON);
     const L = [[0.09, v - 0.62], [0.17, v - 0.24]], q = (k, [r, h]) => { const a = Math.PI / 4 + (k * Math.PI) / 2; return [u + Math.cos(a) * r * 1.3, h, o - Math.sin(a) * r * 1.3]; }; for (let k = 0; k < 4; k++) { D.glow(q(k, L[0]), q(k + 1, L[0]), q(k + 1, L[1]), q(k, L[1]), LAMP, WARM, null, 1.15); bar(q(k, L[0]), q(k, L[1]), 0.022, 0.022, IRON); }
-    B.lathe(u, o, [[0.27, v - 0.25], [0.1, v - 0.07], [0.05, v + 0.0]], 4, IRON, { turn: Math.PI / 4 }); B.lathe(u, o, [[0.03, v - 0.7], [0.13, v - 0.62]], 4, IRON, { turn: Math.PI / 4 }); D.pool(u, y + 0.13, o + 0.35, 2.5, 2.2, 1); D.pool(u, y + 0.15, o + 0.2, 1.3, 1.1, 0.7);
+    B.lathe(u, o, [[0.27, v - 0.25], [0.1, v - 0.07], [0.05, v + 0.0]], 4, IRON, { turn: Math.PI / 4 }); B.lathe(u, o, [[0.03, v - 0.7], [0.13, v - 0.62]], 4, IRON, { turn: Math.PI / 4 }); D.flare(u, v - 0.43, o, 1.4, 0xffc873); D.pool(u, y + 0.13, o + 0.35, 2.5, 2.2, 1); D.pool(u, y + 0.15, o + 0.2, 1.3, 1.1, 0.7);
   }
   // A picture sign swinging from a scrolled arm. h: its board's height.
   function hanging(u, v, w, k, { h = 0.8, r = () => 0.5 } = {}) {

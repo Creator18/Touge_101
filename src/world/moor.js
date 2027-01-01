@@ -29,7 +29,7 @@ const GRIT = [0x8b8579, 0x7d776b, 0x979083, 0x726c61], LIME = [0xb3ad9d, 0xa7a19
 const PASTURE = [0x6f9a45, 0x82ac50, 0x628e40, 0x8cae58, 0x779f4a, 0x84a453], HAY = [0xa3ae5c, 0xb0b768];
 const WALL = [0x8a8274, 0x7c7567, 0x968e7e], COTS = [0xc2a878, 0xb59b6c, 0xccb486];
 
-export function createMoor({ sapin, alpe, market, mere, red, perche, rouge: clue, downs, chalk, lime, mill, holl, cove, S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section, ringY, ringPoint, valley, ravine, regionW, eng, azur, liftY, elevation, clear, hash, ch }) {
+export function createMoor({ hellas = null, sapin, alpe, market, mere, red, perche, rouge: clue, downs, chalk, lime, mill, holl, cove, S, DS, S_CAP, HALF, VAL, MTN, SEA, landPt, section, ringY, ringPoint, valley, ravine, regionW, eng, azur, liftY, elevation, clear, hash, ch }) {
   const memo = (max, f) => { const m = new Cache(); return (k) => { let v = m.get(k); if (v === undefined) { if (m.size > max) m.clear(); m.set(k, v = f(k)); } return v; }; };
   const n2 = (name, x, y, sx, sy) => { // smooth noise over a plane, -1 … 1
     const c = ch(name), u = x / sx, v = y / sy, a = Math.floor(u), b = Math.floor(v), s = ease(0, 1, u - a), t = ease(0, 1, v - b);
@@ -69,7 +69,7 @@ export function createMoor({ sapin, alpe, market, mere, red, perche, rouge: clue
 
   // A gritstone edge: in some stretches of SLOT samples, a line along the hill's shoulder.
   const edge = memo(3000, (k) => {
-    const h = (q) => hash(ch('moorEdge'), k, q); if (h(0) > 0.8 || azur(k * SLOT + 75) > 0) return null;
+    const h = (q) => hash(ch('moorEdge'), k, q); if (h(0) > 0.8 || azur(k * SLOT + 75) > 0 || hellas?.on(k * SLOT + 75) > 0) return null;
     const i = k * SLOT + 40 + 70 * h(1), L = 16 + 24 * h(2), w = wild(Math.round(i));
     for (let q = Math.floor((i - L) / S_CAP) - 3; q <= Math.ceil((i + L) / S_CAP) + 2; q++) if (!hill(q) || valley(q * S_CAP) > 0 || down(q * S_CAP) + deep(q * S_CAP) + vale(q * S_CAP) > 0) return null;
     return { k, i, L, d: mix(150, 46, w) + mix(50, 62, w) * h(3), H: 8 + 7 * h(4), lime: w < 0.5 };
@@ -150,6 +150,7 @@ export function createMoor({ sapin, alpe, market, mere, red, perche, rouge: clue
   const KIND = { heather: HEATHER, bloom: BLOOM, bracken: BRACKEN, sward: SWARD, rush: RUSH, bent: BENT };
   function colour(i, side, o, a, b, c, id, om, raw = false) { // (om: the middle of its row)
     const A = lifted(a), B = lifted(b), C = lifted(c), ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, flat = Math.abs(ny) / (Math.hypot(nx, ny, nz) || 1), x = i * DS;
+    if (hellas && hellas.on(Math.round(i)) > 0.5) return hellas.paint([0, 1, 2].map((n) => (a[n] + b[n] + c[n]) / 3), raw ? 0.3 : flat, id);
     if (azur(Math.round(i)) > 0.5) { const w = roc(i), g = slot(i), f = pine(i), v = serre(i); return (v > 0 && hash(ch('rocMix'), id) < v ? alpe() : f > 0 && hash(ch('rocMix'), id) < f ? sapin() : w > 0 && hash(ch('rocMix'), id) < w ? perche() : g > 0 && hash(ch('rocMix'), id) < g ? clue() : red()).paint([0, 1, 2].map((n) => (a[n] + b[n] + c[n]) / 3), raw ? 0.3 : flat, id); } // (red rock gives way to limestone over the tunnel)
     const s = sort(i, side, o); if (s === 'turf') return downs.turf(i, side, o, flat, id, id % 40, om);
     const low = side === VAL ? (A[1] + B[1] + C[1]) / 3 - SEA : 99, bare = 0.17 * n2('moorBare', x, o, 21, 24);

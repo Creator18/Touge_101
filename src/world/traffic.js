@@ -1,3 +1,4 @@
+import { glareCards, cardMaterial } from '../effects/lamps.js';
 import * as THREE from 'three';
 import { MODELS, loadCar, applyConfig, defaultConfigFor, setBrakeLights, headLamps, tailPoints } from '../cars/cars.js';
 import { carContact } from '../race/race.js';
@@ -194,11 +195,12 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     const car = pool.splice(k, 1)[0]; near.id = car.userData.model.id; if (car.userData.config?.paint !== near.paint) applyConfig(car, { ...car.userData.config, paint: near.paint, rims: near.rims }); wear(near, car);
   }
   // Lamps as dots that never get smaller than a few pixels: a far car's lights at night, and anyone's indicators.
-  function dotMat(color, size, least, add) { const m = new THREE.PointsMaterial({ color, size, map: dotMap(add), transparent: true, depthWrite: false, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, fog: !add }); m.userData.outlineParameters = { visible: false }; m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <logdepthbuf_vertex>', `gl_PointSize = max(gl_PointSize, ${least.toFixed(1)});\n#include <logdepthbuf_vertex>`); }; m.customProgramCacheKey = () => `dot${least}`; return m; }
-  function dotMap(soft) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); if (soft) { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.35, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); } else { const disc = (r, f) => { x.fillStyle = f; x.beginPath(); x.arc(32, 32, r, 0, 7); x.fill(); }; disc(31, 'rgba(255,190,90,.38)'); disc(20, '#fff'); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
-  const headDot = dotMat(0xfff2d0, 1, 5, true), tailDot = dotMat(0xff2a18, 0.95, 5, true), amber = dotMat(0xff9a1e, 0.34, 4, false);
+  function dotMat(color, size, least) { const m = new THREE.PointsMaterial({ color, size, map: dotMap(), transparent: true, depthWrite: false, toneMapped: false }); m.userData.outlineParameters = { visible: false }; m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <logdepthbuf_vertex>', `gl_PointSize = max(gl_PointSize, ${least.toFixed(1)});\n#include <logdepthbuf_vertex>`); }; m.customProgramCacheKey = () => `dot${least}`; return m; }
+  function dotMap() { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), disc = (r, f) => { x.fillStyle = f; x.beginPath(); x.arc(32, 32, r, 0, 7); x.fill(); }; disc(31, 'rgba(255,190,90,.38)'); disc(20, '#fff'); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+  const glow = { value: 0 }, cards = cardMaterial(glow), card = (P, w, h, c) => { const g = glareCards(P.map(([x, y, z]) => [x, y, z, w, h, c])); g.deleteAttribute('anchor'); g.computeBoundingSphere(); g.boundingSphere.radius += 1.5; const o = new THREE.Mesh(g, cards); o.raycast = () => {}; o.renderOrder = 4; o.visible = false; return o; }; // (a stand-in's lamps: the same dazzle as a whole car's, lamps.js)
+  const amber = dotMat(0xff9a1e, 0.34, 4);
   const dots = (P, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.flat(), 3)); g.computeBoundingSphere(); g.boundingSphere.radius += 0.5; const o = new THREE.Points(g, mat); o.raycast = () => {}; o.renderOrder = 4; o.visible = false; return o; };
-  const lampDots = (K) => ({ front: dots(K.front.map(([x, y, z]) => [x, y, z + 0.1]), headDot), rear: dots(K.rear.map(([x, y, z]) => [x, y, z - 0.1]), tailDot) });
+  const lampDots = (K) => ({ front: card(K.front.map(([x, y, z]) => [x, y, z + 0.1]), 0.8, 0.7, 0xf2eedd), rear: card(K.rear.map(([x, y, z]) => [x, y, z - 0.1]), 0.55, 0.4, 0xff2a18) });
   // Its indicators: the way it is going to go (+1 its own left), blinking.
   function blink(car, side) {
     const D = car.userData; if (!side && !D.blink) return; const id = D.model.id; if (!D.blink) { const K = kinds.get(id); if (!K) return; D.blink = [1, -1].map((s) => { const f = K.front[s > 0 ? 0 : 1], r = K.rear[s > 0 ? 0 : 1], out = (p) => s * Math.min(Math.abs(p[0]) + 0.1, K.hw * 0.86), o = dots([[out(f), f[1] - 0.04, f[2] + 0.06], [out(r), r[1], r[2] - 0.09]], amber); // (at the outer end of its lamps)
@@ -431,9 +433,8 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
   // Whole cars near you and stand-ins further off, with their lamps and indicators.
   function show(list, pc) {
     if (net?.role === 'guest') sortShown(list); else sort(pc); const cam = camera?.();
-    for (const e of list) { const c = e.car; if (e.sig || c.userData.blink) blink(c, e.wreck ? 0 : (e.sig ?? 0) * e.lane); const far = cam && c.position.distanceToSquared(cam.position) > 22 * 22; if (!c.userData.plain && !far && !c.userData.dots) continue;
-      if (!c.userData.dots) { const K = kinds.get(c.userData.model.id); if (!K || night <= 0.05) continue; const P = c.userData.dots = lampDots(K); c.add(P.front, P.rear); } // (a whole one far enough off that its own lamps are a pixel)
-      const D = c.userData.dots, lit = night > 0.05 && (far || !!c.userData.plain); let fore = true; if (lit && cam) fore = (cam.position.x - c.position.x) * Math.sin(e.st.heading) + (cam.position.z - c.position.z) * Math.cos(e.st.heading) > 0; D.front.visible = lit && fore; D.rear.visible = lit && !fore; }
+    for (const e of list) { const c = e.car; if (e.sig || c.userData.blink) blink(c, e.wreck ? 0 : (e.sig ?? 0) * e.lane); if (!c.userData.plain) continue;
+      const D = c.userData.dots, lit = night > 0.05; let fore = true; if (lit && cam) fore = (cam.position.x - c.position.x) * Math.sin(e.st.heading) + (cam.position.z - c.position.z) * Math.cos(e.st.heading) > 0; D.front.visible = lit && fore; D.rear.visible = lit && !fore; }
   }
 
   // The warning (the nearest car up the road that hasn't been called yet) and the nearest
@@ -631,7 +632,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     update, prepare, clear, dropPast,
     link, snapshotFor, applyHit, take,
     get cars() { return (net?.role === 'guest' ? [...shown.values()].filter((p) => p.car?.visible) : live).filter((e) => !e.car.userData.plain).map((e) => e.car); }, // (whole ones: the stand-ins far off see to themselves)
-    set lamps(v) { night = v; }, flow: F,
+    set lamps(v) { night = v; glow.value = v; }, flow: F,
     set holds(v) { holds = v; },
     get lastHit() { return lastHit; }, // (this frame's touch with you, m/s closing: points.js)
     get density() { return density; },

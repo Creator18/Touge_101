@@ -311,6 +311,7 @@ To be done after 160, 161, 170, 162 (they settle the road's shape) and before 16
 ### AA. Auto drive into walls (reported by the user, 2026-12-31; not a priority: after the Riviera zones)
 
 - [x] 174. Auto drive sometimes ran **straight into a wall** (the race rival too). Thirteen causes found and fixed; in 160 fresh drives hits 41 -> 12-17, nose first 17 -> 2-4. Slides a little fewer on the drift roads (70 % of bends against 74 %). design/driving/174-into-the-wall.md
+- [x] 175. **Light from its sources** (asked for 1 January 2027; after G1): every lamp on the cars (head, tail, brake, indicator, reversing, fog, pop-ups) and every lamp on the streets (each country's street lamps, tunnel lamps, signals, lit windows and signs where they throw light). Three things must look right: the **glowing source** itself (lens, bulb or LED, hot middle, colour, off by day), the **light in the air** (the beam's shape, fall-off, in rain, fog and clear air), and **the join**: a beam starts at the very lens of that car, as wide as it, pointing where the lamp points, and stays there as the body leans, dives and turns. Research first: many real photos (by kind of lamp and by weather) and how anime and manga draw light; then build in the game's flat look. **Done 1 Jan 2027: `design/world/175-lamps.md`.**
 
 ## How each one is done
 

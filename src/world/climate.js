@@ -251,7 +251,7 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
     audio?.ambience?.({ rain: W.rain * (1 - 0.85 * shade), wind: (W.storm * 0.7 + W.snow * W.storm) * (1 - 0.85 * shade) }); // (muffled in a tunnel)
 
     if (!remote && (saveT += dt) > 3) { saveT = 0; save(); } // (the host's sky isn't ours to keep)
-    view.cache = { season, weather, air: airC, road: roadC, grip, ice, night, wet, roadSnow, lamps, cloud: cl, sunVisible: (1 - cl) * (1 - night) };
+    view.cache = { season, weather, air: airC, road: roadC, grip, ice, night, wet, roadSnow, lamps, cloud: cl, sunVisible: (1 - cl) * (1 - night), haze: Math.min(1, Math.max(W.fog, W.rain * 0.7, W.snow * 0.8)) };
   }
   function save() { localStorage.setItem(LOCK_KEY, JSON.stringify({ t, season: seasonI, weather, lock })); }
   function view() {

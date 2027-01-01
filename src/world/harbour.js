@@ -46,6 +46,8 @@ export function createDocks({ toon }) {
     function sign([x, y, w, h], a, b, c, d, tint = 0xffffff) { push(Q, [a, b, c, a, c, d]); const U = [x / 1024, (x + w) / 1024, 1 - (y + h) / 2048, 1 - y / 2048]; Q.uv.push(U[0], U[2], U[1], U[2], U[1], U[3], U[0], U[2], U[1], U[3], U[0], U[3]); C.set(tint); for (let q = 0; q < 6; q++) Q.c.push(C.r, C.g, C.b); }
     const flat = (k, u0, u1, v0, v1, w, tint) => sign(k, [u0, v0, w], [u1, v0, w], [u1, v1, w], [u0, v1, w], tint);
     const pool = (u, v, w, a, b, k = 1) => { const p = B.F(u, v, w), c = Math.cos(B.yaw ?? 0), s = Math.sin(B.yaw ?? 0); pools.push([p, [a * c, 0, -a * s], [b * s, 0, b * c], k]); };
+    // The dazzle of a lamp whose middle is there (effects/lamps.js): s m across, in its colour.
+    const flares = [], flare = (u, v, w, s, hex, star = 0) => { const p = B.F(u, v, w), a = B.anchor ?? [p[0], p[2]]; flares.push([p[0], p[1], p[2], s, s, hex, star, a[0], a[1]]); };
     const rope = (a, b, sag, n = 4, t = 0.05, hex = 0xcabfa4) => { let p = a; for (let q = 1; q <= n; q++) { const f = q / n, e = [0, 1, 2].map((k) => mix(a[k], b[k], f)); e[1] -= sag * 4 * f * (1 - f); B.bar(p, e, t, t, hex); p = e; } };
     // A flat thing's outline standing on its edge along w (seen from the side): [[w, v] …], from u0 to u1.
     const slab = (P, u0, u1, hex, o) => within(0, 0, 0, Math.PI / 2, () => B.prism(P.map(([w, v]) => [-w, v]).reverse(), u0, u1, hex, o));
@@ -128,7 +130,7 @@ export function createDocks({ toon }) {
     function pile(r) { const s = r() < 0.45; heap(0, 0, 0, 2.7, 2.0, 1.35, s ? 0x2f6ea3 : pick(NETS, r()), r, { sheet: s }); if (r() < 0.6) { const c = pick([0xb9b8ac, 0x4a3f38, 0x34383d], r()); heap(1.9, 0, 1.5, 1.2, 0.8, 0.7, c, r); } for (let q = 0; q < 7; q++) ball(-2.5 + q * 0.36, 0.16, 2.05 + 0.15 * Math.sin(q * 2), 0.17, 0xe8792a, 5); }
 
     // ---- the quay's surface along one sample's length, and its edge. P(o): a point o metres in from the edge at each of its two ends. ----
-    function lampPost(h = 8, warm = true) { const n = warm ? 0xffb45e : 0xe8f2ff; B.box(-0.3, 0.3, -0.1, 0.35, -0.3, 0.3, 0x9a958a, { inset: 0.05 }); B.tube([[0, 0.3, 0, 0.11], [0, h - 0.5, 0, 0.07], [0, h, 0.7, 0.06]], 6, 0x8b9298); B.box(-0.17, 0.17, h - 0.06, h + 0.12, 0.5, 1.35, 0x6f767b, { inset: 0.04, open: '' }); glow([-0.13, h - 0.07, 1.3], [-0.13, h - 0.07, 0.6], [0.13, h - 0.07, 0.6], [0.13, h - 0.07, 1.3], 0xe8e4d2, n); glowBox(-0.12, 0.12, h - 0.12, h - 0.04, 0.55, 1.3, 0xe8e4d2, n); pool(0, 0.12, 1.4, 7.5, 7, 1.7); }
+    function lampPost(h = 8, warm = true) { const n = warm ? 0xffb45e : 0xe8f2ff; B.box(-0.3, 0.3, -0.1, 0.35, -0.3, 0.3, 0x9a958a, { inset: 0.05 }); B.tube([[0, 0.3, 0, 0.11], [0, h - 0.5, 0, 0.07], [0, h, 0.7, 0.06]], 6, 0x8b9298); B.box(-0.17, 0.17, h - 0.06, h + 0.12, 0.5, 1.35, 0x6f767b, { inset: 0.04, open: '' }); glow([-0.13, h - 0.07, 1.3], [-0.13, h - 0.07, 0.6], [0.13, h - 0.07, 0.6], [0.13, h - 0.07, 1.3], 0xe8e4d2, n); glowBox(-0.12, 0.12, h - 0.12, h - 0.04, 0.55, 1.3, 0xe8e4d2, n); flare(0, h - 0.1, 0.92, 2.5, n, 0.25); pool(0, 0.12, 1.4, 7.5, 7, warm ? -1 : 1.7); }
     // One length (len along w) of the edge; u: out to sea, v = 0 the quay's top.
     function edge(len, k, { big = false, ladder = false, tyres = false, steps = false } = {}) {
       const h = len / 2, p = big ? 12 : 8; if (!(k % p === 0) && !ladder) { const w = (q) => [[-0.62, 0], [-0.62, 0.2], [-0.34, 0.22], [-0.3, 0]][q]; for (let q = 0; q < 3; q++) B.quad([w(q)[0], w(q)[1], -h + 0.03], [w(q)[0], w(q)[1], h - 0.03], [w(q + 1)[0], w(q + 1)[1], h - 0.03], [w(q + 1)[0], w(q + 1)[1], -h + 0.03], k % 2 ? INK : YEL, [-0.46, 0, 0], q === 1 ? 1.06 : 0.94); }
@@ -236,7 +238,7 @@ export function createDocks({ toon }) {
       if (L.p.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3)); g.setAttribute('anchor', new THREE.Float32BufferAttribute(L.a, 2)); g.setAttribute('aDay', new THREE.Float32BufferAttribute(L.d, 3)); g.setAttribute('aBlink', new THREE.Float32BufferAttribute(L.b, 2)); g.computeVertexNormals(); out.push(new THREE.Mesh(g, lit)); }
       return out;
     }
-    return { B, place, within, glow, glowBox, sign, flat, pool, pools, rope, L, glowTri: (P, day, nights, blinks) => { push(L, P); for (let q = 0; q < 3; q++) { C.set(nights[q]); L.c.push(C.r, C.g, C.b); C.set(day[q]); L.d.push(C.r, C.g, C.b); L.b.push(...blinks[q]); } }, slab, tyre, ball, hull, house, boat, skiff, heap, tubs, drum, gear, pile, lampPost, edge, buoyPost, tetra, breakwater, light, pontoon, ramp, cradle, forklift, corr, market, ice, sheds, pens, cars, meshes };
+    return { B, place, within, glow, glowBox, flare, flares, sign, flat, pool, pools, rope, L, glowTri: (P, day, nights, blinks) => { push(L, P); for (let q = 0; q < 3; q++) { C.set(nights[q]); L.c.push(C.r, C.g, C.b); C.set(day[q]); L.d.push(C.r, C.g, C.b); L.b.push(...blinks[q]); } }, slab, tyre, ball, hull, house, boat, skiff, heap, tubs, drum, gear, pile, lampPost, edge, buoyPost, tetra, breakwater, light, pontoon, ramp, cradle, forklift, corr, market, ice, sheds, pens, cars, meshes };
   }
   return { kit, make, mats: [signs, lit, tex], update: (t) => { uT.value = t; } };
 }

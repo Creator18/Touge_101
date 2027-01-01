@@ -41,7 +41,7 @@ function makeCrowns() {
   return Array.from({ length: 8 }, () => crownFacets(R, 7, [[0.75, -0.5, 0.68], [1.05, 0.05, 0.9], [0.66, 0.6, 1.1]], 0.9, 0.34, false));
 }
 
-export function createGorge({ S, DS, HALF, MTN, VAL, SEA, bridges, ravine, landPt, section, shore, eng, azur = () => 0, mountain, elevation, noise, hash, ch }) {
+export function createGorge({ S, DS, HALF, MTN, VAL, SEA, bridges, ravine, landPt, section, shore, eng, azur = () => 0, hellas = null, mountain, elevation, noise, hash, ch }) {
   const sites = new Cache(), IN = HALF + 20, OUT = HALF + 75, DECK = HALF + 1.7;
   const busy = new Set();
   const at = (P, off) => { let k = 1; while (k < P.length - 1 && P[k][0] < off) k++; const a = P[k - 1], b = P[k]; return mix(a[1], b[1], clamp((off - a[0]) / Math.max(1e-6, b[0] - a[0]))); };
@@ -65,7 +65,7 @@ export function createGorge({ S, DS, HALF, MTN, VAL, SEA, bridges, ravine, landP
     let A = br.a, B = br.b + 1; while (A < B && ravine(A + 1) <= 0) A++; while (B > A && ravine(B - 1) <= 0) B--;
     let a0 = Math.floor(A / CELL) * CELL, b0 = Math.ceil(B / CELL) * CELL; const W = (B - A) * DS, beachA = shore.own(a0 - 1), beachB = shore.own(b0); if (!beachA) a0 = A; if (!beachB) b0 = B; // (no beach beside it, such as at a harbour: straight on to the plain ground)
     const lineA = line(A, beachA), lineB = line(B, beachB), arch = br.kind !== 'river', key = ch('gorge') + br.a * 7;
-    const h = (q, r = 0) => hash(key, q, r), wave = (name, off, span) => noise(name, off + (br.a % 997) * 31, span), english = eng(br.a) > 0.5, azure = azur(br.a) > 0.5;
+    const h = (q, r = 0) => hash(key, q, r), wave = (name, off, span) => noise(name, off + (br.a % 997) * 31, span), english = eng(br.a) > 0.5, greek = hellas?.on(br.a) > 0.5, azure = greek || azur(br.a) > 0.5;
     const endA = lineA.at(-1)[0], endB = lineB.at(-1)[0], end = (x) => mix(endA, endB, ease(0, 1, x / W)) + 3.5 * Math.sin((Math.PI * clamp(x / W)));
     // The water's level: pools, and the falls between them { a, b, y0, y1 }.
     const top = arch ? -18.4 : -4.6, sea = SEA + 0.12, falls = [];
@@ -107,7 +107,7 @@ export function createGorge({ S, DS, HALF, MTN, VAL, SEA, bridges, ravine, landP
       return { off, t, lv, c, w, pts };
     };
     const rows = offs.map((o, r) => rowOf(o, -1, r)); for (const [k, t] of [0.28, 0.52, 0.76, 1].entries()) rows.push(rowOf(mix(OUT, (endA + endB) / 2, t), t, offs.length + k));
-    const s = { n, A, B, a0, b0, W, arch, english, azure, rows, falls, level, middle, wide, skew, lineA, lineB, beachA, beachB, end, h, key };
+    const s = { n, A, B, a0, b0, W, arch, english, azure, greek, rows, falls, level, middle, wide, skew, lineA, lineB, beachA, beachB, end, h, key };
     busy.delete(n); if (sites.size > 200) sites.clear(); sites.set(n, s); return s;
   }
   const near = (i) => { for (const q of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) { const b = S(Math.floor(i) + q).br; if (b >= 0) return site(b); } return null; };
@@ -135,12 +135,12 @@ export function createGorge({ S, DS, HALF, MTN, VAL, SEA, bridges, ravine, landP
       const { rows, W, key, h } = s, P = (x, o, y) => { const X = s.A + x / DS, i = Math.floor(X), f = X - i, side = o < 0 ? MTN : VAL, p = landPt(i, side, Math.abs(o), y); if (f < 1e-6) return p; const q = landPt(i + 1, side, Math.abs(o), y); return [mix(p[0], q[0], f), y, mix(p[2], q[2], f)]; };
       const tint = (list, a, b, by = 0.07) => new THREE.Color(list[Math.floor(hash(key + 1, a, b) * list.length)]).multiplyScalar(1 - by / 2 + by * hash(key + 2, a, b));
       const put = (a, b, c, col) => { land.p.push(...a, ...b, ...c); for (let q = 0; q < 3; q++) land.c.push(col.r, col.g, col.b); }; // (a, then up the coast, then out: faces up)
-      const green = s.azure ? MAQUIS : s.english ? MOOR : GREEN, rock = s.azure ? RED : s.english ? GRIT : ROCK, sand = s.azure ? RED : s.english ? GRIT : SAND, wet = s.azure ? WET_RED : WET;
+      const green = s.greek ? hellas.GREEN : s.azure ? MAQUIS : s.english ? MOOR : GREEN, rock = s.greek ? hellas.STONE : s.azure ? RED : s.english ? GRIT : ROCK, sand = s.greek ? hellas.STONE : s.azure ? RED : s.english ? GRIT : SAND, wet = s.azure && !s.greek ? WET_RED : WET;
       // What a facet is made of, by how steep it is and where: k, its place across the row.
       const stuff = (a, b, c, k, r, t) => {
         const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0], flat = Math.abs(ny) / (Math.hypot(nx, ny, nz) || 1);
         const y = (a[1] + b[1] + c[1]) / 3, low = Math.abs(k + 0.5 - MID) < 2, id = r * 64 + k * 2 + t, beach = rows[r].off > OUT - 9 - 6 * hash(key + 3, r, k);
-        if (low) return beach ? tint(rows[r].t > 0.4 || s.azure ? sand : s.english ? GRIT : GRAVEL, id, 1) : tint(flat > 0.5 ? (s.azure ? PALE : GRAVEL) : wet, id, 1);
+        if (low) return beach ? tint(rows[r].t > 0.4 || s.azure ? sand : s.english ? GRIT : GRAVEL, id, 1) : tint(flat > 0.5 ? (s.greek ? hellas.STONE : s.azure ? PALE : GRAVEL) : wet, id, 1);
         if (beach && flat > (y > SEA + 2.5 ? 0.8 : 0.5)) return tint(sand, id, 2, 0.05);
         const shade = Math.abs(rows[r].off) < DECK + 1.5; // (little grows under the deck)
         if (shade && flat > 0.6) return tint(hash(key + 7, r, k) < 0.3 ? (s.english ? green : MOSS) : hash(key + 7, r, k) < 0.6 && !s.azure ? GRAVEL : rock, id, 5).multiplyScalar(0.92);
@@ -193,7 +193,7 @@ export function createGorge({ S, DS, HALF, MTN, VAL, SEA, bridges, ravine, landP
       const stone = (x, y, z, r, H, id, col, moss) => { const M = 7, q = (c) => hash(key + 20, id, c), turn = q(0) * 6.28, ring = (l, w, up) => Array.from({ length: M }, (_, e) => { const a = turn - ((e + (q(1 + e) - 0.5) * 0.6) / M) * 6.283, k = r * w * (0.8 + 0.4 * hash(key + 21, id, l * 8 + e)); return [x + Math.cos(a) * k, Math.max(SEA, y + up + (l ? H * 0.22 * (hash(key + 22, id, l * 8 + e) - 0.5) : 0)), z + Math.sin(a) * k * (0.75 + 0.3 * q(9))]; }), R = [ring(0, 1, -0.5), ring(1, 1.02, H * 0.4), ring(2, 0.62, H)];
         for (let l = 0; l < 2; l++) for (let e = 0; e < M; e++) { const f = (e + 1) % M, c = tint(l ? col : wet, id, l * 8 + e, 0.1); put(R[l][e], R[l][f], R[l + 1][e], c); put(R[l][f], R[l + 1][f], R[l + 1][e], c); }
         const m = [0, 1, 2].map((c) => R[2].reduce((t, p) => t + p[c] / M, 0)); for (let e = 0; e < M; e++) put(R[2][e], R[2][(e + 1) % M], m, moss ? tint(MOSS, id, e) : tint(col, id, 30 + e, 0.08)); };
-      const col = s.azure ? RED : s.english ? GRIT : STONE;
+      const col = s.greek ? hellas.STONE : s.azure ? RED : s.english ? GRIT : STONE;
       for (let r = 1; r + 1 < rows.length; r++) {
         const R = rows[r]; if (R.t > 0.3) break;
         const q = (c) => hash(key + 30, r, c), fall = s.falls.find((f) => R.off === f.a || R.off === f.b);

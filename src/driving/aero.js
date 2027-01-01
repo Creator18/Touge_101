@@ -58,7 +58,7 @@ export function measureShape(car) {
   // Re-measured when the body or any visible part changes (garage wing, widebody...).
   const t = car.userData?.tuning;
   let key = `${t?.asm?.body?.geometry?.uuid ?? car.uuid}|${t?.bodyworkKey ?? ''}`;
-  car.traverse((o) => { if (o.isMesh && o.visible && o.name !== 'headlight-beam') key += '|' + o.geometry.uuid; });
+  car.traverse((o) => { if (o.isMesh && o.visible && !o.userData.light) key += '|' + o.geometry.uuid; });
   if (car.userData.aeroShape?.key === key) return car.userData.aeroShape;
   car.updateWorldMatrix(true, true);
   const inv = new THREE.Matrix4().copy(car.matrixWorld).invert(), m = new THREE.Matrix4(), v = new THREE.Vector3();
@@ -67,7 +67,7 @@ export function measureShape(car) {
     if (!o.isMesh || !o.geometry?.attributes?.position) return;
     for (let p = o; p && p !== car; p = p.parent) if (!p.visible) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
-    if (o.name === 'headlight-beam' || mats.every((mt) => !mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || (mt.transparent && mt.opacity < 0.3 && !mt.depthWrite))) return;
+    if (o.userData.light || mats.every((mt) => !mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || (mt.transparent && mt.opacity < 0.3 && !mt.depthWrite))) return;
     m.multiplyMatrices(inv, o.matrixWorld);
     const g = o.geometry, pos = g.attributes.position, n = g.index ? g.index.count : pos.count;
     for (let i = 0; i < n; i++) {

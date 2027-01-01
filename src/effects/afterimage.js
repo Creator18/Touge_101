@@ -115,7 +115,7 @@ export function createAfterimages(scene) {
     const lists = anchors.map(() => []);
     base.updateWorldMatrix(true, true);
     base.traverseVisible((o) => {
-      if (!o.isMesh || o.isSprite || !o.geometry?.attributes.position || /halo/.test(o.name)) return;
+      if (!o.isMesh || o.isSprite || !o.geometry?.attributes.position || /halo|beam|head-lens/.test(o.name)) return;
       let a = o; while (a && !anchors.includes(a)) a = a.parent;
       if (!a) return;
       lists[anchors.indexOf(a)].push(o);
@@ -163,7 +163,7 @@ export function createAfterimages(scene) {
     return { anchors, geos };
   }
   // The visible meshes' ids: a change (another car, a part swapped in the garage) rebuilds.
-  const signature = (root) => { let s = root.uuid; root.traverseVisible((o) => { if (o.isMesh) s += o.id + ','; }); return s; };
+  const signature = (root) => { let s = root.uuid; root.traverseVisible((o) => { if (o.isMesh && !/halo|beam|head-lens/.test(o.name)) s += o.id + ','; }); return s; };
 
   function free() {
     if (!pieces) return;

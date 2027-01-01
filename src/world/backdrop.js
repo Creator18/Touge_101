@@ -13,7 +13,7 @@ import { SKY, SKY_GLSL, fujiClouds } from './sky.js';
 // flat tones, lit and in shade, then mixed with the very sky behind it, so far land belongs
 // to its hour, and is gone, not switched off, when the weather closes in.
 // aFar per vertex: haze 0 … 1 (−1: by distance, as the scene's fog), share of the height 0 … 1,
-// how much lower (−) or higher (+) snow lies here, kind (0 plain, 1 Fuji, 2 fell, 3 range).
+// how much lower (−) or higher (+) snow lies here, kind (0 plain, 1 Fuji, 2 fell, 3 range, 4 bare range, 5 whitewash, 6 a window: dark glass by day, lit at night).
 
 export const farTris = () => {
   const p = [], c = [], a = [], col = new THREE.Color();
@@ -31,7 +31,7 @@ export const farTris = () => {
 const VERT = `attribute vec4 aFar; attribute vec3 color; varying vec3 vN, vW, vCol; varying vec4 vF;
   void main() { vF = aFar; vCol = color; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const frag = (mirror) => `${SKY_GLSL}
-  uniform vec3 landLit, landShade; uniform float mist, cloud, turn; uniform vec4 lines, uSeason; uniform vec2 uReach; uniform float uSea;
+  uniform vec3 landLit, landShade; uniform float mist, cloud, turn, night; uniform vec4 lines, uSeason; uniform vec2 uReach; uniform float uSea;
   varying vec3 vN, vW, vCol; varying vec4 vF;
   void main() {
     vec3 to = vW - cameraPosition; float dist = length(to.xz);
@@ -40,16 +40,18 @@ const frag = (mirror) => `${SKY_GLSL}
     if (rip < 0.12 + 0.6 * smoothstep(0.0, ${mirror.toFixed(1)}, dd)) discard;` : ''}
     float kind = vF.w, t = vF.y; vec3 c = vCol, n = normalize(vN); ${mirror ? 'n.y = -n.y;' : 'if (dot(n, to) > 0.0) n = -n;'}
     float lit = step(0.06, dot(n, sunDir) + 0.12 * (t - 0.4));
-    if (kind > 0.5) {
+    float lamp = 0.0; if (kind > 5.5) { lamp = smoothstep(0.35, 0.8, night); c = mix(vec3(0.16, 0.2, 0.27), c, lamp); }
+    else if (kind > 4.5) lit = max(lit, 0.72); // (whitewash: bright in the shade too, from the sky and the water)
+    else if (kind > 0.5) {
       float line = kind < 1.5 ? lines.x : kind < 2.5 ? lines.y : lines.z;
       if (kind < 1.5) c = mix(c, vec3(0.42, 0.13, 0.075) * (0.7 + 0.6 * t), lines.w * smoothstep(0.16, 0.42, t));
       else if (kind < 2.5) { c = mix(c, vec3(0.33, 0.17, 0.07), (uSeason.z + 0.7 * uSeason.w) * (1.0 - smoothstep(0.3, 0.62, t + vF.z)) * 0.65); c = mix(c, vec3(0.2, 0.15, 0.22), uSeason.y * 0.45 * step(0.35, t) * step(t, 0.7)); } // (bracken; heather)
-      else c = mix(c, vec3(0.34, 0.2, 0.09), uSeason.z * 0.4 + uSeason.w * 0.2);
+      else if (kind < 3.5) c = mix(c, vec3(0.34, 0.2, 0.09), uSeason.z * 0.4 + uSeason.w * 0.2); // (4: bare stone, the same all year but for its snow)
       if (t + vF.z > line) c = vec3(0.88, 0.92, 0.98);
       if (kind > 1.5 && kind < 2.5) lit *= step(-0.25, sin(vW.x * 0.0021 + turn * 60.0) + sin(vW.z * 0.0017 - vW.x * 0.0008 + turn * 45.0) + 0.6 - cloud); // (cloud shadow)
     }
-    c *= mix(landShade, landLit, lit);
-    float h = vF.x < 0.0 ? min(0.92 * clamp((dist - uReach.x) / (uReach.y - uReach.x), 0.0, 1.0), 0.45 + 0.5 * mist) : vF.x;
+    c *= mix(mix(landShade, landLit, lit), vec3(1.0), lamp);
+    float h = vF.x < 0.0 ? min(0.92 * clamp((dist - uReach.x) / (uReach.y - uReach.x), 0.0, 1.0), 0.45 + 0.5 * mist) : vF.x * (1.0 - 0.6 * lamp);
     ${mirror ? `
     float up = (cameraPosition.y - uSea) / max(cameraPosition.y - vW.y, 1e-3), surf = dist * up; // how far off the water is where it shows
     float a = 0.5 * (1.0 - 0.8 * clamp((surf - uReach.x) / (uReach.y - uReach.x), 0.0, 1.0)) * (1.0 - 0.55 * h) * (1.0 - mist);
@@ -182,7 +184,7 @@ export function createBackdrop({ random, SEA, season, fog }) {
   }
   // White towns: small pale houses under tile, thick along the water and thinning up the slope. put(u, t) → [x, y, z] of a house's foot
   function town(T, R, count, put, face, haze) {
-    for (let k = 0; k < count; k++) { const p = put(R() * 2 - 1, R() ** 2.2), w = 5 + R() * 9, h = 6 + R() * 8, [ax, az] = face(p), q = (a, y, b = 0) => [p[0] + ax * a * w - az * b, p[1] + y, p[2] + az * a * w + ax * b, 0.05, 0], wall = [0xf3e7d2, 0xf6d9b8, 0xeccfae, 0xfbf3e6][k % 4], ref = [p[0] * 1.2, p[1], p[2] * 1.2]; T.quad(q(-1, -4), q(1, -4), q(1, h), q(-1, h), wall, haze, 0, ref); T.quad(q(-1.12, h), q(1.12, h), q(0.9, h + 3), q(-0.9, h + 3), 0xc8734c, haze, 0, ref); }
+    for (let k = 0; k < count; k++) { const p = put(R() * 2 - 1, R() ** 2.2), w = 5 + R() * 9, h = 6 + R() * 8, [ax, az] = face(p), q = (a, y, b = 0) => [p[0] + ax * a * w - az * b, p[1] + y, p[2] + az * a * w + ax * b, 0.05, 0], wall = [0xf3e7d2, 0xf6d9b8, 0xeccfae, 0xfbf3e6][k % 4], ref = [p[0] * 1.2, p[1], p[2] * 1.2]; T.quad(q(-1, -4), q(1, -4), q(1, h), q(-1, h), wall, haze, 0, ref); T.quad(q(-1.12, h), q(1.12, h), q(0.9, h + 3), q(-0.9, h + 3), 0xc8734c, haze, 0, ref); if (k % 5 < 3) { const e = ((k * 7) % 11) / 11 - 0.5, y = (k * 3) % 4, s = 2.1 / w; T.quad(q(e - s, y, 1.2), q(e + s, y, 1.2), q(e + s, y + 4.4, 1.2), q(e - s, y + 4.4, 1.2), GLOW[k % 4], haze, 6, ref); } }
   }
   const MASSIF = { bearing: 0.42, dist: 3150 }, HEAD = { bearing: 1.5, dist: 3000 };
   function riviera(seed) {
@@ -206,5 +208,75 @@ export function createBackdrop({ random, SEA, season, fog }) {
     town(T2, R, 170, (u, t) => { const x = u * 900, f = 0.05 + t * 0.34, p = D.at(x, D.v(x, f) - 8, D.y(x, f)); return p; }, out, 0.2);
     g.add(...mesh(T), ...mesh(T2, true)); g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; } }); return g;
   }
-  return { japan, england, riviera, island, mesh, mats: [mat, low, high] };
+  // Greece's (design/zones/greece-skyline.md): bare islands one behind another with water between them, a long mainland range behind all, and two that
+  // stand near: the inside of a drowned volcano, its cliff in flat bands with a white town along the rim and black lava in its bay, and a sheer rock with a flat top.
+  const BEDS = [[0, 0x3a3440], [18, 0x54454e], [40, 0x6e4c4e], [58, 0x4b4150], [80, 0x8a4a42], [96, 0x5a4a58], [122, 0x7a6064], [138, 0x4a3f4e], [160, 0x836a66], [178, 0x594a58], [204, 0x8a6e66], [224, 0x54475a], [252, 0x76626a], [300, 0x76626a]], PUMICE = [0xe6dac2, 0xd9cbb0, 0xeee4d0];
+  // The cliff round a drowned crater: beds of lava, ash and cinder, level all along and cut by gullies, one of them red for a stretch; thick pale pumice on
+  // top, grey slides fanning out at the foot between the buttresses; its back a long gentle slope.
+  // o: { bearing, dist, half, crest: (u) => m, bend: m the ends come forward, haze, cap: m of pumice, red: [where, half width] }
+  function rim(T, R, o) {
+    const c = [Math.sin(o.bearing) * o.dist, Math.cos(o.bearing) * o.dist], ux = Math.cos(o.bearing), uz = -Math.sin(o.bearing), at = (u, v, y) => [c[0] + ux * u - uz * v, SEA + y, c[1] + uz * u + ux * v, 0.2, 0], n = Math.round(o.half / 15), U = (k) => -o.half + (2 * o.half * k) / n;
+    const spur = curve(R), fine = curve(R), dip = curve(R), thick = curve(R), jit = Array.from({ length: n + 1 }, () => R()), cut = (u) => fine(u / 52 + 40), face = (u) => -o.bend * (u / o.half) ** 2 - 120 * spur(u / 170 + 20) - 60 * cut(u), front = (u, y) => { const H = o.crest(u), t = Math.min(1, Math.max(0, y / H)); return face(u) - 135 * (1 - t) ** 1.5 * (0.6 + 0.8 * cut(u)); };
+    const rows = BEDS.map(([y]) => y), cap = (u) => o.cap * (0.7 + 0.6 * thick(u / 120)) * Math.min(1, o.crest(u) / 200), Y = (u, r) => { const H = o.crest(u); return r === 0 ? -3 : Math.min(H - cap(u), rows[r] + 22 * (dip(u / 420 + 7) - 0.5) + 6 * (dip(u / 90 + 31) - 0.5)); };
+    const G = Array.from({ length: n + 1 }, (_, k) => { const u = U(k), L = rows.map((_, r) => at(u + (r && k && k < n ? (jit[k] - 0.5) * 9 : 0), front(u, Y(u, r)) - (r & 1 ? 8 : 0), Y(u, r))), H = o.crest(u), b = face(u), C = cap(u); return { L, mid: at(u + (jit[k] - 0.5) * 8, b - 9 + 16 * jit[k], H - C * (0.45 + 0.15 * jit[k])), top: at(u, b + 6, H - 1), brow: at(u, b + 30, H), back: at(u, b + 420, H * 0.45), foot: at(u, b + 900, -3) }; });
+    const ref = (A) => [A[0] * 3, SEA - 300, A[2] * 3];
+    for (let k = 0; k < n; k++) { const A = G[k], B = G[k + 1], g = (cut(U(k)) + cut(U(k + 1))) / 2, rusty = 1 - Math.min(1, Math.abs(U(k) - o.red[0]) / o.red[1]);
+      for (let r = 0; r < rows.length - 1; r++) { if (A.L[r + 1][1] - A.L[r][1] < 0.5 && B.L[r + 1][1] - B.L[r][1] < 0.5) continue; let hex = BEDS[r][1]; if (rusty > 0 && r > 1 && r < 2 + 7 * rusty) hex = [0xa23c2c, 0x8c3129, 0xb54a35][(r + (k >> 2)) % 3]; T.quad(A.L[r], B.L[r], B.L[r + 1], A.L[r + 1], hex, o.haze, 0, ref(A.L[r]), (0.78 + 0.36 * g) * (0.96 + 0.08 * R())); }
+      const e = rows.length - 1; T.quad(A.L[e], B.L[e], B.mid, A.mid, PUMICE[1], o.haze, 5, ref(A.top), 0.86 + 0.2 * g); T.quad(A.mid, B.mid, B.top, A.top, PUMICE[k % 2 ? 0 : 2], o.haze, 5, ref(A.top), 0.9 + 0.14 * g);
+      T.quad(A.top, B.top, B.brow, A.brow, 0xc4b58e, o.haze, 0, null); T.quad(A.brow, B.brow, B.back, A.back, k % 7 < 3 ? 0x9a9066 : 0xa89c72, o.haze, 0, null); T.quad(A.back, B.back, B.foot, A.foot, 0x8b8560, o.haze, 0, null); }
+    for (let u = -o.half * 0.9; u < o.half * 0.9; u += 40 + 170 * R()) { // slides: low heaps with a broken head, each a little different in the two tones of what fell
+      const H = o.crest(u); if (H < 90) continue; const h = H * (0.1 + 0.26 * R() ** 1.6), w = h * (0.95 + 0.7 * R()), hex = [0x5f4f58, 0x6a585c, 0x54464f, 0x735f5e][Math.floor(R() * 4)], m = 7, skew = (R() - 0.5) * 0.5, rag = Array.from({ length: m + 1 }, () => R());
+      const lo = (q) => { const f = (q / m) * 2 - 1, x = u + f * w * (0.94 + 0.12 * rag[q]); return at(x, Math.min(front(x, 2), front(u, 2)) - 8 - 26 * (1 - f * f) * (0.7 + 0.5 * rag[q]), -3); }, hi = (q) => { const f = (q / m) * 2 - 1, x = u + (f * 0.5 + skew * 0.6) * w, y = h * Math.max(0.05, 1 - Math.abs(f - skew) ** 1.3) * (0.72 + 0.42 * rag[m - q]); return at(x, front(x, y) - 5, y); };
+      for (let q = 0; q < m; q++) T.quad(lo(q), lo(q + 1), hi(q + 1), hi(q), hex, o.haze, 0, ref(lo(q)), 0.88 + 0.2 * rag[q]);
+    }
+    return { at, face, front, crest: o.crest, cap };
+  }
+  const GLOW = [0xffc46a, 0xffd48a, 0xffb050, 0xffe2b0]; // (lamps behind far windows)
+  // A white town: cubes in steps along a brow and down the top of its cliff, thickest in the middle; a few blue domes. put(R) → [point, how big]
+  function cubes(T, R, count, put, haze) {
+    for (let k = 0; k < count; k++) { const [p, z] = put(k), w = (5 + R() * 6) * z, d = 6 * z, h = (5 + R() * 5) * z, l = Math.hypot(p[0], p[2]), ax = p[2] / l, az = -p[0] / l, q = (a, b, y) => [p[0] + ax * a * w + (p[0] / l) * b * d, p[1] + y, p[2] + az * a * w + (p[2] / l) * b * d, 0.05, 0], wall = [0xfdfaf4, 0xf6f1e8, 0xfbf3e2, 0xf3e3cf, 0xfffdf8, 0xe9d2b4][Math.floor(R() * 6)], ref = q(0, 0, h / 2);
+      T.quad(q(-1, -1, -6), q(1, -1, -6), q(1, -1, h), q(-1, -1, h), wall, haze, 5, ref); for (const s of [-1, 1]) T.quad(q(s, -1, -6), q(s, 1, -6), q(s, 1, h), q(s, -1, h), wall, haze, 5, ref, 0.9); T.quad(q(-1, -1, h), q(1, -1, h), q(1, 1, h), q(-1, 1, h), 0xf6f0e2, haze, 5, null);
+      if (z > 1 && R() < 0.55) { const e = (R() - 0.5) * 1.1, y = h * (0.15 + 0.3 * R()), s = 2.1 / w; T.quad(q(e - s, -1.05, y), q(e + s, -1.05, y), q(e + s, -1.05, y + 4.6), q(e - s, -1.05, y + 4.6), GLOW[Math.floor(R() * 4)], haze, 6, ref); }
+      if (k % 23 === 4) { const n = 7, D = (j, e, y) => { const a = (j / n) * 6.283; return [p[0] + Math.cos(a) * w * 0.8 * e, p[1] + h + y * w * 0.8, p[2] + Math.sin(a) * w * 0.8 * e, 0.05, 0]; }; for (let j = 0; j < n; j++) { T.quad(D(j, 1, 0), D(j + 1, 1, 0), D(j + 1, 0.72, 0.68), D(j, 0.72, 0.68), 0x3f74c4, haze, 5, ref); T.tri(D(j, 0.72, 0.68), D(j + 1, 0.72, 0.68), D(0, 0, 1), 0x4f86d6, haze, 5, ref); } } }
+  }
+  // A rock in the sea: a skirt of scrub and scree, sheer cliffs above it all round, a sloping top. o: { bearing, dist, a, b: half its length and width, h, haze }
+  function mesa(T, R, o) {
+    const c = [Math.sin(o.bearing) * o.dist, Math.cos(o.bearing) * o.dist], ux = Math.cos(o.bearing), uz = -Math.sin(o.bearing), at = (u, v, y) => [c[0] + ux * u - uz * v, SEA + y, c[1] + uz * u + ux * v, 0.2, 0], n = 54, W = Array.from({ length: n }, () => [R(), R(), R(), R()]), S = curve(R), ref = at(0, 0, -60), STONE = [0xb39b80, 0xa58c74, 0xc0a98d, 0x97826f], WEED = [0x7c8055, 0x6d7449, 0x8b8a5e];
+    const P = (k, r) => { const w = W[k % n], a = ((k % n) / n) * 6.283, x = Math.cos(a), z = Math.sin(a), lump = 0.9 + 0.2 * S(((k % n) * 9) / n), side = 0.5 - 0.5 * x, // (1 at its low end, where the town is)
+      brow = o.h * (0.74 + 0.26 * Math.sin(Math.min(1, Math.max(0, 1 - side * 0.9)) * 1.9)) * (0.96 + 0.06 * w[0]), toe = o.h * (0.3 + 0.16 * S(((k % n) * 7) / n + 30) + 0.05 * w[1]), Q = [[1.12, -3], [1.06, 9 + 6 * w[2]], [0.94, toe * 0.55], [0.84 - 0.03 * w[3], toe], [0.8 + 0.035 * (w[0] - 0.5), (toe + brow) * 0.5], [0.77 + 0.03 * (w[1] - 0.5), brow], [0.5, brow + o.h * 0.07], [0, o.h * 1.03]][r]; return at(x * o.a * lump * Q[0], z * o.b * lump * Q[0], Q[1]); };
+    for (let k = 0; k < n; k++) for (let r = 0; r < 7; r++) { const hex = r === 0 ? 0x6f6259 : r < 3 ? (R() < 0.24 ? STONE[3] : WEED[Math.floor(R() * 3)]) : r < 5 ? STONE[Math.floor((k * 0.37 + R()) % 4)] : WEED[Math.floor(R() * 3)], q = (r === 3 || r === 4 ? 0.86 + 0.24 * W[k][2] : 0.95 + 0.1 * R()); T.quad(P(k, r), P(k + 1, r), P(k + 1, r + 1), P(k, r + 1), hex, o.haze, 0, r > 4 ? null : ref, q); }
+    return { at };
+  }
+  const CRATER = { bearing: 0.42, dist: 3250 }, GIB = { bearing: 1.52, dist: 2800 };
+  function greece(seed) {
+    const R = random(seed * 101 + 53), g = new THREE.Group(), T = farTris(), T2 = farTris(), a = CRATER.bearing, b = GIB.bearing, bare = [0x9b9270, 0x8a8763, 0xa79a78, 0x7d8060], stone = [0xb5a78e, 0xa2937c, 0xc4b79d]; g.name = 'backdrop-greece';
+    wall(T2, R, { dist: 7300, deep: 1300, lo: 380, hi: 1300, haze: 0.56, kind: 4, cols: [0x6a7890, 0x7886a0, 0x959cb0], az: [-0.3, 3.35], n: 84, gaps: [[a, 0.5, 0.12], [b, 0.3, 0.2], [2.5, 0.25, 0.25]], rough: 1.1 });
+    // islands: long low backs, one or two tops each, thinner and bluer the farther off
+    for (const [az, dist, half, h, haze] of [[-0.14, 5400, 1500, 330, 0.5], [0.98, 5600, 1700, 420, 0.5], [1.12, 4300, 760, 190, 0.36], [1.98, 5200, 1900, 470, 0.47], [2.22, 3900, 1050, 240, 0.32], [2.86, 4700, 1500, 360, 0.42], [3.2, 3600, 800, 210, 0.3]]) {
+      const t = [[-0.35 + 0.2 * R(), 0.75 + 0.25 * R(), 0.42], [0.25 + 0.25 * R(), 0.55 + 0.45 * R(), 0.34], [0.66, 0.3 + 0.2 * R(), 0.26]], w = curve(R), flip = R() < 0.5 ? -1 : 1;
+      const ridge = (u) => { const x = (u / half) * flip; let k = 0.14; for (const [p, q, s] of t) k = Math.max(k, q * Math.max(0, 1 - (Math.abs(x - p) / s) ** 1.5 * 0.62)); return h * (k + 0.08 * w(u / 130)) * ss(1, 0.8, Math.abs(x)); };
+      seaHill(T, R, { bearing: az + (R() - 0.5) * 0.05, dist, half, deep: h * 1.7, ridge, foot: stone, bare: (u, f) => (f > 0.7 ? 0.4 : 0.14), scrub: bare, haze });
+    }
+    // the crater: its near rim with the town on it, the far island across the gap, black lava between, an islet with a pale cap
+    const w = curve(R), W2 = curve(R), crest = (u) => (232 + 74 * Math.exp(-(((u + 620) / 420) ** 2)) + 96 * Math.exp(-(((u - 1000) / 330) ** 2)) + 30 * (w(u / 210 + 9) - 0.5) + 12 * (w(u / 60 + 30) - 0.5)) * ss(1720, 1380, Math.abs(u)) + 6;
+    const M = rim(T2, R, { ...CRATER, half: 1700, crest, bend: 620, haze: 0.15, cap: 62, red: [260, 420] });
+    const M2 = rim(T2, R, { bearing: a + 0.5, dist: 3700, half: 720, crest: (u) => (205 + 46 * (W2(u / 260) - 0.3) + 10 * W2(u / 50 + 20)) * ss(740, 500, Math.abs(u)) + 6, bend: 260, haze: 0.22, cap: 40, red: [-200, 160] });
+    // the town: heaped on the brow, spilling down the pale rock under it, thickest at two places; a line of houses between and a few far along
+    const mid = [[-60, 300, 1], [560, 170, 0.8]], down = (u) => mid.reduce((m, [p, q, z]) => Math.max(m, z * Math.exp(-(((u - p) / q) ** 2))), 0);
+    cubes(T2, R, 620, (k) => { const [p, q] = mid[k % 3 ? 0 : 1], u = k % 9 === 8 ? -900 + 1900 * R() : p + q * 1.25 * (R() + R() + R() - 1.5), H = M.crest(u), t = R() ** 1.3 * down(u), y = H - 3 - t * H * 0.3, back = R() < 0.35 * down(u); return back ? [M.at(u, M.face(u) + 34 + 40 * R(), H + 4 + 20 * R() * down(u)), 1.25] : [M.at(u, M.front(u, y) - 8 - 6 * R(), y), 1.25]; }, 0.09);
+    cubes(T2, R, 60, () => { const u = 60 + 250 * (R() + R() - 1), y = M2.crest(u) - 4; return [M2.at(u, M2.front(u, y) - 6, y), 1.15]; }, 0.18);
+    { // a zigzag stair from the town down to a little harbour
+      const u0 = 150, H = M.crest(u0), N = 9, P = Array.from({ length: N + 1 }, (_, q) => { const t = q / N, u = u0 + 150 * t + (q & 1 ? 34 : -34) * (0.6 + 0.4 * t), y = H * 0.74 * (1 - t) + 6; return [u, M.front(u, y) - 16, y]; });
+      for (let q = 0; q < N; q++) { const [A, B] = [P[q], P[q + 1]]; T2.quad(M.at(A[0], A[1], A[2] - 2.2), M.at(B[0], B[1], B[2] - 2.2), M.at(B[0], B[1], B[2] + 2.2), M.at(A[0], A[1], A[2] + 2.2), 0xefe6d6, 0.1, 0, [0, SEA, 0].map((v, e) => (e === 1 ? v : M.at(A[0], 9000, 0)[e]))); }
+      cubes(T2, R, 26, () => { const u = P[N][0] + 130 * (R() - 0.5); return [M.at(u, M.front(u, 2) - 34 - 10 * R(), 3 + 8 * R()), 1]; }, 0.09);
+    }
+    crag(T2, R, { at: M.at, y: (u) => M.crest(u) * 0.8, v: (u) => M.face(u) - 60, fall: () => 1.2 }, -760, 1, 64, 88, [0x6a5560, 0x5a4a55, 0x7d6664], 0.14, 3); // (the stump of an older wall, standing off the brow)
+    const lava = [0x37343b, 0x2f2d34, 0x433d41], ash = [0x4b4446, 0x8f7a4c, 0x3e3a40, 0xa08a55];
+    for (const [az, dist, half, h, top] of [[a + 0.07, 2480, 520, 92, ash], [a - 0.2, 2560, 260, 62, ash], [a + 0.33, 2900, 95, 46, [0xcfc2a8, 0xd9cdb5, 0xbfb196]]]) { const v = curve(R); seaHill(T2, R, { bearing: az, dist, half, deep: h * 2.2, ridge: (u) => h * (0.45 + 0.4 * Math.max(0, 1 - (u / half) ** 2) + 0.3 * (v(u / 46) - 0.4)) * ss(1, 0.7, Math.abs(u) / half) + 1, foot: lava, bare: () => (top === ash ? 0.45 : 0.1), scrub: top, haze: 0.1 }); }
+    // the rock, its town at the low end, the causeway to it
+    const Q = mesa(T2, R, { ...GIB, a: 640, b: 300, h: 275, haze: 0.16 });
+    town(T2, R, 90, (u, t) => Q.at(-470 + u * 150, -300 + Math.abs(u) * 70 + t * 70, 10 + t * 60), (p) => { const l = Math.hypot(p[0], p[2]); return [p[2] / l, -p[0] / l]; }, 0.16);
+    g.add(...mesh(T), ...mesh(T2, true)); g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; } }); return g;
+  }
+  return { japan, england, riviera, greece, island, mesh, mats: [mat, low, high] };
 }

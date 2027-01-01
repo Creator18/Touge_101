@@ -16,7 +16,7 @@ const ZINC = [0xb9c0c3, 0xaeb6ba, 0xc3c9cb], STEEL = 0x8f989c, BROWN = 0x6b5140,
 const STONE = { cots: [0xc2ad80, 0xb8a276, 0xcbb78b, 0xad9870, 0xbfa77a], grit: [0x8d8778, 0x827c6e, 0x989181, 0x777163, 0x8a8068], lime: [0xb4b0a3, 0xa8a497, 0xbfbbad, 0x9d998d, 0xb0ab9b], sand: [0xa58a62, 0x997f59, 0xb0966c, 0x8f7652, 0xa28a68], flint: [0xb0aca2, 0xa39e94, 0xbab6ab, 0x98938a, 0xaca596] };
 const mix = (a, b, t) => a + (b - a) * t;
 
-export function createCrestWalls({ S, HALF, VAL, MTN, jumps, limit, pt, eng, regionW, hash, ch, toon, canvasSign, tunnelNear, heightAt, MESH }) {
+export function createCrestWalls({ S, HALF, VAL, MTN, jumps, limit, pt, eng, regionW, hash, ch, toon, canvasSign, tunnelNear, heightAt, MESH, hellas = null }) {
   const kindOf = (i, side) => (eng(i) > 0.5 ? 'stone' : regionW(i, 'forest') > 0.5 ? 'logs' : side === VAL ? 'slats' : 'rocks');
   const at = (i, side) => jumps.wall(i, side); // m, or 0
   const shade = (hex, k) => { const c = new THREE.Color(hex).multiplyScalar(k); return c.getHex(); };
@@ -84,7 +84,7 @@ export function createCrestWalls({ S, HALF, VAL, MTN, jumps, limit, pt, eng, reg
       const i = j.i - dir * Math.round((j.half + 34) / 2); if (i < i0 || i >= i1) continue; if (tunnelNear(i, 4)) continue; mats();
       const side = dir > 0 ? VAL : MTN, en = eng(i) > 0.5, off = limit(i, side) + 0.75, y0 = Math.min(0, heightAt(i, side, off)), [x, , z] = pt(i, side * off, 0), yaw = S(i).h + (dir > 0 ? Math.PI : 0), y = 2.35;
       K.at(x, z, () => K.tube([[x, y0 - 0.3, z, 0.038], [x, y + 0.42, z, 0.038], [x, y + 0.44, z, 0.02]], 6, en ? 0x8d9290 : 0xd8d9d6));
-      const d = 0.05, w = en ? 0.95 : 0.9; addSign(en ? gb : jp, w, w, x + Math.sin(yaw) * d, y, z + Math.cos(yaw) * d, yaw); K.at(x, z, () => { const f = K.frame(x + Math.sin(yaw) * 0.043, y, z + Math.cos(yaw) * 0.043, yaw), g = 0.43; if (en) { const q = [[0, 0.4], [0.4, -0.29], [-0.4, -0.29]]; K.quad(f(...q[0], 0), f(...q[1], 0), f(...q[2], 0), f(...q[2], 0), 0x9a9fa0); } else K.quad(f(0, g, 0), f(g, 0, 0), f(0, -g, 0), f(-g, 0, 0), 0x9a9fa0); }); // (its grey back)
+      const d = 0.05, w = en ? 0.95 : 0.9; addSign(hellas?.on(i) > 0.5 ? hellas.tri('bumps') : en ? gb : jp, w, w, x + Math.sin(yaw) * d, y, z + Math.cos(yaw) * d, yaw); K.at(x, z, () => { const f = K.frame(x + Math.sin(yaw) * 0.043, y, z + Math.cos(yaw) * 0.043, yaw), g = 0.43; if (en) { const q = [[0, 0.4], [0.4, -0.29], [-0.4, -0.29]]; K.quad(f(...q[0], 0), f(...q[1], 0), f(...q[2], 0), f(...q[2], 0), 0x9a9fa0); } else K.quad(f(0, g, 0), f(g, 0, 0), f(0, -g, 0), f(-g, 0, 0), 0x9a9fa0); }); // (its grey back)
     }
   }
   return { build, signs, kindOf, high };
