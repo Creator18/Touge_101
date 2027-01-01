@@ -15,7 +15,7 @@ Pushed 1 January 2027: **R2**, the perched village (zones/perched-village.md), *
 
 **174 is done** (1 January 2027; driving/174-into-the-wall.md). Pushed on 1 January (7994766): the Riviera zones and the first half of 174. The second half and the Greek survey were pushed after it, the same day.
 
-**G0, the Greek survey, is done** (zones/greece-survey.md). **G1, its entry and far land, is done** (zones/greece-skyline.md). **175, light from lamps, is done** (world/175-lamps.md). **G2, its sea front, is done** (zones/greek-seafront.md). **Next: G3**, the white rim. To see a closed country: `window.__countries = ['riviera', 'japan']` in the console, then `__dev.buildRoad(3)`.
+**G0, the Greek survey, is done** (zones/greece-survey.md). **G1, its entry and far land, is done** (zones/greece-skyline.md). **175, light from lamps, is done** (world/175-lamps.md). **G2, its sea front, is done** (zones/greek-seafront.md). **G3, the white rim, is done** (zones/greek-rim.md). **Next: G4**, the tower coast (its sheet is ready: zones/greek-towers.md). To do in passing: measure the older zones for houses stretched below a high road (world.js `stand`). To see a closed country: `window.__countries = ['riviera', 'japan']` in the console, then `__dev.buildRoad(3)`.
 
 Pushed on 30 December 2026 (14298b7); the upgrade passes of the gorge (E2), the mill valley (E3) and the sunken lane (E4), and design/world/boats-wanted.md came after it, uncommitted. In that push: solid cars, RX-7 stance, car shadow, the cove's houses, the market town (E6),
 the suspension, the shared water (water.js), the anime colours, the lakeside (E7), the gear stick's new shaft.

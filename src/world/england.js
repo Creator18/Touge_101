@@ -21,6 +21,7 @@ import { lakeWorks } from './lakeworks.js';
 import { millWorks } from './millworks.js';
 import { redWorks } from './redworks.js';
 import { perchWorks } from './perchworks.js';
+import { rimWorks } from './rimworks.js';
 import { gorgeWorks } from './gorgeworks.js';
 import { firWorks } from './firworks.js';
 import { highWorks } from './highworks.js';
@@ -47,7 +48,7 @@ function obbOverlap(a, b, grow = 0) {
 }
 
 export function createEngland(ctx) {
-  const { crestWall, chalk, lime, mill, holl, cove, market, lake, red, perche, rouge, sapin, alpe, front, quay, hillAt, S, DS, HALF, VAL, MTN, pt, landPt, liftY, landHeightXZ, heightAt, nearest, limit, regionW, eng, random, hash, ch, tunnelNear, absK, noise } = ctx;
+  const { crestWall, chalk, lime, mill, holl, cove, market, lake, red, perche, rim, rouge, sapin, alpe, front, quay, hillAt, S, DS, HALF, VAL, MTN, pt, landPt, liftY, landHeightXZ, heightAt, nearest, limit, regionW, eng, random, hash, ch, tunnelNear, absK, noise } = ctx;
   const HUES = { datepalm: 0x568f5a, fanpalm: 0x5f9a5c, palm: 0x5c9160, cypress: 0x2f5f49, umbrella: 0x4f8a4e };
   const KINDS = ['boulevard', 'cotswold', 'moor', 'shore', 'downs', 'gorge', 'mill', 'holloway', 'cove', 'market', 'lake'];
   const cache = new Cache(), churchCache = new Cache();
@@ -362,7 +363,7 @@ export function createEngland(ctx) {
     // trees and rocks off the road: oaks in the village's fields (never two crowns in one), a lone
     // thorn and crags on the moor (clear of the walls)
     yield 'england fields';
-    yield* valley(); yield* lane(); yield* harbour(); yield* town(); yield* shoreside(); yield* redcoast(); yield* seafront(); yield* quayside(); yield* perched(); yield* redgorge(); yield* forestpass(); yield* highpass();
+    yield* valley(); yield* lane(); yield* harbour(); yield* town(); yield* shoreside(); yield* redcoast(); yield* seafront(); yield* quayside(); yield* perched(); yield* whitetown(); yield* redgorge(); yield* forestpass(); yield* highpass();
     for (let k = Math.floor(i0 / chalk.SIGHT) - 1; k <= Math.floor(i1 / chalk.SIGHT); k++) { // a clump of beeches on the brow of a down
       const s = chalk.sight(k); if (!s || s.kind !== 'clump' || s.X < i0 || s.X >= i1) continue; const put = [];
       for (let q = 0; q < 34; q++) { const h = (n) => hash(ch('beech'), k * 64 + q, n), a = h(0) * 6.283, t = Math.sqrt(h(1)) * 23, p = hillAt(s.X + (Math.cos(a) * t) / DS, s.d + Math.sin(a) * t * 0.8); if (put.some((e) => Math.hypot(e[0] - p[0], e[1] - p[2]) < 5.2)) continue; put.push([p[0], p[2]]); const z = (1.25 + 0.35 * h(2)) * (1.12 - 0.4 * (t / 23) ** 2); grove.put('oak', h(3), p[0], p[1] - 0.3, p[2], h(4) * 6.28, z, z * 1.12, [0x5c7a3c, 0x66843f, 0x547038][Math.floor(h(5) * 3)], 0.9 + 0.1 * h(6)); }
@@ -443,6 +444,13 @@ export function createEngland(ctx) {
       for (const P of Ps) { const V = perche.things(P), id = P.st * 512; yield 'village plan'; for (const g of R.rock(P, i0, i1)) yield g; for (const g of R.parapet(P, i0, i1)) yield g; for (const g of W.walls(P, i0, i1)) yield g;
         for (const s of [...V.houses, ...V.street, ...V.farms]) if (here(s.X)) { W[s.kind ?? 'house'](s, rs(id + s.k)); if (++n % 4 === 0) yield 'village house'; } if (here(V.church.X)) { W.church(V.church, rs(id + 400)); yield 'village church'; } for (const g of W.square(P, here)) yield g; }
       B.k = 1; kit.place(0, 0, 0, 0); let c = 0; for (const t of perche.trees(i0, i1)) { const [x, y, z] = t.p; grove.put(t.kind, t.q, x, y - 0.2, z, t.yaw, t.z, t.zy, t.hex, t.mh); if (++c % 25 === 0) yield 'olives'; }
+    }
+    // Greece's white rim (rim.js lays it out, rimworks.js builds it).
+    function* whitetown() {
+      const Ps = rim.near(i0, i1); if (!Ps.length) return; const W = rimWorks(kit, rim), R = redWorks(kit, rim), rs = (n) => random(Math.floor(hash(ch('rimWork'), n) * 4294967296) | 0), here = (e) => e && e.X >= i0 && e.X < i1; let n = 0;
+      for (const P of Ps) { const V = rim.things(P), id = P.st * 4096; yield 'rim plan'; for (const g of R.parapet(P, i0, i1)) yield g; for (const g of W.edges(P, i0, i1)) yield g; for (const s of V.houses) if (here(s)) { W[s.kind](s, rs(id + s.k)); if (++n % 4 === 0) yield 'rim house'; } for (const l of V.lanes) if (here(l)) { W.lane(P, l); yield 'rim stairs'; }
+        if (here(V.church)) { W.church(V.church); yield 'rim church'; } for (const s of V.court) if (here(s)) W.court(s); for (const s of V.chapels) if (here(s)) { W.little(s); yield 'rim chapel'; } for (const s of V.mills) if (here(s)) { W.mill(s); yield 'rim mill'; } if (here(V.light)) { W.light(V.light); yield 'rim light'; } if (here(V.quay)) for (const g of W.quay(P, V)) yield g; }
+      let c = 0; for (const t of rim.trees(i0, i1)) { const [x, y, z] = t.p; if (t.white) W.wash(t.p, t.z); B.k = 1; kit.place(0, 0, 0, 0); grove.put(t.kind, t.q, x, y - 0.2, z, t.yaw, t.z, t.zy, t.hex ?? HUES[t.kind], -1); if (++c % 25 === 0) yield 'rim trees'; }
     }
     // The Riviera's forest pass (firpass.js lays it out, firworks.js builds it).
     function* forestpass() {
