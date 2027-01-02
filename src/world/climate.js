@@ -107,7 +107,7 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
     zenith: new THREE.Color(), mid: new THREE.Color(), horizon: new THREE.Color(), glow: new THREE.Color(), disc: new THREE.Color(), fog: new THREE.Color(),
     sunI: 0, hemiI: 0, lamps: 0,
   };
-  const weights = [0, 0, 0, 0];
+  const weights = [0, 0, 0, 0]; let hour = 12;
   function dayMix() {
     const L = SEGMENT * 4;
     const tt = remote || lock.time === 'cycle' ? ((t % L) + L) % L : SEGMENTS.indexOf(lock.time) * SEGMENT + SEGMENT * 0.4;
@@ -115,6 +115,8 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
     const b = THREE.MathUtils.smoothstep(into, SEGMENT - BLEND, SEGMENT);
     weights.fill(0);
     weights[seg] += 1 - b; weights[(seg + 1) % 4] += b;
+    // What o'clock it is there: the lively hours get the time (hours.js).
+    hour = seg === 0 ? 6 + 4 * into / SEGMENT : seg === 1 ? 10 + 6 * into / SEGMENT : seg === 2 ? 16 + 4 * into / SEGMENT : into < SEGMENT / 2 ? 20 + 6 * into / SEGMENT : (23 + 14 * (into / SEGMENT - 0.5)) % 24;
     const ks = ['sunColor', 'hemiSky', 'hemiGround', 'zenith', 'mid', 'horizon', 'glow', 'disc', 'fog'];
     for (const k of ks) look[k].setRGB(0, 0, 0);
     look.sun.set(0, 0, 0); look.sunI = look.hemiI = look.lamps = 0;
@@ -242,7 +244,7 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
       wind: { x: here * Math.cos(veer), z: here * Math.sin(veer), gust: Math.min(1, here / 7) },
       fog: scene.fog ? [scene.fog.near, scene.fog.far] : null,
       season: [seasonW.x, seasonW.y, seasonW.z, seasonW.w], snow: landSnow, roadSnow, fresh: Math.min(1, W.snow * 1.5), ice, wet, grip, air: airC, road: roadC, rain: W.rain, dt,
-      lamps, petals: season === 'spring' || season === 'fall' ? season : 'none', sunShafts: (1 - cl) * (1 - W.fog * 0.5) * (weights[2] * 0.8 + weights[0] * (0.35 + 0.65 * Math.max(wet, 0.6 * seasonW.x + 0.7 * seasonW.z)) + weights[1] * (0.12 + 0.6 * wet)), // (they want damp air: a misty morning, after rain)
+      hour, lamps, petals: season === 'spring' || season === 'fall' ? season : 'none', sunShafts: (1 - cl) * (1 - W.fog * 0.5) * (weights[2] * 0.8 + weights[0] * (0.35 + 0.65 * Math.max(wet, 0.6 * seasonW.x + 0.7 * seasonW.z)) + weights[1] * (0.12 + 0.6 * wet)), // (they want damp air: a misty morning, after rain)
       haze: Math.min(1, Math.max(W.fog, W.rain * 0.7, W.snow * 0.8)),
       shaftTint: weights[2] > weights[0] + weights[1] ? 0xffd9a8 : 0xfff0dc,
     });
@@ -251,7 +253,7 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
     audio?.ambience?.({ rain: W.rain * (1 - 0.85 * shade), wind: (W.storm * 0.7 + W.snow * W.storm) * (1 - 0.85 * shade) }); // (muffled in a tunnel)
 
     if (!remote && (saveT += dt) > 3) { saveT = 0; save(); } // (the host's sky isn't ours to keep)
-    view.cache = { season, weather, air: airC, road: roadC, grip, ice, night, wet, roadSnow, lamps, cloud: cl, sunVisible: (1 - cl) * (1 - night), haze: Math.min(1, Math.max(W.fog, W.rain * 0.7, W.snow * 0.8)) };
+    view.cache = { hour, season, weather, air: airC, road: roadC, grip, ice, night, wet, roadSnow, lamps, cloud: cl, sunVisible: (1 - cl) * (1 - night), haze: Math.min(1, Math.max(W.fog, W.rain * 0.7, W.snow * 0.8)) };
   }
   function save() { localStorage.setItem(LOCK_KEY, JSON.stringify({ t, season: seasonI, weather, lock })); }
   function view() {

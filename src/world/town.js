@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { canvasSign } from './track.js';
 import { Solid } from './solid.js';
+import { ROOMS, setRooms } from './hours.js';
 import { CARS, next, reach, lean, taken, parkCar } from './parked.js';
 
 // A town's plots (upgrade items 64 to 71; design/zones/town-house.md, bungalow.md, modern-house.md, block-walls.md, carports.md, konbini.md,
@@ -44,7 +45,15 @@ function drawSigns(g) {
 export function createTown({ toon, CL }) {
   const lampU = (s, decl = '') => { s.uniforms.uLamps = CL.uRetro; s.fragmentShader = `uniform float uLamps;${decl}\n` + s.fragmentShader; }, quiet = (m) => { m.userData.outlineParameters = { visible: false }; return m; };
   const glass = quiet(new THREE.MeshBasicMaterial({ vertexColors: true }));
-  glass.onBeforeCompile = (s) => { lampU(s); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(mix(vec3(0.028, 0.042, 0.06), vec3(0.42, 0.4, 0.34), vColor.g), mix(vec3(0.008, 0.01, 0.018), mix(vec3(1.0, 0.6, 0.26), vec3(0.8, 0.95, 1.0), vColor.b), vColor.r), uLamps);\n  #include <opaque_fragment>'); };
+  // (a window, which win() marks, keeps its own hours: hours.js; the rest of the glass, door panes and porch lamps, goes by the street lamps)
+  glass.onBeforeCompile = (s) => {
+    lampU(s, ROOMS.frag); ROOMS.uniforms(s, CL);
+    s.vertexShader = ROOMS.decl + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + ROOMS.body('step(0.5, color.r)', 'color.b > 0.5 && color.r > 0.5 ? vec3(0.8, 0.95, 1.0) : vec3(1.0, 0.6, 0.26)'));
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `vec3 dayGlass = mix(vec3(0.028, 0.042, 0.06), vec3(0.42, 0.4, 0.34), vColor.g), nightGlass = vec3(0.008, 0.01, 0.018);
+      if (vRoom.x < -0.5) outgoingLight = mix(dayGlass, mix(nightGlass, mix(vec3(1.0, 0.6, 0.26), vec3(0.8, 0.95, 1.0), vColor.b), vColor.r), uLamps);
+      else { ${ROOMS.cloth} outgoingLight = vRoom.x > 0.5 ? vLamp * (1.0 - 0.55 * cloth) : mix(mix(dayGlass, vec3(0.42, 0.4, 0.34), cloth), nightGlass * (1.0 + cloth), uLamps); }
+      #include <opaque_fragment>`);
+  };
   const tex = canvasSign(drawSigns, 1024, 1024), pics = quiet(new THREE.MeshBasicMaterial({ map: tex, vertexColors: true }));
   pics.onBeforeCompile = (s) => { lampU(s); s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '').replace('#include <opaque_fragment>', 'outgoingLight = diffuseColor.rgb * mix(vColor.g, vColor.r, uLamps);\n  #include <opaque_fragment>'); }; // (red: how bright at night, green: by day)
   const glow = quiet(new THREE.MeshBasicMaterial({ vertexColors: true })), dark = toon({ vertexColors: true });
@@ -62,7 +71,7 @@ export function createTown({ toon, CL }) {
 
     // ---- windows and what hangs on walls; all on the plane w = z, facing +w ----
     function win(x, v, w, h, z, { lit = 0, frame = WHITE, hood = null, shut = 0, sill = true, rails = 1, bars = false, cover = 0xd9d6cb } = {}) {
-      const a = x - w / 2, b = x + w / 2; B.box(a - 0.06, b + 0.06, v - 0.06, v + h + 0.06, z - 0.02, z + 0.045, frame, { open: 'r' }); flat(a, b, v, v + h, z + 0.05, lit, 1, W);
+      const a = x - w / 2, b = x + w / 2; B.box(a - 0.06, b + 0.06, v - 0.06, v + h + 0.06, z - 0.02, z + 0.045, frame, { open: 'r' }); (W.rooms ??= []).push(W.p.length / 3); flat(a, b, v, v + h, z + 0.05, lit, 1, W);
       for (let q = 1; q <= rails; q++) { const m = mix(a, b, q / (rails + 1)); flat(m - 0.028, m + 0.028, v, v + h, z + 0.06, frame); }
       if (sill) B.box(a - 0.1, b + 0.1, v - 0.13, v - 0.05, z, z + 0.14, dim(frame, 0.92), { open: 'r' });
       if (hood !== null) { const f = z + 0.42, y = v + h + 0.14; B.quad([a - 0.12, y, f], [b + 0.12, y, f], [b + 0.12, y + 0.13, z], [a - 0.12, y + 0.13, z], hood, [x, -9, z]); B.box(a - 0.12, b + 0.12, y - 0.05, y + 0.005, z, f, dim(hood, 0.8), { open: 'rt' }); }
@@ -282,7 +291,7 @@ export function createTown({ toon, CL }) {
 
     const mesh = (L, mat, name) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(L.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3)); g.setAttribute('anchor', new THREE.Float32BufferAttribute(L.a, 2)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.name = name; return m; };
     const of = (T, mat, name) => { const m = new THREE.Mesh(T.geometry(), mat); m.name = name; return m; };
-    function meshes() { const out = []; if (W.p.length) out.push(of(W, glass, 'townglass')); if (S.p.length) { const m = of(S, sheet, 'carports'); m.renderOrder = 1; m.receiveShadow = true; out.push(m); } if (P.p.length) out.push(mesh(P, pics, 'townsigns')); return out; }
+    function meshes() { const out = []; if (W.p.length) { const m = of(W, glass, 'townglass'); setRooms(m.geometry, W.rooms); out.push(m); } if (S.p.length) { const m = of(S, sheet, 'carports'); m.renderOrder = 1; m.receiveShadow = true; out.push(m); } if (P.p.length) out.push(mesh(P, pics, 'townsigns')); return out; }
     function night() { const out = []; if (N.p.length) out.push(of(N, dark, 'stall')); if (Y.p.length) out.push(of(Y, glow, 'stallglow')); if (Q.p.length) out.push(mesh(Q, pics, 'stallsigns')); return out; }
     return { place, within: in2, level, scope, free, alone, house, body, shop, lot, stall, wall, carport, meshes, night, lights, B, W, S, N, Y };
   }

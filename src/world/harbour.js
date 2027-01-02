@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { drawMarketSigns } from './marketsigns.js';
 import { SHOPS } from './markethouses.js';
 import { Solid } from './solid.js';
+import { ROOM, roomId } from './hours.js';
 import { parkCar, next } from './parked.js';
 
 // The harbour's things (upgrade items 83 to 88; design/zones/quay.md, fishing-boats.md, breakwater.md, pontoon.md, fish-market.md, harbour-gear.md),
@@ -34,14 +35,43 @@ export function createDocks({ toon }) {
   const signs = toon({ map: tex, vertexColors: true }); signs.userData.outlineParameters = { visible: false };
   // What shines by night: its colour then in `color`, by day in `aDay` (z of aBlink > 0: a harbour light, on for a third of its beat).
   const lit = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); lit.userData.outlineParameters = { visible: false };
-  const make = (CL) => { lit.onBeforeCompile = (s) => { s.uniforms.uT = uT; s.uniforms.uLamps = CL.uRetro; s.vertexShader = 'uniform float uT; attribute vec3 aDay; attribute vec2 aBlink; varying vec3 vDay; varying vec2 vBlink;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vDay = aDay; vBlink = aBlink; if (aBlink.x < 0.0) { float a = -aBlink.x, t = uT * 7.0 + aBlink.y * 40.0; transformed += a * vec3(0.55 + 0.3 * sin(t), 0.35 * sin(t * 1.7 + 1.0), 0.28 + 0.2 * cos(t * 1.3)); }'); s.fragmentShader = 'uniform float uT, uLamps; varying vec3 vDay; varying vec2 vBlink;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'float on = vBlink.x > 0.0 ? mix(0.06, 1.0, step(fract(uT / vBlink.x + vBlink.y), 0.34)) : 1.0; outgoingLight = mix(vDay, vColor * on, uLamps);\n  #include <opaque_fragment>'); }; };
+  // A window (aBlink.x from 1000: which corner of it this is, + 8 an inn's or a shop's; aBlink.y: the room's own number) keeps its own hours: hours.js.
+  // vRoom.x: lit or not (below 0: no window); .y: what its curtain covers, from the side (below 0: a blind, from the top).
+  const make = (CL) => { lit.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uT, uLamps: CL.uRetro, uHour: CL.uHour, uSeason: CL.uSeason });
+    s.vertexShader = `uniform float uT, uLamps, uHour; uniform vec4 uSeason; attribute vec3 aDay; attribute vec2 aBlink; varying vec3 vDay; varying vec2 vBlink, vPane; flat varying vec2 vRoom; flat varying vec3 vLamp;\n${ROOM}` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vDay = aDay; vBlink = aBlink; vRoom = vec2(-1.0, 0.0); vPane = vec2(0.0); vLamp = vec3(0.0);
+      if (aBlink.x < 0.0) { float a = -aBlink.x, t = uT * 7.0 + aBlink.y * 40.0; transformed += a * vec3(0.55 + 0.3 * sin(t), 0.35 * sin(t * 1.7 + 1.0), 0.28 + 0.2 * cos(t * 1.3)); }
+      if (aBlink.x > 900.0) {
+        float q = aBlink.x - 1000.0, trade = step(7.5, q), id = aBlink.y, home = step(0.2, color.r), c = rh(id, 11.0), w = 0.16 + 0.44 * rh(id, 12.0); q -= 8.0 * trade;
+        vBlink = vec2(0.0); vPane = vec2(q > 0.5 && q < 2.5 ? 1.0 : 0.0, q > 1.5 ? 1.0 : 0.0);
+        vRoom = vec2(roomOn(id, home, trade), q > 3.5 || trade > 0.5 || c > 0.5 ? 0.0 : c < 0.27 ? w : -w); vLamp = roomLamp(id, home > 0.5 ? color : vec3(1.0, 0.64, 0.3), uT) * roomGlow();
+      }`);
+    s.fragmentShader = 'uniform float uT, uLamps; varying vec3 vDay; varying vec2 vBlink, vPane; flat varying vec2 vRoom; flat varying vec3 vLamp;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+      if (vRoom.x < -0.5) { float on = vBlink.x > 0.0 ? mix(0.06, 1.0, step(fract(uT / vBlink.x + vBlink.y), 0.34)) : 1.0; outgoingLight = mix(vDay, vColor * on, uLamps); }
+      else {
+        float cloth = vRoom.y > 0.0 ? step(vPane.x, vRoom.y) : vRoom.y < 0.0 ? step(1.0 + vRoom.y, vPane.y) : 0.0;
+        outgoingLight = mix(mix(vDay, vec3(0.3, 0.28, 0.24), cloth), vec3(0.008, 0.011, 0.02) * (1.0 + cloth), uLamps);
+        if (vRoom.x > 0.5) outgoingLight = vLamp * (1.0 - 0.58 * cloth);
+      }
+      #include <opaque_fragment>`);
+  }; };
 
   function kit() {
     const B = new Solid(), Q = { p: [], uv: [], c: [], a: [] }, L = { p: [], c: [], d: [], b: [], a: [] }, pools = [], C = new THREE.Color();
     const place = (x, y, z, yaw = 0) => B.place(x, y, z, yaw), within = (u, v, w, turn, f) => B.within(u, v, w, turn, f);
     const push = (o, pts) => { for (const [u, v, w] of pts) { const P = B.F(u, v, w); o.p.push(...P); o.a.push(...(B.anchor ?? [P[0], P[2]])); } };
     // Four corners counter-clockwise from the front.
-    function glow(a, b, c, d, day = 0xd8d6cc, night = 0xfff2d0, blink = null, k = 1) { push(L, [a, b, c, a, c, d]); C.set(night); const n = [C.r * k, C.g * k, C.b * k]; C.set(day); for (let q = 0; q < 6; q++) { L.c.push(...n); L.d.push(C.r * 0.8, C.g * 0.8, C.b * 0.8); L.b.push(...(blink ?? [0, 0])); } }
+    // (what is dark glass by day is a window, with hours of its own. Panes side by side are one room's; more than 1.5 m of glass is a shop's or an inn's, and so is all of it while L.trade is set; L.still: nobody has lived here for long, the dark ones stay dark)
+    const CORNER = [0, 1, 2, 0, 2, 3]; let room = null;
+    function glow(a, b, c, d, day = 0xd8d6cc, night = 0xfff2d0, blink = null, k = 1) {
+      push(L, [a, b, c, a, c, d]); C.set(night); const n = [C.r * k, C.g * k, C.b * k]; C.set(day); for (let q = 0; q < 6; q++) { L.c.push(...n); L.d.push(C.r * 0.8, C.g * 0.8, C.b * 0.8); }
+      if (blink || Math.max(day >> 16, (day >> 8) & 255, day & 255) > 0x6e || (L.still && n[0] < 0.2)) { for (let q = 0; q < 6; q++) L.b.push(...(blink ?? [0, 0])); return; }
+      const e = L.p.length, x = (L.p[e - 18] + L.p[e - 12]) / 2, y = (L.p[e - 17] + L.p[e - 11]) / 2, z = (L.p[e - 16] + L.p[e - 10]) / 2, wide = Math.hypot(L.p[e - 15] - L.p[e - 18], L.p[e - 13] - L.p[e - 16]), lit = n[0] > 0.2, near = room && room.lit === lit && Math.hypot(room.x - x, room.z - z) < 1.15 && Math.abs(room.y - y) < 1.3 ? room : null;
+      if (near) { for (let q = near.at; q < near.at + 12; q += 2) if (L.b[q] % 8 < 4) L.b[q] += 4 - (L.b[q] % 8); } // (one window in several panes: no curtain)
+      const id = near ? near.id : roomId(x, y, z), base = 1000 + (L.trade || (lit && wide > 1.5) ? 8 : 0); room = { x, y, z, id, lit, at: L.b.length };
+      for (let q = 0; q < 6; q++) L.b.push(base + (near ? 4 : CORNER[q]), id);
+    }
     const glowBox = (u0, u1, v0, v1, w0, w1, day, night, blink, k) => { glow([u0, v0, w1], [u1, v0, w1], [u1, v1, w1], [u0, v1, w1], day, night, blink, k); glow([u1, v0, w0], [u0, v0, w0], [u0, v1, w0], [u1, v1, w0], day, night, blink, k); glow([u0, v0, w0], [u0, v0, w1], [u0, v1, w1], [u0, v1, w0], day, night, blink, k); glow([u1, v0, w1], [u1, v0, w0], [u1, v1, w0], [u1, v1, w1], day, night, blink, k); };
     function sign([x, y, w, h], a, b, c, d, tint = 0xffffff) { push(Q, [a, b, c, a, c, d]); const U = [x / 1024, (x + w) / 1024, 1 - (y + h) / 2048, 1 - y / 2048]; Q.uv.push(U[0], U[2], U[1], U[2], U[1], U[3], U[0], U[2], U[1], U[3], U[0], U[3]); C.set(tint); for (let q = 0; q < 6; q++) Q.c.push(C.r, C.g, C.b); }
     const flat = (k, u0, u1, v0, v1, w, tint) => sign(k, [u0, v0, w], [u1, v0, w], [u1, v1, w], [u0, v1, w], tint);

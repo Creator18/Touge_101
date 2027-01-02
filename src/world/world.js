@@ -152,6 +152,7 @@ const CL = {
   uWetLand: { value: 0 },
   uZero: { value: 0 },
   uRain: { value: 0 }, uTime: { value: 0 }, // rain falling now: its rings on the wet road
+  uHour: { value: 12 },    // what o'clock it is, 0-24 (hours.js)
   uRetro: { value: 0 },    // how far signs and reflectors throw the headlamps back (at night)
   fog: new THREE.Vector2(200, 2100), // the scene's fog
   haze: 0,                 // rain, snow or fog in the air: a street lamp's cone shows
@@ -176,6 +177,7 @@ export function setClimate(c) {
   if (c.wet != null) { CL.uWet.value = c.wet; CL.uWetLand.value = c.wet * 0.35; CL.uWetT.value = Math.max(0, 1.6 * c.wet - 0.6, Math.min(c.wet, Math.max(c.rain ?? c.wet, 1.5 * (c.roadSnow ?? 0)))); CL.sky.rain = c.rain ?? 0; }
   for (const k of ['lamps', 'petals', 'sunShafts', 'shaftTint', 'haze']) if (c[k] != null) CL[k] = c[k];
   if (c.lamps != null) CL.uRetro.value = c.lamps;
+  if (c.hour != null) CL.uHour.value = c.hour;
   if (c.wind) Object.assign(CL.wind, c.wind);
   if (c.rain != null) { CL.uRain.value = c.rain; CL.uTime.value = (CL.uTime.value + (c.dt ?? 0)) % 1000; }
   if (c.fog) { CL.fog.set(...c.fog); INK.reach.value = Math.min(1, 0.22 + c.fog[1] / 1500) * (1 - 0.25 * (c.rain ?? 0)) * (1 - 0.3 * Math.min(1, c.snow ?? 0)); } // (mist, rain and snow take the lines away)

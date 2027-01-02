@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Solid } from './solid.js';
+import { ROOMS, setRooms } from './hours.js';
 
 // Old houses and what stands on their plots (upgrade items 59 to 63; design/zones/tiled-house.md, thatched-farmhouse.md, storehouse.md,
 // open-air-bath.md, garden-wall.md). World.js says where; every choice comes from the r(n) it hands in (0 to 1, the same each time).
@@ -20,8 +21,11 @@ export function createHouses({ toon, CL }) {
   // Paper in a window: pale in the shade by day, warm at night where someone is in.
   const paper = new THREE.MeshBasicMaterial({ vertexColors: true }); paper.userData.outlineParameters = { visible: false };
   paper.onBeforeCompile = (s) => {
-    s.uniforms.uLamps = CL.uRetro;
-    s.fragmentShader = 'uniform float uLamps;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(vec3(0.5, 0.46, 0.37) * vColor.g, mix(vec3(0.02, 0.022, 0.035), vec3(1.0, 0.56, 0.2), vColor.r), uLamps);\n  #include <opaque_fragment>');
+    ROOMS.uniforms(s, CL); // (a paper window keeps its own hours: hours.js; lanterns and the rest go by the street lamps)
+    s.vertexShader = ROOMS.decl + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + ROOMS.body('step(0.5, color.r)', 'vec3(1.0, 0.56, 0.2)', 0));
+    s.fragmentShader = 'uniform float uLamps;\n' + ROOMS.frag + s.fragmentShader.replace('#include <opaque_fragment>', `vec3 dayPaper = vec3(0.5, 0.46, 0.37) * vColor.g;
+      outgoingLight = vRoom.x < -0.5 ? mix(dayPaper, mix(vec3(0.02, 0.022, 0.035), vec3(1.0, 0.56, 0.2), vColor.r), uLamps) : vRoom.x > 0.5 ? max(vLamp, dayPaper * (1.0 - uLamps)) : mix(dayPaper, vec3(0.02, 0.022, 0.035), uLamps);
+      #include <opaque_fragment>`);
   };
   const pool = toon({ vertexColors: true }); pool.userData.outlineParameters = { visible: false };
   // Steam: long faceted wisps that slide off with the wind and thin out; soft where they turn away from the eye. All in the vertex shader.
@@ -124,7 +128,7 @@ export function createHouses({ toon, CL }) {
     }
 
     // ---- what fills a bay: x its middle, ww wide, on the plane w, from v0 up h ----
-    const pane = (x0, x1, v0, v1, w, lit) => G.quad([x0, v0, w], [x1, v0, w], [x1, v1, w], [x0, v1, w], lit ? LIT : DIM);
+    const room = () => (G.rooms ??= []).push(G.p.length / 3), pane = (x0, x1, v0, v1, w, lit) => room() && G.quad([x0, v0, w], [x1, v0, w], [x1, v1, w], [x0, v1, w], lit ? LIT : DIM);
     function shoji(x, ww, v0, h, w, lit, { nx = 2, ny = 3, skirtH = 0.3 } = {}) {
       const a = x - ww / 2, b = x + ww / 2; if (skirtH) B.box(a, b, v0, v0 + skirtH, w - 0.03, w + 0.03, OLDW); pane(a, b, v0 + skirtH, v0 + h, w, lit);
       const V0 = v0 + skirtH, t = 0.022, bar = (p, q, r2, s, z = 0.03) => B.quad([p, r2, w + z], [q, r2, w + z], [q, s, w + z], [p, s, w + z], WOOD);
@@ -132,7 +136,7 @@ export function createHouses({ toon, CL }) {
       for (let k = 1; k < ny + 1; k++) { const m = mix(V0, v0 + h, k / (ny + 1)); bar(a, b, m - t, m + t); } bar(a, b, v0 + h - 0.06, v0 + h, 0.036); bar(a, b, V0, V0 + 0.05, 0.036);
     }
     function lattice(x, ww, v0, h, w, lit, { gap = 0.17, hex = OLDW, day = 1 } = {}) { // upright slats, a dim light behind (day: how pale the paper is)
-      const a = x - ww / 2, b = x + ww / 2, n = Math.max(3, Math.round(ww / gap)); G.quad([a, v0, w], [b, v0, w], [b, v0 + h, w], [a, v0 + h, w], (lit ? 0xff00ff : 0x0000ff) | (Math.round(255 * day) << 8)); for (let k = 0; k <= n; k++) { const m = mix(a, b, k / n); B.box(m - 0.035, m + 0.035, v0, v0 + h, w + 0.01, w + 0.07, hex, { open: 'btr' }); }
+      const a = x - ww / 2, b = x + ww / 2, n = Math.max(3, Math.round(ww / gap)); room(); G.quad([a, v0, w], [b, v0, w], [b, v0 + h, w], [a, v0 + h, w], (lit ? 0xff00ff : 0x0000ff) | (Math.round(255 * day) << 8)); for (let k = 0; k <= n; k++) { const m = mix(a, b, k / n); B.box(m - 0.035, m + 0.035, v0, v0 + h, w + 0.01, w + 0.07, hex, { open: 'btr' }); }
       for (const q of [0.02, 0.5, 0.98]) B.quad([a, v0 + h * q - 0.035, w + 0.075], [b, v0 + h * q - 0.035, w + 0.075], [b, v0 + h * q + 0.035, w + 0.075], [a, v0 + h * q + 0.035, w + 0.075], WOOD);
     }
     const boards = (a, b, v0, v1, w, hex, n = Math.max(1, Math.round((b - a) / 0.32))) => { for (let k = 0; k < n; k++) B.quad([mix(a, b, k / n), v0, w], [mix(a, b, (k + 1) / n), v0, w], [mix(a, b, (k + 1) / n), v1, w], [mix(a, b, k / n), v1, w], hex, null, 0.88 + 0.24 * (((k * 7 + 3) % 5) / 4)); };
@@ -318,7 +322,7 @@ export function createHouses({ toon, CL }) {
     function steam(u, v, w, { n = 5, size = 1, smoke = false, spread = [0.2, 0.2], r }) { for (let k = 0; k < n; k++) { const p = B.F(u + (r(1400 + k) - 0.5) * 2 * spread[0], v, w + (r(1410 + k) - 0.5) * 2 * spread[1]); p[1] = lift(B.anchor?.[0] ?? p[0], p[1], B.anchor?.[1] ?? p[2]); puffs.push([p, (k + r(1420 + k) * 0.6) / n, (smoke ? 0.055 : 0.075) + 0.03 * r(1430 + k), size * (0.75 + 0.5 * r(1440 + k)), smoke ? 2 : 1]); } }
 
     function meshes() {
-      const out = [], add = (S, mat, name) => { if (!S.p.length) return; const m = new THREE.Mesh(S.geometry(), mat); m.name = name; out.push(m); return m; }; add(G, paper, 'paper'); const w = add(L, pool, 'bathwater'); if (w) w.receiveShadow = true;
+      const out = [], add = (S, mat, name) => { if (!S.p.length) return; const m = new THREE.Mesh(S.geometry(), mat); m.name = name; out.push(m); return m; }; { const m = add(G, paper, 'paper'); if (m) setRooms(m.geometry, G.rooms); } const w = add(L, pool, 'bathwater'); if (w) w.receiveShadow = true;
       if (puffs.length) { const V = wisp.attributes.position.count, g = new THREE.BufferGeometry(), P = new Float32Array(V * 3 * puffs.length), N = new Float32Array(V * 3 * puffs.length), A = new Float32Array(V * 4 * puffs.length), Q = new Float32Array(V * 3 * puffs.length); puffs.forEach(([p, ph, rate, s, k], n) => { P.set(wisp.attributes.position.array, n * V * 3); N.set(wisp.attributes.normal.array, n * V * 3); for (let i = 0; i < V; i++) { A.set([p[0], p[1], p[2], ph], (n * V + i) * 4); Q.set([rate, s, k], (n * V + i) * 3); } });
         g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aC', new THREE.BufferAttribute(A, 4)); g.setAttribute('aS', new THREE.BufferAttribute(Q, 3)); const b = new THREE.Box3(); for (const [p] of puffs) b.expandByPoint(new THREE.Vector3(...p)); g.boundingBox = b.expandByScalar(4); g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(g, steamMat); m.name = 'steam'; m.renderOrder = 3; m.userData.final = true; m.userData.inked = true; out.push(m); }
       return out;

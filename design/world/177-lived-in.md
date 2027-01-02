@@ -2,7 +2,7 @@
 
 The owner's words: the towns and villages "are seeming pretty dead to me even when there is traffic". No people walking about; the places must feel as if someone lives there.
 
-Research only. Nothing is built. The code was read, not run: no frame time was measured and no screen was looked at for this sheet.
+Sections 1 to 7 are the research, written before anything was built: the code was read for them, not run. What is built since is in section 8.
 
 How to read it: **Read** = on the page linked. **Snippet** = only the search result or abstract was seen. **Seen** = in a photograph. **Inferred** = my own conclusion.
 
@@ -362,3 +362,17 @@ They are kept outside the repository. Three files on Commons had first come from
 - Dates for carp streamers and reed blinds, and the use of wood stoves in the slate villages, are general knowledge.
 - Shop hours are typical ones, not sourced by country.
 - Frame time of anything proposed, and how today's villages look on screen.
+
+## 8. As built
+
+### The hour, and windows with their own hours (2 January 2027)
+
+- **The hour**: `climate.js` works out 0 to 24 from the day's four parts, squeezed as section 4 proposes, and hands it on as `CL.uHour`. It comes from the shared clock, so everybody online should see the same windows (not tried with two players).
+- **One set of rules** for all windows: `hours.js` (`ROOM`). A room is switched, never faded; nothing is rebuilt. Where somebody spends the evening the light comes on between 16 and 20 (earlier in winter, later in summer) and goes off between 21 and 1;
+  one in eight of those stays on all night; a third have a light early in the morning. Of the other rooms one in ten is lit at bedtime. Shops and inns are lit from about 16 to 23. In fog or a storm some have a light on by day.
+- **Variety**: lamp colour (two thirds as the house was built with, the rest paler, cold or behind a red curtain), strength, a curtain or a blind over part of about half the panes, by day too, and a television in one lit home in twelve (19 to 0:30).
+- **Where**: all European places through harbour.js's `glow` (dark glass by day is a window; more than 1.5 m of it, lit, is a shop's or an inn's; panes side by side are one room's), Japan's town glass, paper windows and city towers (flats as homes, offices empty from six).
+- Seven Japanese houses in eight have at least one room in use. The Mani's towers are nearly dark on purpose: 12 % of the slits, the rest never lit.
+- **Looked at** (`build-zone/scripts/hours-sheet.js`: one place at several hours): England's market street, sea terrace and mill valley, an inn in the Riviera's firs, the Riviera and Greek sea fronts, Japan's city, town and farms, at 18:00, 21:00 and 2:00.
+- **Not checked**: far stand-ins of villages (they may still go by the street lamps), the Mani and the rim village by eye, frame times.
+

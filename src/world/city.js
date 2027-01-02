@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { canvasSign } from './track.js';
+import { ROOM } from './hours.js';
 import { parkCar, next, lean } from './parked.js';
 
 // A city's buildings, signs, roofs, expressway and pocket parks (upgrade items 72 to 78; design/zones/shop-buildings.md, shop-signs.md, rooftops.md,
@@ -63,9 +64,11 @@ const FACADE = /* glsl */ `
     vec3 full = mix(mix(wall, day, g), wall * 0.45, line * 0.85), even = mix(wall, day, cover * 0.8);
     diffuseColor.rgb = mix(wall, mix(even, full, near), on); if (kind < 0.5) diffuseColor.rgb = wall * (1.0 - line * near);
     float office = (kind > 0.5 && kind < 1.5) || (kind > 3.5 && kind < 4.5) || (kind > 5.5 && kind < 6.5) ? 1.0 : 0.0, run = fract(sin(dot(vec2(floor(cell.x / 4.0) + seed, cell.y), vec2(41.3, 17.7))) * 9127.31);
-    float lit = office > 0.5 ? step(run, 0.3 - 0.12 * up) * step(h, 0.86) : step(h, 0.24 - 0.1 * up); vec3 glow = office > 0.5 ? vec3(0.72, 0.86, 0.95) * (0.75 + 0.25 * h2) : h2 < 0.8 ? vec3(1.0, 0.62, 0.27) : vec3(0.75, 0.88, 0.95);
+    // (each flat and each run of offices by its own hours: hours.js. Offices empty from six; a few work late; the cleaners are in before seven)
+    float id = fract(h * 91.7 + seed * 0.37), late = uHour < 12.0 ? uHour + 24.0 : uHour, desk = step(run, 0.5) * step(late, 17.6 + 7.0 * fract(run * 37.7) * fract(run * 37.7)) * step(16.0 + fract(run * 11.3), late) + step(run, 0.03) + step(0.96, run) * step(5.2, uHour) * step(uHour, 7.0) + step(run, 0.4) * step(8.0, uHour) * step(uHour, 17.0) * step(0.22, uLamps);
+    float lit = office > 0.5 ? min(1.0, desk) * step(h, 0.86) : roomOn(id, step(h, 0.34 - 0.1 * up), 0.0); vec3 glow = office > 0.5 ? vec3(0.72, 0.86, 0.95) * (0.75 + 0.25 * h2) : h2 < 0.8 ? vec3(1.0, 0.62, 0.27) : vec3(0.75, 0.88, 0.95);
     float share = office > 0.5 ? 0.2 : 0.16; vec3 mean = office > 0.5 ? vec3(0.72, 0.86, 0.95) : vec3(1.0, 0.68, 0.36);
-    totalEmissiveRadiance += on * uLamps * mix(mean * share * cover, glow * lit * g * (1.0 - line * 0.8), near) * 0.92;
+    totalEmissiveRadiance += on * roomGlow() * mix(mean * share * cover * uLamps, glow * lit * g * (1.0 - line * 0.8), near) * 0.92;
   }
 `;
 
@@ -73,9 +76,9 @@ export function createCity({ toon, skin, CL }) {
   const quiet = (m) => { m.userData.outlineParameters = { visible: false }; return m; };
   const wallMat = quiet(skin(toon({ vertexColors: true }))), prev = wallMat.onBeforeCompile, key = wallMat.customProgramCacheKey();
   wallMat.onBeforeCompile = (s, R) => {
-    prev.call(wallMat, s, R); s.uniforms.uLamps = CL.uRetro;
+    prev.call(wallMat, s, R); s.uniforms.uLamps = CL.uRetro; s.uniforms.uHour = CL.uHour; s.uniforms.uSeason ??= CL.uSeason;
     s.vertexShader = 'attribute vec3 fac; flat varying vec3 vFac; varying vec2 vBay;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFac = fac; vBay = uv;');
-    s.fragmentShader = 'uniform float uLamps; flat varying vec3 vFac; varying vec2 vBay;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FACADE}`);
+    s.fragmentShader = 'uniform float uLamps, uHour; uniform vec4 uSeason; flat varying vec3 vFac; varying vec2 vBay;\n' + ROOM + s.fragmentShader.replace('uniform vec4 uSeason;', '').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FACADE}`);
   };
   wallMat.customProgramCacheKey = () => key + '|facade';
   const tex = canvasSign(drawSigns, SW, SH), signMat = quiet(new THREE.MeshBasicMaterial({ map: tex, vertexColors: true }));
