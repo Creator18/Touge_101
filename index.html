@@ -169,6 +169,7 @@
     import { createRadio } from './src/audio/radio.js';
     import { createSpeedLens } from './src/render/lens.js';
     import { createQuality } from './src/render/quality.js';
+    import { cullCasters } from './src/render/cull.js'; // (every camera: only what it can see is drawn)
     import { createHud } from './src/ui/hud.js';
     import { createFirstDrive } from './src/ui/firstdrive.js';
     import { createSteer } from './src/ui/steer.js';
@@ -249,7 +250,7 @@
     sun.shadow.camera.updateProjectionMatrix();
     scene.add(sun);
     scene.add(sun.target);
-    const farShadow = createFarShadow(scene, sun); // (what the sun's own map does not reach)
+    cullCasters(scene, sun); const farShadow = createFarShadow(scene, sun); // (what the sun's own map does not reach)
 
     const ground = new THREE.Mesh(
       new THREE.CircleGeometry(400, 96),

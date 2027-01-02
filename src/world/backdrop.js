@@ -117,7 +117,7 @@ export function createBackdrop({ random, SEA, season, fog }) {
     wall(T, R, { dist: 1850, deep: 380, lo: 50, hi: 250, haze: 0.33, kind: 3, cols: pine, az: [-0.12, 3.25], n: 92, gaps: [[F.bearing, 0.46, -0.05], [1.5, 0.2, 0.1], [2.35, 0.16, 0.05]], rough: 1 });
     fuji(T2, R);
     g.add(...mesh(T), ...mesh(T2, true), fujiClouds({ az: F.bearing, far: F.distance / 1000, h: F.height / 1000, low: SEA / 1000 }));
-    g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; } }); return g;
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; } }); return g;
   }
 
   // An islet: a cliff toward the sea, a turf or pine crown, a stack or two beside it, white where the water breaks.
@@ -160,7 +160,7 @@ export function createBackdrop({ random, SEA, season, fog }) {
     wall(T, R, { dist: 3900, deep: 800, lo: 240, hi: 760, haze: 0.44, kind: 2, cols, az, n: 84, gaps: [[b, 0.34, 0.03], [1.75, 0.2, 0.25]], rough: 1 });
     wall(T, R, { dist: 2700, deep: 620, lo: 90, hi: 470, haze: 0.28, kind: 2, cols: [0x5d7d3d, 0x6d7a48, 0x7d776a], az, n: 88, gaps: [[b, 0.46, -0.05], [1.35, 0.22, 0.1], [2.3, 0.2, 0.05]], rough: 0.7 });
     tor(T2, R);
-    g.add(...mesh(T), ...mesh(T2)); g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; } }); return g;
+    g.add(...mesh(T), ...mesh(T2)); g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; } }); return g;
   }
   // The Riviera's (design/zones/riviera-skyline.md): snow peaks far back, pale limestone ridges with white towns along their feet, and two that stand
   // in the sea: a jagged massif, scrub green with bare red knobs of rock along its crest and halfway down, and a headland under a pale cliff cap.
@@ -206,7 +206,7 @@ export function createBackdrop({ random, SEA, season, fog }) {
     const D = seaHill(T2, R, { ...HEAD, half: 1500, deep: 620, ridge: back, foot: pale, bare: (u, f) => (f > 0.6 && Math.abs(u) < 700 ? 0.16 : 0.03), scrub: [0x4f6c40, 0x5a7546, 0x67804c], haze: 0.19 });
     for (const [u, w, h] of [[-90, 120, 128], [70, 110, 112], [230, 96, 84], [410, 88, 58], [600, 76, 40]]) crag(T2, R, D, u * flip, 0.93, w, h, pale, 0.18, 3);
     town(T2, R, 170, (u, t) => { const x = u * 900, f = 0.05 + t * 0.34, p = D.at(x, D.v(x, f) - 8, D.y(x, f)); return p; }, out, 0.2);
-    g.add(...mesh(T), ...mesh(T2, true)); g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; } }); return g;
+    g.add(...mesh(T), ...mesh(T2, true)); g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; } }); return g;
   }
   // Greece's (design/zones/greece-skyline.md): bare islands one behind another with water between them, a long mainland range behind all, and two that
   // stand near: the inside of a drowned volcano, its cliff in flat bands with a white town along the rim and black lava in its bay, and a sheer rock with a flat top.
@@ -276,7 +276,7 @@ export function createBackdrop({ random, SEA, season, fog }) {
     // the rock, its town at the low end, the causeway to it
     const Q = mesa(T2, R, { ...GIB, a: 640, b: 300, h: 275, haze: 0.16 });
     town(T2, R, 90, (u, t) => Q.at(-470 + u * 150, -300 + Math.abs(u) * 70 + t * 70, 10 + t * 60), (p) => { const l = Math.hypot(p[0], p[2]); return [p[2] / l, -p[0] / l]; }, 0.16);
-    g.add(...mesh(T), ...mesh(T2, true)); g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; } }); return g;
+    g.add(...mesh(T), ...mesh(T2, true)); g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; } }); return g;
   }
   return { japan, england, riviera, greece, island, mesh, mats: [mat, low, high] };
 }
