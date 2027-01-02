@@ -26,6 +26,7 @@ import { maniWorks } from './maniworks.js';
 import { pillarWorks } from './pillarworks.js';
 import { ruinWorks } from './ruinworks.js';
 import { slateWorks } from './slateworks.js';
+import { canalWorks } from './canalcut.js';
 import { oliveWorks } from './oliveworks.js';
 import { vineWorks } from './vineworks.js';
 import { gorgeWorks } from './gorgeworks.js';
@@ -54,7 +55,7 @@ function obbOverlap(a, b, grow = 0) {
 }
 
 export function createEngland(ctx) {
-  const { crestWall, chalk, lime, mill, holl, cove, market, lake, red, perche, rim, mani, teeth, delphi, zagor, elia, vine, rouge, sapin, alpe, front, quay, hillAt, S, DS, HALF, VAL, MTN, pt, landPt, liftY, landHeightXZ, heightAt, nearest, limit, regionW, eng, random, hash, ch, tunnelNear, absK, noise } = ctx;
+  const { crestWall, chalk, lime, mill, holl, cove, market, lake, red, perche, rim, mani, teeth, delphi, zagor, elia, canal, vine, rouge, sapin, alpe, front, quay, hillAt, S, DS, HALF, VAL, MTN, pt, landPt, liftY, landHeightXZ, heightAt, nearest, limit, regionW, eng, random, hash, ch, tunnelNear, absK, noise } = ctx;
   const HUES = { datepalm: 0x568f5a, fanpalm: 0x5f9a5c, palm: 0x5c9160, cypress: 0x2f5f49, umbrella: 0x4f8a4e };
   const KINDS = ['boulevard', 'cotswold', 'moor', 'shore', 'downs', 'gorge', 'mill', 'holloway', 'cove', 'market', 'lake'];
   const cache = new Cache(), churchCache = new Cache();
@@ -457,8 +458,8 @@ export function createEngland(ctx) {
       for (const P of Ps) { const V = elia.things(P), id = P.st * 4096; yield 'olive plan'; for (const f of ['stones', 'edge', 'poles']) for (const g of W[f](P, i0, i1)) yield g;
         for (const s of [...V.homes, ...V.hamlet]) if (here(s)) { W.house(s, rs(id + s.k)); yield 'olive house'; }
         { const park = []; for (const s of V.cars) if (here(s)) { W.car(s, rs(id + 2000 + s.k), park); yield 'parked'; } }
-        for (const s of V.hives) if (here(s)) W.hive(s); for (const k of ['cafe', 'chapel', 'shrine', 'board']) if (here(V[k])) { W[k](V[k]); yield k; } }
-      B.k = 1; kit.place(0, 0, 0, 0); let c = 0; for (const t of elia.trees(i0, i1)) { const [x, y, z] = t.p; grove.put(t.kind, t.q, x, y - 0.1, z, t.yaw, t.z, t.zy, t.hex, t.mh); if (t.tree && t.o < 40 && elia.wood(t.X) > 0.5 && ++n % 2) { W.net(t, n + i0); kit.place(0, 0, 0, 0); } if (++c % 25 === 0) yield 'olives'; } }
+        for (const s of V.hives) if (here(s)) W.hive(s); for (const k of ['cafe', 'chapel', 'shrine', 'board']) if (here(V[k])) { W[k](V[k]); yield k; } if (P.slot && here({ X: P.slot[0] })) { const C = canalWorks(kit, elia, canal); for (const k of ['bridge', 'edge', 'second']) { C[k](P); yield 'canal'; } } }
+      B.k = 1; kit.place(0, 0, 0, 0); let c = 0; for (const t of canal.plants(i0, i1)) { const [x, y, z] = t.p; grove.put(t.kind, t.q, x, y, z, t.yaw, t.z, t.zy, t.hex, t.mh); if (++c % 40 === 0) yield 'canal green'; } for (const t of elia.trees(i0, i1)) { const [x, y, z] = t.p; grove.put(t.kind, t.q, x, y - 0.1, z, t.yaw, t.z, t.zy, t.hex, t.mh); if (t.tree && t.o < 40 && elia.wood(t.X) > 0.5 && ++n % 2) { W.net(t, n + i0); kit.place(0, 0, 0, 0); } if (++c % 25 === 0) yield 'olives'; } }
     // The Riviera's vineyards (vines.js lays them out, vineworks.js builds on them).
     function* vineland() {
       const Ps = vine.near(i0, i1); if (!Ps.length) return; const W = vineWorks(kit, vine), rs = (n) => random(Math.floor(hash(ch('vinWork'), n) * 4294967296) | 0), here = (e) => e && e.X >= i0 && e.X < i1;

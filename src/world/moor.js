@@ -254,7 +254,7 @@ export function createMoor({ hellas = null, sapin, teeth, delphi, zagor, elia, v
       for (let c = a; c < a + S_CAP; c += CELL) { if (theirs(c)) continue; const w = own(c); zip(T, line(0, w ? COL : 1, c, c + CELL), line(1, COL, c, c + CELL), tinter(MTN, FOOT, FOOT + D[1], 40)); }
       for (let c = a; c < a + S_CAP; c += COL) { if (theirs(c)) continue; const A = rise(c), B = rise(c + COL); for (let k = 1; k < COARSE - 1; k++) square(A, B, c, COL, k, tinter(MTN, FOOT + D[k], FOOT + D[k + 1], 40 + k)); }
       for (let c = a; c < a + S_CAP; c += CELL) if (!theirs(c)) zip(T, line(COARSE - 1, COL, c, c + CELL), line(COARSE, 4, c, c + CELL), tinter(MTN, FOOT + D[COARSE - 1], FOOT + D[COARSE], 60));
-      for (let c = a; c < a + S_CAP; c += 4) { const A = rise(c), B = rise(c + 4); for (let k = COARSE; k < D.length - 1; k++) square(A, B, c, 4, k, tinter(MTN, FOOT + D[k], FOOT + D[k + 1], 60 + k)); }
+      for (let c = a; c < a + S_CAP; c += 4) { if (silver(c) > 0 && elia().inCut(c)) continue; /* (the canal's cut goes on through the hill) */ const A = rise(c), B = rise(c + 4); for (let k = COARSE; k < D.length - 1; k++) square(A, B, c, 4, k, tinter(MTN, FOOT + D[k], FOOT + D[k + 1], 60 + k)); }
       if (m % 4 === 3) yield;
     }
     for (let k = Math.floor(i0 / SLOT) - 1; k <= Math.floor(i1 / SLOT); k++) { const e = edge(k); if (e && e.i >= i0 && e.i < i1) yield* cliff(T, e); }

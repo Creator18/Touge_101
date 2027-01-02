@@ -76,7 +76,7 @@ Asked for by the owner on 2026-12-30, to come after the Riviera: its architectur
 - [x] **G7. Slate villages.** Grey stone and slate under rock towers, thin arched bridges over a green river, a great plane tree.
 - [x] **G8a. Greece opens** (1 January 2027). Japan, England, Riviera, Greece in turn on every road. Each visit: the white rim at both ends, between them the other four in changing order, one of them twice. How: world/r0-countries.md.
 - [x] **G8b. Greece's open country, with forks and crossroads on it.** (done 1 January 2027: zones/greek-olives.md) A sixth place to part on: olive hills by the sea. All of Greece's and the Riviera's places begin and end 37 m up, so an arm may lead to any of them: the road before the fork feels the same. The Riviera's forks the same way after it.
-- [ ] **G9. Perhaps: a bridge over a canal cut** sheer through pale rock.
+- [x] **G9. A bridge over a canal cut** sheer through pale rock, on every stretch of olive hills without a fork or crossroads. (done 1 January 2027: zones/canal-cut.md)
 
 ## Looked at and left out
 
