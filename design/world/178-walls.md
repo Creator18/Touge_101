@@ -12,8 +12,7 @@ A smooth box with thin flat rectangles stuck 1 to 3 cm off it. An ink line needs
 | Vineyards, olive terraces (terrace walls, low road walls, houses, farm, shed, oratory, chapel's base, filling station's wall) | a grid of coloured rectangles in straight rows | **done** |
 | Perched village (houses, street, gate, farms, terrace walls) | flat blocks and patches | **done**; the blank walls closing the gaps between houses, and the houses' sides there, still plain |
 | Quay, fir pass, ruins, pillars, rim | flat blocks and patches | to do |
-| Cove's sea walls and stone houses | one blank face, few patches | to do |
-| Cotswold, boulevard, market (brick), mill | smooth card, no material at all | to do |
+| England: Cotswold cottages, barns, church, dry stone walls, flint walls; boulevard's Bath stone and brick; the cove; the market town; the mill valley | flat patches, strips for corner stones, rectangles in four rows | **done**; painted and plastered fronts stay smooth, walls across far fields stay plain |
 | Mani's and the red coast's parapets, Mani's terrace steps | plain or spotted | to do |
 | Fine already | `bank.js` stone, `armour.js`, `bridge.js`, flint wall | keep |
 
@@ -56,3 +55,7 @@ Two older faults found on the way, both mended: a road that **starts inside a zo
 A second run gave 10.5 ms plain and 7.3 ms with stones: the machine's own ups and downs are larger than the stones' cost, so the times only say it is not large. Not measured: a weak machine, and a drive at speed.
 
 The perched village (79,000 stones laid in reach): 1.9 to 2.3 M triangles plain, 3.0 to 3.1 M with stones. Middle time 7.9 against 21.2 ms in one run and 11.1 against 7.6 in the next; the same picture timed five times over: 10.5 to 11.1 ms. A fair comparison, by turns, is still to be made.
+
+## England, as built
+
+`english.js` has one list of skins (`SKIN`): **brick** (long and short by turns, level courses, seen in patches with smooth pointing between), **bath** (squared blocks, thin joints, close colours), **rustic** (Bath stone's ground floor: deep channels), **block** (bays, gritstone), **cots** (uneven rubble), **barn**, **flint**. `clad(F, L, v0, v1, hex, skin)` lays one on any face; `quoin` turns a corner; `holed` keeps openings clear; `toothed` gives a wall that is built two metres at a time ends that the next length takes up, so no upright joint shows every two metres. `masonry.js` learnt `bond: 'brick' | 'ashlar'` and `free`. The cove's quay and piers are weed-dark as high as the tide, then damp, then dry.

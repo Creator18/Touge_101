@@ -4,6 +4,8 @@
 //   const M = createMasonry(B);                          B: the Solid the house is built in
 //   M.wall(F, L, v0, v1, { hex: [..], cell, cover, out, key, hi })    a face L long, F(u, v, d) → its point, d m out of it
 //   M.corner(F, E, l, v0, v1, { hex, key, size })        big blocks round the corner where F begins and E (l long) ends
+//   bond: 'brick' | 'ashlar' (wall)                     level courses of one height: bricks long and short by turns, or squared blocks close jointed
+//   free: (u0, u1, v0, v1) → false                     (wall) where no stone may lie, besides the holes
 //   lite: true                                         (wall, corner, frame) for what stands further off: a stone is its face and its underside
 //   M.hole(F, u0, u1, v0, v1)                            a door, a window, its frame: the stones stop there
 //   M.frame(F, u, v, a, h, { hex, key })               the dressed stones round an opening, and its hole
@@ -44,7 +46,7 @@ export function createMasonry(B) {
         const mu = (a + b) / 2, mv = (y + y1) / 2, low = clamp(1 - (mv - v0) / 1.3), shows = 0.75 * soft(mu / 3.1, mv / 2.2, key + 9) + 0.25 * soft(mu / 1.2, mv / 0.9, key + 11) - 0.22 * low + 0.05 * (r(6) - 0.5); if (shows > cover) continue;
         let p = Math.max(u0, a) + gap, q = Math.min(L, b) - gap, lo = y + gap, up = y1 - gap; if (hi) up = Math.min(up, hi(clamp(mu / L)) - 0.05);
         for (const [x0, x1, z0, z1] of holes) { if (up <= z0 || lo >= z1 || q <= x0 || p >= x1) continue; const cut = [x1 - p, q - x0, z1 - lo, up - z0], m = Math.min(...cut); if (m === cut[0]) p = x1 + gap; else if (m === cut[1]) q = x0 - gap; else if (m === cut[2]) lo = z1 + gap; else up = z0 - gap; } // (cut to fit against a frame)
-        if (q - p < 0.1 || up - lo < 0.07) continue;
+        if (q - p < 0.1 || up - lo < 0.07 || (j.free && !j.free(p, q, lo, up))) continue;
         const two = up - lo > ch * 0.95 && r(7) < 0.3 ? [[lo, mix(lo, up, 0.35 + 0.3 * r(8))], null] : [[lo, up]]; if (two[1] === null) { two[1] = [two[0][1] + gap, up]; two[0][1] -= gap; } // (two thin ones in place of one)
         for (const [t, [g0, g1]] of two.entries()) {
           const w = (n) => (r(20 + n + t * 9) - 0.5) * Math.min(0.16, 0.34 * (q - p)), free = (x, e) => (x === e ? 0 : 1), f0 = free(p, Math.max(u0, 0) + gap), f1 = free(q, L - gap), Q = [[p + Math.max(0, w(1)) * f0, g0 + line(c, p)], [q - Math.max(0, w(2)) * f1, g0 + line(c, q)], [q - Math.max(0, w(3)) * f1, g1 + line(c + (g1 === up ? 1 : 0), q)], [p + Math.max(0, w(4)) * f0, g1 + line(c + (g1 === up ? 1 : 0), p)]];
@@ -54,6 +56,18 @@ export function createMasonry(B) {
         }
       }
       y = y1;
+    }
+  }
+
+  // Work set level: courses of one height. Brick: a long and a short by turns, each course moved on by half of the two; ashlar: squared blocks, never one joint over another.
+  function bonded(j) {
+    const { F, L, v0, v1, hex, cell: [cl, ch], cover, out, key, hi, u0 = 0, gap, bond } = j, holes = holesOf(F), brick = bond === 'brick', e = brick ? 0.006 : 0.014;
+    for (let y = v0, c = 0; y < v1 - ch * 0.5 && c < 400; c++, y += ch) for (let u = u0 - (brick ? (c & 1 ? 0.75 : 0) * cl : cl * (c & 1 ? 0.5 : 0) + cl * 0.25 * rnd(key, c, 4)), s = 0; u < L && s < 900; s++) {
+      const r = (q) => rnd(key + c * 7.31, s, q), a = u, b = u + (brick ? cl * (s & 1 ? 0.5 : 1) : cl * (0.8 + 0.45 * r(5))); u = b; const mu = (a + b) / 2, mv = y + ch / 2; if (0.72 * soft(mu / 2.6, mv / 1.7, key + 9) + 0.28 * soft(mu / 0.9, mv / 0.6, key + 11) + 0.08 * (r(6) - 0.5) > cover) continue;
+      let p = Math.max(u0, a) + gap, q = Math.min(L, b) - gap, lo = y + gap, up = Math.min(v1, y + ch) - gap; if (hi) up = Math.min(up, hi(clamp(p / L)) - 0.04, hi(clamp(q / L)) - 0.04);
+      for (const [x0, x1, z0, z1] of holes) { if (up <= z0 || lo >= z1 || q <= x0 || p >= x1) continue; const cut = [x1 - p, q - x0, z1 - lo, up - z0], m = Math.min(...cut); if (m === cut[0]) p = x1 + gap; else if (m === cut[1]) q = x0 - gap; else if (m === cut[2]) lo = z1 + gap; else up = z0 - gap; }
+      if (q - p < 0.06 || up - lo < 0.045 || (j.free && !j.free(p, q, lo, up))) continue; const tone = 0.96 + 0.1 * (soft(mu / 2.2, mv / 1.3, key + 31) - 0.5) + (brick ? 0.16 : 0.09) * (r(40) - 0.5);
+      stone(F, [[p, lo], [q, lo], [q, up], [p, up]], out * (0.6 + 0.8 * r(41)), e, hex[Math.floor(r(43) * hex.length)], tone, [0, 0]);
     }
   }
 
@@ -99,6 +113,6 @@ export function createMasonry(B) {
     hole: (F, u0, u1, v0, v1) => { holesOf(F).push([Math.min(u0, u1), Math.max(u0, u1), Math.min(v0, v1), Math.max(v0, v1)]); },
     wall: (F, L, v0, v1, o = {}) => { jobs.push({ n: 1, F, L, v0, v1, cell: [0.5, 0.27], cover: 0.5, out: 0.045, key: 1, gap: 0.011, fr: frameNow(), ...o }); },
     corner: (F, E, l, v0, v1, o = {}) => { jobs.push({ n: 0, F, E, l, v0, v1, size: [0.66, 0.42], out: 0.04, key: 1, fr: frameNow(), ...o }); },
-    done: () => { if (STONES.on) for (const n of [0, 1]) for (const j of jobs) if (j.n === n && ((lite = !!j.lite), true)) as(j.fr, () => (n ? wall(j) : corner(j))); jobs = []; faces.clear(); },
+    done: () => { if (STONES.on) for (const n of [0, 1]) for (const j of jobs) if (j.n === n && ((lite = !!j.lite), true)) as(j.fr, () => (n ? (j.bond ? bonded(j) : wall(j)) : corner(j))); lite = false; jobs = []; faces.clear(); },
   };
 }

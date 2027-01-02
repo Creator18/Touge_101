@@ -16,7 +16,7 @@ export function marketMarks(D, E, H, W, { parkCar, next }) {
   // A curved brace drawn in two straight pieces, from a post up to a beam.
   const brace = (a, b, t, hex) => { const m = [0, 1, 2].map((k) => mix(a[k], b[k], 0.5)), out = [mix(b[0], a[0], 0.3) - m[0], 0.1, mix(b[2], a[2], 0.3) - m[2]], q = [m[0] + out[0] * 0.35, m[1] + out[1], m[2] + out[2] * 0.35]; bar(a, q, t, t, hex); bar(q, b, t, t, hex); };
   // Dressed stones, some darker, some lighter, scattered in courses over a wall; free: where none may lie.
-  function stones(P, a0, a1, v0, v1, r, per = 1.5, free = () => true) { const n = Math.round((a1 - a0) * (v1 - v0) * per); for (let k = 0; k < n; k++) { const l = 0.4 + 0.5 * r(), a = mix(a0, a1 - l, r()), v = v0 + Math.floor((r() * (v1 - v0 - 0.3)) / 0.34) * 0.34; if (a1 - a0 > l && free(a, a + l, v, v + 0.3)) flat(P, a, a + l, v, v + 0.3, 0.012, dim(pick(SAND, r()), 0.92 + 0.14 * r())); } }
+  function stones(P, a0, a1, v0, v1, r, per = 1.5, free = () => true) { E.clad((u, v, d = 0) => P(a0 + u, v, d), a1 - a0, v0, v1, SAND[0], 'bath', { hex: SAND, cell: [0.72, 0.34], cover: 0.3 + 0.17 * per, free: (u0, u1, y0, y1) => free(a0 + u0, a0 + u1, y0, y1) }); E.mas.done(); }
   // Battlements round a flat top: u0 … u1, w0 … w1 at height y.
   function battle(u0, u1, w0, w1, y, hex, n = [4, 4]) {
     box(u0 - 0.14, u1 + 0.14, y - 0.22, y, w0 - 0.14, w1 + 0.14, EDGE, { open: '' }); quad([u0, y + 0.02, w1], [u1, y + 0.02, w1], [u1, y + 0.02, w0], [u0, y + 0.02, w0], 0x6f7378);

@@ -13,7 +13,7 @@ export const SOOTY = [0x716a5f, 0x69635a, 0x7a7266], MID = [0x868072, 0x91897a],
 const DOORS = [0x2a4a5c, 0x7a2f28, 0x22302a, 0xb08a34, 0x35507a, 0x4a2f4a, 0xd8d4c6, 0x2f5a54], BOATS = [[0x23412f, 0xb03a2c], [0x24345a, 0xc9a13c], [0x6a2426, 0x2f4a3a], [0x2c2f33, 0xb03a2c], [0xb5802e, 0x24345a]];
 
 export function millWorks(D, E, { drop }) {
-  const { B, glow } = D, { face, slope } = E, box = (...a) => B.box(...a), quad = (...a) => B.quad(...a), bar = (...a) => B.bar(...a), strip = (u0, u1, v0, v1, w, hex) => quad([u0, v0, w], [u1, v0, w], [u1, v1, w], [u0, v1, w], hex);
+  const { B, glow } = D, { face, slope, clad, holed, sides, gableOf, quoin, mas, laid } = E, box = (...a) => B.box(...a), quad = (...a) => B.quad(...a), bar = (...a) => B.bar(...a), strip = (u0, u1, v0, v1, w, hex) => quad([u0, v0, w], [u1, v0, w], [u1, v1, w], [u0, v1, w], hex);
   const pane = (u0, u1, v0, v1, w, on) => glow([u0, v0, w], [u1, v0, w], [u1, v1, w], [u0, v1, w], GLASS, on ? WARM : DARK), paneR = (u0, u1, v0, v1, w, on) => glow([u1, v0, w], [u0, v0, w], [u0, v1, w], [u1, v1, w], GLASS, on ? WARM : DARK);
   const stoneOf = (q, t) => (q < 0.55 ? pick(SOOTY, t) : q < 0.85 ? pick(MID, t) : pick(CLEAN, t));
   function frame(s, Y = s.Y) { B.anchor = [s.x, s.z]; B.k = 1; B.yaw = Math.atan2(s.w[0], s.w[1]); B.o = [s.x, Y, s.z]; const [a, b] = s.u, [c, d] = s.w; B.F = (u, v, w) => [s.x + a * u + c * w, drop(Y + v, s.z), s.z + b * u + d * w]; }
@@ -24,10 +24,11 @@ export function millWorks(D, E, { drop }) {
   } });
   // Coursed stone on a front from −a to a, y0 to y1, clear of its openings: stones a shade off their neighbours, and lengths of the
   // joints between courses where the soot has washed out or gathered. n: stones to a square metre.
-  function courses(r, a, y0, y1, w, st, holes, n = 1.3, ch = 0.3) {
-    const N = Math.round(2 * a * (y1 - y0) * n), clear = (x0, x1, y, h) => !holes.some((o) => x1 > o.u0 - 0.2 && x0 < o.u1 + 0.2 && y + h > o.v0 - 0.22 && y < o.v1 + 0.34);
-    for (let k = 0; k < N; k++) { const c = Math.floor(r() * (y1 - y0) / ch), y = y0 + c * ch, x = mix(-a + 0.02, a - 0.72, r()), l = 0.32 + 0.38 * r(), q = r(); if (!clear(x, x + l, y, ch)) continue; if (q < 0.62) strip(x, x + l, y + 0.015, y + ch - 0.02, w + 0.009, dim(st, q < 0.3 ? 0.84 : q < 0.5 ? 1.12 : 0.91)); else { const m = Math.min(a - 0.02, x + l * 2.2); if (clear(x, m, y - 0.03, 0.06)) strip(x, m, y - 0.014, y + 0.014, w + 0.011, dim(st, 0.68)); } }
+  function courses(a, y0, y1, w, st, holes, { cell = [0.52, 0.25], cover = 0.55, out = 0.026 } = {}) {
+    const F = (u, v, d = 0) => [u - a, v, w + d]; clad(F, 2 * a, y0, y1, st, 'block', { cell, cover, out, hex: [st, dim(st, 0.9), dim(st, 1.09), dim(st, 0.82), dim(st, 1.02)] }); return holed(F, -a, holes, 0.14, 0.17, 0.3);
   }
+  // The end wall of a row or a mill, g -1 its left end, 1 its right; no: [[w from the middle, half its width, sill, top] …] its windows.
+  const endWall = (g, a, f, H, rise, foot, st, no, o = {}) => { const [, R, L] = sides(0, a, f), F = clad(g > 0 ? R : L, 2 * f, foot, H + rise, st, 'block', { cell: [0.52, 0.25], cover: 0.5, out: 0.026, hi: gableOf(H, rise), ...o }); for (const [w, b, y0, y1] of no) { const u = g > 0 ? f - w : f + w; mas.hole(F, u - b - 0.16, u + b + 0.16, y0 - 0.17, y1 + 0.24); } };
   // The same drawn on the wall, for the sides nobody comes near: at w, facing −w if back.
   const flatWin = (r, u, v, w, h, z, back, st, lit = 0.25, cap = dim(st, 1.14)) => { const s = back ? -1 : 1, q = (a, b, c, d, e, hex) => (back ? quad([b, c, e], [a, c, e], [a, d, e], [b, d, e], hex) : strip(a, b, c, d, e, hex)); q(u - w / 2 - 0.12, u + w / 2 + 0.12, v - 0.14, v + h + 0.22, z + s * 0.012, cap); (back ? paneR : pane)(u - w / 2, u + w / 2, v, v + h, z + s * 0.03, r() < lit); q(u - 0.03, u + 0.03, v, v + h, z + s * 0.045, FRAME); q(u - w / 2, u + w / 2, v + h * 0.5 - 0.03, v + h * 0.5 + 0.03, z + s * 0.045, FRAME); };
   const gable = (s, a, H, rise, f, hex, foot) => B.poly([[s * a, foot, -f], [s * a, foot, f], [s * a, H, f], [s * a, H + rise, 0], [s * a, H, -f]], hex, [0, 1, 0]);
@@ -45,8 +46,8 @@ export function millWorks(D, E, { drop }) {
     for (const g of [-1, 1]) { gable(g, a, H, rise, f, dim(st, 0.94), -4.5); const m = Math.max(2, Math.round(dp / 3.6)); for (let q = 0; q < m; q++) for (let k = 0; k < N + (q > 0 && q < m - 1 ? 1 : 0); k++) { const w = mix(-f, f, (q + 0.5) / m), y = k * fh + sill, x = g * (a + 0.02), h2 = k === N ? 1.3 : wh, z0 = w - ww / 2, z1 = w + ww / 2, P = (e, y0, y1, d) => (g > 0 ? [[x + d, y0, w + e], [x + d, y0, w - e], [x + d, y1, w - e], [x + d, y1, w + e]] : [[x - d, y0, w - e], [x - d, y0, w + e], [x - d, y1, w + e], [x - d, y1, w - e]]); void z0; void z1; quad(...P(ww / 2 + 0.12, y - 0.14, y + h2 + 0.2, 0), dim(st, 1.12)); glow(...P(ww / 2, y, y + h2, 0.02), GLASS, r() < lit ? WARM : DARK); quad(...P(0.03, y, y + h2, 0.035), fr); } }
     for (let k = 1; k < N; k++) box(-a, a, k * fh + sill - 0.3, k * fh + sill - 0.13, f - 0.02, f + 0.055, dim(st, 1.14), { open: 'rle' }); // (a band of stone under each row of sills)
     box(-a - 0.1, a + 0.1, H - 0.22, H + 0.02, f, f + 0.3, dim(st, 1.12), { open: 'r' }); for (let b = 0; b <= n; b++) for (const e of [-0.22, 0.22]) box(-a + b * bw + e - 0.09, -a + b * bw + e + 0.09, H - 0.55, H - 0.22, f, f + 0.24, dim(st, 1.04), { open: 'rt' });
-    for (const g of [-1, 1]) for (let k = 0; k < H / 0.62 - 1; k++) { const l = k % 2 ? 0.75 : 0.42; strip(Math.min(g * a, g * (a - l)), Math.max(g * a, g * (a - l)), k * 0.62, k * 0.62 + 0.59, f + 0.014, dim(st, 1.09 + 0.05 * (k % 3))); }
-    courses(r, a, 0, H - 0.5, f, st, holes, big ? 0.5 : 1.1, 0.31);
+    for (const g of [-1, 1]) { const m = Math.max(2, Math.round(dp / 3.6)), no = []; for (let q = 0; q < m; q++) for (let k = 0; k < N + (q > 0 && q < m - 1 ? 1 : 0); k++) no.push([mix(-f, f, (q + 0.5) / m), ww / 2, k * fh + sill, k * fh + sill + (k === N ? 1.3 : wh)]); endWall(g, a, f, H, rise, -2, dim(st, 0.94), no, { cell: [0.72, 0.33], cover: big ? 0.36 : 0.45 }); }
+    { const F = courses(a, 0, H - 0.56, f, st, holes, { cell: [0.72, 0.33], cover: big ? 0.42 : 0.5, out: 0.034 }), [A, R, Z] = sides(0, a, f); void A; for (let k = 1; k < N; k++) mas.hole(F, 0, W, k * fh + sill - 0.31, k * fh + sill - 0.12); quoin(F, Z, dp, 0, H - 0.56, dim(st, 1.12), [0.8, 0.56]); quoin(R, F, W, 0, H - 0.56, dim(st, 1.12), [0.8, 0.56]); }
     pitch(a + 0.15, H, rise, f, 0.32, big ? 9 : 7, Math.round(W / 3), L, r, 4);
     { const u = -a + (load + 0.5) * bw; box(u - 0.95, u + 0.95, H - 0.1, H + 1.9, f - 2.2, f + 0.12, dim(st, 1.03)); quad([u - 0.6, H + 0.1, f + 0.13], [u + 0.6, H + 0.1, f + 0.13], [u + 0.6, H + 1.6, f + 0.13], [u - 0.6, H + 1.6, f + 0.13], 0x232625); for (const g of [-1, 1]) quad([u, H + 2.75, f + 0.7], [u, H + 2.75, f - 3], [u + g * 1.2, H + 1.8, f - 3], [u + g * 1.2, H + 1.8, f + 0.7], pick(L, r()), [u, H, f - 1]); B.tri([u - 1, H + 1.88, f + 0.11], [u + 1, H + 1.88, f + 0.11], [u, H + 2.7, f + 0.11], dim(st, 1.03), [u, H + 2, 0]); bar([u, H + 2.2, f - 0.5], [u, H + 2.2, f + 1.5], 0.22, 0.2, IRON); bar([u, H + 2.1, f + 1.35], [u, H + 0.9, f + 1.35], 0.04, 0.04, IRON); } // (the hoist's own little roof)
     if (tw) { // the stair tower, its water tank on top
@@ -81,10 +82,10 @@ export function millWorks(D, E, { drop }) {
     for (let k = 1; k < nF; k++) for (const u of [wu, du + dS * -0.15]) holes.push(win(r, u, k * fh + 0.75, u === wu ? 1.2 : W1 * 0.9, 1.4, { st, cap, frameHex: fr, lit: 0.35, blind: 0.02 }));
     face(-a, a, -2.4, H, f, st, holes, { reveal: dim(st, 0.82) }); strip(du - 0.7, du + 0.7, 2.42, 2.7, f + 0.012, cap || dim(st, 1.18));
     quad([a, -2.4, -f], [-a, -2.4, -f], [-a, H, -f], [a, H, -f], dim(st, 0.96)); for (let k = 0; k < nF; k++) { const y = k * fh; if (y < up - 1) continue; const atStreet = up && Math.abs(y - up) < 1; flatWin(r, wu, y + 0.8, 1.15, 1.35, -f, true, st, 0.35); if (atStreet || (!up && k === 0)) { const c = pick(DOORS, r()); quad([du + 0.45, y + 0.05, -f - 0.02], [du - 0.45, y + 0.05, -f - 0.02], [du - 0.45, y + 2.05, -f - 0.02], [du + 0.45, y + 2.05, -f - 0.02], c); } else flatWin(r, du, y + 0.9, 0.85, 1.2, -f, true, st, 0.3); }
-    for (const g of [-1, 1]) { gable(g, a, H, rise, f, dim(st, 0.95), -2.4); if (g < 0 ? s.first : s.last) gableWins(s, r, g, a, nF, fh, st); }
+    for (const g of [-1, 1]) { gable(g, a, H, rise, f, dim(st, 0.95), -2.4); if (g < 0 ? s.first : s.last) gableWins(s, r, g, a, nF, fh, st, [f, H, rise]); }
     pitch(a + (s.first || s.last ? 0.04 : 0), H, rise, f, 0.22, 6, 3, L, r, 3); box(-a, a, H - 0.14, H + 0.0, f + 0.02, f + 0.16, IRON, { open: 'r' }); bar([dS * -(a - 0.12), 0, f + 0.07], [dS * -(a - 0.12), H - 0.1, f + 0.07], 0.09, 0.09, IRON);
     { const x = -a, y = H + rise; box(x - 0.32, x + 0.32, y - 1.1, y + 1.05, -0.65, 0.65, hb.stack); box(x - 0.4, x + 0.4, y + 1.05, y + 1.2, -0.73, 0.73, hb.top, { open: '' }); for (let k = 0; k < 4; k++) box(x - 0.1, x + 0.1, y + 1.2, y + 1.55 + hb.tall + 0.12 * (k % 2), -0.56 + k * 0.32, -0.36 + k * 0.32, hb.pots[k % 3]); }
-    box(du - 0.62, du + 0.62, -0.6, 0.02, f, f + 0.34, 0xa7a196, { open: 'rb' }); courses(r, a, 0, H - 0.3, f, st, holes);
+    box(du - 0.62, du + 0.62, -0.6, 0.02, f, f + 0.34, 0xa7a196, { open: 'rb' }); courses(a, 0, H - 0.16, f, st, holes);
   }
   // The same seen from across the valley: its windows drawn on the wall, its roof in fewer rows; an end house has a window or two in its gable.
   function farHouse(s, r) {
@@ -97,7 +98,7 @@ export function millWorks(D, E, { drop }) {
     { const x = -a, y = H + rise; box(x - 0.32, x + 0.32, y - 1.1, y + 1.05, -0.65, 0.65, hb.stack); box(x - 0.4, x + 0.4, y + 1.05, y + 1.2, -0.73, 0.73, hb.top); for (let k = 0; k < 3; k++) box(x - 0.11, x + 0.11, y + 1.2, y + 1.58 + hb.tall, -0.48 + k * 0.36, -0.24 + k * 0.36, hb.pots[k]); }
   }
   // Windows in the end wall of a row: g -1 its left end, 1 its right.
-  function gableWins(s, r, g, a, nF, fh, st) { for (let k = 0; k < nF; k++) { if (r() < 0.25) continue; const w = (r() - 0.5) * 1.6, y = k * fh + 0.9, x = g * (a + 0.015), P = (e, y0, y1, d) => (g > 0 ? [[x + d, y0, w + e], [x + d, y0, w - e], [x + d, y1, w - e], [x + d, y1, w + e]] : [[x - d, y0, w - e], [x - d, y0, w + e], [x - d, y1, w + e], [x - d, y1, w - e]]); quad(...P(0.62, y - 0.14, y + 1.52, 0), dim(st, 1.14)); glow(...P(0.48, y, y + 1.3, 0.016), GLASS, r() < 0.3 ? WARM : DARK); quad(...P(0.03, y, y + 1.3, 0.03), FRAME); } }
+  function gableWins(s, r, g, a, nF, fh, st, wall = null) { const no = []; for (let k = 0; k < nF; k++) { if (r() < 0.25) continue; const w = (r() - 0.5) * 1.6, y = k * fh + 0.9, x = g * (a + 0.015 + 0 * no.push([w, 0.5, y, y + 1.3])), P = (e, y0, y1, d) => (g > 0 ? [[x + d, y0, w + e], [x + d, y0, w - e], [x + d, y1, w - e], [x + d, y1, w + e]] : [[x - d, y0, w - e], [x - d, y0, w + e], [x - d, y1, w + e], [x - d, y1, w - e]]); quad(...P(0.62, y - 0.14, y + 1.52, 0), dim(st, 1.14)); glow(...P(0.48, y, y + 1.3, 0.016), GLASS, r() < 0.3 ? WARM : DARK); quad(...P(0.03, y, y + 1.3, 0.03), FRAME); } if (wall) endWall(g, a, wall[0], wall[1], wall[2], -1.5, st, no); }
   // A ginnel: worn steps up between two rows, a handrail.
   function steps(s) { const { W, D: dp, rise } = s, n = 30, f = dp / 2; for (let k = 0; k < n; k++) { const z1 = f - (k * dp) / n, y = ((k + 1) * rise) / n; quad([-W / 2, y - rise / n, z1], [W / 2, y - rise / n, z1], [W / 2, y, z1], [-W / 2, y, z1], 0x77705f); quad([-W / 2, y, z1], [W / 2, y, z1], [W / 2, y, z1 - dp / n], [-W / 2, y, z1 - dp / n], k % 3 ? 0xa39c8c : 0x958e7e); } bar([W / 2 - 0.25, 0.95, f], [W / 2 - 0.25, rise + 0.95, -f], 0.05, 0.05, IRON); for (let k = 0; k <= 5; k++) { const z = mix(f - 0.1, -f + 0.1, k / 5), y = mix(0, rise, k / 5); bar([W / 2 - 0.25, y, z], [W / 2 - 0.25, y + 0.95, z], 0.05, 0.05, IRON); } }
 
@@ -151,5 +152,5 @@ export function millWorks(D, E, { drop }) {
     bar([0, 1.12, 0], [l, 1.12, 0], 0.035, 0.06, IRON); bar([0, K + 0.14, 0], [l, K + 0.14, 0], 0.03, 0.045, IRON); bar([0, K - 0.05, 0], [0, 1.22, 0], 0.06, 0.06, IRON); const m = 9, b = 0.014;
     for (let k = 1; k < m; k++) { const u = (k * l) / m, Y = [K + 0.14, 0.5, 0.75, 0.95, 1.1], X = (q) => u + (k & 1 ? 0 : [0, 0.045, -0.045, 0.03, 0][q]); for (let q = 0; q < (k & 1 ? 1 : 4); q++) { const y0 = Y[q], y1 = k & 1 ? 1.1 : Y[q + 1], x0 = X(q), x1 = k & 1 ? u : X(q + 1); quad([x0 - b, y0, 0], [x0 + b, y0, 0], [x1 + b, y1, 0], [x1 - b, y1, 0], IRON); quad([x0 + b, y0, 0], [x0 - b, y0, 0], [x1 - b, y1, 0], [x1 + b, y1, 0], IRON); } }
   }
-  return { frame, railing, mill, shed, house, steps, lock, bridge, boat, parapet };
+  return { frame, railing, mill: laid(mill), shed, house: laid(house), steps, lock, bridge, boat, parapet };
 }
