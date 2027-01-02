@@ -61,7 +61,7 @@ Files: `src/world/canalcut.js` (walls, water, plants; bridge, fence, lamps, seco
 - **Walls**: real layers, pale thick ones and thin hard ones that jut out, tilted a little, all stepping together at a fault every 60 to 120 m; blue marl low down; soft red earth on top; a masonry foot. The rock's own plane is straight: when it followed the soil's depth, every layer waved.
 - **Bridge**: deck truss under the road, footways, stone abutments, a lamp at each end. Its **railings are ochre yellow**, as on the real road bridge (photos `veh-*`, which came after the plan); grey ones were not noticed from the driver's seat.
 - **Not as the plan**: the slot goes about 950 m inland instead of 500 and ends in a slope of earth; the walls' layers show from the footway and from outside cameras, only as a glimpse from the driver's seat.
-- **Looked at**: road 5, all three slots by day; the first one also at night, in autumn rain and in falling snow (not with snow lying).
+- **Looked at**: road 5, all three slots by day; the first one also at night, in autumn rain and in deep snow.
 - **Checked**: no holes in the land beside it, no cracks, no gaps in the walls within 230 m of the bridge, nothing on the deck, no clashes at the bridge; laws of the countries clean; roads 1 and 5 come out the same every time; Japan unchanged; auto drive over it dry, wet and in snow without a touch. 1.6 M triangles loaded there.
 - **Left as it is**: on roads 2 and 4 the olive hills' first 4 m stop 1 to 3 m short of the waterline, 125 m out; sea shows there beside sea (older than the canal).
 - **Not checked**: frame times on screen, and driving it live.
