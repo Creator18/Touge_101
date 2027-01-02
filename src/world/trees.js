@@ -345,13 +345,24 @@ function kit() {
   // A young one: a cone down to the ground, its tiers close, its tips bright.
   const youngFir = () => { const H = r2(5.2, 8), W = [limb([[0, -0.6, 0, 0.13], [0, H * 0.6, 0, 0.07], [0, H, 0, 0.02]], 0x9b8f7e, 4)], G = [], N = 7, n = 7; let t = R() * 6.28; for (let k = 0; k < N; k++) { const u = k / (N - 1), y = H * mix(0.07, 0.84, u), w = H * 0.27 * (1 - u * 0.84) * r2(0.88, 1.14), top = Math.min(H + 0.25, y + H * mix(0.24, 0.17, u)), s = mix(0.72, 1.16, u), ring = Array.from({ length: n }, (_, j) => { const a = t + ((j + r2(-0.2, 0.2)) / n) * 6.283, q = w * (j % 2 ? 0.66 : r2(0.95, 1.16)); return [Math.cos(a) * q, y - (j % 2 ? 0 : 0.14 * w), Math.sin(a) * q]; }); t += 0.9; for (let j = 0; j < n; j++) { const a = ring[j], d = ring[(j + 1) % n]; G.push({ v: face(a, d, [0, top, 0], [0, y + 0.2, 0]).v, s: s * r2(0.92, 1.1) * (j % 2 ? 1 : 1.06) }, { v: face(a, d, [0, y + 0.15, 0], [0, y + 1.2, 0]).v, s: s * 0.6 }); } } return tree(W, [], G); };
 
+  // The vineyards' (vines.js). An avenue plane: a stem a metre thick, its bark in patches, a fist of old cuts at 4.7 m, two limbs out over the road (+x), the others up and
+  // back; two rows of them make a roof, its lowest leaves more than 7 m over the road.
+  const avenue = () => { const H = r2(18, 21), PATCH = [0xd9d3b4, 0xc4c29c, 0xa9a886, 0xe6e0c8, 0xb7b08c].map((c) => new THREE.Color(c)), bark = (F) => { for (let k = 0; k < F.length; k += 2) { const c = PATCH[Math.floor(R() * 4.99)], e = 0.94 + 0.1 * R(); for (const f of [F[k], F[k + 1]]) f.c = [c.r * e, c.g * e, c.b * e]; } return F; }, b = r2(-0.15, 0.15), L = [];
+    const W = [bark(limb([[0, -0.6, 0, 0.86], [0, 0.12, 0, 0.66], [0.02, 0.9, b * 0.3, 0.5], [0.05, 2.3, b * 0.6, 0.47], [0.08, 3.7, b, 0.46], [0.1, 4.7, b, 0.6], [0.1, 5.2, b, 0.3]], 0xffffff, 8))], go = (P, n = 5) => W.push(bark(limb(P, 0xffffff, n)));
+    for (const g of [-1, 1]) { const z = g * r2(1.3, 1.9), y = H * r2(0.56, 0.6); go([[0.25, 4.6, b + g * 0.2, 0.3], [1.5, 7.2, z * 0.5, 0.23], [3.4, y, z, 0.15], [5.6, H * 0.68, z * 1.3, 0.06]]); L.push(lobe([5.3, H * 0.665, z * 1.35], [r2(2.3, 2.7), r2(1.7, 2), 2.5], 7, 0.26), lobe([2.6, H * 0.74, z * 1.5], [2.7, 2.3, 2.6], 7, 0.24)); }
+    for (const [x, z] of [[-1.5, 1.6], [-1.3, -1.8], [0.3, 0.2]]) { const t = H * r2(0.74, 0.8); go([[x * 0.1, 4.6, b + z * 0.1, 0.29], [x * 0.6, 7.6, z * 0.6, 0.21], [x, t * 0.8, z, 0.14], [x * 1.2, t, z * 1.15, 0.05]]); }
+    for (const [x, y, z, r] of [[-2.1, 0.58, 2.1, 2.3], [-2, 0.56, -2.3, 2.3], [-2.4, 0.72, 0.2, 2.5], [0.2, 0.79, 2.1, 2.5], [0.1, 0.78, -2.2, 2.5], [0.5, 0.89, 0, 2.5]]) { const q = r * r2(0.92, 1.1); L.push(lobe([x, H * y, z], [q, q * 0.84, q], 7, 0.25)); }
+    for (const g of [-1, 1]) L.push(lobe([r2(1, 1.8), H * 0.63, g * 3.5], [1.8, 1.5, 1.6], 6, 0.3)); tufts(L, 7, 1.0, 7.9); return tree(W, crown(L, { lo: 0.6, hi: 1.14 })); };
+  // A bush vine: a black crooked stump, its arms like a candlestick's, and two or three heaps of leaves on them that come down near the ground.
+  const vinebush = () => { const a0 = R() * 6.28, H = r2(0.42, 0.56), lean = r2(-0.09, 0.09), n = 3 + Math.floor(R() * 2), BK = 0x54433a, W = [limb([[0, -0.15, 0, 0.12], [lean * 0.4, H * 0.5, 0.02, 0.085], [lean, H, 0, 0.12]], BK, 5)], L = []; for (let q = 0; q < n; q++) { const a = a0 + (q * 6.283) / n + r2(-0.3, 0.3), o = r2(0.24, 0.34), x = lean + Math.cos(a) * o, z = Math.sin(a) * o, y = H + r2(0.14, 0.26); W.push(limb([[lean, H - 0.04, 0, 0.06], [x * 0.8, H + 0.04, z * 0.8, 0.045], [x, y, z, 0.03]], BK, 3)); } const m = 2 + Math.floor(R() * 1.6); for (let q = 0; q < m; q++) { const a = a0 + (q * 6.283) / m, o = r2(0.2, 0.3), r = r2(0.44, 0.54); L.push(lobe([lean + Math.cos(a) * o, H + 0.3 + r2(-0.08, 0.1), Math.sin(a) * o], [r, r * 0.82, r], 5, 0.4)); } return tree(W, crown(L, { lo: 0.72, hi: 1.14 })); };
+
   return {
     yew: many(3, yew), niwaki: many(4, niwaki), dome: many(6, domes),
     wall: many(6, wall), vase: many(4, vase), layered: many(4, layered), plain: many(5, plain),
     cherry: many(4, () => cherry(true)), smallCherry: many(3, () => cherry(false)), wildCherry: many(3, wildCherry),
     cedar: many(5, () => cedar(15.5 + R() * 1.5, 7.6 + R(), 1.75)), edgeCedar: many(4, () => cedar(15.5 + R() * 1.5, 7.2 + R(), 1.8, 2.4)), youngCedar: many(3, () => cedar(6.2 + R(), 0.9, 1.45)), giant: many(2, giant),
     oak: many(4, oak), plane: many(4, plane), thorn: many(4, thorn),
-    ledge: many(5, ledge), beech: many(5, beech), beechFar: many(5, beechFar), pollard: many(2, pollard), arch: many(6, arch), scots: many(4, scots), birch: many(6, birch), larch: many(3, larch), plainFar: many(5, plainFar), beechOver: many(5, beechOver), umbrella: many(5, umbrella), aleppo: many(6, aleppo), cypress: many(3, cypress), palm: many(4, palm), datepalm: many(4, datepalm), fanpalm: many(4, fanpalm), olive: many(6, olive), fir: many(5, () => fir(r2(23.5, 28), r2(0.36, 0.5), r2(2.9, 3.4))), edgeFir: many(5, () => fir(r2(21, 26), r2(0.12, 0.26), r2(3.3, 3.9))), firIn: many(4, firIn), youngFir: many(4, youngFir), olivePruned: many(7, olivePruned), oliveOpen: many(5, oliveOpen), oliveYoung: many(4, oliveYoung), oliveTall: many(4, oliveTall), // (last, so that nothing drawn before it changes)
+    ledge: many(5, ledge), beech: many(5, beech), beechFar: many(5, beechFar), pollard: many(2, pollard), arch: many(6, arch), scots: many(4, scots), birch: many(6, birch), larch: many(3, larch), plainFar: many(5, plainFar), beechOver: many(5, beechOver), umbrella: many(5, umbrella), aleppo: many(6, aleppo), cypress: many(3, cypress), palm: many(4, palm), datepalm: many(4, datepalm), fanpalm: many(4, fanpalm), olive: many(6, olive), fir: many(5, () => fir(r2(23.5, 28), r2(0.36, 0.5), r2(2.9, 3.4))), edgeFir: many(5, () => fir(r2(21, 26), r2(0.12, 0.26), r2(3.3, 3.9))), firIn: many(4, firIn), youngFir: many(4, youngFir), olivePruned: many(7, olivePruned), oliveOpen: many(5, oliveOpen), oliveYoung: many(4, oliveYoung), oliveTall: many(4, oliveTall), avenue: many(5, avenue), vinebush: many(7, vinebush), // (last, so that nothing drawn before it changes)
   };
 }
 // Facets into flat arrays: { wood: { v, c }, leaves: { v, s, d }, green: { v, s } }.
@@ -401,6 +412,8 @@ export function createTrees({ toon, addSeason, CL }) {
     }
     // A facet of the evergreen list; anchored at [ax, az].
     const tri = (a, b, c, r, g, bl, ax, az) => { E.pos.push(...a, ...b, ...c); for (let k = 0; k < 3; k++) { E.rgb.push(r, g, bl); E.an.push(ax, az); } };
+    // One of the falling leaves' list: a colour, its shade, where it is anchored, when it goes (0..1), its autumn colour.
+    const one = (a, b, c, hex, k, ax, az, drop, mh = -1) => { C.set(hex); const g = C.g * k, bl = C.b * k, r = nudge(C.r * k, bl, mh); L.pos.push(...a, ...b, ...c); for (let n = 0; n < 3; n++) { L.rgb.push(r, g, bl); L.an.push(ax, az); L.drop.push(drop); } };
     // A bamboo: foot, height, which way it bows (unit x, z) and how far, radius, colours; front: more of it.
     function culm(x, y, z, H, dx, dz, bow, w, hex, plume, h, front) {
       C.set(hex); const cr = C.r, cg = C.g, cb = C.b, N = front ? 4 : 3, P = [[x, y - 0.5, z, w], [x + dx * bow * 0.12, y + H * 0.42, z + dz * bow * 0.12, w * 0.9], [x + dx * bow * 0.55, y + H * 0.86, z + dz * bow * 0.55, w * 0.35]];
@@ -443,7 +456,7 @@ export function createTrees({ toon, addSeason, CL }) {
       const m = new THREE.Mesh(g, mat); m.name = 'trees'; m.castShadow = m.receiveShadow = true; if (O.drop) m.customDepthMaterial = depth;
       return m;
     }
-    return { put, culm, hedge, tri, meshes: () => [E.pos.length && mesh(E, ever), L.pos.length && mesh(L, leaf)].filter(Boolean) };
+    return { put, culm, hedge, tri, leaf: one, meshes: () => [E.pos.length && mesh(E, ever), L.pos.length && mesh(L, leaf)].filter(Boolean) };
   }
   return { grove, mats: [ever, leaf, depth] };
 }

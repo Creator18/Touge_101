@@ -13,7 +13,7 @@ const W = 176, H = 240, AHEAD = 950; // (the pictures' cells, across and along; 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const LEAF = [0x5c7a38, 0x668440, 0x54702f, 0x708a44, 0x5f7f3c, 0x7d9148], DARK = [0x3c5744, 0x44604b, 0x36503f], GOLD = [0x6f8f4e, 0x78965a];
 
-export function createLakeView({ lake, SEA, hash, ch, group, land, water, map }) {
+export function createLakeView({ lake, S, SEA, hash, ch, group, land, water, map }) {
   const views = new Map(), Y = SEA + LAKE, col = new THREE.Color();
   const pick = (L, r) => L[Math.floor(r * 0.999 * L.length)];
   // A tree across the water: a round head (two rings and a blunt top, twenty facets) or a fir (a skirt and a point).
@@ -29,9 +29,9 @@ export function createLakeView({ lake, SEA, hash, ch, group, land, water, map })
     clump(T, x, y + h * 0.58, z, h * 0.23, h * 0.42, pick(DARK, hash(ch('lakePineC'), id)), false, id); clump(T, x + h * 0.12, y + h * 0.5, z + h * 0.06, h * 0.13, h * 0.22, pick(DARK, hash(ch('lakePineC'), id + 1)), false, id + 7e5);
   }
   function* trees(P, T) {
-    let n = 0; const key = P.st * 4099, G = 13;
+    let n = 0; const key = P.st * 4099, G = 13, road = Array.from({ length: P.t1[1] - P.t0[0] + 181 }, (_, q) => S(P.t0[0] - 90 + q)), onRoad = (x, z) => road.some((s) => Math.abs(s.z - z) < 16 && Math.abs(s.x - x) < 16); // (at its ends the far shore comes round to where the road leaves through its tunnels)
     for (let a = Math.ceil((P.z0 - 60) / G); a * G < P.z1 + 60; a++) { const R = lake.rim(P, clamp(a * G, P.zA, P.zB));
-      for (let b = 0; b < 30; b++) { const id = key + a * 41 + b, h = (k) => hash(ch('lakeTree'), id, k), z = a * G + (h(0) - 0.5) * G, x = R.xf + 3 + (b + h(1) - 0.3) * G * (b > 9 ? 1.25 : 1), y = lake.high(P, x, z), d = lake.rimD(P, x, z); if (h(2) > lake.farWood(P, x, z, y, d) * 0.92) continue;
+      for (let b = 0; b < 30; b++) { const id = key + a * 41 + b, h = (k) => hash(ch('lakeTree'), id, k), z = a * G + (h(0) - 0.5) * G, x = R.xf + 3 + (b + h(1) - 0.3) * G * (b > 9 ? 1.25 : 1), y = lake.high(P, x, z), d = lake.rimD(P, x, z); if (h(2) > lake.farWood(P, x, z, y, d) * 0.92 || onRoad(x, z)) continue;
         const k = h(3), tip = h(4) < 0.1 || (h(4) < 0.75 && hash(ch('lakeSpruce'), Math.floor(z / 90), Math.floor((x - R.xf) / 60)) < 0.3); clump(T, x, SEA + y, z, (tip ? 3.8 : 5.9) + 2.4 * k, (tip ? 14 : 8.5) + 4.5 * k, tip ? pick(h(6) < 0.3 ? GOLD : DARK, h(5)) : pick(LEAF, h(5)), tip, id); n++; }
       if (a % 5 === 0) yield; }
     for (const s of P.isles) { const g = s.kind === 'pines' ? 0 : 5.4, c = Math.cos(s.turn), sn = Math.sin(s.turn); let q = 0;

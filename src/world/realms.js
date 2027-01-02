@@ -4,7 +4,7 @@
 // its far land (backdrop.js); until `open` is true no road goes there, but createWorld(seed, { countries: ['japan', 'england', 'riviera'] }) does.
 //
 //   id, open
-//   towns    a town (or Greece's white rim) stands at either end of its run (so forks and crossroads keep off the last two stretches)
+//   towns    a town (or Greece's white rim, the Riviera's red coast) stands at either end of its run (so forks and crossroads keep off the last two stretches)
 //   ways     what an arm of a fork or crossroads can lead to (null: the open country). None: no forks there
 //   crosses  what a crossroads can be come to from
 //   tunnels  what its tunnels are called: [Japanese, Latin]; [null, name]: one line
@@ -13,7 +13,7 @@ export const REALMS = [
   { id: 'japan', open: true, shore: 0, towns: false, ways: ['town', 'village', 'tea', 'forest', 'freeway', null], crosses: ['town', 'village', 'tea', 'forest', null], tunnels: null },
   { id: 'england', open: true, shore: 2, towns: true, ways: ['cotswold', 'moor', 'downs', 'gorge', 'holloway'], crosses: ['cotswold', 'moor', 'downs', 'gorge', 'holloway', 'mill'],
     tunnels: [[null, 'HOLLINS'], [null, 'FELLGATE'], [null, 'ASHCOMBE'], [null, 'GREYSTONE'], [null, 'WINDY NAB']] },
-  { id: 'riviera', open: true, shore: 1, towns: false, ways: null, crosses: null,
+  { id: 'riviera', open: true, shore: 1, towns: true, ways: ['perche', 'clue', 'firs', 'alpe'], crosses: ['vignes'],
     tunnels: [[null, 'ROCHE ROUSSE'], [null, 'MALPEY'], [null, 'LES CIGALES'], [null, 'SAINT-ELME'], [null, 'COL DU PIN']] },
   { id: 'greece', open: true, shore: 1.5, towns: true, ways: ['mani', 'pillars', 'ruins', 'slate'], crosses: ['olives'],
     tunnels: [['ΑΣΠΡΟΒΡΑΧΟΣ', 'ASPROVRACHOS'], ['ΠΥΡΓΑΚΙ', 'PYRGAKI'], ['ΠΛΑΤΑΝΟΣ', 'PLATANOS'], ['ΜΑΥΡΗ ΠΕΤΡΑ', 'MAVRI PETRA'], ['ΑΝΕΜΟΣ', 'ANEMOS']] },

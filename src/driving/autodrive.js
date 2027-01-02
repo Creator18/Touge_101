@@ -98,6 +98,7 @@ export function createAutoDrive({ course, car, driver, traffic, push = PUSH, tun
       const s = driver.state, p = car.position;
       if ((course.turns ?? 0) !== turns) read();
       const metres = world.metresAt(p.x, p.z), lateral = lateralOf(p.x, p.z, metres);
+      if (metres < M0 - 10 || metres > M0 + 235000) read(); // (put back behind where we began, as RESTART does, or a very long way on: the brain keeps 240 km from M0, and off its ends the game stopped)
       const agents = traffic?.agents ?? [];
       if (Math.abs(lateral) > 7 && course.takeArm) { const f = course.takeArm(p.x, p.z, true); if (f) traffic?.dropPast?.(f); if (course.turns !== turns) return this.step(dt); } // (knocked into a fork's other arm: that one is the road now)
       const ctr = course.at(metres, 0);

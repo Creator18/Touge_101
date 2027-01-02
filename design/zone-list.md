@@ -60,7 +60,7 @@ to the standard of `upgrade-list.md`: houses and how they stand on their ground,
 - [x] **R5. High pass.** Guard stones, old barracks, snow, long sweeps; hairpins only as far scenery. Done 31 Dec 2026: design/zones/high-pass.md.
 - [x] **The Riviera is open** (31 Dec 2026). Japan, England, Riviera in turn on every road. Each visit: the red coast at both ends, between them the village, the gorge,
   the forest pass and the high pass in changing order, one of the lower three twice. How: world/r0-countries.md.
-- [ ] **Riviera forks and crossroads.** Not built: they need a stretch of open country there to part on, and it has none (`ways`, `crosses` in realms.js).
+- [x] **Riviera forks and crossroads.** (done 1 January 2027: zones/riviera-vines.md) A stretch of coastal vineyards, the open country they part on.
 
 ## Greece (a fourth country)
 

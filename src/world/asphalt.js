@@ -49,7 +49,7 @@ export function createAsphalt({ S, HALF, VAL, DS, path, regionW, eng, dirtW, abs
     const p = S(i);
     if (p.tun >= 0) return 'tunnel';
     if (p.br >= 0) return 'bridge';
-    if (eng(i) > 0.5) return regionW(i, 'olives') + regionW(i, 'stavri') > 0.5 ? 'pale' : regionW(i, 'cotswold') + regionW(i, 'cross') > 0.5 ? 'lane' : 'dressed';
+    if (eng(i) > 0.5) return regionW(i, 'olives') + regionW(i, 'stavri') + regionW(i, 'vignes') + regionW(i, 'croisee') > 0.5 ? 'pale' : regionW(i, 'cotswold') + regionW(i, 'cross') > 0.5 ? 'lane' : 'dressed';
     if (regionW(i, 'town') > 0.5) return 'town';
     if (regionW(i, 'port') > 0.5 || regionW(i, 'industry') > 0.5 || regionW(i, 'harbour') > 0.5) return 'dock';
     if (regionW(i, 'causeway') > 0.5) return 'causeway';

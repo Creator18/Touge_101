@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Cache } from './memory.js';
 import { greekSigns, greekFork, GRAVEL, DIRT } from './greekroads.js';
+import { frenchSigns, frenchFork } from './frenchroads.js';
 
 // Forks (item 161; design/world/161-forks.md): two roads parting, and running side by side into two tunnels. Where they lie, and which one goes on:
 // world.js makePath. Here is what is drawn and what is hit between them; the outsides of both are the ordinary road's.
@@ -20,10 +21,11 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) 
 const Y = 0.02, ON = 0.028; // (the asphalt's height and the paint's: asphalt.js, paint.js)
 const GRASS = [0x66803f, 0x5d7739, 0x718a47, 0x587136], STONE = [0x978a72, 0xa39677, 0x887b64, 0x7d715c, 0xaa9675], COPING = [0xb0a792, 0xa39a88];
 export const WAY = { town: ['市街', 'TOWN CENTRE'], village: ['山里', 'VILLAGE'], tea: ['茶畑', 'TEA HILLS'], forest: ['林道', 'FOREST ROAD'], null: ['峠', 'MOUNTAIN PASS'], freeway: ['湾岸線', 'EXPRESSWAY'], cotswold: [null, 'NETHERWOLD'], moor: [null, 'HAWKSDALE'], downs: [null, 'HARROW DOWN'], gorge: [null, 'RAVENSCAR'], holloway: [null, 'BADGER HOLLOW'], mill: [null, 'CLOUGHFOLD'],
-  olives: ['Ελαιώνας', 'ELAIONAS'], mani: ['Πύργοι', 'PYRGOI'], pillars: ['Μοναστήρια', 'MONASTIRIA'], ruins: ['Αρχαίο Θέατρο', 'ANCIENT THEATRE'], slate: ['Πετροχώρι', 'PETROCHORI'], rim: ['Χώρα', 'CHORA'], quay: ['Λιμάνι', 'LIMANI'] };
+  olives: ['Ελαιώνας', 'ELAIONAS'], mani: ['Πύργοι', 'PYRGOI'], pillars: ['Μοναστήρια', 'MONASTIRIA'], ruins: ['Αρχαίο Θέατρο', 'ANCIENT THEATRE'], slate: ['Πετροχώρι', 'PETROCHORI'], rim: ['Χώρα', 'CHORA'], quay: ['Λιμάνι', 'LIMANI'],
+  corniche: [null, 'PORT-MÉJEAN'], perche: [null, 'ROQUEVAL'], clue: [null, 'GORGES ROUGES'], firs: [null, 'COL DES SAPINS'], alpe: [null, 'COL DE L’AIGLE'], vignes: [null, 'LA RIBAUDE'], front: [null, 'SAINT-AUBAIN'] };
 export const way = (k) => WAY[k] ?? WAY.null, wayName = (k) => way(k)[1];
 
-export function createForks({ S, path, DS, HALF, TW, VAL, MTN, ptA, ptB, asphaltB, paintB, straw, colour, noise, hash, ch, eng, greek = () => 0, toon, canvasSign, yawAt }) {
+export function createForks({ S, path, DS, HALF, TW, VAL, MTN, ptA, ptB, asphaltB, paintB, straw, colour, noise, hash, ch, eng, greek = () => 0, azur = () => 0, toon, canvasSign, yawAt }) {
   const C = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k), pick = (L, r) => L[Math.floor(r * 0.9999 * L.length)], key = ch('fork');
   const near = (i0, i1) => path.forks.filter((f) => !f.x && f.e >= i0 && f.F <= i1);
   // The wedge at sample i: where along the first arm's normal the other's near edge is (null: they still overlap).
@@ -48,7 +50,7 @@ export function createForks({ S, path, DS, HALF, TW, VAL, MTN, ptA, ptB, asphalt
     return { tri, quad: (a, b, c, d, col, ref, sign) => { tri(a, b, c, col, ref, sign); tri(a, c, d, col, ref, sign); }, p: T.p, c: T.c };
   }
 
-  const signs = greekSigns({ toon, canvasSign, way }), gr = (f) => greek(f.X ?? f.F) > 0.5, attic = greekFork({ S, path, DS, HALF, VAL, MTN, inner, at, P, hash, key, signs }); // (greekroads.js)
+  const signs = greekSigns({ toon, canvasSign, way }), azurSigns = frenchSigns({ toon, canvasSign, way }), fr = (f) => azur(f.X ?? f.F) > 0.5, gr = (f) => fr(f) || greek(f.X ?? f.F) > 0.5, ours = { S, path, DS, HALF, VAL, MTN, inner, at, P, hash, key }, greekOne = greekFork({ ...ours, signs }), frenchOne = frenchFork({ ...ours, signs: azurSigns }), attic = (f) => (fr(f) ? frenchOne : greekOne); // (greekroads.js, frenchroads.js: gr: either)
   const line = (T, A, B, w, c, y = ON) => { const dx = B[0] - A[0], dz = B[2] - A[2], l = Math.hypot(dx, dz) || 1, u = (-dz / l) * w / 2, v = (dx / l) * w / 2; T.quad([A[0] + u, y, A[2] + v], [B[0] + u, y, B[2] + v], [B[0] - u, y, B[2] - v], [A[0] - u, y, A[2] - v], c); };
   function build(i0, i1, { land, road, roadIn }) {
     for (const f of near(i0, i1)) {
@@ -69,7 +71,7 @@ export function createForks({ S, path, DS, HALF, TW, VAL, MTN, ptA, ptB, asphalt
         if (i < f.nose) { const O = o ?? HALF, Q = p ?? HALF; road.quad(P(f, i, HALF, Y), P(f, i, O, Y), P(f, i + 1, Q, Y), P(f, i + 1, HALF, Y), base.clone().multiplyScalar(0.97 + 0.05 * hash(key, i, 3))); road.quad(P(f, i, O - 0.1, Y - 0.03), P(f, i, O + 0.35, Y - 0.06), P(f, i + 1, Q + 0.35, Y - 0.06), P(f, i + 1, Q - 0.1, Y - 0.03), base.clone()); continue; }
         // (each row has points of its own, the same from either side, and two rows are zipped together: with points chosen strip by strip the strips came apart)
         const W0 = o - HALF, W1 = p - HALF, U = cols(W0), V = cols(W1), edge = C(gk ? DIRT : 0x7d7a5a);
-        const g = (t, n) => gk ? attic.ground(f, i, n, t) : (Math.min(t, 1 - t) * (W0 + W1) / 2 < 0.55 ? edge.clone().lerp(C(pick(GRASS, hash(key, i, n + 40))), 0.45) : colour && !en ? straw(colour(i + 0.5, 4 + 9 * t).clone()) : C(pick(GRASS, hash(key, i, n + 40)))).multiplyScalar(0.94 + 0.12 * hash(key, i * 3, n + 90));
+        const g = (t, n) => gk ? attic(f).ground(f, i, n, t) : (Math.min(t, 1 - t) * (W0 + W1) / 2 < 0.55 ? edge.clone().lerp(C(pick(GRASS, hash(key, i, n + 40))), 0.45) : colour && !en ? straw(colour(i + 0.5, 4 + 9 * t).clone()) : C(pick(GRASS, hash(key, i, n + 40)))).multiplyScalar(0.94 + 0.12 * hash(key, i * 3, n + 90));
         for (let u = 0, v = 0; u < U.length - 1 || v < V.length - 1;) {
           const onU = v >= V.length - 1 || (u < U.length - 1 && U[u + 1] + U[u] <= V[v + 1] + V[v]), A = at(f, i, U[u]), E = at(f, i + 1, V[v]);
           if (onU) { land.tri(A, at(f, i, U[u + 1]), E, g((U[u] + U[u + 1]) / 2, u)); u++; } else { land.tri(A, at(f, i + 1, V[v + 1]), E, g((V[v] + V[v + 1]) / 2, v)); v++; }
@@ -106,7 +108,7 @@ export function createForks({ S, path, DS, HALF, TW, VAL, MTN, ptA, ptB, asphalt
       if (f.x) continue; const en = eng(f.F) > 0.5, face = Math.PI, h = (q, k = 0) => hash(key, f.F * 7 + q, k + 300), left = f.kinds[1] ?? null, right = f.kinds[0] ?? null, own = (i) => i >= i0 && i < i1;
       const plate = (mat, w, hh, x, y, z, yaw, back = 0x9ea3a3) => { K.at(x, z, () => K.box(x, y, z, yaw, w, hh, 0.03, back)); addSign(mat, w - 0.01, hh - 0.01, x + Math.sin(yaw) * 0.022, y, z + Math.cos(yaw) * 0.022, yaw); };
       const beside = (i, out) => { const off = limit(i, VAL) + out, p = S(i), x = p.x + Math.cos(p.h) * off, z = p.z - Math.sin(p.h) * off; return [x, Math.min(0.1, heightAt(i, VAL, off)), z, yawAt(i) + Math.PI]; };
-      if (gr(f)) { attic.detail(f, i0, i1, { K, addSign, tree, shrine, limit, heightAt, closed, yawAt }); bars(f); continue; }
+      if (gr(f)) { attic(f).detail(f, i0, i1, { K, addSign, tree, shrine, limit, heightAt, closed, yawAt }); bars(f); continue; }
       // before it, on the driver's left
       const s1 = f.F - 24, s2 = f.F - 52;
       if (own(s1)) { const [x, y, z, yaw] = beside(s1, 1.35); if (en) { K.at(x, z, () => { for (const q of [-0.75, 0.75]) K.tube([[x + Math.cos(yaw) * q, y - 0.3, z - Math.sin(yaw) * q, 0.045], [x + Math.cos(yaw) * q, y + 2.95, z - Math.sin(yaw) * q, 0.045]], 6, 0x7d8182); }); plate(map(left, right), 2.3, 1.65, x + Math.sin(yaw) * 0.07, 2.35, z + Math.cos(yaw) * 0.07, yaw, 0x808688); }
@@ -146,7 +148,7 @@ export function createForks({ S, path, DS, HALF, TW, VAL, MTN, ptA, ptB, asphalt
     function diamondPlate(x, y, z, yaw, s, r) { K.at(x, z, () => { const c = Math.cos(yaw), q = Math.sin(yaw), v = (a, b, d) => [x + c * a + q * d, y + b, z - q * a + c * d]; K.quad(v(0, r, -0.03), v(r, 0, -0.03), v(0, -r, -0.03), v(-r, 0, -0.03), 0x9ea3a3); }); addSign(yellow(), s, s, x, y, z, yaw, Math.PI / 4); }
   }
 
-  const lamps = (i0, i1) => path.forks.filter((f) => !f.x && (gr(f) || eng(f.F) <= 0.5) && f.nose + (gr(f) ? 3 : 5) >= i0 && f.nose + (gr(f) ? 3 : 5) < i1).map((f) => (gr(f) ? [...at(f, f.nose + 3, 0.5), -0.25, -0.97, 'wood'] : at(f, f.nose + 5, 0.5)));
+  const lamps = (i0, i1) => path.forks.filter((f) => !f.x && !fr(f) && (gr(f) || eng(f.F) <= 0.5) && f.nose + (gr(f) ? 3 : 5) >= i0 && f.nose + (gr(f) ? 3 : 5) < i1).map((f) => (gr(f) ? [...at(f, f.nose + 3, 0.5), -0.25, -0.97, 'wood'] : at(f, f.nose + 5, 0.5)));
 
   // ---- what is hit there ----
   const boxes = new Cache();
@@ -154,5 +156,5 @@ export function createForks({ S, path, DS, HALF, TW, VAL, MTN, ptA, ptB, asphalt
   function hit(f, x, z) { let w = null; for (const b of solids(f)) { const u = z - b.z, v = x - b.x, pu = b.hl - Math.abs(u), pv = b.hw - Math.abs(v); if (!(pu > 0 && pv > 0)) continue; const pen = Math.min(pu, pv); if (!w || pen > w.pen) w = pu < pv ? { nx: 0, nz: Math.sign(u) || 1, pen, rock: false, kind: 'post' } : { nx: Math.sign(v) || 1, nz: 0, pen, rock: false, kind: 'post' }; } return w; }
   // For the lab and the map: [{ m, nose, mouth, took, kinds }].
   const marks = () => path.forks.map((f) => ({ m: f.F * DS, nose: f.nose * DS, mouth: f.a * DS, mid: f.mid * DS, end: f.b * DS, took: f.took, ways: f.kinds.map((k) => wayName(k ?? null)), ...(f.x ? { x: true, X: f.X * DS, mouthB: f.b0 * DS, midB: f.m0 * DS, endB: f.a0 * DS, tookB: f.tookB } : null) })); // (x: a crossroads, the same behind it)
-  return { signs, build, detail, lamps, solids, hit, inner, marks, at, dispose: () => { signs.dispose(); for (const m of mats.values()) { m.map?.dispose(); m.dispose(); } } };
+  return { signs, azurSigns, build, detail, lamps, solids, hit, inner, marks, at, dispose: () => { signs.dispose(); azurSigns.dispose(); for (const m of mats.values()) { m.map?.dispose(); m.dispose(); } } };
 }
