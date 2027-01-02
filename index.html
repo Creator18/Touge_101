@@ -159,6 +159,7 @@
     import { createBlob } from './src/effects/blob.js';
     import { createHeadlights } from './src/effects/headlights.js';
     import { AIR } from './src/effects/lamps.js';
+    import { createFarShadow } from './src/render/farshadow.js';
     import { createWorld, SUN_DIR, REFL } from './src/world/world.js';
     import { INK } from './src/world/ink.js';
     import { TONE } from './src/cars/kit/materials.js';
@@ -248,6 +249,7 @@
     sun.shadow.camera.updateProjectionMatrix();
     scene.add(sun);
     scene.add(sun.target);
+    const farShadow = createFarShadow(scene, sun); // (what the sun's own map does not reach)
 
     const ground = new THREE.Mesh(
       new THREE.CircleGeometry(400, 96),
@@ -749,7 +751,7 @@
       course = createWorld(seed, { style, past, near, countries: window.__countries }); // (__countries: dev, a road through countries not open yet: realms.js)
       course.onForget = () => { driver.setStart(course.start); state.past = course.past; };
       state.past = course.past;
-      scene.add(course.group);
+      scene.add(course.group); farShadow.on(course.group);
       state.trackSeed = seed;
       state.trackStyle = style;
       driver.setWorld(course);
@@ -779,7 +781,7 @@
       camera.far = 9000; // Fuji, far across the sea
       camera.updateProjectionMatrix();
       // The sun is low: shadows run long, so the shadow box reaches far toward the sun.
-      Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 260 });
+      Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 260 });
       sun.shadow.camera.updateProjectionMatrix();
       sun.shadow.normalBias = 0.05; // big, steep terrain: no shadow acne on the rock
     }
@@ -1449,10 +1451,11 @@
       climate?.setView?.(q.view);
       const map = q.shadow;
       if (sun.shadow.mapSize.x !== map) { sun.shadow.mapSize.set(map, map); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+      farShadow.size(map);
     }
     applyGfx();
     let lastFrameAt = 0, drawnAt = 0;
-    const litX = new THREE.Vector3(), litY = new THREE.Vector3(), litZ = new THREE.Vector3();
+    const litX = new THREE.Vector3(), litY = new THREE.Vector3(), litZ = new THREE.Vector3(), litF = new THREE.Vector3(), litP = new THREE.Vector3();
     const BASE_FOV = camera.fov;
     let lensAmount = 0;
     // The start (on loading into the car): the car is held while the road ahead is built,
@@ -1468,6 +1471,8 @@
       const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
       const n = sp.cameras.length, part = Math.floor(w / n);
       renderer.setScissorTest(true);
+      litP.copy(sp.cars[0].position).lerp(sp.cars[n - 1].position, 0.5); litZ.set(SUN_DIR[0], SUN_DIR[1], SUN_DIR[2]);
+      farShadow.place(litP, sp.cameras[0], performance.now(), litZ); // (one far map for both halves, from between the cars)
       sp.cameras.forEach((cam, k) => {
         if (Math.abs(cam.aspect - part / h) > 1e-3) { cam.aspect = part / h; cam.updateProjectionMatrix(); }
         const p = sp.cars[k].position;
@@ -1526,9 +1531,11 @@
     function placeSun(p) {
       litZ.set(SUN_DIR[0], SUN_DIR[1], SUN_DIR[2]).normalize();
       litX.set(0, 1, 0).cross(litZ).normalize(); litY.crossVectors(litZ, litX);
+      camera.getWorldDirection(litF).setY(0); if (litF.lengthSq() > 1e-4) p = litP.copy(p).addScaledVector(litF.normalize(), 20); // (most of it lies ahead, where the camera looks)
       const cam = sun.shadow.camera, step = (cam.right - cam.left) / sun.shadow.mapSize.x, a = p.dot(litX), b = p.dot(litY);
       const at = sun.target.position.copy(p).addScaledVector(litX, Math.round(a / step) * step - a).addScaledVector(litY, Math.round(b / step) * step - b);
-      sun.position.copy(at).addScaledVector(litZ, 160);
+      sun.position.copy(at).addScaledVector(litZ, 160); sun.target.updateMatrixWorld();
+      farShadow.place(driveCar.position, camera, performance.now());
     }
     function warmUp(draw) {
       const shown = [], culled = [];

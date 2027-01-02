@@ -22,6 +22,7 @@
    **Points can go below zero: a debt.** In debt nothing new can be bought. A repair is never refused for want of points.
    **No car damage to be seen**: no dents, no broken-looking cars. (Read as: the looks only; hits still hurt engine and handling until the stop. Asked; to be corrected if they meant that too.)
 5. **The start:** driver name, then straight into the world in the **Wren** (`lotus-elise`, Ashcombe Wren). No car select and no upgrading before it; all other cars are locked.
+   **On localhost (dev) the car select stays exactly as it is**, every car and upgrade open, so that the owner can keep checking things. Only players get the new start.
 6. **Garages in the world** sell everything: stop at one and choose to buy a car, upgrade this one, and so on. Nowhere else.
 
 ### How I would build it (proposed)

@@ -45,7 +45,35 @@ const UNDER_Y = 0.3; // m: the body below this is underside (diffuser, exhaust, 
   const line = C.lights_fragment_begin.split('\n').find((l) => l.includes('getShadow( directionalShadowMap'));
   if (!line) return;
   C.lights_fragment_begin = C.lights_fragment_begin.replace(line,
-    `#ifdef TOON\n${line.replace('directLight.color *=', 'toonShadow =')}\n#if defined( INKED )\n\ttoonShadow = min( toonShadow, rockShade( directLight.direction ) );\n#endif\n#else\n${line}\n#endif`);
+    `#if UNROLLED_LOOP_INDEX == 0
+	sunFade = 0.0;
+	#if NUM_DIR_LIGHT_SHADOWS > 1
+	float sunShade = receiveShadow ? sunShadow( sunFade ) : 1.0;
+	#else
+	float sunShade = ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ 0 ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ 0 ] ) : 1.0;
+	#endif
+	#ifdef TOON
+	toonShadow = sunShade;
+	#else
+	directLight.color *= mix( sunShade, 1.0, sunFade );
+	#endif
+#endif
+#ifdef TOON\n#if defined( INKED )\n\ttoonShadow = min( toonShadow, rockShade( directLight.direction ) );\n#endif\n#endif`);
+  // The sun's two maps as one (render/farshadow.js): the near one goes over into the far one before its border, the far one thins out before its own.
+  C.common = C.common + '\nfloat sunFade = 0.0;\n'; // (how far a shadow has faded with distance, 0 … 1)
+  C.shadowmap_pars_fragment = C.shadowmap_pars_fragment + `
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+	float sunEdge( vec4 c ) { vec2 q = abs( c.xy / c.w - 0.5 ) * 2.0; return max( q.x, q.y ); } // (0 in the map's middle, 1 at its border)
+	float sunShadow( out float fade ) {
+		DirectionalLightShadow s0 = directionalLightShadows[ 0 ], s1 = directionalLightShadows[ 1 ];
+		float e0 = sunEdge( vDirectionalShadowCoord[ 0 ] ), e1 = sunEdge( vDirectionalShadowCoord[ 1 ] ), w = smoothstep( 0.8, 0.97, e0 ), a = 1.0, b = 1.0;
+		fade = smoothstep( 0.55, 0.97, e1 ) * w;
+		if ( w < 1.0 ) a = getShadow( directionalShadowMap[ 0 ], s0.shadowMapSize, s0.shadowIntensity, s0.shadowBias, s0.shadowRadius, vDirectionalShadowCoord[ 0 ] );
+		if ( w > 0.0 && fade < 1.0 ) b = getShadow( directionalShadowMap[ 1 ], s1.shadowMapSize, s1.shadowIntensity, s1.shadowBias, s1.shadowRadius, vDirectionalShadowCoord[ 1 ] );
+		return mix( a, b, w );
+	}
+#endif
+`;
   // A lamp that is off costs nothing: its whole block is stepped over (the number of lights never changes, or every
   // program would be compiled again). For all lit materials.
   for (const k of ['point', 'spot']) {
@@ -57,12 +85,12 @@ const UNDER_Y = 0.3; // m: the body below this is underside (diffuser, exhaust, 
     .replace('struct ToonMaterial', 'float toonShadow = 1.0;\nfloat mangaLit = 0.0;\nstruct ToonMaterial')
     .replace('vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;',
       `if ( ! directLight.visible ) return; // (a lamp that is off, or out of reach: twelve of them by day)
-	float lit = dot( geometryNormal, directLight.direction ) * 0.5 + 0.5;
-	lit = mix( min( lit, 0.2 ), lit, smoothstep( 0.42, 0.58, toonShadow ) );
+	if ( directLight.color.r + directLight.color.g + directLight.color.b <= 0.0 ) { toonShadow = 1.0; return; } // (the far map's sun has no light of its own)
+	float open = dot( geometryNormal, directLight.direction ) * 0.5 + 0.5, lit = mix( min( open, 0.2 ), open, smoothstep( 0.42, 0.58, toonShadow ) ), thin = lit < open ? sunFade : 0.0;
 	toonShadow = 1.0;
-	mangaLit = max( mangaLit, lit * min( 1.0, 6.0 * max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) ) ); // (the tone follows whichever light really lights it)
+	mangaLit = max( mangaLit, mix( lit, open, thin ) * min( 1.0, 6.0 * max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) ) ); // (the tone follows whichever light really lights it)
 	#ifdef USE_GRADIENTMAP
-		vec3 irradiance = vec3( texture2D( gradientMap, vec2( lit, 0.0 ) ).r ) * directLight.color;
+		vec3 irradiance = vec3( mix( texture2D( gradientMap, vec2( lit, 0.0 ) ).r, texture2D( gradientMap, vec2( open, 0.0 ) ).r, thin ) ) * directLight.color; // (thin: a far shadow fading, its colour and not its edge)
 	#else
 		vec3 irradiance = mix( vec3( 0.7 ), vec3( 1.0 ), step( 0.5, lit ) ) * directLight.color;
 	#endif`);
