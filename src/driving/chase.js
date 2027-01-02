@@ -61,12 +61,12 @@ export function createChaseCamera(camera, car) {
       let ahead = 0;
       if (near?.at && near.metresAt && v > 5 && s) {
         const m = near.metresAt(p.x, p.z), r = near.at(m, 0), left = (p.x - r.x) * Math.cos(r.heading) - (p.z - r.z) * Math.sin(r.heading);
-        if (Math.abs(left) < 7 && Math.abs(wrap(r.heading - h)) < 1.2) ahead = 6 * D * Math.tanh((wrap(near.at(m + v * 1.2, 0).heading - r.heading) / 2) / (9 * D));
+        if (Math.abs(left) < 7 && Math.abs(wrap(r.heading - h)) < 1.2) ahead = 4 * D * Math.tanh((wrap(near.at(m + v * 1.2, 0).heading - r.heading) / 2) / (9 * D));
       }
       bend += (ahead * M - bend) * fade(dt, 0.25);
 
       const g = s && dt > 0 ? s : null;
-      ax += ((g?.accel ?? 0) / G - ax) * fade(dt, 0.12); ay += ((g?.lateral ?? 0) / G - ay) * fade(dt, 0.16);
+      ax += ((g?.accel ?? 0) / G - ax) * fade(dt, 0.12); ay += ((g?.lateral ?? 0) / G - ay) * fade(dt, 0.25);
       if (first) { yaw.x = h + off; yaw.v = 0; bend = ahead * M; ax = ay = store = 0; dip.x = dip.v = 0; }
       const goal = yaw.x + wrap(h + off + bend - yaw.x), most = spin > 0.5 ? SPIN : TURN, x0 = yaw.x;
       spring(yaw, goal, 0.1 + 0.06 * Math.max(slid, spin), dt);
@@ -95,7 +95,7 @@ export function createChaseCamera(camera, car) {
       const W = V.back ? V : VIEWS.standard, face = self.behind ? yaw.x + Math.PI : yaw.x, fx = Math.sin(face), fz = Math.cos(face), lean = self.behind ? -1 : 1;
       const want = W.back + M * (ax > 0 ? Math.min(0.4, ax * 0.6) : Math.max(-0.4, ax * 0.35)) * lean;
       back = first || was !== CAM.view ? want : back + (want - back) * fade(dt, 0.12);
-      const side = -ay * 0.25 * M; // (toward the outside of the bend)
+      const side = -ay * 0.14 * M; // (toward the outside of the bend)
       const up = W.up + (W.fast - W.up) * smooth(v, 60 / 3.6, 200 / 3.6), s1 = slope * lean;
       const place = (d) => camera.position.set(p.x - fx * d + Math.cos(yaw.x) * side, 0, p.z - fz * d - Math.sin(yaw.x) * side);
 
@@ -117,7 +117,7 @@ export function createChaseCamera(camera, car) {
       const drop = (W.up - 0.9) / (W.back + 2); // how far down it looks on the level
       at.set(camera.position.x + fx * 10, camera.position.y + (slope * lean - drop - (ax < 0 ? -ax : 0) * D * M) * 10, camera.position.z + fz * 10);
       camera.up.set(0, 1, 0); camera.lookAt(at);
-      camera.rotateY(k * 0.35 * D * n(0)); camera.rotateX(k * 0.35 * D * n(1)); camera.rotateZ(clamp(ay, -1.2, 1.2) * 1.5 * D * M * lean + k * 0.5 * D * n(2));
+      camera.rotateY(k * 0.35 * D * n(0)); camera.rotateX(k * 0.35 * D * n(1)); camera.rotateZ(clamp(ay, -1.2, 1.2) * 0.6 * D * M * lean + k * 0.5 * D * n(2));
       camera.position.x += k * 0.03 * n(4); camera.position.y += k * 0.03 * n(5);
       first = false; was = CAM.view;
     },

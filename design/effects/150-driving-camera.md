@@ -102,7 +102,7 @@ The last line gets worse with a lower camera, not better: 13 m is 0.5 s at 90 km
 |---|---|
 | power, 0.5 g | 0.3 m back, over 0.25 s |
 | brakes, 1 g | 0.35 m nearer, looks 1 degree down |
-| side, 1 g | 0.25 m to the outside, roll 1.5 degrees into the bend |
+| side, 1 g | 0.14 m to the outside, roll 0.6 degrees into the bend, both over 0.25 s (were 0.25 m and 1.5 degrees: the player found it tilted too much in turns) |
 | wall | shake |
 | landing | dips 0.12 m, back in 0.3 s |
 | wheels off the ground | height holds; the car falls in the picture |
@@ -158,3 +158,5 @@ Code: `src/driving/chase.js` (moved out of drive.js). Measured with `.claude/ski
 
 Seen on screen at 1280x720 (rain, city): grip driving, 35 and 50 degree slides (posed, one each way), all four views, look back, settings and controls pages.
 **Not checked:** split screen, the bonnet view on the Carry, other people's comfort over three minutes, driving by hand. **For the owner:** drive both drift settings and choose the default.
+
+**Calmer in turns (2 January 2027, the player's wish).** Less tilt, less sideways sway, and the look into the bend ahead goes to 4 degrees, not 6. In a run of 0.9 g bends from side to side: tilt 1.24 to 0.46 degrees at most, its speed 2.2 to 0.8 degrees a second, sway 21 to 11 cm. How it follows a drift, hits, landings, slopes and the lens are as they were.
