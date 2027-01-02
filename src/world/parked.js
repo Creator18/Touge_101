@@ -57,6 +57,12 @@ export function taken(n, share, r) {
   for (let k = 0; k < len; k++) if (k !== hole) out[from + k] = true; return out;
 }
 
+// Is a noted car there, at hour h of day d? Asked when its piece of road is made, far ahead: a car never comes or goes in view. By where it stands: some never move, some are off to work by day, some only
+// come by day, and on any day a few are where they were not the day before.
+export function isIn(c, h, d) {
+  const q = (n) => { const s = Math.sin(c.x * 12.9898 + c.z * 78.233 + n * 37.719) * 43758.5453; return s - Math.floor(s); }, kind = q(0), day = q(1 + (((d % 16) + 16) % 16));
+  if (kind < 0.4) return day < 0.95; if (kind < 0.7) return h > 7.5 + q(40) && h < 16.5 + 2.5 * q(41) ? day < 0.35 : day < 0.92; return h > 7.5 + 2 * q(40) && h < 18 + 4 * q(41) ? day < 0.85 : day < 0.3;
+}
 export function park(B, F, id, paint) {
   const o = F(0, 0, 0), f = F(1, 0, 0);
   (B.cars ??= []).push({ id, paint, x: o[0], y: o[1], z: o[2], yaw: Math.atan2(f[0] - o[0], f[2] - o[2]), anchor: B.anchor ? [...B.anchor] : null });

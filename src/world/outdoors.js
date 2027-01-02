@@ -29,6 +29,7 @@ const RULES = {
   shut2: (s) => s.storm || night(s.h, s.y ? 22.8 : 21.4, 7.9),                          // (others only at night, earlier when it is cold)
   open2: (s) => !RULES.shut2(s),
   roll: (s) => night(s.h, 20.4, 8.6),                                                   // a shop's roller shutter, down
+  ...Object.fromEntries([0, 1, 2, 3].map((k) => [`bins${k}`, (s) => (s.h >= 18 ? s.d + 1 : s.d) % 4 === k && (s.h >= 18 || s.h < 12)])), // wheelie bins at the gate: a street's own day in four, from the evening before
   awning: (s) => !s.foul && !s.storm && night(s.h, 8.8, 19.4),
 };
 // p: in the world; n: its cloth's face; d: m under the line it hangs from. The wind leans it over and it flutters about there, more at the foot; almost still in calm air.
@@ -52,7 +53,7 @@ export function createOutdoors({ toon, CL, propMat }) {
   line.vertexShader = `attribute vec2 iH;\n${STIR}` + line.vertexShader.replace('b = (modelMatrix * vec4(iB, 1.0)).xyz, ca', 'b = (modelMatrix * vec4(iB, 1.0)).xyz; if (iH.x > 0.0) a = stir(a, nA, iH.x); if (iH.y > 0.0) b = stir(b, nA, iH.y); vec3 ca');
 
   let was = null, n = 0;
-  const state = () => ({ h: CL.uHour.value, w: CL.uSeason.value.w > 0.5, y: CL.uSeason.value.y > 0.5, foul: (CL.sky.rain ?? 0) > 0.12 || CL.fresh > 0.12, snow: CL.fresh > 0.3 || CL.uSnow.value > 0.5, storm: CL.wind.gust > 0.8, wet: CL.uWet?.value ?? 0 });
+  const state = () => ({ h: CL.uHour.value, d: CL.day ?? 0, w: CL.uSeason.value.w > 0.5, y: CL.uSeason.value.y > 0.5, foul: (CL.sky.rain ?? 0) > 0.12 || CL.fresh > 0.12, snow: CL.fresh > 0.3 || CL.uSnow.value > 0.5, storm: CL.wind.gust > 0.8, wet: CL.uWet?.value ?? 0 });
   const should = (o, s) => RULES[o.userData.habit]({ ...s, h: (s.h - o.userData.shift + 24) % 24 });
   function meshes(outs, shift = 0) {
     const L = [];
@@ -90,6 +91,12 @@ export function createOutdoors({ toon, CL, propMat }) {
 export function leaves(B, p, open, shut, closed = 0.14) {
   const P = B.F(...p), s = Math.sin(P[0] * 12.9898 + P[1] * 37.719 + P[2] * 78.233) * 43758.5453, q = s - Math.floor(s);
   if (q < closed) shut(); else if (q < closed + 0.28) { B.out('open1', open); B.out('shut1', shut); } else if (q < closed + 0.52) { B.out('open2', open); B.out('shut2', shut); } else open();
+}
+// Wheelie bins at a house's gate, n of them side by side along u from u0, their fronts toward +w: at w, on the ground y(u, w). The whole street's go out together (street: any number, the row's own).
+export function bins(B, u0, w, n, y, street, rnd) {
+  B.out(`bins${street & 3}`, () => { for (let k = 0; k < n; k++) { const hex = [0x3a4a42, 0x35445c, 0x4a4d50][Math.floor(rnd(k) * 3)], lid = rnd(k + 9) < 0.4 ? 0x7a5540 : hex, u = u0 + k * 0.68, t = (rnd(k + 5) - 0.5) * 0.3; B.within(u, y(u, w), w, t, () => {
+    const a = 0.23, b = 0.28, q = 0.27, s = 0.34, H = 0.98, P = [[-a, 0.06, -q], [a, 0.06, -q], [a, 0.06, q], [-a, 0.06, q]], Q = [[-b, H, -s], [b, H, -s], [b, H, s], [-b, H, s]], m = [0, 0.5, 0];
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; B.quad(P[i], P[j], Q[j], Q[i], hex, m, i === 2 ? 1.06 : 0.94); } B.box(-b - 0.02, b + 0.02, H, H + 0.07, -s - 0.02, s + 0.04, lid, { inset: 0.03 }); B.box(-b, b, H - 0.02, H + 0.05, -s - 0.1, -s - 0.02, hex); for (const g of [-1, 1]) B.box(g * 0.25 - 0.03, g * 0.25 + 0.03, 0, 0.2, -s - 0.04, -s + 0.16, 0x1c1d20); }); } });
 }
 // A roller shutter over a shop's front: slats from v0 up to v1, in its wall's frame F(u, v, d).
 export function roller(B, F, u0, u1, v0, v1, d, hex = 0x9aa3a6) {

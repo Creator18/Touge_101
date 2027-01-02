@@ -244,7 +244,7 @@ export function createClimate({ scene, sun, hemi, audio } = {}) {
       wind: { x: here * Math.cos(veer), z: here * Math.sin(veer), gust: Math.min(1, here / 7) },
       fog: scene.fog ? [scene.fog.near, scene.fog.far] : null,
       season: [seasonW.x, seasonW.y, seasonW.z, seasonW.w], snow: landSnow, roadSnow, fresh: Math.min(1, W.snow * 1.5), ice, wet, grip, air: airC, road: roadC, rain: W.rain, dt,
-      hour, lamps, petals: season === 'spring' || season === 'fall' ? season : 'none', sunShafts: (1 - cl) * (1 - W.fog * 0.5) * (weights[2] * 0.8 + weights[0] * (0.35 + 0.65 * Math.max(wet, 0.6 * seasonW.x + 0.7 * seasonW.z)) + weights[1] * (0.12 + 0.6 * wet)), // (they want damp air: a misty morning, after rain)
+      hour, day, lamps, petals: season === 'spring' || season === 'fall' ? season : 'none', sunShafts: (1 - cl) * (1 - W.fog * 0.5) * (weights[2] * 0.8 + weights[0] * (0.35 + 0.65 * Math.max(wet, 0.6 * seasonW.x + 0.7 * seasonW.z)) + weights[1] * (0.12 + 0.6 * wet)), // (they want damp air: a misty morning, after rain)
       haze: Math.min(1, Math.max(W.fog, W.rain * 0.7, W.snow * 0.8)),
       shaftTint: weights[2] > weights[0] + weights[1] ? 0xffd9a8 : 0xfff0dc,
     });

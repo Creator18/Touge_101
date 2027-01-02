@@ -436,3 +436,9 @@ Two more things on the same rules (`outdoors.js`: `leaves` for a window's pair o
 - Cost: at most one draw a kind, 70 to 102 triangles a bird, no shadows.
 - **Looked at** (`bird-shot.js`): each kind close up; the cove, the harbour and the Riviera's front from behind the car. Out or in tested at 5:00, 11:00 and 23:00, in all seasons and three kinds of weather.
 - **Not checked**: in motion at speed, frame times, a swallow's loop against the highest roofs. No birds sit on roofs or wires yet.
+
+### Parked cars and bins that vary (done 2 January 2027)
+- **Parked cars** (`isIn`, parked.js): four in ten seldom move; three in ten are mostly gone in working hours; three in ten mostly come by day. Worked out from the rule on 4,000 places: 71 to 85 % are there at any hour (before: always all), and about a quarter differ from one day to the next. Decided when a piece of road is made, far ahead, so none comes or goes in view. It holds everywhere cars stand, lay-bys and ports too.
+- **Wheelie bins** (`bins`, outdoors.js) at the gates of England's Victorian terraces: each street has its own day in four, from 18:00 the evening before until noon. Most houses put out one or two, in green, navy or grey, some with a brown lid. A day is a season in this game, so at any time about a quarter of the streets have theirs out.
+- The climate now tells the world which day it is (`CL.day`). With the time of day locked the day stands still, and so do these.
+- **Looked at**: a boulevard's bins at 9:00 over four days. **Not checked**: the cars by eye at different hours, online (two players may see different cars parked), the cottages and coastguard rows have no bins.

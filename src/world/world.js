@@ -70,7 +70,7 @@ import { createKerbs } from './kerbs.js';
 import { createPavement } from './pavement.js';
 import { createEdge } from './edge.js';
 import { createLayby } from './layby.js';
-import { parkedCars } from './parked.js';
+import { isIn, parkedCars } from './parked.js';
 import { createTrees, hollow } from './trees.js';
 import { createRoadside } from './roadside.js';
 import { createRest } from './rest.js';
@@ -179,7 +179,7 @@ export function setClimate(c) {
   if (c.wet != null) { CL.uWet.value = c.wet; CL.uWetLand.value = c.wet * 0.35; CL.uWetT.value = Math.max(0, 1.6 * c.wet - 0.6, Math.min(c.wet, Math.max(c.rain ?? c.wet, 1.5 * (c.roadSnow ?? 0)))); CL.sky.rain = c.rain ?? 0; }
   for (const k of ['lamps', 'petals', 'sunShafts', 'shaftTint', 'haze']) if (c[k] != null) CL[k] = c[k];
   if (c.lamps != null) CL.uRetro.value = c.lamps;
-  if (c.hour != null) CL.uHour.value = c.hour;
+  if (c.hour != null) CL.uHour.value = c.hour; if (c.day != null) CL.day = c.day;
   if (c.wind) Object.assign(CL.wind, c.wind);
   if (c.rain != null) { CL.uRain.value = c.rain; CL.uTime.value = (CL.uTime.value + (c.dt ?? 0)) % 1000; }
   if (c.fog) { CL.fog.set(...c.fog); INK.reach.value = Math.min(1, 0.22 + c.fog[1] / 1500) * (1 - 0.25 * (c.rain ?? 0)) * (1 - 0.3 * Math.min(1, c.snow ?? 0)); } // (mist, rain and snow take the lines away)
@@ -2158,7 +2158,7 @@ export function createWorld(seed = 1, { style = 'coast', past = [], near = 0, co
     for (const o of meshes) { yield* lift(o); yield; }
     chk.ink = []; for (const o of meshes) { const l = yield* ink(o, k * C + C / 2); if (l) chk.ink.push(l); yield; }
     for (const o of meshes) if (o.isMesh && !sharedGeo.has(o.geometry)) { pack(o.geometry); yield; }
-    for (const [list, final] of chk.carsHere ?? []) for (const c of list) chk.group.add(parked.stand(c, final ? (x, y, z) => y + leanAt(x, z) : (x, y, z, an) => (an ? liftRigidY(an[0], y, an[1]) : liftY(y, z)) + leanAt(x, z)));
+    for (const [list, final] of chk.carsHere ?? []) for (const c of list) if (isIn(c, CL.uHour.value, CL.day ?? 0)) chk.group.add(parked.stand(c, final ? (x, y, z) => y + leanAt(x, z) : (x, y, z, an) => (an ? liftRigidY(an[0], y, an[1]) : liftY(y, z)) + leanAt(x, z)));
     if (kind === 'terrain') for (const [x, y, z, turn] of chalk.lamps(k * C, (k + 1) * C)) { const g = new THREE.Group(), beam = new THREE.Mesh(lightBeam, lightBeamMat); beam.renderOrder = 3; g.add(new THREE.Mesh(lightLens, glowMat), beam); g.position.set(x, y + leanAt(x, z), z); g.userData.turn = turn; g.visible = CL.lamps > 0.35; nightGroups.push(g); chk.group.add(g); }
     return chk;
   }
