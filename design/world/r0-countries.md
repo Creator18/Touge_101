@@ -7,7 +7,7 @@ Built 31 December 2026: `src/world/realms.js`, its wiring in `world.js`, `backdr
   With Japan and England alone this gives exactly the roads there were.
 - A country is closed until `open: true`: then no road goes there. A test road can (`createWorld(seed, { countries })`, or `window.__countries` before `__dev.buildRoad`).
 - "Not Japan" (`abroad`) and "England" (`eng`) are now two questions. About 30 places asked the second and meant the first.
-- A shore road belongs to one of the two countries it joins (`shore` in the list): England before the Riviera before Japan. Only an English one gets villas, huts and green lamps.
+- A shore road belongs to one of the two countries it joins (`shore` in the list): the country it leads to, and Greece's on the way back to Japan (2 January 2027: Greece 3, Riviera 2, England 1, Japan 0. Before, England and Greece came first and the Riviera's own front was on no road once Greece opened). Only an English one gets villas, huts and green lamps.
 - Far land: one group a country, two at most to be seen at once, and only over the middle third of a shore road.
 
 ## When a country opens, every road past it moves

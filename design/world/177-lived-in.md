@@ -419,4 +419,4 @@ Two more things on the same rules (`outdoors.js`: `leaves` for a window's pair o
 - The Greek cafés' canopies stay out: they serve until half past midnight.
 - **Looked at** (`wash-shot.js` with `habit`, `hours-sheet.js` with `out`): the Greek sea front at 10:00, 14:00 and 23:36; the Riviera's sea front and the perched village at 10:00, 14:30, 23:30 and a winter's 18:30; the old capital at 12:00 and 23:00.
 - **Not checked**: the vineyards' and olive farms' shutters close up, rain and storm by eye, frame times.
-- **Found on the way**: since Greece opened, no road comes to the Riviera's own sea front (zones/sea-front.md): every shore road it has a share in goes to England or Greece (`shore` in realms.js). Seen only with `window.__countries = ['riviera', 'japan']`.
+- **Found on the way**: since Greece opened, no road came to the Riviera's own sea front (zones/sea-front.md): every shore road it had a share in went to England or Greece. Put right the same day (world/r0-countries.md): the road from England to the Riviera is that front again. Looked at on seeds 3, 5 and 8, both ends; no holes in 342,000 points (seed 3, 16.7 to 17.5 km).

@@ -15,6 +15,8 @@
 //   r.pairs[0].examples // metres, side, offset from the road centre, depth, for repro / screenshots
 // A long range runs > 30 s: start it as a job (window.__job = C.run(...).then(...)) and poll.
 //
+// It sees only what is drawn with Props: pieces built with Solid (solid.js: the sea fronts, the Riviera, Greece, most newer kits) are NOT recorded. Few or no pieces means untested, not clean.
+//
 // Reading it:
 //   - Each clash group is "drawer A × drawer B": the function chain that drew each piece
 //     (e.g. building<draw england.js:151 × tree<draw england.js:396).

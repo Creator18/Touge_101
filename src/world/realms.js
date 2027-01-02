@@ -8,14 +8,14 @@
 //   ways     what an arm of a fork or crossroads can lead to (null: the open country). None: no forks there
 //   crosses  what a crossroads can be come to from
 //   tunnels  what its tunnels are called: [Japanese, Latin]; [null, name]: one line
-//   shore    how far it has a say in the shore road's look: of the two countries a shore road joins, the one with the higher
+//   shore    how far it has a say in the shore road's look: of the two countries a shore road joins, the one with the higher (so, in their order: each has its own front as one comes to it)
 export const REALMS = [
   { id: 'japan', open: true, shore: 0, towns: false, ways: ['town', 'village', 'tea', 'forest', 'freeway', null], crosses: ['town', 'village', 'tea', 'forest', null], tunnels: null },
-  { id: 'england', open: true, shore: 2, towns: true, ways: ['cotswold', 'moor', 'downs', 'gorge', 'holloway'], crosses: ['cotswold', 'moor', 'downs', 'gorge', 'holloway', 'mill'],
+  { id: 'england', open: true, shore: 1, towns: true, ways: ['cotswold', 'moor', 'downs', 'gorge', 'holloway'], crosses: ['cotswold', 'moor', 'downs', 'gorge', 'holloway', 'mill'],
     tunnels: [[null, 'HOLLINS'], [null, 'FELLGATE'], [null, 'ASHCOMBE'], [null, 'GREYSTONE'], [null, 'WINDY NAB']] },
-  { id: 'riviera', open: true, shore: 1, towns: true, ways: ['perche', 'clue', 'firs', 'alpe'], crosses: ['vignes'],
+  { id: 'riviera', open: true, shore: 2, towns: true, ways: ['perche', 'clue', 'firs', 'alpe'], crosses: ['vignes'],
     tunnels: [[null, 'ROCHE ROUSSE'], [null, 'MALPEY'], [null, 'LES CIGALES'], [null, 'SAINT-ELME'], [null, 'COL DU PIN']] },
-  { id: 'greece', open: true, shore: 1.5, towns: true, ways: ['mani', 'pillars', 'ruins', 'slate'], crosses: ['olives'],
+  { id: 'greece', open: true, shore: 3, towns: true, ways: ['mani', 'pillars', 'ruins', 'slate'], crosses: ['olives'],
     tunnels: [['ΑΣΠΡΟΒΡΑΧΟΣ', 'ASPROVRACHOS'], ['ΠΥΡΓΑΚΙ', 'PYRGAKI'], ['ΠΛΑΤΑΝΟΣ', 'PLATANOS'], ['ΜΑΥΡΗ ΠΕΤΡΑ', 'MAVRI PETRA'], ['ΑΝΕΜΟΣ', 'ANEMOS']] },
 ];
 const mod = (a, n) => ((a % n) + n) % n;
