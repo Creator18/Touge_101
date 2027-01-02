@@ -22,8 +22,7 @@ export function englishKit(D) {
   const quoin = (F, E, l, v0, v1, hex, size = [0.5, 0.34]) => { const p = B.F(...F(0, v0, 0)); mas.corner(F, E, l, v0, v1, { hex: shades(hex), key: Math.abs(p[0] * 1.3 + p[2] * 2.1) % 311, size, out: 0.045, lite: true }); };
   // A house's front and its two ends, as masonry sees them: [front, right end, left end], a half its length, f half its depth.
   const sides = (c, a, f) => [(u, v, d = 0) => [c - a + u, v, f + d], (u, v, d = 0) => [c + a + d, v, f - u], (u, v, d = 0) => [c - a - d, v, u - f]], gableOf = (H, rh) => (t) => H + rh * (1 - Math.abs(2 * t - 1));
-  // A wall built in short lengths: its ends are toothed by where they stand, so the next length's stones take them up.
-  const toothed = (F, l, far = 0.12) => { const A = B.F(...F(0, 0, 0)), Z = B.F(...F(l, 0, 0)), s = (P, v) => far * Math.sin((P[1] + v) * 15 + P[0] * 5.1 + P[2] * 3.7); return (u, v, d = 0) => F(u + mix(s(A, v), s(Z, v), u / l), v, d); };
+  const { toothed } = mas;
   const holed = (F, u0, holes, side = 0.05, under = 0.13, over = 0.22) => { for (const h of holes) mas.hole(F, h.u0 - u0 - side, h.u1 - u0 + side, h.v0 - under, h.v1 + over); return F; };
   // ---- walls with holes in them ----
   // A wall facing +w at w, from (u0, v0) to (u1, v1), with openings { u0, u1, v0, v1, d: how deep, fill(hole) }.

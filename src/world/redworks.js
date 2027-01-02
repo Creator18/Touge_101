@@ -1,3 +1,4 @@
+import { createMasonry } from './masonry.js';
 // What is built along the Riviera's red corniche (redcoast.js lays it out; design/zones/red-corniche.md): the arched rail viaduct behind
 // the beach, the tan parapet along the road, the villas in the valley. Drawn with englishKit's tools: D (harbour.js's kit), B a Solid.
 //
@@ -10,7 +11,7 @@ const BRICK = [0xc98871, 0xc2806a, 0xcf917a], STONE = [0xe6d8b6, 0xdccca6, 0xead
 const TAN0 = [0xd9bf92, 0xd1b587, 0xe0c89e], COPE0 = 0xe9d7b3, WHITE = 0xf6f2e6, TILE = [0xcf6e42, 0xda7f50, 0xc46239, 0xe09262], TRIM = 0xf6f0e0, GLASS = 0x39505c, WARM = 0xffd28a, DARK = 0x1b242c;
 
 export function redWorks(D, red) {
-  const { B, glow } = D, TAN = red.tan ?? TAN0, COPE = red.cope ?? COPE0, drop = red.drop, box = (...a) => B.box(...a), quad = (...a) => B.quad(...a), bar = (...a) => B.bar(...a);
+  const mas = createMasonry(D.B), { B, glow } = D, TAN = red.tan ?? TAN0, COPE = red.cope ?? COPE0, drop = red.drop, box = (...a) => B.box(...a), quad = (...a) => B.quad(...a), bar = (...a) => B.bar(...a);
   const at = (x, z, Y, t, n) => { B.anchor = [x, z]; B.k = 1; B.yaw = Math.atan2(n[0], n[1]); B.o = [x, Y, z]; B.F = (u, v, w) => [x + t[0] * u + n[0] * w, drop(Y + v, z), z + t[1] * u + n[1] * w]; };
   const world = () => { B.anchor = null; B.k = 1; B.F = (x, Y, z) => [x, drop(Y, z), z]; }, rnd = (i, n) => { const x = Math.sin(i * 91.7 + n * 173.3) * 43758.5453; return x - Math.floor(x); };
 
@@ -85,11 +86,11 @@ export function redWorks(D, red) {
       if (!here(i)) continue; const A = G(i, 1.3), Z = G(i + 1, 1.3), A2 = G(i, 2.1), Z2 = G(i + 1, 2.1); if (!A || !Z || !A2 || !Z2) continue; world();
       const nn = (p, q) => { const l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1; return [(q[0] - p[0]) / l, (q[2] - p[2]) / l]; }, na = nn(A, A2), nz = nn(Z, Z2), sand = red.sandAt(i) > 0.4, h = sand ? 0.42 : 0.6, w = 0.2, r = (n) => rnd(i, n), M = [(A[0] + Z[0]) / 2, (A[1] + Z[1]) / 2 + 0.3, (A[2] + Z[2]) / 2];
       const pt = (t, v, g, d = 0) => [mix(A[0] + na[0] * g * (w + d), Z[0] + nz[0] * g * (w + d), t), mix(A[1], Z[1], t) + v, mix(A[2] + na[1] * g * (w + d), Z[2] + nz[1] * g * (w + d), t)];
-      for (const g of [1, -1]) { quad(pt(0, g > 0 ? -0.7 : -0.25, g), pt(1, g > 0 ? -0.7 : -0.25, g), pt(1, h, g), pt(0, h, g), TAN[1], M); for (let q = 0; q < 5; q++) { const t = 0.8 * r(q + g * 9), l = 0.14 + 0.16 * r(q + 20 + g * 9), v = h * (0.05 + 0.24 * (q % 3)) + 0.02; quad(pt(t, v, g, 0.012), pt(Math.min(0.99, t + l), v, g, 0.012), pt(Math.min(0.99, t + l), v + 0.13, g, 0.012), pt(t, v + 0.13, g, 0.012), dim(pick(TAN, r(q + 40)), 0.9 + 0.2 * r(q + 60 + g)), M); } quad(pt(0, h, g, 0.05), pt(1, h, g, 0.05), pt(1, h + 0.1, g, 0.05), pt(0, h + 0.1, g, 0.05), COPE, M); quad(pt(0, h, g, 0.05), pt(1, h, g, 0.05), pt(1, h, 0), pt(0, h, 0), COPE, [M[0], M[1] + 9, M[2]]); }
+      for (const g of [1, -1]) { quad(pt(0, g > 0 ? -0.7 : -0.25, g), pt(1, g > 0 ? -0.7 : -0.25, g), pt(1, h, g), pt(0, h, g), TAN[1], M); { const L = Math.hypot(Z[0] - A[0], Z[2] - A[2]) || 1, e = (X, v) => 0.11 * Math.sin((X[1] + v) * 17 + X[0] * 5.1 + X[2] * 3.7), F = (u, v, d = 0) => { const t = u / L; return pt(t + mix(e(A, v), e(Z, v), t) / L, v, g, d); }; mas.wall(F, L, g > 0 ? -0.5 : -0.1, h - 0.01, { hex: [TAN[0], TAN[1], TAN[2] ?? TAN[0], dim(TAN[1], 0.9), dim(TAN[0], 1.05), dim(TAN[1], 0.82)], cell: [0.42, 0.19], cover: 2, out: 0.035, gap: 0.008, key: 311 * r(70 + g), lite: true }); } quad(pt(0, h, g, 0.05), pt(1, h, g, 0.05), pt(1, h + 0.1, g, 0.05), pt(0, h + 0.1, g, 0.05), COPE, M); quad(pt(0, h, g, 0.05), pt(1, h, g, 0.05), pt(1, h, 0), pt(0, h, 0), COPE, [M[0], M[1] + 9, M[2]]); }
       quad(pt(0, h + 0.1, 1, 0.05), pt(1, h + 0.1, 1, 0.05), pt(1, h + 0.1, -1, 0.05), pt(0, h + 0.1, -1, 0.05), COPE, [M[0], M[1] - 9, M[2]]);
       for (const e of [0, 1]) if (!here(e ? i + 1 : i - 1)) { const f = e ? 1 : 0, b = e ? 0.72 : 0.28, o = e ? 1.02 : -0.02, V = (t, v, g) => pt(t, v, g, 0.065), E = (x) => [x[0], x[1], x[2]]; for (const g of [1, -1]) quad(E(V(b, -0.2, g)), E(V(o, -0.2, g)), E(V(o, h + 0.115, g)), E(V(b, h + 0.115, g)), WHITE, M); quad(V(o, -0.3, 1), V(o, -0.3, -1), V(o, h + 0.115, -1), V(o, h + 0.115, 1), WHITE, M); quad(V(b, h + 0.115, 1), V(o, h + 0.115, 1), V(o, h + 0.115, -1), V(b, h + 0.115, -1), WHITE, [M[0], M[1] - 9, M[2]]); void f; }
       if (sand) { const a = pt(0, 0, 0), b = pt(1, 0, 0), y = h + 0.1, U = (p, v) => [p[0], p[1] + v, p[2]]; bar(U(a, y), U(a, y + 0.72), 0.07, 0.07, WHITE); for (const v of [0.36, 0.7]) bar(U(a, y + v), U(b, y + v), 0.055, 0.055, WHITE); if (red.sandAt(i + 1) <= 0.4 || !here(i + 1)) bar(U(b, y), U(b, y + 0.72), 0.07, 0.07, WHITE); }
-      if (++c % 14 === 0) yield 'red parapet';
+      mas.done(); if (++c % 14 === 0) yield 'red parapet';
     }
   }
 

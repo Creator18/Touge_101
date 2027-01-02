@@ -11,6 +11,7 @@
 //   M.frame(F, u, v, a, h, { hex, key })               the dressed stones round an opening, and its hole
 //   M.along([{ p, n, h, top }, …])                      a wall that follows the road: p its foot [x, y, z], n [x, z] out of it, top where it ends above (it may lean) → { L, F, hi }
 //   M.cap(R, { v, half, h, hex, len, key })              loose slabs on top of such a wall, each its own length and height, half m to each side of R (front: how far on its outer side, if not the same)
+//   M.toothed(F, L)                                    F for one short length of a longer wall: no upright joint where the next begins
 //   M.done()                                             lays them all (each in the frame it was asked for in)
 //
 // cell: [length, height] of a middling stone, m. cover: how much of the wall shows its stones, 0 … 1; the rest is pointed
@@ -107,11 +108,15 @@ export function createMasonry(B) {
     }
   }
 
+  const placed = (F, v) => { const p = B.F(...F(0, v, 0)); return Math.abs(p[0] * 1.7 + p[2] * 0.9 + v * 3.1) % 311; }; // (no key given: from where it stands)
+  // A wall built in short lengths: its ends are toothed by where they stand, so the next length's stones take them up.
+  const toothed = (F, l, far = 0.12) => { const A = B.F(...F(0, 0, 0)), Z = B.F(...F(l, 0, 0)), s = (P, v) => far * Math.sin((P[1] + v) * 15 + P[0] * 5.1 + P[2] * 3.7); return (u, v, d = 0) => F(u + mix(s(A, v), s(Z, v), u / l), v, d); };
+
   return {
-    along, cap,
+    along, cap, toothed,
     frame: frame_, block: stone,
     hole: (F, u0, u1, v0, v1) => { holesOf(F).push([Math.min(u0, u1), Math.max(u0, u1), Math.min(v0, v1), Math.max(v0, v1)]); },
-    wall: (F, L, v0, v1, o = {}) => { jobs.push({ n: 1, F, L, v0, v1, cell: [0.5, 0.27], cover: 0.5, out: 0.045, key: 1, gap: 0.011, fr: frameNow(), ...o }); },
+    wall: (F, L, v0, v1, o = {}) => { jobs.push({ n: 1, F, L, v0, v1, cell: [0.5, 0.27], cover: 0.5, out: 0.045, key: o.key ?? placed(F, v0), gap: 0.011, fr: frameNow(), ...o }); },
     corner: (F, E, l, v0, v1, o = {}) => { jobs.push({ n: 0, F, E, l, v0, v1, size: [0.66, 0.42], out: 0.04, key: 1, fr: frameNow(), ...o }); },
     done: () => { if (STONES.on) for (const n of [0, 1]) for (const j of jobs) if (j.n === n && ((lite = !!j.lite), true)) as(j.fr, () => (n ? (j.bond ? bonded(j) : wall(j)) : corner(j))); lite = false; jobs = []; faces.clear(); },
   };
