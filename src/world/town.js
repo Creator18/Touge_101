@@ -3,6 +3,7 @@ import { canvasSign } from './track.js';
 import { Solid } from './solid.js';
 import { ROOMS, setRooms } from './hours.js';
 import { CARS, next, reach, lean, taken, parkCar } from './parked.js';
+import { pegged } from './outdoors.js';
 
 // A town's plots (upgrade items 64 to 71; design/zones/town-house.md, bungalow.md, modern-house.md, block-walls.md, carports.md, konbini.md,
 // ramen-stall.md, gravel-lots.md). World.js says where a plot is and what kind; every choice comes from the r(n) it hands in.
@@ -83,8 +84,7 @@ export function createTown({ toon, CL }) {
     const pipe = (x, v0, v1, z, hex = PIPE, w = 0.05) => B.box(x - w, x + w, v0, v1, z, z + w * 1.7, hex, { open: 'br' });
     function meters(x, z) { B.box(x - 0.11, x + 0.11, 1.55, 1.92, z, z + 0.13, 0xb5a88e, { open: 'r' }); disc(x, 1.78, z + 0.134, 0.075, 0x2c3236); pipe(x, 1.92, 2.9, z, 0xa8a598, 0.025); B.box(x + 0.32, x + 0.62, 0.42, 0.72, z + 0.03, z + 0.2, 0xa9aaa6, { open: '' }); flat(x + 0.4, x + 0.54, 0.58, 0.67, z + 0.204, 0xe6e4da); for (const e of [0.38, 0.56]) pipe(x + e, 0, 0.42, z + 0.08, 0xa9aaa6, 0.022); }
     function washing(x, w, v, z, r) { // two poles, a few different things pegged along them
-      for (const q of [0, 1]) B.box(x - w / 2, x + w / 2, v - 0.02, v + 0.02, z - 0.18 - q * 0.22, z - 0.14 - q * 0.22, 0xb8bcc0, { open: '' }); let u = x - w / 2 + 0.15, k = 0; while (u < x + w / 2 - 0.3) { const q = r(1500 + k), big = q < 0.34, l = big ? 0.95 : q < 0.7 ? 0.52 : 0.3, d = big ? 1.0 : q < 0.7 ? 0.66 : 0.42, hex = [0xf2f1ec, 0xe9ecee, 0xb7cbdc, 0x2f4470, 0xb0423a, 0xe4c98a, 0xf2f1ec][Math.floor(r(1520 + k) * 7) % 7], s = 0.05 * (r(1540 + k) - 0.5), zz = z - 0.16 - (k % 2) * 0.22; if (u + l > x + w / 2) break;
-        const V = [[u, v, zz], [u + l, v, zz], [u + l + s, v - d, zz + 0.05], [u + s, v - d * 0.96, zz + 0.03]]; B.quad(V[3], V[2], V[1], V[0], hex); B.quad(V[0], V[1], V[2], V[3], hex, null, 0.86); if (!big && q >= 0.34 && q < 0.7) for (const e of [0, 1]) { const a = u + e * l, o = e ? 0.16 : -0.16; B.tri([a, v - 0.02, zz + 0.01], [a + o, v - 0.24, zz + 0.02], [a, v - 0.26, zz + 0.02], hex, [a, v, zz - 9]); } u += l + 0.1 + 0.12 * r(1560 + k); k++; }
+      for (const q of [0, 1]) B.box(x - w / 2, x + w / 2, v - 0.02, v + 0.02, z - 0.18 - q * 0.22, z - 0.14 - q * 0.22, 0xb8bcc0, { open: '' }); let k = 0; const rr = () => r(1500 + k++); for (const q of [0, 1]) if (q === 0 || rr() < 0.6) pegged(B, (s, v2, o) => [x - w / 2 + s, v - v2, z - 0.16 - q * 0.22 + o], w, rr, { cols: [0xf2f1ec, 0xe9ecee, 0xb7cbdc, 0x2f4470, 0xb0423a, 0xe4c98a], long: false, full: 0.8 });
     }
     function balcony(x, w, v, z, hex, r, { d = 1.0, rail = null, wash = true } = {}) {
       B.box(x - w / 2, x + w / 2, v - 0.16, v, z, z + d, dim(hex, 0.95), { open: 'r' }); if (rail === null) { B.box(x - w / 2, x + w / 2, v, v + 1.02, z + d - 0.1, z + d, hex, { open: 'b' }); for (const e of [1, -1]) B.box(x + e * (w / 2 - 0.05) - 0.05, x + e * (w / 2 - 0.05) + 0.05, v, v + 1.02, z, z + d, hex, { open: 'br' }); B.box(x - w / 2 - 0.03, x + w / 2 + 0.03, v + 1.02, v + 1.08, z + d - 0.13, z + d + 0.03, ALU); }

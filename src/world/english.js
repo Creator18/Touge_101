@@ -1,3 +1,4 @@
+import { pegged } from './outdoors.js';
 // England's built things (upgrade items 98 to 105; design/zones/georgian-terrace.md, victorian-terrace.md, seafront-villas.md, church.md, cotswold-cottages.md,
 // field-barn.md, seafront-furniture.md, english-street-furniture.md). Built into the dock kit D (harbour.js: a Solid and its night lights) in the frame D.place
 // set: u to the right seen from the front, v up from the floor's height, w toward the road (the front at w = depth / 2). r: a stream of random numbers.
@@ -188,7 +189,7 @@ export function englishKit(D) {
       { const y = ground(d, F + 0.3); if (y < -0.12) steps(d, 0.0, F, 1.1, -y, { hex: 0xcfc8b6 }); }
       const s = k % 2 ? -1 : 1, x0 = d + s * 0.8, x1 = d + s * Math.min(w - 1.2, 3.1), kind = r();
       if (kind < 0.55) { for (let q = 0; q < 3; q++) { const p = F + 0.8 + q * (out - 1.4) / 3, e = p + (out - 1.4) / 3 - 0.3; lay([[x0, p], [x1, p], [x1, e], [x0, e]], ground, 0.06, q % 2 ? 0x7a6248 : 0x866c4f); for (let m = 0; m < 5; m++) { const x = mix(x0, x1, (m + 0.5) / 5), v = (p + e) / 2, y = ground(x, v), h = 0.2 + 0.18 * r(), g = pick([0x6f9a4a, 0x7fae58, 0x58813f, 0x8fae7a], r()); B.lathe(x, v, [[0.2, y], [0.26, y + h * 0.6], [0, y + h]], 5, g); } } }
-      else { const p = F + out * 0.55, y0 = ground(x0, p), y1 = ground(x1, p), hy = 1.95; for (const [x, y] of [[x0, y0], [x1, y1]]) box(x - 0.05, x + 0.05, y - 0.3, y + hy + 0.05, p - 0.05, p + 0.05, 0x7d7362); bar([x0, y0 + hy, p], [x1, y1 + hy, p], 0.02, 0.02, 0xd8d4c8); for (let q = 0; q < 4; q++) { const f = 0.1 + 0.22 * q, g = f + 0.12 + 0.06 * r(), l = 0.55 + 0.6 * r(), P = (t, v, o) => [mix(x0, x1, t), mix(y0, y1, t) + hy - v, p + o], c = pick([0xf4f1e8, 0xf4f1e8, 0x9fc0d8, 0xd98f86, 0xe8d28a], r()); for (const e of [-9, 9]) quad(P(f, 0, 0), P(g, 0, 0), P(g, l, 0.12), P(f, l, 0.16), c, [mix(x0, x1, f), y0 + 1, p + e]); } }
+      else { const p = F + out * 0.55, y0 = ground(x0, p), y1 = ground(x1, p), hy = 1.95; for (const [x, y] of [[x0, y0], [x1, y1]]) box(x - 0.05, x + 0.05, y - 0.3, y + hy + 0.05, p - 0.05, p + 0.05, 0x7d7362); bar([x0, y0 + hy, p], [x1, y1 + hy, p], 0.02, 0.02, 0xd8d4c8); { const L = Math.hypot(x1 - x0, y1 - y0); pegged(B, (m, v, o) => [mix(x0, x1, m / L), mix(y0, y1, m / L) + hy - v, p + o], L, r); } }
     });
     for (let k = 0; k < n; k++) { const x = -a + (k + 0.5) * w + (k % 2 ? 0.35 : -0.35), y = ground(x, F + 0.4); if (r() < 0.6) box(x - 0.6, x + 0.6, y - 0.1, y + 0.42, F + 0.08, F + 0.5, pick([0x5d7f43, 0x6b8d4a, 0x8c8b5a], r())); } // (thrift and tamarisk under the windows)
   }

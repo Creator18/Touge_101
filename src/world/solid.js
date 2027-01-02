@@ -16,6 +16,11 @@ export class Solid {
   place(x, y, z, yaw = 0, k = 1) { const s = Math.sin(yaw), c = Math.cos(yaw); this.anchor = [x, z]; this.k = k; this.F = (u, v, w) => [x + c * u + s * w, y + v, z - s * u + c * w]; this.yaw = yaw; this.o = [x, y, z]; return this; }
   // The same frame moved and turned within itself for what f builds.
   within(u, v, w, turn, f) { const { F, anchor, yaw, o, up } = this, q = F(u, v, w), an = anchor; this.up = up + v; this.place(q[0], q[1], q[2], (yaw ?? 0) + turn, this.k); this.anchor = an; f(this); this.F = F; this.yaw = yaw; this.o = o; this.up = up; }
+  // What f builds is kept apart, by its habit: it is there only at its own hours (outdoors.js). Cloth hangs from the highest point of what one call builds.
+  out(habit, f) {
+    const { p, c, a } = this, o = ((this.outs ??= {})[habit] ??= { p: [], c: [], a: [], h: [] }), n = o.p.length; this.p = o.p; this.c = o.c; this.a = o.a; f(); this.p = p; this.c = c; this.a = a;
+    if (habit.startsWith('wash')) { let top = -1e9; for (let i = n + 1; i < o.p.length; i += 3) top = Math.max(top, o.p[i]); for (let i = n + 1; i < o.p.length; i += 3) o.h.push(top - o.p[i]); }
+  }
   tri(a, b, c, hex, ref = null, k = 1) {
     if (ref) { const [ux, uy, uz] = sub(b, a), [vx, vy, vz] = sub(c, a), r = sub(ref, a); if ((uy * vz - uz * vy) * r[0] + (uz * vx - ux * vz) * r[1] + (ux * vy - uy * vx) * r[2] > 0) [b, c] = [c, b]; }
     if (this.F !== this.f0) { const F = this.f0 = this.F, o = F(0, 0, 0), [x, y, z] = [F(1, 0, 0), F(0, 1, 0), F(0, 0, 1)].map((q) => sub(q, o)); this.flip = x[0] * (y[1] * z[2] - y[2] * z[1]) + x[1] * (y[2] * z[0] - y[0] * z[2]) + x[2] * (y[0] * z[1] - y[1] * z[0]) < 0; } // (a frame of the builder's own may be a mirror's: then all it draws would be inside out)

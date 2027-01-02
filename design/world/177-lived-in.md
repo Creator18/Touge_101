@@ -387,3 +387,21 @@ They are kept outside the repository. Three files on Commons had first come from
 - Triangles: 32 a lump, 384 a chimney; 25,000 in all around the paddy village.
 - **Looked at** (`smoke-shot.js`: one plume close up; `hours-sheet.js` with `smoke: true`): England's lakeside, market and sea front, the Riviera's high farms and firs, a Greek slate village, a thatched farm and a bath, in winter and autumn, at 8:00, 13:00, 18:00 and 21:00.
 - **Not checked**: a storm's wind, the cove, mill valley, perched village and vineyards close up, frame times.
+
+### Things put out and taken in (2 January 2027)
+
+- **How**: `B.out('wash', () => …)` (solid.js) keeps what is built in it apart, by habit; `outdoors.js` makes one mesh a habit for each piece of road and shows or hides it whole, so its lines and shadow go with it. Nothing changes in view: only more than 260 m off, or behind the camera; a clock set by hand changes all at once. Streets are up to 27 minutes early or late.
+
+| Habit | Out | In for | Where |
+|---|---|---|---|
+| Parasols (tied up round the pole when shut) | 9 to 20 | Winter, rain, storm | The Riviera's hotel terrace and village square, Greek squares and quays |
+| Café chairs (some left in piles when shut) | 8:30 to 0:30; winter 10 to 17 | Rain, storm | The same, and the café in the olives |
+| Beach shades and loungers | 8:30 to 19:30 | Winter, rain, storm | The Riviera's beaches |
+| Market goods and canvas (frames and boards stay) | 7:30 to 16:45 | Snow, storm | England's market street |
+| Washing, two lots of neighbours | 8:40 to 17:35, 10:10 to 19 | Rain, a wet day, storm | Below |
+
+- **Washing** is made by one hand (`pegged`, `underSill`): sheets, towels, shirts, trousers and small things, with gaps. Japan's balconies and the coastguards' gardens had some; new under upstairs windows in the perched village (never over the shop street), on the Greek houses up the hill and on their flat roofs, and on the olive farms' houses.
+- **It stirs**: each piece swings from its line by `CL.wind`, its shadow and its ink line with it (the line has the same few lines of shader), almost still in calm air.
+- Cost: on the Greek sea front 12 such meshes shown at a time, about 57,000 triangles, most of them chairs that were there before.
+- **Looked at** (`hours-sheet.js` with `out`, `wash-shot.js`): England's market street, the perched village and its square, the Greek sea front, Japan's town, at 3:00, 12:00 and 22:00, and washing in a wind of 5 m/s.
+- **Not checked**: rain, snow and winter by eye, the coastguards' gardens close up, frame times, a split screen (only the first camera decides what is in view).
