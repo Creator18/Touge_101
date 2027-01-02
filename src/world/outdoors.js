@@ -24,6 +24,12 @@ const RULES = {
   wash: (s) => !s.foul && !s.storm && s.wet < 0.35 && night(s.h, 8.7, 17.6),
   wash2: (s) => !s.foul && !s.storm && s.wet < 0.35 && night(s.h, 10.2, 19),            // (the neighbours')
   flowers: (s) => !s.w,
+  shut1: (s) => s.storm || (s.y && !s.foul && night(s.h, 11.7, 17.3)) || night(s.h, 22.2, 7.3), // the sunny side's shutters: to against the heat of a summer's day, and at night …
+  open1: (s) => !RULES.shut1(s),                                                       // … the same ones folded back
+  shut2: (s) => s.storm || night(s.h, s.y ? 22.8 : 21.4, 7.9),                          // (others only at night, earlier when it is cold)
+  open2: (s) => !RULES.shut2(s),
+  roll: (s) => night(s.h, 20.4, 8.6),                                                   // a shop's roller shutter, down
+  awning: (s) => !s.foul && !s.storm && night(s.h, 8.8, 19.4),
 };
 // p: in the world; n: its cloth's face; d: m under the line it hangs from. The wind leans it over and it flutters about there, more at the foot; almost still in calm air.
 const STIR = /* glsl */ `uniform float uT; uniform vec2 uWind;
@@ -46,7 +52,7 @@ export function createOutdoors({ toon, CL, propMat }) {
   line.vertexShader = `attribute vec2 iH;\n${STIR}` + line.vertexShader.replace('b = (modelMatrix * vec4(iB, 1.0)).xyz, ca', 'b = (modelMatrix * vec4(iB, 1.0)).xyz; if (iH.x > 0.0) a = stir(a, nA, iH.x); if (iH.y > 0.0) b = stir(b, nA, iH.y); vec3 ca');
 
   let was = null, n = 0;
-  const state = () => ({ h: CL.uHour.value, w: CL.uSeason.value.w > 0.5, foul: (CL.sky.rain ?? 0) > 0.12 || CL.fresh > 0.12, snow: CL.fresh > 0.3 || CL.uSnow.value > 0.5, storm: CL.wind.gust > 0.8, wet: CL.uWet?.value ?? 0 });
+  const state = () => ({ h: CL.uHour.value, w: CL.uSeason.value.w > 0.5, y: CL.uSeason.value.y > 0.5, foul: (CL.sky.rain ?? 0) > 0.12 || CL.fresh > 0.12, snow: CL.fresh > 0.3 || CL.uSnow.value > 0.5, storm: CL.wind.gust > 0.8, wet: CL.uWet?.value ?? 0 });
   const should = (o, s) => RULES[o.userData.habit]({ ...s, h: (s.h - o.userData.shift + 24) % 24 });
   function meshes(outs, shift = 0) {
     const L = [];
@@ -77,6 +83,17 @@ export function createOutdoors({ toon, CL, propMat }) {
     if (jump) look(null, gone, true); else if (++n % 20 === 0) look(camera, gone, false);
   }
   return { meshes, ink, update, now: () => look(null, null, true), mats: [cloth, depth, line], get all() { return all; } };
+}
+
+// A window's shutters: open() draws them folded back, shut() drawn to; some move by the hour, some never do. p: a point of the window in the builder's frame (each window goes its own way by where it is);
+// closed: the share nobody has opened for a long time.
+export function leaves(B, p, open, shut, closed = 0.14) {
+  const P = B.F(...p), s = Math.sin(P[0] * 12.9898 + P[1] * 37.719 + P[2] * 78.233) * 43758.5453, q = s - Math.floor(s);
+  if (q < closed) shut(); else if (q < closed + 0.28) { B.out('open1', open); B.out('shut1', shut); } else if (q < closed + 0.52) { B.out('open2', open); B.out('shut2', shut); } else open();
+}
+// A roller shutter over a shop's front: slats from v0 up to v1, in its wall's frame F(u, v, d).
+export function roller(B, F, u0, u1, v0, v1, d, hex = 0x9aa3a6) {
+  B.out('roll', () => { const n = Math.max(4, Math.round((v1 - v0) / 0.42)), m = F((u0 + u1) / 2, (v0 + v1) / 2, -3); for (let k = 0; k < n; k++) { const a = v0 + (v1 - v0) * k / n, b = v0 + (v1 - v0) * (k + 1) / n; B.quad(F(u0, a, d + 0.025), F(u1, a, d + 0.025), F(u1, b, d), F(u0, b, d), hex, m, k & 1 ? 0.93 : 1); } });
 }
 
 // Washing pegged along a line of l metres, a few different things with gaps between, each swinging by itself. P(s, v, o) → a point: s m along the line, v under it, o out to one side.

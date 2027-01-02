@@ -8,7 +8,7 @@
 // How they stand: every floor is level on a pad of its own, long side along the contour; a fall in the ground is taken by a plain base. Walls go with the slope.
 import { rimWorks } from './rimworks.js';
 import { parkCar, next } from './parked.js';
-import { underSill } from './outdoors.js';
+import { leaves, underSill } from './outdoors.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2;
 const dim = (hex, k) => { const f = (s) => Math.min(255, Math.round(((hex >> s) & 255) * k)); return (f(16) << 16) | (f(8) << 8) | f(0); };
@@ -57,7 +57,7 @@ export function oliveWorks(D, elia) {
       const V = elia.things(P), m = Math.abs(P.m(s.X) - (V.cafe ? P.m(V.cafe.X) : 1e9)); if (m < 34 || P.cross) { bar([0, 6.1, 0], [0, 6.5, 1.5], 0.05, 0.05, IRON); B.lathe(0, 1.55, [[0.26, 6.36], [0.08, 6.56]], 7, 0x6f7a78); glowBox(-0.11, 0.11, 6.22, 6.38, 1.44, 1.66, 0xf3ead2, 0xffd890); D.flare(0, 6.26, 1.55, 1.2, 0xffc060); pool(0, elia.roadY(Math.round(s.X)) - s.Y + 0.12, 4, 4.4, 3.8, -0.9); } yield 'pole'; } }
 
   // ---- houses: white or cream over stone, a low red hip, shutters; in front a vine on a frame or an outside stair ----
-  function shutters(F, u, v, r, sh, { w = 0.95, h = 1.25, lit = 0.28 } = {}) { flat(F, u - w / 2 - 0.1, u + w / 2 + 0.1, v - 0.1, v + h + 0.1, 0.02, 0xfbf8f0); const shut = r() < 0.25; if (shut) for (const g of [-1, 1]) flat(F, Math.min(u, u + (g * w) / 2), Math.max(u, u + (g * w) / 2) - 0.01, v, v + h, 0.05, dim(sh, g > 0 ? 1 : 0.93)); else { pane(F, u, v, w, h, r() < lit, 0.035); flat(F, u - 0.03, u + 0.03, v, v + h, 0.05, 0xfbf8f0); for (const g of [-1, 1]) flat(F, Math.min(u + g * (w / 2 + 0.02), u + g * (w + 0.02)), Math.max(u + g * (w / 2 + 0.02), u + g * (w + 0.02)), v, v + h, 0.06, dim(sh, g > 0 ? 1 : 0.92)); } }
+  function shutters(F, u, v, r, sh, { w = 0.95, h = 1.25, lit = 0.28 } = {}) { flat(F, u - w / 2 - 0.1, u + w / 2 + 0.1, v - 0.1, v + h + 0.1, 0.02, 0xfbf8f0); const shut = r() < 0.25; if (shut) for (const g of [-1, 1]) flat(F, Math.min(u, u + (g * w) / 2), Math.max(u, u + (g * w) / 2) - 0.01, v, v + h, 0.05, dim(sh, g > 0 ? 1 : 0.93)); else { pane(F, u, v, w, h, r() < lit, 0.035); flat(F, u - 0.03, u + 0.03, v, v + h, 0.05, 0xfbf8f0); leaves(B, F(u, v, 0), () => { for (const g of [-1, 1]) flat(F, Math.min(u + g * (w / 2 + 0.02), u + g * (w + 0.02)), Math.max(u + g * (w / 2 + 0.02), u + g * (w + 0.02)), v, v + h, 0.06, dim(sh, g > 0 ? 1 : 0.92)); }, () => { for (const g of [-1, 1]) flat(F, Math.min(u + g * 0.005, u + (g * w) / 2), Math.max(u + g * 0.005, u + (g * w) / 2), v, v + h, 0.075, dim(sh, g > 0 ? 1 : 0.93)); }, 0.03); } }
   function house(e, r) {
     frame(e); const a = e.W / 2, d = e.D / 2, n = e.floors, H = n * 2.95 + 0.3, far = e.row === 5, stone = !far && e.q < 0.3, hex = stone ? STONE[0] : pick(PLASTER, r()), q = rect(-a, a, -d, d), F = [0, 1, 2, 3].map((k) => face(q[k], q[(k + 1) % 4])), sh = pick(SHUT, r());
     box(-a - 0.15, a + 0.15, -e.foot - 0.4, 0, -d - 0.15, d + 0.15, BASE, { open: 'b', top: CAPS[1] }); walls(q, 0, H, hex); tiled(0, 0, a + 0.55, d + 0.55, H - 0.04, Math.min(a, d) * 0.42, far && e.q > 0.6 ? 0 : Math.min(a, d) * 0.95, e.k, far ? 3 : 4); if (far && e.q > 0.6) for (const g of [-1, 1]) { const s = a >= d, m = s ? [[g * a, H, -d], [g * a, H, d], [g * a, H + d * 0.42, 0]] : [[-a, H, g * d], [a, H, g * d], [0, H + a * 0.42, g * d]]; tri(...m, hex, [0, H, 0]); }

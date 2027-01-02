@@ -1,6 +1,6 @@
 import { frontWorks } from './frontworks.js';
 import { WALLS, TILES, PAVE, UP, LOW } from './quayfront.js';
-import { pegged, underSill } from './outdoors.js';
+import { leaves, pegged, roller, underSill } from './outdoors.js';
 
 // What is built along Greece's sea front (quayfront.js lays it out; design/zones/greek-seafront.md): the tall houses on the quay, the ones up the
 // hill, the church with two towers, the lanes of steps, tavernas, lamps, and (castle) the fortress and the islet's fort. With harbour.js's kit D.
@@ -22,9 +22,9 @@ export function quayWorks(D, quay) {
   const hill = (l, Y = l.Y) => { const { x, z, t, n } = l; B.anchor = [x, z]; B.k = 1; B.yaw = Math.atan2(n[0], n[1]); B.o = [x, Y, z]; B.F = (u, v, w) => [x + t[0] * u + n[0] * w, Y + v, z + t[1] * u + n[1] * w]; };
   // A tall window as they are here: a pale frame, a hood on two brackets, slatted shutters, shut or folded back.
   function win(F, u, v, w, h, r, { shut, hood = true, arch = false, lit = 0.4, closed = 0.34, near = true } = {}) {
-    const a = w / 2, shutq = r() < closed, on = !shutq && r() < lit; flat(F, u - a - 0.15, u + a + 0.15, v - 0.08, v + h + 0.14, 0.03, TRIM);
+    const a = w / 2; r(); const on = r() < lit; flat(F, u - a - 0.15, u + a + 0.15, v - 0.08, v + h + 0.14, 0.03, TRIM);
     const slats = (p, q, d) => { flat(F, p, q, v, v + h, d, shut); if (near) for (const [y0, y1] of [[0.06, 0.46], [0.53, 0.95]]) flat(F, p + 0.06, q - 0.06, v + h * y0, v + h * y1, d + 0.015, dim(shut, 0.84)); };
-    if (shutq) { slats(u - a, u - 0.02, 0.06); slats(u + 0.02, u + a, 0.06); } else { pane(F, u - a, u + a, v, v + h, 0.05, on); flat(F, u - 0.04, u + 0.04, v, v + h, 0.065, TRIM); flat(F, u - a, u + a, v + h * 0.7, v + h * 0.7 + 0.06, 0.065, TRIM); for (const g of [-1, 1]) slats(Math.min(u + g * (a + 0.04), u + g * (a + 0.04 + w * 0.46)), Math.max(u + g * (a + 0.04), u + g * (a + 0.04 + w * 0.46)), 0.09); }
+    { pane(F, u - a, u + a, v, v + h, 0.05, on); flat(F, u - 0.04, u + 0.04, v, v + h, 0.065, TRIM); flat(F, u - a, u + a, v + h * 0.7, v + h * 0.7 + 0.06, 0.065, TRIM); leaves(B, F(u, v, 0), () => { for (const g of [-1, 1]) slats(Math.min(u + g * (a + 0.04), u + g * (a + 0.04 + w * 0.46)), Math.max(u + g * (a + 0.04), u + g * (a + 0.04 + w * 0.46)), 0.09); }, () => { slats(u - a, u - 0.02, 0.085); slats(u + 0.02, u + a, 0.085); }, closed * 0.5); }
     if (hood) { ledge(F, u - a - 0.3, u + a + 0.3, v + h + 0.26, v + h + 0.42, 0.26, TRIM); if (near) for (const g of [-1, 1]) flat(F, u + g * (a + 0.14) - 0.07, u + g * (a + 0.14) + 0.07, v + h - 0.06, v + h + 0.26, 0.13, dim(TRIM, 0.9)); }
   }
   // An iron balcony on marble brackets, from u0 to u1.
@@ -48,7 +48,7 @@ export function quayWorks(D, quay) {
     box(-a, a, 0, E, -f, f, wall, { open: 'b' }); box(-a, a, -0.9, 0.35, -f, f + 0.05, MARBLE, { open: 'b' });
     for (const [S2, e] of [[F.left, l.first], [F.right, l.last]]) { if (rub || !e) { flat(S2, -f, f, 0.3, E, 0.02, RUBBLE[0]); for (let k = 0; k < 26; k++) { const u = mix(-f + 0.5, f - 0.5, rnd(k, l.k)), v = mix(0.6, E - 0.6, rnd(k, l.k + 3)), s = 0.25 + 0.35 * rnd(k, 5); flat(S2, u - s, u + s, v - s * 0.4, v + s * 0.4, 0.035, RUBBLE[1 + (k % 3)]); } } if (e) for (let q = 1; q < N; q++) for (const u of [-f * 0.45, f * 0.4]) if (r() < 0.7) win(S2, u, G + 0.7 + (q - 1) * H, 0.9, 1.9, r, { shut, hood: false }); }
     // the ground floor: dressed stone piers between openings, an awning
-    const shops = Math.max(2, Math.round(l.W / 3)), sw = l.W / shops, aw = pick(CANVAS, r()), cafe = r() < 0.72; for (let k = 0; k < shops; k++) { const u = -a + (k + 0.5) * sw, door = r() < 0.4, open = r() < 0.75, w = Math.min(1.15, sw / 2 - 0.35); flat(F.front, u - w - 0.16, u + w + 0.16, 0.35, 3.3, 0.03, MARBLE); if (open) { pane(F.front, u - w, u + w, door ? 0.38 : 0.95, 3.1, 0.05, r() < 0.85); flat(F.front, u - 0.05, u + 0.05, 0.38, 3.1, 0.07, shut); flat(F.front, u - w, u + w, 2.45, 2.55, 0.07, shut); if (!door) ledge(F.front, u - w, u + w, 0.35, 0.95, 0.06, shut); } else for (const g of [-1, 1]) { flat(F.front, u + Math.min(0.02 * g, g * w), u + Math.max(0.02 * g, g * w), 0.38, 3.1, 0.055, shut); flat(F.front, u + Math.min(0.14 * g, g * (w - 0.12)), u + Math.max(0.14 * g, g * (w - 0.12)), 0.6, 2.9, 0.07, dim(shut, 0.86)); } }
+    const shops = Math.max(2, Math.round(l.W / 3)), sw = l.W / shops, aw = pick(CANVAS, r()), cafe = r() < 0.72; for (let k = 0; k < shops; k++) { const u = -a + (k + 0.5) * sw, door = r() < 0.4, open = r() < 0.75, w = Math.min(1.15, sw / 2 - 0.35); flat(F.front, u - w - 0.16, u + w + 0.16, 0.35, 3.3, 0.03, MARBLE); if (open) { pane(F.front, u - w, u + w, door ? 0.38 : 0.95, 3.1, 0.05, r() < 0.85); flat(F.front, u - 0.05, u + 0.05, 0.38, 3.1, 0.07, shut); flat(F.front, u - w, u + w, 2.45, 2.55, 0.07, shut); if (!door) ledge(F.front, u - w, u + w, 0.35, 0.95, 0.06, shut); if (!cafe) roller(B, F.front, u - w - 0.05, u + w + 0.05, 0.38, 3.2, 0.1); } else for (const g of [-1, 1]) { flat(F.front, u + Math.min(0.02 * g, g * w), u + Math.max(0.02 * g, g * w), 0.38, 3.1, 0.055, shut); flat(F.front, u + Math.min(0.14 * g, g * (w - 0.12)), u + Math.max(0.14 * g, g * (w - 0.12)), 0.6, 2.9, 0.07, dim(shut, 0.86)); } }
     if (cafe) awning(F.front, -a + 0.25, a - 0.25, 3.72, 2.5, 0.75, aw, Math.max(5, Math.round(l.W / 0.8))); ledge(F.front, -a, a, G - 0.16, G + 0.06, 0.16, TRIM);
     // the floors: pilasters at the corners, a course at each floor, the long balcony in the middle of the first
     for (const g of [-1, 1]) { const p = g * (a - 0.24); flat(F.front, p - 0.22, p + 0.22, G + 0.06, E - 0.62, 0.05, TRIM); ledge(F.front, p - 0.28, p + 0.28, E - 0.86, E - 0.6, 0.12, TRIM); }

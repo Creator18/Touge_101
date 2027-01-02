@@ -405,3 +405,18 @@ They are kept outside the repository. Three files on Commons had first come from
 - Cost: on the Greek sea front 12 such meshes shown at a time, about 57,000 triangles, most of them chairs that were there before.
 - **Looked at** (`hours-sheet.js` with `out`, `wash-shot.js`): England's market street, the perched village and its square, the Greek sea front, Japan's town, at 3:00, 12:00 and 22:00, and washing in a wind of 5 m/s.
 - **Not checked**: rain, snow and winter by eye, the coastguards' gardens close up, frame times, a split screen (only the first camera decides what is in view).
+
+### Shutters and shop fronts (done 2 January 2027)
+Two more things on the same rules (`outdoors.js`: `leaves` for a window's pair of shutters, `roller` for a shop's).
+
+| Habit | When | Where |
+|---|---|---|
+| Shutters to, the sunny lot | Summer 11:40 to 17:20 against the heat; every night 22:10 to 7:20; storm | The Riviera's sea front, perched village and vineyards, the Greek sea front, the olive farms |
+| Shutters to, the others | Nights only: from 22:50 in summer, 21:25 otherwise, to 7:55; storm | The same |
+| Roller down | 20:25 to 8:35 | About 60 % of the Riviera front's shops, half of the perched village's, Greek shops that are no café, shops in Japan's old capital (glass by day now, where a shutter was always down) |
+| Awning out | 8:50 to 19:25; in for rain and storm | The Riviera's front and the perched village |
+
+- The Greek cafés' canopies stay out: they serve until half past midnight.
+- **Looked at** (`wash-shot.js` with `habit`, `hours-sheet.js` with `out`): the Greek sea front at 10:00, 14:00 and 23:36; the Riviera's sea front and the perched village at 10:00, 14:30, 23:30 and a winter's 18:30; the old capital at 12:00 and 23:00.
+- **Not checked**: the vineyards' and olive farms' shutters close up, rain and storm by eye, frame times.
+- **Found on the way**: since Greece opened, no road comes to the Riviera's own sea front (zones/sea-front.md): every shore road it has a share in goes to England or Greece (`shore` in realms.js). Seen only with `window.__countries = ['riviera', 'japan']`.

@@ -6,6 +6,7 @@
 //   O.court({ lo, hi, front, back, r })     wall, gate, gravel and hall; → { lanterns: [[u, w] …], trees: [[u, w, kind, size] …] }
 //   O.hall({ w, d, r, far })   O.wall(a, b, w, { h, lined, tint })   O.pagoda({ r, foot })   O.castle({ S, r, foot })   each → { trees }
 //   O.great({ … })             a big hollow roof with lifted corners
+import { roller } from './outdoors.js';
 
 const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), TAU = Math.PI * 2;
 const dim = (hex, k) => { const f = (s) => Math.min(255, Math.round(((hex >> s) & 255) * k)); return (f(16) << 16) | (f(8) << 8) | f(0); };
@@ -102,8 +103,7 @@ export function createOldTown() {
         else if (k === 2) { HK.boards(a, b, base, 1.0, f + 0.05, dim(wood, 1.3)); box(1.1, top - 0.08, 0.17, 0.12); }
         else if (k === 3) { HK.boards(a, b, base, 0.95, f + 0.04, dim(wood, 1.2)); B.quad([a, 0.95, f + 0.03], [b, 0.95, f + 0.03], [b, top, f + 0.03], [a, top, f + 0.03], plaster); B.box(a, b, 0.92, 1.02, f, f + 0.08, wood, { open: 'r' }); if (r(50 + t) < 0.6) HK.lattice(x, ww * 0.55, 1.25, 0.6, f + 0.04, lit, { gap: 0.15, hex: bar, day: 0.3 }); }
         else if (k === 4) { B.box(a, b, base, 0.45, f, f + 0.05, wood, { open: 'br' }); HK.shoji(x, ww, 0.45, top - 0.5, f + 0.05, lit, { nx: 3, ny: 3, skirtH: 0.5 }); B.box(a + 0.05, b - 0.05, 0.5, 0.56, f + 0.05, f + 0.5, 0x7a5f45, { open: '' }); for (const e of [a + 0.15, b - 0.21]) B.box(e, e + 0.06, 0.05, 0.5, f + 0.4, f + 0.46, 0x5f4936, { open: 'bt' }); } // (its folding bench down)
-        else if (k === 5) { for (let v = 0; v < 6; v++) { const v0 = mix(base, top, v / 6), v1 = mix(base, top, (v + 1) / 6); B.quad([a, v0, f + 0.05], [b, v0, f + 0.05], [b, v1, f + 0.03], [a, v1, f + 0.03], 0x8f9290, null, v % 2 ? 0.9 : 1); } } // (a shutter)
-        else { HK.pane(a, b, 0.45, top, f + 0.03, true); B.box(a, b, base, 0.45, f, f + 0.06, wood, { open: 'br' }); for (let v = 0; v <= 3; v++) { const e = mix(a, b - 0.05, v / 3); B.box(e, e + 0.05, 0.45, top, f + 0.03, f + 0.08, wood, { open: 'btr' }); } }
+        else { HK.pane(a, b, 0.45, top, f + 0.03, true); B.box(a, b, base, 0.45, f, f + 0.06, wood, { open: 'br' }); for (let v = 0; v <= 3; v++) { const e = mix(a, b - 0.05, v / 3); B.box(e, e + 0.05, 0.45, top, f + 0.03, f + 0.08, wood, { open: 'btr' }); } if (k === 5 || r(70 + t) < 0.5) roller(HK.B, (u, v, d) => [u, v, f + d], a, b, base, top, 0.1, 0x8f9290); } // (a shop: its shutter is up by day)
       }
       for (let t = 0; t <= n; t++) { const x = clamp(X(t), -U + 0.07, U - 0.07); B.box(x - 0.07, x + 0.07, base, eave + 0.1, f, f + 0.14, dim(wood, 1.12), { open: 'btr' }); }
       B.box(-U, U, top, top + 0.12, f, f + 0.17, dim(wood, 1.1), { open: 'r' });
