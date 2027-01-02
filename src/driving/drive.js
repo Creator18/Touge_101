@@ -1221,7 +1221,7 @@ export function createDriver(car, pose = {}) {
     due += dt * HZ;
     let n = Math.floor(due + 1e-6);
     due = Math.max(0, due - n);
-    for (; n > 0; n -= EACH) tick(Math.min(n, EACH) / HZ, input);
+    s.impact = null; for (; n > 0; n -= EACH) tick(Math.min(n, EACH) / HZ, input);
     const left = due / HZ;
     ahead.copy(s.vel).multiplyScalar(left);
     // (gone over, the car turns about its middle, not about the road under it)
@@ -1309,7 +1309,7 @@ export function createDriver(car, pose = {}) {
     soak(); coolDiscs(dt); heatTyres(dt);
     s.knock = s.jolt = 0;
     s.rock += ((SPEC.rock ?? 0) * DEG * s.gas * (s.gear < 0 ? -0.5 : 1) - s.rock) * Math.min(1, dt * 9);
-    s.hit = 0; s.impact = null;
+    s.hit = 0; // (s.impact is emptied once a frame, in update(): a slow frame is several of these)
     const twice = world.collide && s.vel.length() > 30 ? n >> 1 : -1; // (fast: half way through the tick as well, so it never gets deep into anything)
     for (let i = 0; i < n; i++) { if (i === twice) collide(dt / 2); if (tum.on) tumble(dt / n, (i + 1) / n); else step(dt / n, input, (i + 1) / n); }
     if (tum.on && tum.t < 0.1) s.hit = 0.2;

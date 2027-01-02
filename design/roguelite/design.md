@@ -1,4 +1,4 @@
-# The roguelite (planning; nothing is built)
+# The roguelite (step one is built: see "As built")
 
 1 January 2027. The owner's three needs, turned into a design. **Owner** marks what they asked for; **proposed** is mine and can be changed.
 
@@ -82,3 +82,18 @@ Each of four sides (nose, tail, left, right) keeps its own damage, so a car show
 
 ## The earlier proposal (mine; not agreed)
 Four acts, Japan to Greece, each ending in a rival duel on the shore road; forks with signs that say what each road offers; real parts and perks that change rewards, never the physics; between runs variety rather than power; 25 to 35 minutes for a full run.
+
+## As built
+
+**Step one, health and money (1 January 2027).** Pause > LONG RUN (a working name): a fresh road from its start, damage on, the points are money. Code: `src/driving/health.js` (health, sides, price, mend),
+`points.js` (the keep mode: a wallet with money and earned), `index.html` (`startLongRun`, `stepLongRun`, `knockOf`), the readout in `points.js` and `manga.css`.
+
+- **What a blow costs**: 0.35 × (speed it took, m/s, over 1.5)^1.5, at most 50. So a 5 m/s knock costs 2, 9 m/s 7, 18 m/s 24, a full stop from 120 km/h 50. Blows within 0.45 s count as one crash, and one crash never takes
+  more speed than the car came with (before that rule, pushing on against a wall at 5 km/h cost 3 each time). Scraping costs up to 1.6 a second, a rollover 15. It is set from the drive logs: 31 km of the owner's own driving
+  (4 blows a km, the middle one 9 m/s) would lose about 37 a km; auto drive loses next to nothing.
+- **Money**: a crash or a stop no longer takes what was earned, only the multiplier. Mending costs 80 a point of health, 4% more for each km. `mend()` is ready for the repair stops (it pays what it can and heals that share); nothing in the world calls it yet.
+- **Limping** under 35 health: points ×+1. Handling never changes. At 0 the car brakes to a stop, a card shows road, best and earned; Enter starts again, Backspace goes to free roam. The record is the road driven.
+- Auto drive, drift runs and multiplayer are locked in a run; free roam is as it was (no health, a crash still ends its run of points).
+- **A bug found on the way**: below 60 fps drive.js cleared `s.impact` between the ticks of one frame, so hits went missing (no thud, no lost points). It now keeps the hardest of the frame.
+- **Tried on screen**: a driver who steers into the wall every 8 s at 100–135 km/h was wrecked after 2.8 km and 1:40, with 6,284 earned. Checked too: damage pops, limping, wreck, card, both keys, END THE RUN, free roam after.
+  Not tried: a person driving it, a run over 3 km, frame times (the pane was behind another window; `racing-ai/scripts/step-frames.js` steps the frames by hand, `long-run-lab.js` drives the run).

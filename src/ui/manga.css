@@ -511,6 +511,19 @@ html.hud-clean #freeroam:not(.race), html.hud-clean :is(.pt-run, .pt-bar, .pt-to
 #points .pt-bar i.charging { background: repeating-linear-gradient(-45deg, var(--ink) 0 2px, transparent 2px 4px); opacity: 1; }
 #points .pt-total { background: none; color: var(--ink); transform: none; margin-right: 0; padding-right: 2px; font: 900 18.5px var(--body); text-shadow: 2px 0 0 var(--paper), -2px 0 0 var(--paper), 0 2px 0 var(--paper), 0 -2px 0 var(--paper); }
 /* the weaving chain (item 169): loose ink with a paper edge, no box; under it a stroke that runs out */
+/* a long run's health: a brush stroke that shortens, loose on the page */
+#points .pt-health { display: grid; grid-template-columns: auto auto; justify-content: end; align-items: baseline; column-gap: 10px; margin-top: 8px; line-height: 1; text-shadow: 2px 0 0 var(--paper), -2px 0 0 var(--paper), 0 2px 0 var(--paper), 0 -2px 0 var(--paper); }
+#points .pt-health[hidden] { display: none; }
+#points .pt-health small { font: 900 18.5px var(--body); letter-spacing: .06em; align-self: center; }
+#points .pt-health b { font: 400 44px/1 var(--display); min-width: 2ch; }
+#points .pt-health i { grid-column: 1 / -1; display: block; width: 190px; height: 12px; margin: 4px 0 0 auto; background: var(--paper); clip-path: polygon(1% 20%, 60% 0, 100% 12%, 98% 84%, 40% 100%, 0 88%); }
+#points .pt-health u { display: block; height: 100%; background: var(--ink); transform-origin: right; clip-path: polygon(0 50%, 3% 18%, 100% 8%, 100% 90%, 4% 84%); }
+#points .pt-health.low u { background: repeating-linear-gradient(-55deg, var(--ink) 0 5px, var(--paper) 5px 8px); }
+#points .pt-health.low b { transform: rotate(-4deg); }
+#points .pt-health.hit b { animation: pt-bump .35s cubic-bezier(.2,1.6,.4,1); }
+#points .pt-pop.hurt { background: var(--ink); color: var(--paper); } #points .pt-pop.hurt span { color: var(--paper); }
+html.hud-clean #points.kept .pt-run { display: inline-flex !important; }
+.mh-next { margin: 14px auto 0; width: max-content; padding: 4px 14px; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); font: 900 20px var(--body); letter-spacing: .04em; }
 #points .pt-weave { display: grid; grid-template-columns: auto auto; justify-content: end; align-items: baseline; column-gap: 10px; margin-top: 6px; line-height: 1; text-shadow: 2px 0 0 var(--paper), -2px 0 0 var(--paper), 0 2px 0 var(--paper), 0 -2px 0 var(--paper), 2px 2px 0 var(--paper), -2px -2px 0 var(--paper), 2px -2px 0 var(--paper), -2px 2px 0 var(--paper); }
 #points .pt-weave[hidden] { display: none; }
 #points .pt-weave b { font: 900 18.5px var(--body); letter-spacing: .06em; align-self: center; }

@@ -65,15 +65,17 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
   const roam = () => actions.freeRoam();
   let sel = 0, ripe = 0, tab = 'picture', panel = null, mpView = 'menu', mpError = '', mpCode = '', mpStatus = '', raceMin = 3, inviteMode = 'roam';
 
+  const long = () => actions.longRun;
   // The items, rebuilt each time the menu opens (some depend on being online).
   const ITEMS = () => [
     { id: 'resume', label: 'RESUME', sub: 'back to the road' },
     { id: 'reset', label: 'RESET CAR', sub: 'back on the road where you are' },
-    !mp.connected && { id: 'restart', label: 'RESTART', sub: 'from the start of the road' },
+    !mp.linking && (long()?.on ? { id: 'long', label: 'END THE RUN', sub: 'back to free roam', tag: 'ON' } : { id: 'long', label: 'LONG RUN', sub: long()?.best.metres ? `damage counts · best ${(long().best.metres / 1000).toFixed(1)} km` : 'damage counts · points are money', lock: !roam() }),
+    !mp.connected && !long()?.on && { id: 'restart', label: 'RESTART', sub: 'from the start of the road' },
     mp.connected && roam() && { id: 'catch', label: `CATCH UP TO P${mp.rivalNo}`, sub: 'rolling start beside them' },
-    !mp.linking && { id: 'drift', label: 'DRIFT RUN', sub: 'solo · stack drift points', lock: !roam() },
-    !mp.connected && { id: 'auto', label: 'AUTO DRIVE', sub: actions.autoDrive() ? 'any drive key takes it back' : 'sit back · cinematic cameras', tag: actions.autoDrive() ? 'ON' : '', lock: !roam() },
-    { id: 'mp', label: 'MULTIPLAYER', sub: 'up to six cars', tag: mp.connected ? 'ONLINE' : mp.linking ? '…' : '', lock: !roam() },
+    !mp.linking && { id: 'drift', label: 'DRIFT RUN', sub: 'solo · stack drift points', lock: !roam() || long()?.on },
+    !mp.connected && { id: 'auto', label: 'AUTO DRIVE', sub: actions.autoDrive() ? 'any drive key takes it back' : 'sit back · cinematic cameras', tag: actions.autoDrive() ? 'ON' : '', lock: !roam() || long()?.on },
+    { id: 'mp', label: 'MULTIPLAYER', sub: 'up to six cars', tag: mp.connected ? 'ONLINE' : mp.linking ? '…' : '', lock: !roam() || long()?.on },
     { id: 'assists', label: 'ASSISTS', sub: 'ABS · TC · rev match', lock: !roam() },
     { id: 'controls', label: 'CONTROLS', sub: 'keys and pads' },
     { id: 'settings', label: 'SETTINGS', sub: 'picture · display · camera · road · sound', tag: actions.soundOn() ? '' : 'MUTED' },
@@ -168,6 +170,7 @@ export function createPauseMenu({ actions, mp, onOpen, onClose }) {
     switch (it.id) {
       case 'resume': close(); break;
       case 'reset': actions.resetCar(); close(); break;
+      case 'long': close(); if (long().on) long().stop(); else long().start(); break;
       case 'restart': actions.restart(); close(); break;
       case 'mp': showPanel(panel === 'mp' ? null : 'mp'); break;
       case 'catch': if (mp.catchUp()) close(); else nope(sel); break;
@@ -474,6 +477,12 @@ export function createMpHud() {
     result(r) {
       if (!r) { resEl.classList.remove('on'); return; }
       if (r.kind === 'drift') return driftResult(r);
+      if (r.kind === 'long') { // (a long run's end: how far, what it earned)
+        resEl.innerHTML = `<div class="mh-big">${r.record ? 'NEW BEST!' : 'WRECKED!'}</div>
+          <div class="mh-rows"><div class="me"><small>ROAD</small><b>${(r.metres / 1000).toFixed(2)} KM</b></div><div><small>BEST</small><b>${(r.best / 1000).toFixed(2)} KM</b></div><div><small>EARNED</small><b>${pts(r.earned)}</b></div></div>
+          <div class="mh-next">ENTER · NEW RUN &nbsp; BACKSPACE · FREE ROAM</div>`;
+        resEl.classList.add('on'); resEl.classList.remove('lose'); pop(resEl); return;
+      }
       const m = (x) => `${(Math.max(0, x) / 1000).toFixed(2)} KM`;
       placeCard(r, (x, k) => x.dnf
         ? `<div class="dnf"><small>DNF · ${escH(String(x.name).toUpperCase())}</small><b>${m(x.value)}</b><i>LEFT</i></div>`

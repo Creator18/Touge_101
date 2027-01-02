@@ -25,3 +25,5 @@ How often each English zone comes up (E8) is done too: **all English zones have 
 Nine new cars are in (design/cars/new-cars.md), and the chalk downs' upgrade pass (E1) is done.
 
 Next, in order: E1–E4 done (159, auto drive in every car, is done: design/driving/159-auto-drive-every-car.md), 171, 160 and 161 done, 170 and 162 done, 172 done, 165–169 done, R0, R0b, R1 to R5 done and the Riviera open, 174 done, G1 and 175 done, then the rest of Greece (design/zone-list.md).
+
+**The owner's order (1 January 2027, evening):** first the roguelite's step one, health and money (done, roguelite/design.md), then **auto drive in the newer zones** (the Riviera, Greece, the canal), up to the quality it has in the older ones. After that the roguelite's next steps.

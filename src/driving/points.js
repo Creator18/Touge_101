@@ -48,8 +48,11 @@ export function createPoints() {
   const drift = createDriftScore();
   let pot = 0, chain = 1, passes = 0, waitT = 0; const ahead = new WeakMap(); // (which cars were ahead of us a moment ago)
   const save = () => localStorage.setItem(KEY, JSON.stringify({ total: Math.round(total), best: Math.round(best) }));
-  const mult = () => 1 + fastLvl + needleLvl;
-  const add = (n) => { run += n; total += n; };
+  const mult = () => 1 + fastLvl + needleLvl + extra;
+  const add = (n) => { run += n; total += n; if (kept) { kept.money += n; kept.earned += n; } };
+  // Kept (a long run, health.js): the points are money. A stop or a crash doesn't take them; a crash still loses the multiplier and what wasn't banked.
+  let kept = null, extra = 0, calmT = 0;
+  function shaken(why) { weaved(null, why === 'crash' ? 'crash' : ''); drift.lose(why); fastT = fastLvl = fastLeft = needleLvl = needleLeft = 0; lastNear = null; calmT = 1; hist.length = 0; }
 
   // The chain over: into the run, or lost.
   function weaved(ev, why) {
@@ -59,6 +62,7 @@ export function createPoints() {
   }
 
   function end(reason) {
+    if (kept) { const m = mult() > 1 + extra || passes > 1; shaken(reason); return m && reason === 'crash' ? { type: 'mult', mult: mult(), label: 'CRASHED', down: true } : null; }
     weaved(null, reason === 'crash' ? 'crash' : ''); drift.lose(reason);
     const e = run >= 1 ? { type: 'end', reason, run: Math.round(run), best: run > best } : null;
     if (run > best) best = run;
@@ -71,6 +75,9 @@ export function createPoints() {
     get run() { return run; }, get total() { return total; },
     get drifting() { return drift.drifting; },
     end,
+    keep(on) { if (!on) kept = null; else { end('reset'); kept = { money: 0, earned: 0 }; } extra = 0; run = 0; },
+    extra(n) { extra = kept ? n : 0; },
+    get wallet() { return kept; }, spend(n) { if (kept) kept.money = Math.max(0, kept.money - n); },
     // A bonus from outside (railway.js: beating a train over a crossing), times the multiplier.
     award(label, pts, big = false) { const p = Math.round(pts * mult()); add(p); return { type: 'bonus', label, pts: p, big }; },
     update(dt, { state: s, car, others = [], contact = 0, wide = false }) {
@@ -78,16 +85,17 @@ export function createPoints() {
       t += dt;
       const v = s.vel.length(), kmh = v * 3.6, m = mult();
       // On its side or its roof: the run's over, and sliding like that is no drift.
+      calmT = Math.max(0, calmT - dt);
       if (Math.abs(s.roll) > 0.5) { const e = end('crash'); if (e) ev.push(e); return ev; }
       // A crash: hit something (the barrier, a car) and lost a lot of speed with it.
       hist.push([t, v]);
       while (hist.length > 2 && hist[1][0] < t - DROP_T) hist.shift();
       const drop = hist[0][1] - v;
-      if (run > 0 && (contact > CRASH_HIT || ((s.hit > 0.02 || contact > 0) && drop > CRASH_DROP))) {
+      if (run > 0 && !(calmT > 0) && (contact > CRASH_HIT || ((s.hit > 0.02 || contact > 0) && drop > CRASH_DROP))) {
         const e = end('crash'); if (e) ev.push(e); return ev;
       }
       // Stopped: the run's over.
-      if (kmh < STOP_KMH) { if ((stopT += dt) > STOP_T && run > 0) { const e = end('stop'); if (e) ev.push(e); } return ev; }
+      if (kmh < STOP_KMH) { if ((stopT += dt) > STOP_T && run > 0 && !kept) { const e = end('stop'); if (e) ev.push(e); } return ev; }
       stopT = 0;
       // Driving: a point a metre.
       if (kmh > MIN_KMH) add(v * dt * m);
@@ -151,7 +159,7 @@ export function createPoints() {
       return ev;
     },
     view: () => ({
-      run: Math.round(run), total: Math.round(total), best: Math.round(best), mult: mult(),
+      run: Math.round(kept ? kept.money : run), total: Math.round(kept ? kept.earned : total), best: Math.round(best), mult: mult(), kept: !!kept, extra,
       // the boost left, 0..1 (the longer-lasting of the two)
       left: Math.max(fastLvl ? fastLeft / FAST_KEEP : 0, needleLvl ? needleLeft / NEEDLE_KEEP : 0),
       fast: fastLvl ? 0 : fastT / FAST_HOLD, drift: drift.view(),
@@ -168,10 +176,11 @@ export function createPointsHud() {
   const root = document.createElement('div');
   root.id = 'points';
   root.innerHTML = `<div class="pt-run"><small>RUN</small><b>0</b><em><i>×</i><span>1</span></em></div><div class="pt-bar"><i></i></div>
-    <div class="pt-total"><small>TOTAL</small><span>0</span></div><div class="pt-weave" hidden><b></b><em></em><span></span><i></i></div><div class="pt-pops"></div>`;
+    <div class="pt-total"><small>TOTAL</small><span>0</span></div><div class="pt-health" hidden><small>HEALTH</small><b>100</b><i><u></u></i></div><div class="pt-weave" hidden><b></b><em></em><span></span><i></i></div><div class="pt-pops"></div>`;
   document.body.appendChild(root);
   const runEl = root.querySelector('.pt-run b'), multEl = root.querySelector('.pt-run em'), multN = multEl.querySelector('span'), bar = root.querySelector('.pt-bar i');
   const totEl = root.querySelector('.pt-total span'), pops = root.querySelector('.pt-pops');
+  const runL = root.querySelector('.pt-run small'), totL = root.querySelector('.pt-total small'), hp = root.querySelector('.pt-health'), hpN = hp.querySelector('b'), hpBar = hp.querySelector('u'); let hpWas = 100;
   const wv = root.querySelector('.pt-weave'), [wName, wMult, wPot, wLeft] = wv.children; let wTo = 0;
   const set = (el, v) => { if (el.textContent !== v) el.textContent = v; };
   let lastMult = 1;
@@ -186,19 +195,27 @@ export function createPointsHud() {
   return {
     show(on) { root.hidden = !on; },
     update(v) {
-      set(runEl, fmt(v.run));
+      set(runEl, fmt(v.run)); if (root.classList.contains('kept') !== v.kept) { root.classList.toggle('kept', v.kept); hp.hidden = !v.kept; hpWas = 100; hp.classList.remove('low'); }
+      set(runL, v.kept ? 'MONEY' : 'RUN'); set(totL, v.kept ? 'EARNED' : 'TOTAL');
       set(multN, String(v.mult));
       if (v.mult !== lastMult) { multEl.classList.remove('bump'); void multEl.offsetWidth; multEl.classList.add('bump'); lastMult = v.mult; }
       root.classList.toggle('boost', v.mult > 1);
-      bar.style.transform = `scaleX(${(v.mult > 1 ? v.left : v.fast).toFixed(3)})`;
-      bar.classList.toggle('charging', v.mult === 1);
+      bar.style.transform = `scaleX(${(v.mult > 1 + v.extra ? v.left : v.fast).toFixed(3)})`;
+      bar.classList.toggle('charging', v.mult === 1 + v.extra);
       set(totEl, fmt(v.total));
       const w = v.weave;
       if (w && w.passes > 1) { wv.hidden = false; wv.className = 'pt-weave'; clearTimeout(wTo); wTo = 0; set(wName, 'WEAVE'); set(wMult, `×${+w.chain.toFixed(2)}`); set(wPot, fmt(w.pot)); wLeft.style.transform = `scaleX(${w.left.toFixed(3)})`; }
       else if (!wTo && !wv.hidden) wv.hidden = true;
     },
+    // A long run's health: the figure and its bar; a blow shakes them.
+    health(v) {
+      const n = Math.max(v.health > 0 ? 1 : 0, Math.ceil(v.health - 0.05)); set(hpN, String(n)); hpBar.style.transform = `scaleX(${(v.health / 100).toFixed(3)})`; hp.classList.toggle('low', v.low);
+      if (hpWas - v.health > 1) { hp.classList.remove('hit'); void hp.offsetWidth; hp.classList.add('hit'); } hpWas = v.health;
+    },
     event(e) {
       if (!e) return;
+      if (e.type === 'hurt') { const was = e.more && pops.querySelector('.hurt span'); if (was) set(was, `−${Math.max(1, Math.round(e.loss))}`); else if (e.loss >= 1) pop('hurt', `<b>DAMAGE</b><span>−${Math.round(e.loss)}</span>`); return; }
+      if (e.type === 'low') { pop('mult', '<b>LIMPING</b><span>POINTS ×+1</span>'); return; }
       if (e.type === 'bonus') pop(e.big ? 'big' : '', `<b>${e.label}</b><span>+${fmt(e.pts)}</span>`);
       else if (e.type === 'pass') { if (e.close) pop(e.close >= 1 ? 'mult' : '', `<b>${e.label}</b>`); wMult.classList.remove('bump'); void wMult.offsetWidth; wMult.classList.add('bump'); }
       else if (e.type === 'weave') { // (its line stays a moment: what it came to, or that it's gone)
