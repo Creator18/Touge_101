@@ -13,6 +13,8 @@ import { FX, TREMBLE_MAX, CUT_PARS, CUT_VERTEX, TREMBLE_PARS, TREMBLE_VERTEX } f
 // one, where three's walks the whole scene twice and draws again all that has none. Whatever
 // is see-through and has no normals (smoke rings, lamp halos) is still drawn twice, as its
 // look was made that way; userData.once on an object leaves it out (ink, rain, rays).
+// Meshes in `late` (the drift afterimages) are drawn last, with their outlines, over the finished
+// picture: in the scene itself their depth stood in front of the car's outline and ate it.
 // Also (see fx.js): outlines of materials marked addCut() are cut
 // away between the camera and the car like the materials themselves, and outlines of
 // meshes tagged by setTremble(car, amount) boil while that car drives.
@@ -381,11 +383,42 @@ class OutlineEffect {
 			const currentAutoClear = renderer.autoClear;
 			renderer.autoClear = this.autoClear;
 
+			held.length = 0;
+			for ( const o of this.late ) if ( o.visible ) { o.visible = false; held.push( o ); }
+
 			renderer.render( scene, camera );
 
 			renderer.autoClear = currentAutoClear;
 
 			this.renderOutline( scene, camera );
+
+			if ( held.length ) {
+
+				for ( const o of held ) o.visible = true;
+				this.renderLate( scene, camera );
+
+			}
+
+		};
+
+		// (afterimages: the outlines after their colours, as in the picture itself)
+		this.late = [];
+		const held = [];
+		this.renderLate = function ( scene, camera ) {
+
+			const was = renderer.autoClear, shadows = renderer.shadowMap.enabled;
+			renderer.autoClear = false;
+			renderer.shadowMap.enabled = false;
+			stamp ++;
+			list.length = 0;
+			held.forEach( collect );
+			for ( const d of list ) Object.defineProperty( d, 'renderOrder', { value: 20, configurable: true } );
+			flat.children = held.concat( list );
+			flat.fog = scene.fog;
+			renderer.render( flat, camera );
+			cleanupCache();
+			renderer.autoClear = was;
+			renderer.shadowMap.enabled = shadows;
 
 		};
 

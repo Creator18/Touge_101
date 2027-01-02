@@ -238,6 +238,7 @@ export function createAfterimages(scene) {
     },
     clear,
     dispose() { clear(); free(); for (const g of pool) { g.mat.dispose(); for (const m of [...g.meshes, ...g.twins]) m.removeFromParent(); } depthMat.dispose(); },
+    meshes: pool.flatMap((g) => [...g.twins, ...g.meshes]), // (drawn last, over the car's own outline: outline-effect.js `late`)
     get live() { return pool.filter((g) => g.t >= 0).length; },
   };
 }

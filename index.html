@@ -432,7 +432,7 @@
     // Fast wheels: motion blur of the car's own rims in place of spokes that would seem to stand still or turn back (wheelspin.js).
     const wheelspin = createWheelspin({ camera, renderer, scene });
     // Drift afterimages: frozen see-through copies of the car left behind while it drifts.
-    const trail = driveCar ? createAfterimages(scene) : null;
+    const trail = driveCar ? createAfterimages(scene) : null; if (trail) outline.late = trail.meshes;
     window.__trail = trail; // (dev)
     // Sound (audio.js): the car you drive; a race adds a voice for the other car.
     const audio = createAudio();
