@@ -3812,7 +3812,7 @@ export function createWorld(seed = 1, { style = 'coast', past = [], near = 0, co
       if (!next) sideWall(t.e1, t.type !== 'konbini');
       // Houses, shops and lots: town.js (every choice from this plot's own numbers).
       const pr = ((key, id) => (n) => hash(key, id, Math.round(n * 100)))(ch('town' + t.type), kk * 2 + (t.side > 0 ? 1 : 0)), [px0, pz0] = at(0, 0), lights0 = TK.lights.length;
-      const plot = () => { TK.place(px0, y0, pz0, yaw); const [a, b] = span(-front + 0.4, front - 0.2); return { lo: a + 0.12, hi: b - 0.12, fl, fr, front, back: -front, r: pr, old }; };
+      const plot = () => { TK.place(px0, y0, pz0, yaw); const [a, b] = span(-front + 0.4, front - 0.2); return { lo: a + 0.12, hi: b - 0.12, fl, fr, front, back: -front, r: pr, old, no: kk + (t.side > 0 ? 3 : 0) }; };
       if (t.type === 'house') {
         const o = TK.house(plot());
         if (o.garden && o.space > 1.7) { const [x, z] = at(...o.garden), g = treeHash(x, z); grove.put('dome', g(0), x, y0 + 0.05, z, g(1) * 6.28, 1, 1, g(2) < 0.3 ? [0xd982ac, 0xc9649c, 0xefc4d6][Math.floor(g(3) * 3)] : hued([0x3e6a35, 0x48743a], g, 4)); } // (one in three an azalea)

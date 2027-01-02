@@ -7,7 +7,7 @@ export const job = { done: true };
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 // hour (0-24) → seconds into the day, as climate.js squeezes it
 export const secs = (h) => (h >= 6 && h < 10 ? (h - 6) / 4 * 150 : h >= 10 && h < 16 ? 150 + (h - 10) / 6 * 150 : h >= 16 && h < 20 ? 300 + (h - 16) / 4 * 150 : h >= 20 && h < 23 ? 450 + (h - 20) / 6 * 150 : 525 + ((h + 1) % 24) / 7 * 75);
-export function at(h, season = 2, weather = 0) { const s = __climate.snapshot(); s[0] = secs(h); s[1] = 0; s[2] = season; s[3] = weather; __climate.adopt(s); }
+export function at(h, season = 2, weather = 0) { const s = __climate.snapshot(); s[0] = secs(h); s[1] = 0; s[2] = season; s[3] = weather; if (weather === 0) s.fill(0, 4); /* (clear: no wet, no snow left lying, none falling) */ __climate.adopt(s); }
 export function start(places, { hours = [18, 21, 2, 7], seed = null, season = 'fall', weather = 0, fov = 55 } = {}) {
   Object.assign(job, { done: false, err: null, n: 0 });
   (async () => { try {

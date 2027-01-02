@@ -2,6 +2,7 @@ import { createMasonry } from './masonry.js';
 import { frontWorks } from './frontworks.js';
 import { WALLS, TILES, PAVE, UP, LOW } from './quayfront.js';
 import { leaves, pegged, roller, underSill } from './outdoors.js';
+import { dish, matting, rugs, sign, troughs } from './homely.js';
 
 // What is built along Greece's sea front (quayfront.js lays it out; design/zones/greek-seafront.md): the tall houses on the quay, the ones up the
 // hill, the church with two towers, the lanes of steps, tavernas, lamps, and (castle) the fortress and the islet's fort. With harbour.js's kit D.
@@ -42,6 +43,12 @@ export function quayWorks(D, quay) {
   function tiles(a, f, y, seed, { over = 0.42, side = 0.02, pitch = 0.38 } = {}) { const hex = [TILES[seed & 3], TILES[(seed + 1) & 3], dim(TILES[seed & 3], 1.05)]; B.roof({ U: a + side, W: f + over, y, rise: (f + over) * pitch, hip: Math.min(a * 0.9, (f + over) * 0.9), rows: 5, cols: Math.max(5, Math.round(a * 2.1)), lip: 0.05, thick: 0.14, hex, edge: 0xa85532, under: 0xe6d8bc, cap: 0xd98a5a, seed: seed + 1 }); }
   const chimney = (u, w, y, hex) => { D.smoke(u, y + 1.2, w, 0.05); box(u - 0.28, u + 0.28, y - 1, y + 1.0, w - 0.28, w + 0.28, hex, { open: 'b' }); box(u - 0.36, u + 0.36, y + 1.0, y + 1.1, w - 0.36, w + 0.36, TILES[0], { open: '' }); };
 
+  // What a home shows on its balcony (homely.js), never what the next one does: plants, rugs aired, washing, a dish, or nothing.
+  function lived(F, u0, u1, v, d, no, far = false) {
+    const what = ['green', 'green', 'wash', 'bare', 'rugs'][sign(no, 5)], rail = v + 0.96, D2 = d - 0.03; let m = no * 61 + 7; const rr = () => rnd(m++, 83);
+    if (what === 'green') { troughs(B, F, u0, u1, rail, D2, rr, { full: far ? 0.7 : 0.86 }); if (rr() < 0.4) matting(B, F, u0 + 0.05, u1 - 0.05, v + 0.05, v + 0.86, d - 0.1); } else if (what === 'rugs') rugs(B, F, u0, u1, rail, D2, rr);
+    else if (what === 'wash') { const w = Math.min(3.2, u1 - u0 - 0.3), a = (u0 + u1) / 2 - w / 2; for (const g of [a, a + w]) bar(F(g, v + 2.02, 0), F(g, v + 2.02, d * 0.7), 0.03, 0.03, IRON); bar(F(a, v + 2.02, d * 0.66), F(a + w, v + 2.02, d * 0.66), 0.018, 0.018, 0xd8d4c8); pegged(B, (s, y, o) => F(a + s, v + 2.02 - y, d * 0.66 + o), w, rr, { long: false }); if (rr() < 0.6) dish(B, F, u1 - 0.15, rail - 0.05, d - 0.08, rr); }
+  }
   // ---- a house on the quay: a shop or taverna at its foot, tall floors over it, balconies, a thick pale cornice ----
   function house(l0, r) {
     const l = { ...l0, first: l0.last, last: l0.first }; // (u runs back along the road: the row's first house has its open end at +u)
@@ -53,7 +60,7 @@ export function quayWorks(D, quay) {
     if (cafe) awning(F.front, -a + 0.25, a - 0.25, 3.72, 2.5, 0.75, aw, Math.max(5, Math.round(l.W / 0.8))); ledge(F.front, -a, a, G - 0.16, G + 0.06, 0.16, TRIM);
     // the floors: pilasters at the corners, a course at each floor, the long balcony in the middle of the first
     for (const g of [-1, 1]) { const p = g * (a - 0.24); flat(F.front, p - 0.22, p + 0.22, G + 0.06, E - 0.62, 0.05, TRIM); ledge(F.front, p - 0.28, p + 0.28, E - 0.86, E - 0.6, 0.12, TRIM); }
-    for (let q = 1; q < N; q++) { const v = G + 0.12 + (q - 1) * H, long = q === 1 || (q === 2 && r() < 0.35); if (q > 1) ledge(F.front, -a, a, v - 0.2, v - 0.04, 0.1, TRIM); for (let k = 0; k < n; k++) { const u = -a + (k + 0.5) * step, mid = Math.abs(u) < step * (n % 2 ? 1.1 : 1.05), dr = long && mid; if (box2 && q === 1 && mid) continue; win(F.front, u, v + (dr ? 0.06 : 0.62), 0.98, dr ? 2.56 : 2.0, r, { shut, hood: q < 3 }); if (!dr && q === 2 && r() < 0.5) gallery(F.front, u - 0.8, u + 0.8, v + 0.42, 0.55); } if (long && !(box2 && q === 1)) { const s = step * (n % 2 ? 1.5 : 1) - 0.1; gallery(F.front, -Math.min(s, a - 0.5), Math.min(s, a - 0.5), v + 0.02); } }
+    for (let q = 1; q < N; q++) { const v = G + 0.12 + (q - 1) * H, long = q === 1 || (q === 2 && r() < 0.35); if (q > 1) ledge(F.front, -a, a, v - 0.2, v - 0.04, 0.1, TRIM); for (let k = 0; k < n; k++) { const u = -a + (k + 0.5) * step, mid = Math.abs(u) < step * (n % 2 ? 1.1 : 1.05), dr = long && mid; if (box2 && q === 1 && mid) continue; win(F.front, u, v + (dr ? 0.06 : 0.62), 0.98, dr ? 2.56 : 2.0, r, { shut, hood: q < 3 }); if (!dr && q === 2 && r() < 0.5) gallery(F.front, u - 0.8, u + 0.8, v + 0.42, 0.55); } if (long && !(box2 && q === 1)) { const s = step * (n % 2 ? 1.5 : 1) - 0.1; gallery(F.front, -Math.min(s, a - 0.5), Math.min(s, a - 0.5), v + 0.02); lived(F.front, -Math.min(s, a - 0.5), Math.min(s, a - 0.5), v + 0.02, 0.95, l.k + q * 2); } }
     if (box2) { const s = Math.min(a - 0.7, step * 1.25), v = G + 0.35, F2 = (u, y, d = 0) => [u, y, f + 1.0 + d]; box(-s, s, v, v + 2.9, f, f + 1.0, shut, { open: 'r' }); const m = Math.max(3, Math.round((2 * s) / 0.8)); for (let k = 0; k < m; k++) { const u = mix(-s, s, (k + 0.5) / m), w = s / m - 0.08; pane(F2, u - w, u + w, v + 1.15, v + 2.5, 0.03, r() < 0.5); flat(F2, u - w, u + w, v + 0.15, v + 0.95, 0.03, dim(shut, 0.86)); } box(-s - 0.15, s + 0.15, v + 2.9, v + 3.05, f, f + 1.2, dim(shut, 0.9), { open: 'r' }); for (const u of [-s + 0.2, 0, s - 0.2]) bar([u, v - 0.9, f], [u, v, f + 0.9], 0.14, 0.14, WOOD); } // (a closed wooden balcony)
     // the top
     ledge(F.front, -a, a, E - 0.6, E - 0.3, 0.16, TRIM); ledge(F.front, -a - (l.first ? 0.3 : 0), a + (l.last ? 0.3 : 0), E - 0.3, E + 0.06, 0.48, TRIM);
@@ -71,7 +78,7 @@ export function quayWorks(D, quay) {
     box(-a, a, 0, E, -f, f, wall, { open: 'b' }); box(-a - 0.08, a + 0.08, low, 0.12, -f, f + 0.08, RUBBLE[0], { open: 'b' }); if (low < -0.3) { for (const [S2, w] of [[F.front, a], [F.left, f], [F.right, f]]) mas.wall((u, v, d = 0) => S2(u - w, v, 0.08 + d), 2 * w, Math.max(low, -4), 0.1, { hex: RUBBLE, cell: [0.5, 0.25], cover: 0.85, out: 0.045, lite: true }); mas.done(); }
     for (let q = 0; q < l.N; q++) for (let k = 0; k < n; k++) { const u = -a + (k + 0.5) * (l.W / n), door = q === 0 && k === (l.k % n); if (door) { flat(F.front, u - 0.62, u + 0.62, 0.1, 2.5, 0.03, TRIM); flat(F.front, u - 0.48, u + 0.48, 0.12, 2.36, 0.05, shut); } else { win(F.front, u, 0.3 + H * q + 0.75, 0.9, 1.65, r, { shut, hood: false, near: l.row < 2 }); } }
     for (const S2 of [F.left, F.right]) for (let q = l.N > 1 ? 1 : 0; q < l.N; q++) if (r() < 0.7) win(S2, f * 0.3, 0.3 + H * q + 0.75, 0.85, 1.5, r, { shut, hood: false, near: false });
-    const gal = l.N > 1 && r() < 0.5; if (gal) gallery(F.front, -a * 0.55, a * 0.55, 0.3 + H + 0.1, 0.8);
+    const gal = l.N > 1 && r() < 0.5; if (gal) { gallery(F.front, -a * 0.55, a * 0.55, 0.3 + H + 0.1, 0.8); lived(F.front, -a * 0.55, a * 0.55, 0.3 + H + 0.1, 0.8, l.k, l.row > 1); }
     for (let q = gal ? 2 : 1; q < l.N; q++) for (let k = 0; k < n; k++) { const u = -a + (k + 0.5) * (l.W / n); if (rnd(l.k * 3 + q * 5 + k, 71) < 0.22) { let m = l.k * 40 + q * 17 + k * 5; underSill(B, F.front, u, 0.3 + H * q + 0.5, Math.min(2.4, l.W / n - 0.3), () => rnd(m++, 73)); } }
     for (const [S2, w] of [[F.front, a], [F.left, f], [F.right, f]]) ledge(S2, -w, w, E - 0.28, E + 0.02, 0.22, TRIM);
     if (l.flat) { box(-a, a, E, E + 0.5, f - 0.2, f, wall, { open: 'b' }); flat((u, v, d = 0) => [u, E + 0.03 + d, v], -a, a, -f, f, 0, 0xd2c7b2); if (rnd(l.k, 75) < 0.4) { const w = f - 1.1, L = Math.min(2 * a - 1.2, 5.5), y = E + 1.95; for (const g of [-L / 2, L / 2]) bar([g, E, w], [g, y + 0.06, w], 0.06, 0.06, IRON); bar([-L / 2, y, w], [L / 2, y, w], 0.018, 0.018, 0xd8d4c8); let m = l.k * 50; pegged(B, (s, v, o) => [-L / 2 + s, y - v, w + o], L, () => rnd(m++, 77)); } /* (washing on the roof) */ } else { tiles(a, f, E + 0.02, l.k, { over: 0.35, side: 0.35 }); if (r() < 0.6) chimney(a * 0.5, 0.4, E + 1.6, wall); }

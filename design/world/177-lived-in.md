@@ -442,3 +442,12 @@ Two more things on the same rules (`outdoors.js`: `leaves` for a window's pair o
 - **Wheelie bins** (`bins`, outdoors.js) at the gates of England's Victorian terraces: each street has its own day in four, from 18:00 the evening before until noon. Most houses put out one or two, in green, navy or grey, some with a brown lid. A day is a season in this game, so at any time about a quarter of the streets have theirs out.
 - The climate now tells the world which day it is (`CL.day`). With the time of day locked the day stands still, and so do these.
 - **Looked at**: a boulevard's bins at 9:00 over four days. **Not checked**: the cars by eye at different hours, online (two players may see different cars parked), the cottages and coastguard rows have no bins.
+
+### One sign of life per home (done 2 January 2027)
+Each home has one thing big enough to read from a passing car, dealt along the street so that neighbours differ (`sign`, homely.js), and some have none: a street where every house shows something reads as a pattern.
+- **Japan** (town.js): bedding over the balcony rail, planted boxes, washing, a reed blind (summer only), a dish; a small planted rail at an upper window where there is no balcony.
+- **Greece's quay** (quayworks.js): planted balconies, washing, rugs over the rail. **Perched village** (perchworks.js): flower boxes on two houses in five.
+- **England** (english.js): a door in a bold colour, a hanging basket or a flower box, on cottages and coastguard rows.
+- Bedding, rugs and washing are out from 9:24 to 15:24 and never in rain, storm or on a wet day; flowers follow the seasons they had.
+- **Looked at** at noon in summer: all four countries from the road, Japan's bedding, washing and plants close up; the quay in winter. No new errors.
+- **Not checked**: what it costs in frame time; these things at night and in rain by eye (they follow the rules the washing was tested with); a dish and a reed blind close up.
