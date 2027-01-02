@@ -62,6 +62,10 @@ Each of four sides (nose, tail, left, right) keeps its own damage, so a car show
 - The distance or points earned in all is kept apart as the **record**, so that paying for a repair never lowers your best.
 - What to tune: a careless driver should be able to afford about every other repair; a clean one should have money left for parts. To be measured with auto drive at several skill levels.
 
+## Two additions (proposed)
+- **Driving hurt pays more:** the multiplier goes up a step while health is low, so passing a repair stop by is a real gamble and not just thrift.
+- **Breaking things is not a way to earn:** loose things give no points, or hitting cones would beat driving well.
+
 ## Order of building (proposed)
 1. Health and wallet, with a plain readout: is losing and earning it fun?
 2. One repair stop in Japan.
