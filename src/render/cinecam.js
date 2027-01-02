@@ -12,8 +12,9 @@
 //   hill, from above and off the road; apex, low on the inside of a bend; head, low outside its exit.
 // Moving shots: side, front (three-quarter), chase, drone, orbit (nearly standing).
 // Details: wheel and nose, fixed to the car.
-// A shot is only taken with a clear line to the car (rays: road side, buildings, trees,
-// traffic), and is cut when something stays between.
+// Nothing ever comes between the camera and the car (design/effects/176-camera-never-blocked.md): a shot is only taken when the whole
+// road the car will drive in it is in clear sight (rays: road side, buildings, trees; the other cars worked out ahead), it is left
+// before the first thing that would come between, and every frame is looked at as well.
 import * as THREE from 'three';
 import { HALF } from '../world/track.js';
 
@@ -27,6 +28,8 @@ export const SHOTS = {
   front: { size: 2, len: [2.5, 4], lines: 'focus', fov: 42 },
   chase: { size: 2, len: [3, 4], lines: 'focus', fov: 55, neutral: true },
   drone: { size: 1, len: [5, 7], lines: 'none', fov: 50, neutral: true },
+  close: { size: 2, len: [1.5, 2.5], lines: 'focus', fov: 62, neutral: true }, // (only when nothing else is clear)
+  tail: { size: 2, len: [1.2, 2], lines: 'focus', fov: 66, neutral: true }, // (and with branches low over the road)
   orbit: { size: 2, len: [5, 8], lines: 'none', fov: 50, neutral: true },
   wheel: { size: 3, len: [1.2, 2], lines: 'focus', fov: 62 },
   nose: { size: 3, len: [1.2, 2], lines: 'focus', fov: 50 },
@@ -36,15 +39,15 @@ const SLIDE = 16;                 // degrees: a drift worth filming
 
 export function createCineCam(camera, car, course, blockers = [], { seed = 1, others = () => [] } = {}) {
   const ray = new THREE.Raycaster(), dir = new THREE.Vector3(), aim = new THREE.Vector3();
-  // Anything solid between `from` and a car standing at x, y, z facing h (roof, middle, nose and tail)?
-  function hidden(from, x, y, z, h, few = false) {
-    for (const [f, u] of few ? [[0, 1.1], [1.2, 0.6]] : [[0, 1.2], [0, 0.6], [1.6, 0.7], [-1.6, 0.7]]) {
-      aim.set(x + Math.sin(h) * f, y + u, z + Math.cos(h) * f);
-      if (solidBetween(from, aim)) return true;
+  // Anything between `from` and the car (roof, middle, nose and tail), as it is or as it will be: `w` is { x, y, z, h, at: s from now }. Standing things by rays, other cars by where they will be.
+  const pt = new THREE.Vector3(), POINTS = [[0, 1.2, 0], [0, 0.45, 0.75], [0, 0.45, -0.75], [1.75, 0.7, 0.7], [1.75, 0.7, -0.7], [-1.75, 0.7, 0.7], [-1.75, 0.7, -0.7]];
+  function shut(from, w, near = false) {
+    for (const [f, u, l] of near ? [[0.9, 0.6, 0]] : POINTS) {
+      pt.set(w.x + Math.sin(w.h) * f + Math.cos(w.h) * l, w.y + u, w.z + Math.cos(w.h) * f - Math.sin(w.h) * l);
+      if (carBetween(from, pt, w.at) || standing(from, pt)) return true;
     }
     return false;
   }
-  const blocked = (from) => { const p = car.position; return detail() ? solidBetween(from, look) : hidden(from, p.x, p.y, p.z, car.rotation.y); };
   // three's raycast walks every triangle of a mesh whose bounding sphere the ray meets: a
   // world chunk is one ~19k-triangle mesh, 15 ms a ray. Big meshes get a grid of their
   // triangles (6 m cells over x/z, built once per geometry), and a ray tests only the
@@ -57,7 +60,7 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
     if (G) return G;
     const P = g.attributes.position, I = g.index, n = (I ? I.count : P.count) / 3, at = (k) => (I ? I.getX(k) : k);
     if (!g.boundingBox) g.computeBoundingBox();
-    const X = g.boundingBox.min.x, Z = g.boundingBox.min.z, wx = g.boundingBox.max.x - X, wz = g.boundingBox.max.z - Z, cell = Math.max(6, wx / 300, wz / 300), nx = Math.floor(wx / cell) + 1, nz = Math.floor(wz / cell) + 1;
+    const X = g.boundingBox.min.x, Z = g.boundingBox.min.z, wx = g.boundingBox.max.x - X, wz = g.boundingBox.max.z - Z, cell = Math.max(6, wx / 300, wz / 300, n < 1500 ? Math.sqrt(wx * wz / (n * 2)) : 0), nx = Math.floor(wx / cell) + 1, nz = Math.floor(wz / cell) + 1;
     const start = new Uint32Array(nx * nz + 1), lo = (v, o) => Math.max(0, Math.floor((v - o) / cell));
     const each = (f) => { for (let t = 0; t < n; t++) {
       const a = at(t * 3), b = at(t * 3 + 1), c = at(t * 3 + 2), ax = P.getX(a), bx = P.getX(b), cx = P.getX(c), az = P.getZ(a), bz = P.getZ(b), cz = P.getZ(c);
@@ -66,22 +69,35 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
     } };
     each((k) => { start[k + 1]++; }); for (let k = 0; k < nx * nz; k++) start[k + 1] += start[k];
     const list = new Uint32Array(start[nx * nz]), fill = start.slice(); each((k, t) => { list[fill[k]++] = t; });
-    grids.set(g, (G = { start, list, X, Z, cell, nx, nz, seen: new Uint32Array(n), stamp: 0, at }));
+    // (how low and how high each cell's triangles go: a line over or under them needn't look)
+    const low = new Float32Array(nx * nz).fill(Infinity), top = new Float32Array(nx * nz).fill(-Infinity);
+    for (let k = 0; k < nx * nz; k++) for (let j = start[k]; j < start[k + 1]; j++) for (let q = 0; q < 3; q++) { const y = P.getY(at(list[j] * 3 + q)); if (y < low[k]) low[k] = y; if (y > top[k]) top[k] = y; }
+    grids.set(g, (G = { start, list, X, Z, cell, nx, nz, low, top, seen: new Uint32Array(n), stamp: 0, at }));
     return G;
   }
-  function meshHit(o, from, to) {
+  // Does the line a-b (in the mesh's own space) come through its box at all?
+  function meetsBox(B, a, b) {
+    let t0 = 0, t1 = 1;
+    for (const k of AXES) { const d = b[k] - a[k], lo = B.min[k] - a[k], hi = B.max[k] - a[k]; if (Math.abs(d) < 1e-9) { if (lo > 0 || hi < 0) return false; continue; } const u = lo / d, w = hi / d; t0 = Math.max(t0, Math.min(u, w)); t1 = Math.min(t1, Math.max(u, w)); if (t0 > t1) return false; }
+    return true;
+  }
+  const AXES = ['y', 'x', 'z'];
+  // (back: the mesh's matrix turned round, when it is known)
+  function meshHit(o, from, to, back = null) {
     const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3;
-    if (n < 1500) { ray.intersectObject(o, false, hits); const r = hits.length > 0; hits.length = 0; return r; }
-    inv.copy(o.matrixWorld).invert();
-    la.copy(from).applyMatrix4(inv); lb.copy(to).applyMatrix4(inv);
+    if (n < 60 || (n < 1500 && o.isInstancedMesh)) { ray.intersectObject(o, false, hits); const r = hits.length > 0; hits.length = 0; return r; }
+    if (!back) back = inv.copy(o.matrixWorld).invert();
+    la.copy(from).applyMatrix4(back); lb.copy(to).applyMatrix4(back);
+    if (!g.boundingBox) g.computeBoundingBox(); if (!meetsBox(g.boundingBox, la, lb)) return false;
     const len = la.distanceTo(lb); if (len < 1e-6) return false;
     lray.origin.copy(la); lray.direction.subVectors(lb, la).divideScalar(len);
-    const G = gridOf(g), P = g.attributes.position, steps = Math.ceil(len / (G.cell * 0.5)), stamp = ++G.stamp;
+    const G = gridOf(g), P = g.attributes.position, steps = Math.ceil(len / (G.cell * 0.5)), stamp = ++G.stamp, dy = Math.abs(lb.y - la.y) / steps + 0.01; let last = -1;
     for (let s = 0; s <= steps; s++) {
       const x = la.x + (lb.x - la.x) * (s / steps), z = la.z + (lb.z - la.z) * (s / steps);
       const ix = Math.floor((x - G.X) / G.cell), iz = Math.floor((z - G.Z) / G.cell);
       if (ix < 0 || iz < 0 || ix >= G.nx || iz >= G.nz) continue;
-      for (let k = G.start[ix * G.nz + iz], e = G.start[ix * G.nz + iz + 1]; k < e; k++) {
+      const q = ix * G.nz + iz, y = la.y + (lb.y - la.y) * (s / steps); if (q === last || y + dy < G.low[q] || y - dy > G.top[q]) continue; last = q;
+      for (let k = G.start[q], e = G.start[q + 1]; k < e; k++) {
         const t = G.list[k];
         if (G.seen[t] === stamp) continue;
         G.seen[t] = stamp;
@@ -92,6 +108,50 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
     return false;
   }
   const hits = [], seg = new THREE.Sphere(), end = new THREE.Vector3();
+  // What stands about the car (the first blocker, the land): listed a few times a second, not for every ray.
+  let about = [], aboutT = 0; const mid = new THREE.Vector3();
+  function lookAbout(speed) {
+    const p = car.position, h = car.rotation.y, far = 45 + speed * 3; mid.set(p.x + Math.sin(h) * speed * 2, p.y, p.z + Math.cos(h) * speed * 2); about = [];
+    blockers[0]?.traverseVisible((o) => {
+      if (!o.isMesh || o.isSprite || !o.material || o.material.transparent || !o.geometry.attributes.position) return;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      sph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+      if (sph.center.distanceTo(mid) < sph.radius + far) about.push({ o, c: sph.center.clone(), r: sph.radius, back: new THREE.Matrix4().copy(o.matrixWorld).invert() });
+    });
+  }
+  function standing(from, to) {
+    dir.subVectors(to, from); const d = dir.length(); dir.divideScalar(d); ray.set(from, dir); ray.far = d - 0.3;
+    end.copy(from).addScaledVector(dir, d - 0.3); seg.center.addVectors(from, end).multiplyScalar(0.5); seg.radius = (d - 0.3) / 2;
+    for (const q of about) if (q.o.visible && q.c.distanceTo(seg.center) < q.r + seg.radius && meshHit(q.o, from, end, q.back)) return true;
+    return false;
+  }
+  // The other cars, and where they will be: along the road at the speed they have now.
+  let cars = []; const before = new WeakMap();
+  function watchCars(dt) {
+    cars = []; const p = car.position;
+    for (const c of others()) {
+      if (c === car || !c.visible) continue; const q = c.position, b = before.get(c); let v = b?.v ?? 0, m = b?.m;
+      if (q.distanceTo(p) > 260) { before.delete(c); continue; }
+      const M = course.metresAt(q.x, q.z); if (b && dt > 0) { const w = (M - b.m) / dt; if (Math.abs(w) < 90) v += (w - v) * Math.min(1, dt * 8); else v = 0; }
+      if (b) { b.m = M; b.v = v; } else before.set(c, { m: M, v: 0 });
+      const a = course.at(M, 0), e = course.at(M, 1); cars.push({ c, m: M, v, lat: (q.x - a.x) * (e.x - a.x) + (q.z - a.z) * (e.z - a.z), turn: c.rotation.y - a.heading, tall: q.y - course.ground(q.x, q.z).y });
+    }
+  }
+  function carBetween(from, to, at) {
+    for (const k of cars) {
+      let x = k.c.position.x, y = k.c.position.y, z = k.c.position.z, h = k.c.rotation.y;
+      if (at > 0.05) { const q = course.at(k.m + k.v * at, k.lat); x = q.x; z = q.z; h = q.heading + k.turn; y = course.ground(x, z).y; }
+      const grow = 0.15 + Math.min(0.9, at * 0.25), S = Math.sin(h), C = Math.cos(h), L = 2.65 + grow * 2, B = 1.05 + grow * 0.5; // (the further off, the less sure)
+      // the line in the car's own frame, cut to its box
+      const ax = from.x - x, az = from.z - z, bx = to.x - x, bz = to.z - z, f0 = ax * S + az * C, f1 = bx * S + bz * C, s0 = ax * C - az * S, s1 = bx * C - bz * S; let t0 = 0, t1 = 1, out = false;
+      for (const [a, b, lim] of [[f0, f1, L], [s0, s1, B], [from.y - y - 0.9, to.y - y - 0.9, 1.05]]) {
+        const d = b - a; if (Math.abs(d) < 1e-6) { if (Math.abs(a) > lim) { out = true; break; } continue; }
+        const u = (-lim - a) / d, w = (lim - a) / d; t0 = Math.max(t0, Math.min(u, w)); t1 = Math.min(t1, Math.max(u, w)); if (t0 > t1) { out = true; break; }
+      }
+      if (!out) return true;
+    }
+    return false;
+  }
   function solidBetween(from, to) {
     dir.subVectors(to, from); const d = dir.length(); dir.divideScalar(d);
     ray.set(from, dir); ray.far = d - 0.3;
@@ -102,7 +162,7 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
       if (found || !o.isMesh || o.isSprite || !o.material || o.material.transparent) return;
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       if (!sph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld).intersectsSphere(seg)) return;
-      if (meshHit(o, from, end)) found = true;
+      if (meshHit(o, from, end)) { found = true; cam.by = o; } // (by: dev, what it was)
     });
     return found;
   }
@@ -120,10 +180,11 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
   let R = 1; const rnd = () => { R = (Math.imul(R, 1664525) + 1013904223) >>> 0; return R / 4294967296; };
   const between = ([a, b]) => a + (b - a) * rnd();
 
-  const pos = new THREE.Vector3(), look = new THREE.Vector3(), off = new THREE.Vector3(), lastCar = new THREE.Vector3(), fixed = new THREE.Vector3(), was = new THREE.Vector3();
-  let shot = '', t = 0, len = 0, side = 1, yaw = car.rotation.y, snap = true, spin = 0, roll = 0, pan = 0, panV = 0, tilt = 0, gone = -1, beat = 0, checkT = 0, blockedFor = 0;
+  const pos = new THREE.Vector3(), look = new THREE.Vector3(), off = new THREE.Vector3(), off2 = new THREE.Vector3(), lastCar = new THREE.Vector3(), fixed = new THREE.Vector3(), was = new THREE.Vector3();
+  let shot = '', t = 0, len = 0, side = 1, yaw = car.rotation.y, snap = true, spin = 0, roll = 0, pan = 0, panV = 0, tilt = 0, gone = -1, beat = 0;
+  let gapNow = 15, warn = null, waitT = 0, aheadI = 0; const AHEAD = [0.15, 0.9, 0.3, 0.6, 1.1, 0.45];
   let line = 1, freed = true, slideT = 0, calm = 9, filmed = false, bendDone = -1, plan = null, hurry = false, readyT = 0, S = null;
-  const cam = { fov: 50, lines: 'focus', stretch: 1, solidBetween, log: [], get shot() { return shot; } }; // (solidBetween, log: dev)
+  const cam = { fov: 50, lines: 'focus', stretch: 1, solidBetween, log: [], late: 0, get shot() { return shot; } }; // (solidBetween, log: dev)
   const detail = () => SHOTS[shot]?.size === 3;
 
   // The next bend: where it is tightest, how tight, which way (+ to the left), where it ends.
@@ -147,26 +208,43 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
   const edge = (m, q) => { const w = course.wide?.(m); return !w ? null : w.split && q !== Math.sign(lat) ? 0 : w.half - 0.4; };
   const across = (m) => { const c = course.at(m, 0), q = course.at(m, 1); return (car.position.x - c.x) * (q.x - c.x) + (car.position.z - c.z) * (q.z - c.z); };
 
-  // Where a planted camera could stand: [x, y, z] or null. Tested as the car comes, is near, and leaves.
-  // (early: where the car will be as the shot begins, which has to be clear whatever else is.)
-  function stand(m, lane, up, watch, over = false, early = null) {
+  // The car as it will be `at` s from now, on the road where it is across it now (coming back to its own lane).
+  const ghost = { x: 0, y: 0, z: 0, h: 0, going: 0, at: 0, yaw: 0 };
+  function later(m, speed, at, swing = 0) {
+    const a = across(m), own = course.wide?.(m) ? a : a + (1.8 - a) * Math.min(1, at / 4), q = course.at(m + speed * at, own + swing), b = course.at(Math.max(m, m + speed * at - speed / 2.6), 0);
+    ghost.x = q.x; ghost.z = q.z; ghost.y = course.ground(q.x, q.z).y; ghost.h = ghost.going = q.heading; ghost.yaw = b.heading; ghost.at = at; return ghost; // (yaw: the frame of a moving shot, which lags)
+  }
+  // Where a planted camera could stand: [x, y, z] or null. From the moment of the cut to where it leaves the car, every 5 m of the way, a little to either side of its line, nothing may be between.
+  function* stand(m, lane, up, over, now, speed, until) {
     const p = course.at(m, lane), g = course.ground(p.x, p.z).y, c = course.at(m, 0), road = course.ground(c.x, c.z).y;
     const y = over ? Math.max(road + up, g + 2.2) : Math.max(g, road - 0.5) + up;
     if (over && y - road > 24) return null;
-    was.set(p.x, y, p.z);
-    const sees = (w) => { const q = course.at(w, lat); return !hidden(was, q.x, course.ground(q.x, q.z).y, q.z, q.heading, true); };
-    if (early != null && !sees(early)) return null;
-    let clear = 0;
-    for (const w of watch) if (sees(w)) clear++;
-    return clear >= watch.length - (watch.length > 2 ? 1 : 0) ? [p.x, y, p.z] : null;
+    const from = new THREE.Vector3(p.x, y, p.z), step = 5 / Math.max(6, speed), all = (until - now) / Math.max(6, speed); let n = 0;
+    for (let at = all; at >= 0.2; at -= step) { if (shut(from, later(now, speed, at, n % 3 === 1 ? 0.9 : n % 3 === 2 ? -0.9 : 0))) return null; if (++n % 3 === 0) yield null; }
+    return [p.x, y, p.z];
   }
+  // How long a moving shot stays clear, s (looked at as far as `far`).
+  function* clearFor(kind, q, speed, s, far) {
+    const now = course.metresAt(car.position.x, car.position.z), step = clamp(3.5 / Math.max(3, speed), 0.12, 0.35); let n = 0;
+    for (let at = 0; at <= far; at += step) { if (shut(ghostEye(kind, q, at, now, speed, s), ghost, SHOTS[kind].size === 3)) return at; if (++n % 3 === 0) yield null; }
+    return far;
+  }
+  // The eye of moving shot `kind` `at` s from now (and `ghost` set to the car there). `t0`: how long the shot has been on by now.
+  const eye = new THREE.Vector3();
+  function ghostEye(kind, q, at, now, speed, s, t0 = 0) {
+    const keep = [shot, side, t, yaw, snap]; kp.copy(pos); kl.copy(look); const kf = cam.fov;
+    if (at < 0.05) { const p = car.position, v = s?.vel; Object.assign(ghost, { x: p.x, y: p.y, z: p.z, h: car.rotation.y, going: v && v.length() > 3 ? Math.atan2(v.x, v.y) : car.rotation.y, at: 0, yaw: null }); } else later(now, speed, at);
+    shot = kind; side = q; t = t0 + at; snap = ghost.yaw == null; place(0, s, ghost); eye.copy(pos);
+    [shot, side, t, yaw, snap] = keep; pos.copy(kp); look.copy(kl); cam.fov = kf; return eye;
+  }
+  const kp = new THREE.Vector3(), kl = new THREE.Vector3();
 
   // What to film next, best first, one try a step (so looking for a clear place never holds a frame up).
   function* planner(speed, s, urgent) {
     const m = course.metresAt(car.position.x, car.position.z), slide = slideOf(s), bend = speed > 7 ? bendAhead(m + speed * 1.2, speed * 2.4) : null;
     const from = Math.atan2(camera.position.x - car.position.x, camera.position.z - car.position.z), old = SHOTS[shot];
     R = (Math.imul(seed | 0, 73856093) ^ Math.imul(Math.round(m / 4) + 1, 19349663)) >>> 0; rnd(); rnd();
-    const want = [], put = (...a) => want.push(...a), what = PHRASE[beat % PHRASE.length], coin = rnd();
+    let best = null; const want = [], put = (...a) => want.push(...a), what = PHRASE[beat % PHRASE.length], coin = rnd();
     if (urgent) put(...(coin < 0.34 ? ['side', 'front', 'chase'] : coin < 0.67 ? ['chase', 'front', 'side'] : ['front', 'chase', 'side']));
     else if (speed < 5.5) put('orbit');
     else if (slide > SLIDE && !filmed && !detail()) put(coin < 0.65 ? 'wheel' : 'nose', 'front');
@@ -191,29 +269,38 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
         if (kind === 'head' && w) for (const past of [14, 24]) { const a = Math.min(w.to + 6, at + past), e = edge(a, -inside); tries.push([a, -inside * (e ?? HALF + 0.9), e == null ? 0.75 : 1.5, [near, at - 4, at + 6], false, -inside]); }
         if (kind === 'hill') for (const q of w ? (freed ? [-inside, inside] : [line]) : sides) for (const [d, up] of course.wide?.(at) ? [[5, 10], [10, 15], [26, 14]] : [[26, 9], [38, 13], [16, 8]]) tries.push([at + 6, q * ((course.wide?.(at)?.half ?? HALF) + d), up, course.wide?.(at) ? [near, at - 12, at - 6, at + 2, at + 10] : [near, at - 6, at + 10], true, q]);
         for (const [a, lane, up, watch, over, q] of tries) {
-          const at3 = stand(a, lane, up, watch, over, Math.min(m + speed * 0.4, near)); yield null;
-          if (at3) return { kind, at: at3, side: q, bend: w, m: a, until: watch.at(-1) };
+          const until = Math.max(watch.at(-1), a) + 6, at3 = yield* stand(a, lane, up, over, course.metresAt(car.position.x, car.position.z), speed, until); yield null;
+          if (at3) return { kind, at: at3, side: q, bend: w, m: a, until };
         }
         continue;
       }
       for (const q of sides) {
-        const keep = [shot, side, t, yaw, snap, roll, pos.clone(), look.clone(), cam.fov];
-        shot = kind; side = q; t = 0; snap = true; roll = 0; place(0, s);
-        const a = Math.atan2(pos.x - car.position.x, pos.z - car.position.z), turn = Math.abs(Math.atan2(Math.sin(a - from), Math.cos(a - from))) / rad;
-        const ok = (urgent || !old || turn > 30 || D.size !== old.size) && !blocked(pos);
-        [shot, side, t, yaw, snap, roll] = keep; pos.copy(keep[6]); look.copy(keep[7]); cam.fov = keep[8];
-        if (ok) return { kind, side: q, bend: null };
+        if (kind === 'orbit') spin = rnd() * Math.PI * 2;
+        const e = ghostEye(kind, q, 0, m, speed, s), a = Math.atan2(e.x - car.position.x, e.z - car.position.z), turn = Math.abs(Math.atan2(Math.sin(a - from), Math.cos(a - from))) / rad;
+        if (!(urgent || !old || turn > 30 || D.size !== old.size)) continue;
+        const clear = yield* clearFor(kind, q, speed, s, D.len[1] + 0.3);
+        if (clear > (D.size === 3 ? 1.1 : 2.2)) return { kind, side: q, bend: null, clear };
+        if (!best || clear > best.clear) best = { kind, side: q, bend: null, clear };
         yield null;
       }
     }
-    return { kind: shot === 'chase' ? 'drone' : 'chase', side: line, bend: null };
+    return best && best.clear > 1.2 ? best : null; // (nothing has a clear road: the shot that is on goes on, or `rescue`)
+  }
+  // At once, when something is about to come between and nothing better is ready: the first that is clear for the next second; close behind the car if none is.
+  function rescue(speed, s) {
+    const m = course.metresAt(car.position.x, car.position.z); let best = { kind: 'tail', side: line, bend: null, clear: 1.2 };
+    for (const [kind, q] of [['chase', line], ['front', line], ['drone', line], ['side', line], ['chase', -line], ['front', -line], ['side', -line], ['close', line]]) {
+      if (kind === shot && q === side) continue; let clear = 0; for (const at of [0, 0.3, 0.6, 0.9, 1.3]) { if (shut(ghostEye(kind, q, at, m, speed, s), ghost)) break; clear = at; }
+      if (clear >= 1.3) return { kind, side: q, bend: null, clear: 1.6 };
+    }
+    return best;
   }
   const slideOf = (s) => (s && s.vel.length() > 7 ? Math.abs(Math.atan2(s.slip, Math.abs(s.speed) + 0.01)) / rad : 0);
 
   function cut(c, speed, s) {
     const D = SHOTS[c.kind], slide = slideOf(s);
-    shot = c.kind; side = c.side; t = 0; len = between(D.len); snap = true; gone = -1; panV = 0; pan = null; blockedFor = 0; spin = rnd() * Math.PI * 2;
-    S = c; if (c.at) fixed.set(...c.at);
+    shot = c.kind; side = c.side; t = 0; len = between(D.len); snap = true; gone = -1; panV = 0; pan = null;
+    S = c; if (c.at) fixed.set(...c.at); if (c.clear != null) len = Math.min(len, Math.max(0.5, c.clear - 0.25));
     if (c.bend) bendDone = c.bend.m;
     if (D.size === 3) filmed = true;
     roll = (c.kind === 'wheel' || c.kind === 'apex') && slide > SLIDE && rnd() < 0.2 ? (rnd() < 0.5 ? -1 : 1) * (5 + 3 * rnd()) * rad : 0;
@@ -225,11 +312,11 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
 
   cam.update = (dt, speed, s) => {
     const p = car.position;
-    if (lastCar.distanceToSquared(p) > 15 * 15) { shot = ''; plan = null; hurry = false; beat = 0; bendDone = -1; } // teleported (reset): begin again
-    lastCar.copy(p); t += dt;
+    if (lastCar.distanceToSquared(p) > 15 * 15) { shot = ''; plan = null; hurry = false; beat = 0; bendDone = -1; warn = null; waitT = 0; } // teleported (reset): begin again
+    lastCar.copy(p); t += dt; watchCars(dt); aboutT -= dt; if (aboutT <= 0 || !shot) { aboutT = 0.25; lookAbout(speed); }
     const slide = slideOf(s);
     if (slide > SLIDE) { slideT += dt; calm = 0; } else { calm += dt; if (calm > 0.5) { slideT = 0; filmed = false; } }
-    if (!shot) { let r; const g = planner(speed, s, false); do r = g.next(); while (!r.done); cut(r.value, speed, s); place(0, s); }
+    if (!shot) { let r; const g = planner(speed, s, false); do r = g.next(); while (!r.done); cut(r.value ?? rescue(speed, s), speed, s); place(0, s); }
     else {
       // When to cut. A drift is never cut off: only at its start, to a detail; past its middle when it is long; or once it is over.
       const D = SHOTS[shot], held = slideT > 0 && calm < 0.5;
@@ -237,13 +324,19 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
       if (held && !D.planted && !detail()) due = t > Math.max(len, 5.5);
       if (held && !filmed && !D.planted && t > 1 && slideT > 0.12 && slideT < 0.8) due = true;
       if (!held && !D.planted && t > 1.8 && speed > 7 && !due) { const m = course.metresAt(p.x, p.z), b = bendAhead(m + speed * 1.6, speed * 1.1); if (b && b.m !== bendDone) due = true; } // (a bend is coming: be there first)
-      // something came between: cut (after a moment, so a passing post doesn't flicker it)
-      checkT -= dt;
-      if (checkT <= 0) { checkT = 0.2; blockedFor = blocked(pos) ? blockedFor + 0.2 : 0; }
-      const lost = blockedFor >= (D.planted ? (gone >= 0 ? 0.3 : 1.3) : 0.5);
-      if (lost && t > 0.8 && !hurry) { hurry = true; plan = planner(speed, s, true); }
-      if (plan || (due && t > 0.8)) { plan ??= planner(speed, s, false); const r = plan.next(); if (r.done) { plan = null; hurry = false; cut(r.value, speed, s); } }
+      if (D.planted && S.until != null && course.metresAt(p.x, p.z) > S.until - speed * 0.1) due = true; // (only so far is known to be clear)
+      if (due && plan == null && waitT <= 0) plan = planner(speed, s, false);
+      if (!due) waitT = 0; else waitT -= dt;
+      // The next second of this shot, looked at a piece a frame: if something will come between, another shot is got ready, and cut to before it does.
+      const m = course.metresAt(p.x, p.z); aheadI = (aheadI + 1) % AHEAD.length;
+      const at = AHEAD[aheadI], from = D.planted ? fixed : ghostEye(shot, side, at, m, speed, s, t); if (D.planted) later(m, speed, at);
+      if (shut(from, ghost, detail())) { if (!warn || at < warn.at - 0.15) warn = { at, t }; if (!hurry) { hurry = true; plan = planner(speed, s, true); } }
+      if (plan) { const r = plan.next(); if (r.done) { plan = null; if (r.value && (t > 0.8 || hurry)) { hurry = false; warn = null; cut(r.value, speed, s); } else { waitT = 0.4; if (due && !hurry && D.planted) cut(rescue(speed, s), speed, s); } } }
+      if (warn && t - warn.t > warn.at - 0.12) { warn = null; hurry = false; plan = null; cut(rescue(speed, s), speed, s); }
       place(snap ? 0 : dt, s);
+      // And as it is, this frame.
+      const v = s?.vel; Object.assign(ghost, { x: p.x, y: p.y, z: p.z, h: car.rotation.y, at: 0 }); if (!SHOTS[shot].planted && !snap && !detail()) { off2.copy(off).lerp(dir.subVectors(pos, p), 1 - Math.exp(-dt * 8)); eye.addVectors(p, off2); } else eye.copy(pos);
+      if (shut(eye, ghost, detail())) { warn = null; hurry = false; plan = null; cam.late++; cut(rescue(speed, s), speed, s); place(0, s); }
     }
     // The big meshes near the car and up the road made ready for the sight lines, one at a time.
     readyT -= dt;
@@ -264,8 +357,9 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
   };
 
   // Where the current shot puts the camera (pos) and what it looks at (look).
-  function place(dt, s) {
-    const p = car.position, h = car.rotation.y, D = SHOTS[shot], v = s?.vel, going = v && v.length() > 3 ? Math.atan2(v.x, v.y) : h, slide = slideOf(s);
+  // (w: the car as it will be, for a look ahead)
+  function place(dt, s, w = null) {
+    const p = w ?? car.position, h = w ? w.h : car.rotation.y, D = SHOTS[shot], v = s?.vel, going = w ? w.going : v && v.length() > 3 ? Math.atan2(v.x, v.y) : h, slide = slideOf(s);
     if (D.fov) cam.fov = D.fov;
     if (D.size === 3) { // fixed to the car, looking along its flank
       const fx = Math.sin(h), fz = Math.cos(h), at = (f, l, u, out) => out.set(p.x + fx * f + fz * l, p.y + u, p.z + fz * f - fx * l);
@@ -295,19 +389,22 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
     }
     // Moving shots sit in a frame turned with the car's way, smoothed: a drift swings the car, not the camera.
     const frame = shot === 'chase' || shot === 'drone' ? going : h + Math.atan2(Math.sin(going - h), Math.cos(going - h)) * 0.6;
-    yaw = snap ? frame : yaw + Math.atan2(Math.sin(frame - yaw), Math.cos(frame - yaw)) * (1 - Math.exp(-dt * 2.6));
+    yaw = w?.yaw != null ? w.yaw : snap ? frame : yaw + Math.atan2(Math.sin(frame - yaw), Math.cos(frame - yaw)) * (1 - Math.exp(-dt * 2.6));
     const fx = Math.sin(yaw), fz = Math.cos(yaw), at = (f, l, u, out) => out.set(p.x + fx * f + fz * l, p.y + u, p.z + fz * f - fx * l);
     // Another car close by shares the picture.
-    let mate = null, gap = 15; for (const c of others()) if (c !== car && c.visible) { const d = c.position.distanceTo(p); if (d < gap && d > 1) { gap = d; mate = c; } }
-    const wide = mate && (shot === 'side' || shot === 'drone' || shot === 'front') ? 1 + gap / 11 : 1, room = slide > SLIDE ? -0.25 : 0.55; // (space ahead of it; in a drift behind it, for the smoke)
+    let mate = null, gap = w ? gapNow : 15; if (!w) for (const c of others()) if (c !== car && c.visible) { const d = c.position.distanceTo(p); if (d < gap && d > 1) { gap = d; mate = c; } }
+    if (!w) gapNow = gap;
+    const wide = gap < 15 && (shot === 'side' || shot === 'drone' || shot === 'front') ? 1 + gap / 11 : 1, room = slide > SLIDE ? -0.25 : 0.55; // (space ahead of it; in a drift behind it, for the smoke)
     switch (shot) {
       case 'chase': at(-5.5 * big, 0.3 * side, 0.55 + tall * 0.35, pos); at(6, 0, 0.8, look); break;
+      case 'close': at(-3.7 * big, 0, tall + 0.55, pos); at(4, 0, 0.9, look); break;
+      case 'tail': at(-3.1 * big, 0, 1, pos); at(4, 0, 0.85, look); break;
       case 'side': at(0.5 - t * 0.25, side * (4.6 * big * wide + half * 0.3), 0.75, pos); at(room, 0, 0.72, look); break;
       case 'front': at(5 * big * wide + half, side * 2.3 * wide, 0.65, pos); at(-0.2, side * 0.2, 0.7, look); break;
       case 'drone': { const k = clamp(t / 6, 0, 1), e = k * k * (3 - 2 * k); at((-12 + 5.5 * e) * wide, side * (2.5 - 2 * e), (5.2 - 2.4 * e) * wide, pos); at(6, 0, 0.4, look); break; }
       default: { const a = spin + t * 0.35 * side; pos.set(p.x + Math.sin(a) * 6.8 * big, p.y + 1.5, p.z + Math.cos(a) * 6.8 * big); at(0, 0, 0.6, look); }
     }
-    if (mate && wide > 1) look.lerp(aim.copy(mate.position).setY(mate.position.y + 0.7), 0.4);
+    if (mate && wide > 1) look.lerp(aim.copy(mate.position).setY(mate.position.y + 0.7), 0.4 * clamp((15 - gap) / 9, 0, 1)); // (the further off, the less: our car stays in the picture)
     if (course.wide) { // (over the barrier when that is where it comes to be, not behind it)
       const m = course.metresAt(p.x, p.z), w = course.wide(m); if (w) {
         const c = course.at(m, 0), q = course.at(m, 1), o = (pos.x - c.x) * (q.x - c.x) + (pos.z - c.z) * (q.z - c.z), own = Math.sign((p.x - c.x) * (q.x - c.x) + (p.z - c.z) * (q.z - c.z)) || 1;

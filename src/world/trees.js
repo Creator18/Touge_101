@@ -382,7 +382,7 @@ export function hollow(mat, inside = 0.6) {
 }
 
 export function createTrees({ toon, addSeason, CL }) {
-  let shapes = null;
+  let shapes = null; const CLEAR = 4.7; // (m kept clear over a carriageway: 4.5 by Japan's road structure order, a little more for the camber)
   const C = new THREE.Color();
   // Leaves that go: each facet has its own time (drop, 0..1); one that is gone shrinks to a point, in the shadow too.
   const drops = (mat) => {
@@ -399,7 +399,8 @@ export function createTrees({ toon, addSeason, CL }) {
   for (const m of [ever, leaf]) { m.userData.outlineParameters = { visible: false }; m.defines.INKED = 4; } // (4: the shade struck in full: cars/kit/materials.js)
   const depth = drops(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
 
-  function grove() {
+  // trim(P, k, ax, az): moves the point at P[k] of a tree standing at [ax, az] out of the room kept clear over a road (only asked under CLEAR).
+  function grove(trim = null) {
     shapes ??= kit();
     const E = { pos: [], rgb: [], an: [] }, L = { pos: [], rgb: [], an: [], drop: [] };
     const nudge = (r, b, mh) => { if (!(mh >= 0)) return r; let e = r * 37 + b * 11 - mh; e -= Math.round(e); r -= e / 37; return r < 0 ? r + 1 / 37 : r; }; // (one autumn colour to a tree: mountain.js)
@@ -449,6 +450,7 @@ export function createTrees({ toon, addSeason, CL }) {
       for (const [q, m] of [[Q[0], Q[1]], [Q.at(-1), Q.at(-2)]]) { const a = at(q), mid = [m.p[0], m.p[1] + h * 0.4, m.p[2]]; for (let k = 1; k < 5; k++) put3(a[0], a[k], a[k + 1], q, q, q, mid, base, 0.9); }
     }
     function mesh(O, mat) {
+      if (trim) for (let k = 0, P = O.pos, A = O.an; k < P.length; k += 3) if (P[k + 1] < CLEAR) trim(P, k, A[k / 3 * 2], A[k / 3 * 2 + 1]);
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(O.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(O.rgb, 3)); g.setAttribute('anchor', new THREE.Float32BufferAttribute(O.an, 2));
       if (O.drop) g.setAttribute('drop', new THREE.Float32BufferAttribute(O.drop, 1));

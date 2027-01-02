@@ -632,6 +632,7 @@ export function createTraffic(scene, { audio, camera, onWarn } = {}) {
     update, prepare, clear, dropPast,
     link, snapshotFor, applyHit, take,
     get cars() { return (net?.role === 'guest' ? [...shown.values()].filter((p) => p.car?.visible) : live).filter((e) => !e.car.userData.plain).map((e) => e.car); }, // (whole ones: the stand-ins far off see to themselves)
+    get all() { return (net?.role === 'guest' ? [...shown.values()] : live).map((e) => e.car).filter((c) => c?.visible); }, // (the stand-ins too: cinecam.js, what is in the way)
     set lamps(v) { night = v; glow.value = v; }, flow: F,
     set holds(v) { holds = v; },
     get lastHit() { return lastHit; }, // (this frame's touch with you, m/s closing: points.js)

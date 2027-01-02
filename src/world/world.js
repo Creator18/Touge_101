@@ -3128,7 +3128,7 @@ export function createWorld(seed = 1, { style = 'coast', past = [], near = 0, co
     yield;
     // What stands in a lay-by (its ground, bays, stops, cars and boards: layby.js), all on its pads: vending machines and a
     // rest house at one end, or a wayside shrine; a bench looking out.
-    const layGlow = [], R = rest.kit(), Z = shrines.kit(), HK = houses.kit((x, y, z) => liftRigidY(x, y, z)), TR = rest.kit(), TK = town.kit(HK, TR), CK = city.kit(HK, TK, TR), OT = oldtown.kit(HK), townPools = [], warmPools = [], grove = trees.grove();
+    const layGlow = [], R = rest.kit(), Z = shrines.kit(), HK = houses.kit((x, y, z) => liftRigidY(x, y, z)), TR = rest.kit(), TK = town.kit(HK, TR), CK = city.kit(HK, TK, TR), OT = oldtown.kit(HK), townPools = [], warmPools = [], grove = trees.grove((...a) => trim(...a));
     // A stone lantern of a house's or a town plot's: it moves with that (props.anchor).
     const lanternAt = (kind, h, x, y, z, yaw) => { Z.place(x, y, z, yaw); if (props.anchor) Z.B.anchor = Z.G.anchor = props.anchor; Z.lantern(kind, h); };
     for (const first of path.laybys) {
@@ -3267,6 +3267,15 @@ export function createWorld(seed = 1, { style = 'coast', past = [], near = 0, co
     // No tree on a house's plot: its foot and its crown (radius r) kept clear of the
     // house, its terrace and garden front ("houses should not overlap with trees either").
     const treeHint = { i: i0 };
+    // Trees are cut back from over the road, as lorries and the highways office keep them: what hangs into the room over the lanes goes up out of it or back to the road's edge, whichever is nearer.
+    const trimHint = { i: i0 }, trimAt = { x: NaN, z: NaN, near: false };
+    function trim(P, k, ax, az) {
+      const edge = () => { const p = S(hit.i); return HALF + (p.wk ? p.lay : 0) + 0.3; };
+      if (ax !== trimAt.x || az !== trimAt.z) { const d = Math.abs(nearest(ax, az, trimHint).d), e = edge(); trimAt.x = ax; trimAt.z = az; trimAt.near = d > e && d < e + 9; } // (one on the middle strip stays as it is)
+      if (!trimAt.near) return;
+      const h = nearest(P[k], P[k + 2], trimHint), e = edge(), into = e - Math.abs(h.d); if (into <= 0) return;
+      const up = 4.7 - P[k + 1]; if (up < into) P[k + 1] = 4.7; else { const s = Math.sign(h.d) * into; P[k] += h.lx * s; P[k + 2] += h.lz * s; }
+    }
     function nearHouse(x, z, r, plots = true) {
       const ni = nearest(x, z, treeHint).i;
       if (waterfallNear(ni, Math.ceil((4 + r) / DS))) return true; // (nor in a stream)

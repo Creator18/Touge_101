@@ -927,7 +927,7 @@
     // What another car (or a train) did to ours this frame: the speed it took or gave, and where on the car it is.
     function knockOf(v0, touched) {
       if (!(touched > 0)) return null; const s = driver.state, dv = Math.hypot(s.vel.x - v0.x, s.vel.y - v0.y); if (dv < 0.05) return null;
-      let near = null, d = 1e9; for (const c of traffic?.cars ?? []) { const e = c.position.distanceToSquared(driveCar.position); if (e < d) { d = e; near = c; } }
+      let near = null, d = 1e9; for (const c of traffic?.all ?? []) { const e = c.position.distanceToSquared(driveCar.position); if (e < d) { d = e; near = c; } }
       if (!near || d > 64) return { dv, f: 1, sd: 0 }; const x = near.position.x - driveCar.position.x, z = near.position.z - driveCar.position.z, S = Math.sin(s.heading), C = Math.cos(s.heading);
       return { dv, f: x * S + z * C, sd: x * C - z * S };
     }
@@ -1005,7 +1005,7 @@
         const brain = () => { driver.setAuto(true); return createAutoDrive({ course, car: driveCar, driver, traffic, style: style.as === 'own' ? null : styleFor(learner.save(), { calmer: style.as === 'calmer' ? 1 : 0 }) }); }; // (the AI doesn't change gear itself)
         let ad = brain();
         autoRefit = (otherCar) => { if (otherCar) { setAuto(false); setAuto(true); } else ad = brain(); };
-        autoOn = { fn: (dt) => ad.step(dt), cam: createCineCam(camera, driveCar, course, [course.group, ...(traffic ? [traffic.group] : [])], { seed: course.seed, others: () => [...(window.__otherCars ?? []), ...(traffic?.cars ?? [])] }) };
+        autoOn = { fn: (dt) => ad.step(dt), cam: createCineCam(camera, driveCar, course, [course.group, ...(traffic ? [traffic.group] : [])], { seed: course.seed, others: () => [...(window.__otherCars ?? []), ...(traffic?.all ?? [])] }) };
         window.__cine = autoOn.cam; // (dev)
         window.__autopilot = autoOn.fn;
       } else if (!on && autoOn) {
