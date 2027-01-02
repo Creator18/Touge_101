@@ -48,7 +48,7 @@ export async function drive({ seed = 7, from = 0, seconds = 120, carId = 'toyota
       driver.update(dt, inp);
       if (!Number.isFinite(p.x)) { out.nan = t; break; }
       dist += s.vel.length() * dt; if (s.hit > 0) out.wallS += dt; if (!!s.over !== over) { over = !!s.over; if (over) out.rolls++; }
-      watch?.(dt, { t, s, inp, m, lat, ad, course, T, driver });
+      if (watch?.(dt, { t, s, inp, m, lat, ad, course, T, driver }) === 'stop') break;
       if (Math.round(t * 60) % 6 === 0) {
         const R = 1 / Math.max(1e-4, Math.abs(wrapA(course.at(m + 38, 0).heading - course.at(m + 22, 0).heading)) / 16);
         const near = (T?.agents ?? []).filter((a) => a.m - m > -15 && a.m - m < 60).sort((a, b) => Math.abs(a.m - m) - Math.abs(b.m - m)).slice(0, 3).map((a) => `${Math.round(a.m - m)}/${f1(a.lat)}/${Math.round(a.vm * 3.6)}${a.wreck ? 'w' : ''}`).join(' ');

@@ -1,0 +1,9 @@
+// The table of batch.mjs "zones": node zones.mjs out.json [name]   one line per kind of zone, the older ones first
+import fs from 'fs';
+const all = JSON.parse(fs.readFileSync(process.argv[2])), T = {}, NEW = /riviera|greece/, by = process.argv[3] ?? 'zone';
+for (const [k, r] of Object.entries(all)) { const [name, kind] = k.split('|'); if (kind !== 'zones') continue; if (r.err) { console.log(k, r.err.slice(0, 200)); continue; }
+  for (const z of [r[by], NEW.test(r.zone) ? '= NEW' : '= OLD']) { const t = (T[name + ' ' + z] ??= { n: 0, km: 0, time: 0, best: 0, slide: 0, slow: 0, bends: 0, dr: 0, ti: 0, tiD: 0, bT: 0, bD: 0, hits: 0, nose: 0, wallS: 0, backed: 0, rolls: 0, bumps: 0, bad: 0 });
+    t.n++; t.km += r.km; t.time += r.time; t.best += r.pace * r.time; t.slide += r.slide; t.slow += r.slow; t.bends += r.bends; t.dr += r.drifted; t.ti += r.tight; t.tiD += r.tightD; t.bT += r.bendT; t.bD += r.bendD; const H = r.hits.filter((h) => h.dv > 2.5); t.hits += H.length; t.nose += H.filter((h) => h.head > 2.5).length; t.wallS += r.wallS; t.backed += r.backed; t.rolls += r.rolls; t.bumps += r.bumps; if (r.jam || r.nan || r.strays) t.bad++; } }
+const p = (x, n) => String(x).padStart(n), pc = (a, b) => (b ? Math.round((100 * a) / b) : '-');
+console.log(' '.repeat(28), '  n    km  kmh pace% slide% bends drift%  tight  dr%  bendkmh  hits/10km nose wallS/km  slow back roll bump bad');
+for (const k of Object.keys(T).sort((a, b) => NEW.test(a) - NEW.test(b) || a.localeCompare(b))) { const t = T[k]; console.log(k.padEnd(28), p(t.n, 3), p(t.km.toFixed(1), 5), p(Math.round((t.km / t.time) * 3600), 4), p(pc(t.best, t.time), 5), p(pc(t.slide, t.time), 6), p(t.bends, 5), p(pc(t.dr, t.bends), 6), p(t.ti, 6), p(pc(t.tiD, t.ti), 4), p(t.bT ? Math.round((t.bD / t.bT) * 3.6) : '-', 8), p(((t.hits / t.km) * 10).toFixed(1), 9), p(t.nose, 5), p((t.wallS / t.km).toFixed(2), 8), p(t.slow.toFixed(0), 5), p(t.backed, 4), p(t.rolls, 4), p(t.bumps, 4), p(t.bad, 3)); }

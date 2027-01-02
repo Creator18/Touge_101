@@ -5,7 +5,7 @@
 // skill's traffic lab (.claude/skills/racing-ai).
 export const NAME = 'Auto Drive';
 
-import { createDriftPilot } from './driftpilot.js';
+import { createDriftPilot, DRIFT } from './driftpilot.js';
 import { createFeet } from './feet.js';
 
 const G = 9.81;
@@ -561,7 +561,7 @@ export function createBrain({ road }, opt = {}) {
       // this tight bend, drifted or not? (someone who drifts one in three: every third)
       if (Y && calm && drifts && Y.drift < 1) {
         if (slideAt && m > slideAt.to) slideAt = null;
-        if (!slideAt) for (let d = 0; d < Math.max(60, speed * 3.5); d += 4) if (Math.abs(roadAt(d)) > 1 / 90 * 0.8) { let e = d; while (e < 400 && Math.abs(roadAt(e)) > 1 / 90 * 0.8) e += 4; owed += Y.drift; slideAt = { to: m + e, go: owed >= 0.999 }; if (slideAt.go) owed -= 1; break; }
+        if (!slideAt) for (let d = 0; d < Math.max(60, speed * 3.5); d += 4) if (Math.abs(roadAt(d)) > DRIFT.kIn * 0.8) { let e = d; while (e < 400 && Math.abs(roadAt(e)) > DRIFT.kIn * 0.8) e += 4; owed += Y.drift; slideAt = { to: m + e, go: owed >= 0.999 }; if (slideAt.go) owed -= 1; break; }
         drifts = pilot.state !== 'grip' || !!slideAt?.go;
       }
       if (calm && drifts) { vt = Math.min(vt, pilot.vCap(slideK, speed)); vtN = Math.min(vtN, pilot.vCap((d) => slideK(d + hAhead), speed)); }
@@ -758,7 +758,7 @@ export function createBrain({ road }, opt = {}) {
       if (speed < 1.5 && brake > 0.05) return { throttle: 0, brake: 0, steer, handbrake: 1, direct: true };
       // Clear road and a bend worth it: the drift pilot takes the wheel (driftpilot.js).
       if (drifts && (!wall || Math.abs(beta) > o.guardB)) {
-        const d = pilot.step(dt, { s, speed, beta, vh, lineHead, latErr: astray, curvAt: roadAt, lineK: lineKAt, vt, lineAt, calm: calm && (T.slideT ? choice !== 'held' : choice === 'line'), lock: 0.6 });
+        const d = pilot.step(dt, { s, speed, beta, vh, lineHead, latErr: astray, curvAt: roadAt, lineK: lineKAt, vt, lineAt, lat: s.lateral, half: wq[at(qc)], latV: s.vx * wnx[at(qc)] + s.vz * wnz[at(qc)], calm: calm && (T.slideT ? choice !== 'held' : choice === 'line'), lock: 0.6 });
         if (d) {
           if (!d.handbrake) { d.throttle = feet.slide(d.throttle); d.brake = feet.brake(d.brake); }
           if (L) gas = d.handbrake ? 0 : d.throttle; // (handing back, the foot comes off from where it is: a dropped throttle snaps the tail round)

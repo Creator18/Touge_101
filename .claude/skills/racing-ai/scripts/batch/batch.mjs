@@ -5,6 +5,7 @@
 //        "corner" arg [a, b]: seed 1's English crossroads at 49.9 km, eight cars, from a little nearer each time
 //        "busy"   arg [n, a, b]: drive n in heavy traffic, its dice a to b, 90 s (does it stay stuck?)
 //        "wrong"  arg [a, b]: drives a to b started at a standstill in the other lane, heavy traffic, 45 s (does it get going?); { list: [a, b], at: { seed, from, carId, env, … } }: all at one place
+//        "zones"  arg { seeds, only, cars, envs, densities, rnds }: every zone of those roads from end to end (zone-lab.js; batch/zones.mjs puts them in a table)
 //        "race"   arg [a, b]: duels of the race rival (knobs over brain-a.js P)
 //        "suite"  arg [seeds] · "drift" arg metres offset · "bend" arg { cars, roads } · "cars" arg [rows]: the other labs
 import fs from 'fs';

@@ -27,8 +27,8 @@ const G = 9.81, FRONT = 1.25; // m, centre of mass to the front axle (as the tra
 
 // (all from kIn down but a few learnt by practice, bend-lab.js: 4 cars, 3 roads, dry and wet; the figures quoted beside some are from before it)
 export const DRIFT = {
-  kIn: 1 / 90,     // 1/m: a bend this tight (or tighter) is drifted
-  kOut: 1 / 260,   // 1/m: the bend is over when the road ahead is straighter than this
+  kIn: 1 / 130,    // 1/m: a bend this tight (or tighter) is drifted (1 / 90 until 176: nearly every bend in Greece is wider than that)
+  kOut: 1 / 320,   // 1/m: the bend is over when the road ahead is straighter than this
   exitT: 0.957,    // s the angle asked for takes to come down to nothing on the way out
   aD: 1.151,       // g sideways a drift carries on dry (the entry speed comes from it; the owner's
                    // logged entries are fast: lift, stab, momentum. 12 runs dry: GT86 lost 14 → 10, S30 10 → 9)
@@ -95,6 +95,9 @@ export const DRIFT = {
   retry: 0.439,    // s after a pull of the handbrake that brought no slide before the next
   bWide: 0.196,    // rad more of slide per rad it runs wide (more angle scrubs more speed)
   floor: 0.042,    // least throttle in a slide short of its angle, however wide it runs: the rears kept loose
+  wideIn: 0.1,     // rad the travel is turned out of the bend per m it will be inside the line's own limit (less wideRoom) wideT s from now: a fast slide round a wide bend
+  wideT: 0.5, wideRoom: 0.4, // crept in until its inside wheels met the barrier (the plan, made anew from where the car is, never said so); 113 km of new zones: 26 hits -> 0
+  wideR: 60,       // m: not in bends tighter than this (fading in from there to 80 m): they slide less for it
   kLine: 1.599,    // throttle off per rad the line is inside the travel (running wide: lift and
                    // the rears bite, so the arc tightens; inside: more throttle widens it)
 };
@@ -156,7 +159,8 @@ export function createDriftPilot(opt = {}) {
       const tight = clamp((kMax - 1 / 45) / (1 / 16 - 1 / 45), 0, 1);
       // pure pursuit: the travel heading toward a point on the line `look` s ahead (+ = left)
       const [tx, tz] = c.lineAt(Math.max(10, speed * K.look));
-      const path = K.kHead * wrapA(Math.atan2(tx - s.x, tz - s.z) - c.vh);
+      let path = K.kHead * wrapA(Math.atan2(tx - s.x, tz - s.z) - c.vh);
+      if (K.wideIn && side && c.half) { const in_ = side * (c.lat + K.wideT * c.latV) - (c.half - K.wideRoom); if (in_ > 0) path -= side * Math.min(0.3, K.wideIn * in_) * clamp((1 / K.wideR - kMax) / (1 / K.wideR - 1 / 80), 0, 1); }
       const rStar = (side || 1) * speed * kMax + K.kPath * path;
       // the speed the plan allows here (the bend's, plus braking at aApp to it), as the
       // speed profile that brought the car in assumed it'd be braked to
