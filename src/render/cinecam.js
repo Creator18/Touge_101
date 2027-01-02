@@ -4,7 +4,7 @@
 // photographs they come from: design/effects/151-cinematic-camera.md.
 //
 //   const cam = createCineCam(camera, car, course, blockers, { seed, others });
-//       blockers: groups that can hide the car; others(): other cars' roots, to share the picture with
+//       blockers: groups that can hide the car; others(): other cars' roots, so as not to stand where one drives through the lens
 //   cam.update(dt, speed, driver.state)   places and aims the camera
 //   cam.fov (the lens), cam.lines ('focus' | 'none': speed lines closing in on the car, or none), cam.stretch (0..1: the edge stretch)
 //
@@ -12,9 +12,10 @@
 //   hill, from above and off the road; apex, low on the inside of a bend; head, low outside its exit.
 // Moving shots: side, front (three-quarter), chase, drone, orbit (nearly standing).
 // Details: wheel and nose, fixed to the car.
-// Nothing ever comes between the camera and the car (design/effects/176-camera-never-blocked.md): a shot is only taken when the whole
-// road the car will drive in it is in clear sight (rays: road side, buildings, trees; the other cars worked out ahead), it is left
-// before the first thing that would come between, and every frame is looked at as well.
+// Nothing that stands ever comes between the camera and the car (design/effects/176-camera-never-blocked.md): a shot is only taken when the whole
+// road the car will drive in it is in clear sight (rays: road side, buildings, trees), it is left before the first thing that would
+// come between, and every frame is looked at as well. Traffic may pass between, and neither moves nor cuts the camera; only a new shot is not
+// put where a car is about to drive through the lens. What makes the camera rise (a barrier, a bank) is seen ahead and taken in one slow lift.
 import * as THREE from 'three';
 import { HALF } from '../world/track.js';
 
@@ -38,13 +39,13 @@ const PHRASE = ['place', 'car', 'car', 'detail', 'car', 'car'];   // …and agai
 const SLIDE = 16;                 // degrees: a drift worth filming
 
 export function createCineCam(camera, car, course, blockers = [], { seed = 1, others = () => [] } = {}) {
-  const ray = new THREE.Raycaster(), dir = new THREE.Vector3(), aim = new THREE.Vector3();
-  // Anything between `from` and the car (roof, middle, nose and tail), as it is or as it will be: `w` is { x, y, z, h, at: s from now }. Standing things by rays, other cars by where they will be.
+  const ray = new THREE.Raycaster(), dir = new THREE.Vector3();
+  // Anything that stands still between `from` and the car (roof, middle, nose and tail), as it is or as it will be: `w` is { x, y, z, h, at: s from now }. Other cars may pass between (the owner, 2 January 2027).
   const pt = new THREE.Vector3(), POINTS = [[0, 1.2, 0], [0, 0.45, 0.75], [0, 0.45, -0.75], [1.75, 0.7, 0.7], [1.75, 0.7, -0.7], [-1.75, 0.7, 0.7], [-1.75, 0.7, -0.7]];
   function shut(from, w, near = false) {
     for (const [f, u, l] of near ? [[0.9, 0.6, 0]] : POINTS) {
       pt.set(w.x + Math.sin(w.h) * f + Math.cos(w.h) * l, w.y + u, w.z + Math.cos(w.h) * f - Math.sin(w.h) * l);
-      if (carBetween(from, pt, w.at) || standing(from, pt)) return true;
+      if (standing(from, pt)) return true;
     }
     return false;
   }
@@ -152,6 +153,7 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
     }
     return false;
   }
+  const over = new THREE.Vector3(), inCar = (e, at) => at < 2.5 && carBetween(e, over.copy(e).setY(e.y + 0.05), at); // (further off nobody knows where they will be)
   function solidBetween(from, to) {
     dir.subVectors(to, from); const d = dir.length(); dir.divideScalar(d);
     ray.set(from, dir); ray.far = d - 0.3;
@@ -182,7 +184,7 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
 
   const pos = new THREE.Vector3(), look = new THREE.Vector3(), off = new THREE.Vector3(), off2 = new THREE.Vector3(), lastCar = new THREE.Vector3(), fixed = new THREE.Vector3(), was = new THREE.Vector3();
   let shot = '', t = 0, len = 0, side = 1, yaw = car.rotation.y, snap = true, spin = 0, roll = 0, pan = 0, panV = 0, tilt = 0, gone = -1, beat = 0;
-  let gapNow = 15, warn = null, waitT = 0, aheadI = 0; const AHEAD = [0.15, 0.9, 0.3, 0.6, 1.1, 0.45];
+  let roomNow = 0.55, need = 0, rise = 0, lift = 0, warn = null, waitT = 0, aheadI = 0; const AHEAD = [0.15, 0.9, 0.3, 0.6, 1.1, 0.45];
   let line = 1, freed = true, slideT = 0, calm = 9, filmed = false, bendDone = -1, plan = null, hurry = false, readyT = 0, S = null;
   const cam = { fov: 50, lines: 'focus', stretch: 1, solidBetween, log: [], late: 0, get shot() { return shot; } }; // (solidBetween, log: dev)
   const detail = () => SHOTS[shot]?.size === 3;
@@ -226,7 +228,7 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
   // How long a moving shot stays clear, s (looked at as far as `far`).
   function* clearFor(kind, q, speed, s, far) {
     const now = course.metresAt(car.position.x, car.position.z), step = clamp(3.5 / Math.max(3, speed), 0.12, 0.35); let n = 0;
-    for (let at = 0; at <= far; at += step) { if (shut(ghostEye(kind, q, at, now, speed, s), ghost, SHOTS[kind].size === 3)) return at; if (++n % 3 === 0) yield null; }
+    for (let at = 0; at <= far; at += step) { const e = ghostEye(kind, q, at, now, speed, s); if (inCar(e, at) || shut(e, ghost, SHOTS[kind].size === 3)) return at; if (++n % 3 === 0) yield null; }
     return far;
   }
   // The eye of moving shot `kind` `at` s from now (and `ghost` set to the car there). `t0`: how long the shot has been on by now.
@@ -306,6 +308,7 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
     roll = (c.kind === 'wheel' || c.kind === 'apex') && slide > SLIDE && rnd() < 0.2 ? (rnd() < 0.5 ? -1 : 1) * (5 + 3 * rnd()) * rad : 0;
     if (D.neutral) freed = true; else { if (side !== line) line = side; freed = false; }
     beat++;
+    roomNow = slide > SLIDE ? -0.25 : 0.55; rise = 0; if (!D.planted && D.size !== 3) { const m = course.metresAt(car.position.x, car.position.z); for (const at of [0, 0.4, 0.8, 1.2]) { need = 0; ghostEye(shot, side, at, m, speed, s); rise = Math.max(rise, need); } } lift = rise; // (high enough from the first frame)
     cam.lines = D.lines; cam.stretch = D.fov > 50 ? 1 : 0;
     cam.log.push({ shot: c.kind, side: c.side, slide: Math.round(slide), m: Math.round(course.metresAt(car.position.x, car.position.z)), at: performance.now() }); if (cam.log.length > 400) cam.log.shift();
   }
@@ -329,7 +332,7 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
       if (!due) waitT = 0; else waitT -= dt;
       // The next second of this shot, looked at a piece a frame: if something will come between, another shot is got ready, and cut to before it does.
       const m = course.metresAt(p.x, p.z); aheadI = (aheadI + 1) % AHEAD.length;
-      const at = AHEAD[aheadI], from = D.planted ? fixed : ghostEye(shot, side, at, m, speed, s, t); if (D.planted) later(m, speed, at);
+      const at = AHEAD[aheadI]; need = 0; const from = D.planted ? fixed : ghostEye(shot, side, at, m, speed, s, t); if (D.planted) later(m, speed, at); rise = Math.max(need, rise - dt * 0.7);
       if (shut(from, ghost, detail())) { if (!warn || at < warn.at - 0.15) warn = { at, t }; if (!hurry) { hurry = true; plan = planner(speed, s, true); } }
       if (plan) { const r = plan.next(); if (r.done) { plan = null; if (r.value && (t > 0.8 || hurry)) { hurry = false; warn = null; cut(r.value, speed, s); } else { waitT = 0.4; if (due && !hurry && D.planted) cut(rescue(speed, s), speed, s); } } }
       if (warn && t - warn.t > warn.at - 0.12) { warn = null; hurry = false; plan = null; cut(rescue(speed, s), speed, s); }
@@ -376,12 +379,12 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
       if (gone < 0 && t > 0.6 && away > (shot === 'hill' ? 0.6 : 0.35)) gone = 0; else if (gone >= 0) gone += dt;
       // It leads the car as it comes, goes by with it, then stops turning and lets it go.
       const across = v ? (v.x * dz - v.y * dx) / (flat * Math.max(1, v.length())) : 0, lead = shot === 'apex' ? 6 * rad * clamp((flat - 8) / 30, 0, 1) : 0;
-      const wantPan = to + Math.sign(across) * lead;
-      if (pan == null || dt <= 0) { pan = wantPan; tilt = rise; panV = 0; }
+      const wantPan = to + clamp(across * 3, -1, 1) * lead, rate = v ? (v.x * dz - v.y * dx) / Math.max(4, flat * flat) : 0; // (the lead goes over as the car goes by, it does not jump)
+      if (pan == null || dt <= 0) { pan = wantPan; tilt = rise; panV = rate; }
       else if (gone < 0 || shot === 'hill') {
-        const e = Math.atan2(Math.sin(wantPan - pan), Math.cos(wantPan - pan)), k = shot === 'hill' ? 5 : 9, n = e * (1 - Math.exp(-dt * k * Math.min(1, 0.35 + t * 1.6)));
-        pan += n; panV = n / dt; tilt += (rise - tilt) * (1 - Math.exp(-dt * 8));
-      } else { panV *= Math.exp(-dt / 0.16); pan += panV * dt; }
+        const e = Math.atan2(Math.sin(wantPan - pan), Math.cos(wantPan - pan)), k = shot === 'hill' ? 10 : 15, n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; // (a head with weight: it gathers speed and loses it)
+        let left = e; for (let q = 0; q < n; q++) { panV += (k * k * left - 2 * k * panV) * h; pan += panV * h; left -= panV * h; } tilt += (rise - tilt) * (1 - Math.exp(-dt * 8));
+      } else { panV *= Math.exp(-dt / 0.32); pan += panV * dt; }
       if (shot === 'hill') cam.fov = clamp(2 * Math.atan((long / 0.17) / 2 / Math.max(12, S.near ??= Math.max(14, flat * 0.62)) / (camera.aspect || 1.78)) / rad, 20, 48);
       const lift = shot === 'hill' ? cam.fov * 0.12 * rad : cam.fov * 0.08 * rad; // (the car in the lower part, the road and hills above it)
       look.set(pos.x + Math.sin(pan) * 10, pos.y + Math.tan(clamp(tilt + lift, -1.3, 1.3)) * 10, pos.z + Math.cos(pan) * 10);
@@ -391,27 +394,26 @@ export function createCineCam(camera, car, course, blockers = [], { seed = 1, ot
     const frame = shot === 'chase' || shot === 'drone' ? going : h + Math.atan2(Math.sin(going - h), Math.cos(going - h)) * 0.6;
     yaw = w?.yaw != null ? w.yaw : snap ? frame : yaw + Math.atan2(Math.sin(frame - yaw), Math.cos(frame - yaw)) * (1 - Math.exp(-dt * 2.6));
     const fx = Math.sin(yaw), fz = Math.cos(yaw), at = (f, l, u, out) => out.set(p.x + fx * f + fz * l, p.y + u, p.z + fz * f - fx * l);
-    // Another car close by shares the picture.
-    let mate = null, gap = w ? gapNow : 15; if (!w) for (const c of others()) if (c !== car && c.visible) { const d = c.position.distanceTo(p); if (d < gap && d > 1) { gap = d; mate = c; } }
-    if (!w) gapNow = gap;
-    const wide = gap < 15 && (shot === 'side' || shot === 'drone' || shot === 'front') ? 1 + gap / 11 : 1, room = slide > SLIDE ? -0.25 : 0.55; // (space ahead of it; in a drift behind it, for the smoke)
+    const room = w || snap ? roomNow : (roomNow += ((slide > SLIDE ? -0.25 : 0.55) - roomNow) * (1 - Math.exp(-dt * 2))); // (space ahead of it; in a drift behind it, for the smoke)
     switch (shot) {
       case 'chase': at(-5.5 * big, 0.3 * side, 0.55 + tall * 0.35, pos); at(6, 0, 0.8, look); break;
       case 'close': at(-3.7 * big, 0, tall + 0.55, pos); at(4, 0, 0.9, look); break;
       case 'tail': at(-3.1 * big, 0, 1, pos); at(4, 0, 0.85, look); break;
-      case 'side': at(0.5 - t * 0.25, side * (4.6 * big * wide + half * 0.3), 0.75, pos); at(room, 0, 0.72, look); break;
-      case 'front': at(5 * big * wide + half, side * 2.3 * wide, 0.65, pos); at(-0.2, side * 0.2, 0.7, look); break;
-      case 'drone': { const k = clamp(t / 6, 0, 1), e = k * k * (3 - 2 * k); at((-12 + 5.5 * e) * wide, side * (2.5 - 2 * e), (5.2 - 2.4 * e) * wide, pos); at(6, 0, 0.4, look); break; }
+      case 'side': at(0.5 - t * 0.25, side * (4.6 * big + half * 0.3), 0.75, pos); at(room, 0, 0.72, look); break;
+      case 'front': at(5 * big + half, side * 2.3, 0.65, pos); at(-0.2, side * 0.2, 0.7, look); break;
+      case 'drone': { const k = clamp(t / 6, 0, 1), e = k * k * (3 - 2 * k); at(-12 + 5.5 * e, side * (2.5 - 2 * e), 5.2 - 2.4 * e, pos); at(6, 0, 0.4, look); break; }
       default: { const a = spin + t * 0.35 * side; pos.set(p.x + Math.sin(a) * 6.8 * big, p.y + 1.5, p.z + Math.cos(a) * 6.8 * big); at(0, 0, 0.6, look); }
     }
-    if (mate && wide > 1) look.lerp(aim.copy(mate.position).setY(mate.position.y + 0.7), 0.4 * clamp((15 - gap) / 9, 0, 1)); // (the further off, the less: our car stays in the picture)
+    const plain = pos.y;
     if (course.wide) { // (over the barrier when that is where it comes to be, not behind it)
       const m = course.metresAt(p.x, p.z), w = course.wide(m); if (w) {
         const c = course.at(m, 0), q = course.at(m, 1), o = (pos.x - c.x) * (q.x - c.x) + (pos.z - c.z) * (q.z - c.z), own = Math.sign((p.x - c.x) * (q.x - c.x) + (p.z - c.z) * (q.z - c.z)) || 1;
         const past = Math.max(Math.abs(o) - (w.half - 0.6), w.split ? w.mid + 0.8 - o * own : 0); if (past > 0) pos.y = Math.max(pos.y, p.y + 0.75 + Math.min(1, past / 0.6) * 0.75);
       }
     }
-    pos.y = Math.max(pos.y, course.ground(pos.x, pos.z).y + 0.3); // never under the ground
+    const floor = course.ground(pos.x, pos.z).y; pos.y = Math.max(pos.y, floor + 0.3); // never under the ground
+    if (w) { need = Math.max(0, pos.y - plain); return; } // (how much higher it has to be there: the lift below is ready by then)
+    if (!snap) lift += (Math.max(rise, pos.y - plain) - lift) * (1 - Math.exp(-dt * 2.2)); pos.y = Math.max(plain + lift, floor + 0.12);
   }
   return cam;
 }

@@ -2,8 +2,9 @@ import * as THREE from 'three';
 
 // Tyre smoke rings: a short curved band of wind streaks that bursts out round a tyre
 // sliding past its grip, its axis the wheel's axle, its narrow end out of the car's side.
-// It opens out, its back half pushed back the way the car came (the front half stays
-// round), and dissolves front first, the back last. Inked: paper-white streaks, a grey
+// It opens out, its trailing half pushed the way the smoke really goes: thrown by the tread where it slips over the road (backwards
+// by a wheel spinning forwards, forwards by one spinning backwards), and left behind by the car (behind it going forwards, ahead of its nose
+// going backwards). The other half stays round, and dissolves front first, the back last. Inked: paper-white streaks, a grey
 // shade band, an ink edge; no soft haze. Where it's cut (the band's edges, the road) the
 // streaks thin out to nothing rather than ending on a line.
 //
@@ -15,7 +16,7 @@ import * as THREE from 'three';
 // the wheel cut it where they should (the lower half is under the road: an arch).
 //
 //   const rings = createSmokeRings(scene);
-//   rings.emitPair(key, [hubL, hubR], carSide, carForward, carVel2, tyreRadius, amount0to1, dt)   // per axle, per frame
+//   rings.emitPair(key, [hubL, hubR], carSide, carForward, carVel2, tyreRadius, amount0to1, dt, tread)   // per axle, per frame; tread: how fast its wheels turn, m/s, minus backwards
 //   rings.update(dt)   rings.clear()   rings.setLimit(low)
 
 export const RING = {
@@ -25,6 +26,9 @@ export const RING = {
   open: [1.05, 2.5],   // ring radius, × the tyre radius, born → fully open
   slew: 0.7,           // most the stretch may lean off the car's axis toward the travel (sin of the angle)
   stretch: 1.4,        // extra length of the ring's back half when fully open (× radius); the front half stays round
+  thrown: 0.35,        // share of the tread's slip over the road the smoke gets
+  throwMax: 7,         // m/s
+  turn: 1,             // m/s the other way before the smoke changes ends (so it does not flicker between)
   carry: 0.3,          // share of the car's speed the ring keeps (then it hangs back)
   rise: 0.5,           // m/s upward drift
   band: 0.5,           // how far the band runs from the wheel's plane toward the outer pole (0..1)
@@ -178,7 +182,7 @@ export function createSmokeRings(scene) {
     pool.push(m);
   }
   let limit = RING.max;
-  const owed = new Map();
+  const owed = new Map(), ends = new Map(); // (ends: which way each axle's smoke goes along the car: 1 toward its tail, -1 toward its nose)
   const Y = new THREE.Vector3(), Z = new THREE.Vector3(), basis = new THREE.Matrix4(), S = new THREE.Vector3();
 
   // One call per axle: the pair's two rings are born together, mirror images of each other
@@ -190,8 +194,8 @@ export function createSmokeRings(scene) {
   // flat); carVel: {x, y} = world x, z velocity (drive.js state.vel); amount: the pair's
   // smoke (the harder-working tyre's).
   const UP = new THREE.Vector3(0, 1, 0), mid = new THREE.Vector3(), T = new THREE.Vector3();
-  function emitPair(key, hubs, side, fwd, carVel, radius, amount, dt) {
-    if (amount < RING.minAmount) { owed.delete(key); return; }
+  function emitPair(key, hubs, side, fwd, carVel, radius, amount, dt, tread = null) {
+    if (amount < RING.minAmount) { owed.delete(key); ends.delete(key); return; }
     let n = (owed.get(key) ?? 1) + dt / (RING.gap / Math.min(1, amount * 1.5));
     const free = pool.filter((p) => !p.userData.ring.live);
     if (n >= 1 && free.length >= 2 && RING.max - free.length + 2 <= limit) {
@@ -200,19 +204,22 @@ export function createSmokeRings(scene) {
       // Back along the travel (the car's back when barely moving).
       const sp = Math.hypot(carVel.x, carVel.y);
       if (sp > 1) T.set(-carVel.x / sp, 0, -carVel.y / sp); else T.copy(fwd).multiplyScalar(-1);
+      // Along the car: what the tread throws, less what the car leaves behind.
+      const along = carVel.x * fwd.x + carVel.y * fwd.z, slip = along - (tread ?? along), thrown = Math.max(-RING.throwMax, Math.min(RING.throwMax, slip * RING.thrown)), way = thrown - along * (1 - RING.carry);
+      let end = ends.get(key) ?? (way > 0 ? -1 : 1); if (way < -RING.turn) end = 1; else if (way > RING.turn) end = -1; ends.set(key, end);
+      const turning = (tread ?? along) < -0.3 ? -1 : 1; // (the streaks wind the way the wheel turns)
       mid.copy(hubs[0]).add(hubs[1]).multiplyScalar(0.5);
       hubs.forEach((hub, k) => {
         const m = free[k];
-        // Frame: x up, y into the car (the band runs out of its side, -y), z the car's back.
+        // Frame: x up, y into the car (the band runs out of its side, -y), z the end of the car the smoke goes to.
         Y.copy(side).multiplyScalar(-Math.sign((hub.x - mid.x) * side.x + (hub.z - mid.z) * side.z) || -1);
-        Z.copy(fwd).multiplyScalar(-1);
+        Z.copy(fwd).multiplyScalar(-end);
         // The travel in this frame (x is up, so it has none): leaning at most RING.slew
-        // off the car's axis, and always backward (a car going backwards stretches toward
-        // its tail). Without a slide it's +z on both sides: the pair stays mirrored.
+        // off the car's axis. Without a slide it's +z on both sides: the pair stays mirrored.
         const dy = Math.max(-RING.slew, Math.min(RING.slew, T.dot(Y)));
         Object.assign(m.userData.ring, {
           live: true, age: 0, r: radius, seed, ground: hub.y - radius,
-          p: hub.clone(), v: new THREE.Vector3(carVel.x * RING.carry, RING.rise, carVel.y * RING.carry),
+          p: hub.clone(), v: new THREE.Vector3(carVel.x * RING.carry + fwd.x * thrown, RING.rise, carVel.y * RING.carry + fwd.z * thrown), wind: turning * end,
           x: UP.clone(), y: Y.clone(), z: Z.clone(), dir: new THREE.Vector3(0, dy, Math.sqrt(1 - dy * dy)), // (T is flat: all of it lies in y, z)
         });
         m.visible = true;
@@ -240,9 +247,9 @@ export function createSmokeRings(scene) {
       basis.makeBasis(g.x, g.y, g.z).scale(S.set(R, R, R)).setPosition(g.p);
       m.matrix.copy(basis); m.matrixWorld.copy(basis);
       const un = m.material.uniforms;
-      un.uT.value = g.age; un.uU.value = u; un.uSeed.value = g.seed; un.uSt.value = st; un.uGround.value = g.ground; un.uDir.value.copy(g.dir);
+      un.uSpin.value = RING.spin * g.wind; un.uT.value = g.age; un.uU.value = u; un.uSeed.value = g.seed; un.uSt.value = st; un.uGround.value = g.ground; un.uDir.value.copy(g.dir);
     }
   }
-  function clear() { for (const m of pool) { m.userData.ring.live = false; m.visible = false; } owed.clear(); }
+  function clear() { for (const m of pool) { m.userData.ring.live = false; m.visible = false; } owed.clear(); ends.clear(); }
   return { emitPair, update, clear, setLimit(share) { limit = Math.round(RING.max * share); }, pool };
 }

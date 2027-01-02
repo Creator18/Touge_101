@@ -728,7 +728,7 @@
         const ids = [0, 1, 2, 3].filter((i) => ((ringHubs[i].x - driveCar.position.x) * carForward.x + (ringHubs[i].z - driveCar.position.z) * carForward.z > 0) === front);
         if (ids.length !== 2) continue;
         const amount = Math.max(...ids.map((i) => ((d.marks[i] ?? 0) - 0.15) / 0.85));
-        rings.emitPair(front ? 'F' : 'R', [ringHubs[ids[0]], ringHubs[ids[1]]], carSide, carForward, d.vel, (ringR[ids[0]] + ringR[ids[1]]) / 2, amount, frameDt);
+        rings.emitPair(front ? 'F' : 'R', [ringHubs[ids[0]], ringHubs[ids[1]]], carSide, carForward, d.vel, (ringR[ids[0]] + ringR[ids[1]]) / 2, amount, frameDt, ids.reduce((a, i) => a + (d.wheelSpeeds?.[i] ?? 0) * (0.05 + (d.marks[i] ?? 0)), 0) / ids.reduce((a, i) => a + 0.05 + (d.marks[i] ?? 0), 0)); // (the harder-working tyre of the pair tells)
       }
       skids.flush();
     }

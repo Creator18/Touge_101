@@ -164,3 +164,17 @@ Code: `src/effects/tyresmoke.js` (how much each tyre smokes), `smokering.js` (ac
 Seen: day, tunnel, night, rain, snow, forest track; from the side, the front and the driver's seat (slides posed by script).
 **Different from the plan:** more puffs and closer (at 5 a second they stood apart like balls); rings kept in the wet.
 **Not checked:** standing burnout, front lock-up, other cars' smoke in a race, a slow computer, same seed twice.
+
+## Which way it goes (2 January 2027)
+
+The owner: the smoke always looked as if the car were driving forward; the sides were right. The look is the original ring shader still; only its ends and its push changed (`smokering.js`).
+The smoke goes where the tread throws it over the road, less what the car leaves behind: `0.35 × (car's speed along itself − tread speed)`, at most 7 m/s, minus 0.7 of the car's speed. The sign says which end of the ring stretches.
+
+| | smoke goes |
+|---|---|
+| wheelspin from rest | to the tail |
+| spinning in reverse | to the nose |
+| rolling back, gas on or wheels locked | to the nose |
+| locked going forward; a slide | to the tail |
+
+The streaks wind the way the wheel turns. Sideways lean as before.

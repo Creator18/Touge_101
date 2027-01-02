@@ -318,6 +318,8 @@ To be done after 160, 161, 170, 162 (they settle the road's shape) and before 16
 - [ ] 178. **Walls with a body** (asked for 2 January 2027; before the rest of 177): walls meant to be stone, brick or plaster must not look like rectangles set side by side. Uneven, physical surfaces, as some already have, on all of them. Real masonry and render researched first; every zone's walls gone through ([world/178-walls.md](world/178-walls.md)).
 - [x] 179. **Shadows with no border** (asked for 2 January 2027): the edge of the shadowed patch round the car no longer shows; a second, wide map takes over and fades with distance. [world/179-shadow-reach.md](world/179-shadow-reach.md)
 - [x] 180. **Frustum culling for every camera** (asked for 2 January 2027): pieces are tested by their box as well as their sphere, and shadow casters whose shadow misses the picture are left out; 9 to 17 % fewer triangles, no pixel changed. [world/180-culling.md](world/180-culling.md)
+- [x] 181. **Smooth cinematic camera** (asked for 2 January 2027): no dodging; passing cars may come between, standing things may not. [effects/176-camera-never-blocked.md](effects/176-camera-never-blocked.md)
+- [x] 182. **Tyre smoke goes the right way** (asked for 2 January 2027): by the wheel's spin and the car's travel, forward as well as back. [effects/148-ring-tyre-smoke.md](effects/148-ring-tyre-smoke.md)
 
 ## How each one is done
 
