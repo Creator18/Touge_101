@@ -8,7 +8,7 @@ A smooth box with thin flat rectangles stuck 1 to 3 cm off it. An ink line needs
 | Place | What is there | State |
 |---|---|---|
 | Mani (towers, houses, yards, field walls, church) | pale corner rectangles in strict turn, a few loose patches | **done** |
-| Slate villages | the same, window frames flat too | to do |
+| Slate villages (houses, barn, church, bell tower, yards, gates, the wall along the road, the road's parapet) | the same, window frames flat too | **done**; stairs, fountain and bridges still plain |
 | Vineyards, olive terraces | a grid of coloured rectangles in straight rows | to do |
 | Perched village, quay, fir pass, ruins, pillars, rim | flat blocks and patches | to do |
 | Cove's sea walls and stone houses | one blank face, few patches | to do |
@@ -30,6 +30,12 @@ From about 50 photos opened: the repo's own (greek-towers `kit-4`, `vtt-3`; gree
 ## The builder
 The plain wall stays behind as mortar. Each stone is an outline of 4 or 5 corners, a leaning face 2 to 7 cm out, and sides down to the wall, its underside darker. `wall`, `corner`, `frame`, `hole`, `done`; `lite` for what stands further off (face and underside only).
 Every stone comes from its key, so a wall is the same each time.
+
+Two more, for walls that follow the road: `along` (a run of points, bends and leans with it, the beds unbroken over its joints) and `cap` (loose slabs on top, each its own length and height).
+Zagori's stone is not Mani's (`tsep-3`, `kape-3`): level beds of thin, long, flat blocks, right up to the timber, no plaster; the yard walls' beds go with the slope.
+
+Found on the way: on road behind the start a flat slab hung in the sky over the slate villages, and the ruins' cliffs had the same fault. Their cliffs pack place and height step into one number; for a negative place
+the remainder was negative and every tower fell flat. Both fixed (`slate.js`, `ruins.js` `cliffAt`); no other zone does it that way.
 
 ## Cost (`stone-cost.js`, Mani's big village, the densest place there is)
 | | triangles in the picture | middle time to draw |

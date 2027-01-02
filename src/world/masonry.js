@@ -7,6 +7,8 @@
 //   lite: true                                         (wall, corner, frame) for what stands further off: a stone is its face and its underside
 //   M.hole(F, u0, u1, v0, v1)                            a door, a window, its frame: the stones stop there
 //   M.frame(F, u, v, a, h, { hex, key })               the dressed stones round an opening, and its hole
+//   M.along([{ p, n, h, top }, …])                      a wall that follows the road: p its foot [x, y, z], n [x, z] out of it, top where it ends above (it may lean) → { L, F, hi }
+//   M.cap(R, { v, half, h, hex, len, key })              loose slabs on top of such a wall, each its own length and height, half m to each side of R
 //   M.done()                                             lays them all (each in the frame it was asked for in)
 //
 // cell: [length, height] of a middling stone, m. cover: how much of the wall shows its stones, 0 … 1; the rest is pointed
@@ -76,7 +78,23 @@ export function createMasonry(B) {
     holesOf(F).push([u - a - side * 1.1, u + a + side * 1.1, v - (sill ? 0.16 : 0.1), v + h + over]);
   }
 
+  function along(S) {
+    const at = [0], N = S.length - 1; for (let k = 0; k < N; k++) at.push(at[k] + (Math.hypot(S[k + 1].p[0] - S[k].p[0], S[k + 1].p[2] - S[k].p[2]) || 1e-3)); const L = at[N], tall = (s) => s.h ?? (s.top ? s.top[1] - s.p[1] : 1);
+    const seg = (u) => { let k = 0; while (k < N - 1 && u > at[k + 1]) k++; return [S[k], S[k + 1], clamp((u - at[k]) / (at[k + 1] - at[k]), -0.1, 1.1)]; };
+    const F = (u, v, d = 0) => { const [a, b, t] = seg(u), nx = mix(a.n[0], b.n[0], t), nz = mix(a.n[1], b.n[1], t); let x = mix(a.p[0], b.p[0], t), z = mix(a.p[2], b.p[2], t); if (a.top && b.top) { const w = clamp(v / Math.max(0.3, mix(tall(a), tall(b), t))); x = mix(x, mix(a.top[0], b.top[0], t), w); z = mix(z, mix(a.top[2], b.top[2], t), w); } return [x + nx * d, mix(a.p[1], b.p[1], t) + v, z + nz * d]; };
+    return { L, F, at, hi: (w) => { const [a, b, t] = seg(w * L); return mix(tall(a), tall(b), t); }, out: (g, half) => (u, v, d = 0) => F(u, v, g * (half + d)) }; // (out: its face g = 1 or -1, half its thickness from the middle)
+  }
+  function cap(R, { v, half, h = 0.1, hex, len = 0.9, key = 1, rough = 0.035 }) {
+    const { F, L } = R, y = (u) => (typeof v === 'function' ? v(u / L) : v); let u = 0;
+    for (let c = 0; u < L - 0.02 && c < 400; c++) {
+      const r = (q) => rnd(key + 5.1, c, q); let b = u + len * (0.62 + 0.8 * r(1)); if (L - b < len * 0.45) b = L; const a = u + (c ? 0.008 : 0), z = b < L ? b - 0.008 : L, t = h + rough * (r(2) - 0.4), t1 = t + rough * 0.5 * (r(3) - 0.5), o = half * (1 + 0.14 * (r(4) - 0.3)), i = half * (1 + 0.14 * (r(5) - 0.3)), hx = hex[Math.floor(r(6) * hex.length)], k = 0.95 + 0.1 * r(7), M = F((a + z) / 2, y((a + z) / 2) + t / 2, 0);
+      const T = [F(a, y(a) + t, o), F(z, y(z) + t1, o * (1 - 0.06 * r(8))), F(z, y(z) + t1, -i), F(a, y(a) + t, -i * (1 - 0.06 * r(9)))], U = [F(a, y(a), o), F(z, y(z), o), F(z, y(z), -i), F(a, y(a), -i)];
+      B.quad(...T, hx, M, k * 1.03); for (let q = 0; q < 4; q++) B.quad(U[q], U[(q + 1) % 4], T[(q + 1) % 4], T[q], hx, M, k * 0.93); u = b;
+    }
+  }
+
   return {
+    along, cap,
     frame: frame_, block: stone,
     hole: (F, u0, u1, v0, v1) => { holesOf(F).push([Math.min(u0, u1), Math.max(u0, u1), Math.min(v0, v1), Math.max(v0, v1)]); },
     wall: (F, L, v0, v1, o = {}) => { jobs.push({ n: 1, F, L, v0, v1, cell: [0.5, 0.27], cover: 0.5, out: 0.045, key: 1, gap: 0.011, fr: frameNow(), ...o }); },
