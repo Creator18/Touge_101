@@ -72,6 +72,8 @@ export function createDocks({ toon }) {
       const id = near ? near.id : roomId(x, y, z), base = 1000 + (L.trade || (lit && wide > 1.5) ? 8 : 0); room = { x, y, z, id, lit, at: L.b.length };
       for (let q = 0; q < 6; q++) L.b.push(base + (near ? 4 : CORNER[q]), id);
     }
+    // A chimney's mouth, in the kit's frame: `share` of them have a fire in the cold months (house.js smoke()).
+    const smokes = [], smoke = (u, v, w, share = 0.1, size = 1) => { const p = B.F(u, v, w), q = roomId(p[0], 1, p[2]); if (q < share) smokes.push([p, B.anchor ?? [p[0], p[2]], q / share, size]); };
     const glowBox = (u0, u1, v0, v1, w0, w1, day, night, blink, k) => { glow([u0, v0, w1], [u1, v0, w1], [u1, v1, w1], [u0, v1, w1], day, night, blink, k); glow([u1, v0, w0], [u0, v0, w0], [u0, v1, w0], [u1, v1, w0], day, night, blink, k); glow([u0, v0, w0], [u0, v0, w1], [u0, v1, w1], [u0, v1, w0], day, night, blink, k); glow([u1, v0, w1], [u1, v0, w0], [u1, v1, w0], [u1, v1, w1], day, night, blink, k); };
     function sign([x, y, w, h], a, b, c, d, tint = 0xffffff) { push(Q, [a, b, c, a, c, d]); const U = [x / 1024, (x + w) / 1024, 1 - (y + h) / 2048, 1 - y / 2048]; Q.uv.push(U[0], U[2], U[1], U[2], U[1], U[3], U[0], U[2], U[1], U[3], U[0], U[3]); C.set(tint); for (let q = 0; q < 6; q++) Q.c.push(C.r, C.g, C.b); }
     const flat = (k, u0, u1, v0, v1, w, tint) => sign(k, [u0, v0, w], [u1, v0, w], [u1, v1, w], [u0, v1, w], tint);
@@ -268,7 +270,7 @@ export function createDocks({ toon }) {
       if (L.p.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3)); g.setAttribute('anchor', new THREE.Float32BufferAttribute(L.a, 2)); g.setAttribute('aDay', new THREE.Float32BufferAttribute(L.d, 3)); g.setAttribute('aBlink', new THREE.Float32BufferAttribute(L.b, 2)); g.computeVertexNormals(); out.push(new THREE.Mesh(g, lit)); }
       return out;
     }
-    return { B, place, within, glow, glowBox, flare, flares, sign, flat, pool, pools, rope, L, glowTri: (P, day, nights, blinks) => { push(L, P); for (let q = 0; q < 3; q++) { C.set(nights[q]); L.c.push(C.r, C.g, C.b); C.set(day[q]); L.d.push(C.r, C.g, C.b); L.b.push(...blinks[q]); } }, slab, tyre, ball, hull, house, boat, skiff, heap, tubs, drum, gear, pile, lampPost, edge, buoyPost, tetra, breakwater, light, pontoon, ramp, cradle, forklift, corr, market, ice, sheds, pens, cars, meshes };
+    return { B, place, within, smoke, smokes, glow, glowBox, flare, flares, sign, flat, pool, pools, rope, L, glowTri: (P, day, nights, blinks) => { push(L, P); for (let q = 0; q < 3; q++) { C.set(nights[q]); L.c.push(C.r, C.g, C.b); C.set(day[q]); L.d.push(C.r, C.g, C.b); L.b.push(...blinks[q]); } }, slab, tyre, ball, hull, house, boat, skiff, heap, tubs, drum, gear, pile, lampPost, edge, buoyPost, tetra, breakwater, light, pontoon, ramp, cradle, forklift, corr, market, ice, sheds, pens, cars, meshes };
   }
   return { kit, make, mats: [signs, lit, tex], update: (t) => { uT.value = t; } };
 }

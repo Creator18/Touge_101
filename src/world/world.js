@@ -2069,6 +2069,7 @@ export function createWorld(seed = 1, { style = 'coast', past = [], near = 0, co
     {
       if (!o.isMesh || o.name === 'reflection') return;
       if (o.userData.final || o.userData.lifted) { // (stands at its own height already: it only leans with the road)
+        if (o.name === 'steam') { const c = o.geometry.attributes.aC; for (let i = 0; i < c.count; i++) c.setY(i, c.getY(i) + lean.on(c.getX(i), c.getY(i), c.getZ(i))); return; } // (its puffs are placed by their mouths, aC, and it has its own bounds: house.js)
         const p = o.geometry.attributes.position; if (o.position.lengthSq() > 0 || !p || sharedGeo.has(o.geometry)) return;
         for (let i = 0; i < p.count; i++) { const e = lean.on(p.getX(i), p.getY(i), p.getZ(i)); if (e) p.setY(i, p.getY(i) + e); if ((i & 1023) === 1023) yield; }
         o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere(); return;
@@ -3716,7 +3717,7 @@ export function createWorld(seed = 1, { style = 'coast', past = [], near = 0, co
         if (kind === 'tank') { if (r() < 0.45) { W.bund(d / 2, L / 2); W.tank(0, 0, d / 2 - 2, H, r, { num: 1 + Math.floor(r() * 60) }); } else W.farm({ rows: 2, cols: 2, R: (d / 2 - 1.5 - 2.4) / 2, h: H, gap: 2.4, r }); }
         else if (kind === 'column') W.column({ H, r }); else if (kind === 'plant') W.plant({ D: d, L, H, r }); else if (kind === 'sphere') W.sphere({ R: d / 2 - 1.6, cy: H - d / 2 + 1.6, r }); else if (kind === 'stack') W.stack({ H, r }); else W.flare({ H, r });
       }
-      D.B.into(props); if (D.B.cars) carsHere.push([D.B.cars]); for (const m of [...D.meshes(), ...W.meshes()]) g.add(m);
+      D.B.into(props); if (D.B.cars) carsHere.push([D.B.cars]); for (const m of [...D.meshes(), ...W.meshes()]) g.add(m); if (D.smokes.length) g.add(houses.smoke(D.smokes, (x, y, z) => liftRigidY(x, y, z)));
       glares.push(...D.flares);
       if (D.pools.length) { const m = new THREE.Mesh(mergeGeometries(D.pools.map((q) => poolGeometry(...q))), streetPoolMat); m.renderOrder = 0.9; g.add(m); }
     }
@@ -3942,6 +3943,7 @@ export function createWorld(seed = 1, { style = 'coast', past = [], near = 0, co
       const lamps = []; hellas.dress(i0, i1, { K, addSign, glow: (x, y, z, yaw, w, h, d, ax, az) => { const q = new THREE.BoxGeometry(w, h, d); q.rotateY(yaw); q.translate(x, y, z); q.setAttribute('anchor', new THREE.Float32BufferAttribute(Array.from({ length: q.attributes.position.count * 2 }, (_, k) => (k & 1 ? az : ax)), 2)); lamps.push(q); glares.push([x, y, z, 0.9, 0.9, 0xffb050, 0, ax, az]); } }); if (lamps.length) g.add(new THREE.Mesh(mergeGeometries(lamps), townLensMat));
       if (net.pos.length) { const G = new THREE.BufferGeometry(); for (const [k, n, l] of [['position', net.pos, 3], ['uv', net.uv, 2], ['color', net.color, 3]]) G.setAttribute(k, new THREE.Float32BufferAttribute(n, l)); G.computeVertexNormals(); g.add(new THREE.Mesh(G, netMat)); } yield 'crest'; }
     for (const m of [...grove.meshes(), ...K.meshes()]) { g.add(m); yield; }
+    if (ED.smokes.length) g.add(houses.smoke(ED.smokes, (x, y, z) => liftRigidY(x, y, z)));
     { const t = layby.detail(i0, i1); if (t?.cars) carsHere.push([t.cars]); if (t?.p.length) { const m = new THREE.Mesh(t.geometry(), propMat); m.castShadow = m.receiveShadow = true; g.add(m); } }
     const docked = new Props(), D = docked.D = docks.kit(); D.W = works.kit(D);
     ports.draw(docked, i0, i1); D.B.into(docked); if (D.B.cars) carsHere.push([D.B.cars, true]); for (const m of [...D.meshes(), ...D.W.meshes()]) { m.userData.final = true; g.add(m); }

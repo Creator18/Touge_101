@@ -36,7 +36,7 @@ export function quayWorks(D, quay) {
 
   // The tiled roof: low, its first row of tiles in the light along the eaves.
   function tiles(a, f, y, seed, { over = 0.42, side = 0.02, pitch = 0.38 } = {}) { const hex = [TILES[seed & 3], TILES[(seed + 1) & 3], dim(TILES[seed & 3], 1.05)]; B.roof({ U: a + side, W: f + over, y, rise: (f + over) * pitch, hip: Math.min(a * 0.9, (f + over) * 0.9), rows: 5, cols: Math.max(5, Math.round(a * 2.1)), lip: 0.05, thick: 0.14, hex, edge: 0xa85532, under: 0xe6d8bc, cap: 0xd98a5a, seed: seed + 1 }); }
-  const chimney = (u, w, y, hex) => { box(u - 0.28, u + 0.28, y - 1, y + 1.0, w - 0.28, w + 0.28, hex, { open: 'b' }); box(u - 0.36, u + 0.36, y + 1.0, y + 1.1, w - 0.36, w + 0.36, TILES[0], { open: '' }); };
+  const chimney = (u, w, y, hex) => { D.smoke(u, y + 1.2, w, 0.05); box(u - 0.28, u + 0.28, y - 1, y + 1.0, w - 0.28, w + 0.28, hex, { open: 'b' }); box(u - 0.36, u + 0.36, y + 1.0, y + 1.1, w - 0.36, w + 0.36, TILES[0], { open: '' }); };
 
   // ---- a house on the quay: a shop or taverna at its foot, tall floors over it, balconies, a thick pale cornice ----
   function house(l0, r) {

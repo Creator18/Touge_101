@@ -80,6 +80,7 @@ export function marketHouses(D, E) {
   const tiled = (a, b, c, d, rows, cols, hexes, r, sag = 0.05) => slope(a, b, c, d, rows, Math.max(2, cols), hexes, r, { lip: 0.035, grade: 0.92, sag });
   // A big brick stack: a stepped head, clay pots.
   function stack(u, y, w, r, { a = 0.42, b = 0.55, h = 1.7, hex = pick(STACKS, r()), low = 1.6 } = {}) {
+    D.smoke(u, y + h + 0.6, w, 0.15);
     box(u - a, u + a, y - low, y + h, w - b, w + b, hex, { open: 'bt' }); for (const [q, o, t] of [[h * 0.16, 0.05, 0.1], [h - 0.34, 0.05, 0.1], [h - 0.2, 0.1, 0.22]]) box(u - a - o, u + a + o, y + q, y + q + t, w - b - o, w + b + o, dim(hex, o > 0.06 ? 0.84 : 1.1), { open: '' }); if (b > 0.5) for (const g of [-1, 1]) flat(side(g, u + g * a), -w - 0.09, -w + 0.09, y + h * 0.26, y + h - 0.36, 0.05, dim(hex, 0.92));
     const n = b > 0.5 ? 2 + Math.floor(r() * 2.6) : 2; for (let k = 0; k < n; k++) { const q = w + (n > 1 ? (k / (n - 1) - 0.5) * (2 * b - 0.3) : 0), l = 0.36 + 0.24 * r(); B.lathe(u, q, [[0.13, y + h], [0.1, y + h + l], [0.13, y + h + l + 0.04]], 6, k % 2 ? dim(POT, 0.84) : r() < 0.2 ? 0xd2b48a : POT); }
   }

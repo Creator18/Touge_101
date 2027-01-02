@@ -25,7 +25,7 @@ export function lakeWorks(D, E, lake) {
   const rubble = (f, a, v0, v1, r, n, moss = 0.12) => { for (let k = 0; k < n; k++) { const l = Math.min(0.45 + 1 * r(), a * 1.3), x = mix(-a, a - l, r()), y = mix(v0, v1 - 0.25, r()); flat(f, x, x + l, y, y + 0.12 + 0.16 * r(), 0.008, r() < moss ? pick(WMOSS, r()) : dim(pick(SLATE, r()), 0.86 + 0.28 * r())); } };
   const quoins = (f, a, v0, v1, hex) => { for (let v = v0, k = 0; v < v1 - 0.2; v += 0.36, k++) for (const g of [-1, 1]) { const l = k % 2 ? 0.55 : 0.32; flat(f, g > 0 ? a - l : -a, g > 0 ? a : -a + l, v, Math.min(v1, v + 0.33), 0.014, dim(hex, 0.94 + 0.1 * ((k * 7 + g) % 3) / 2)); } };
   // A round slate stack, the local kind.
-  const stack = (u, w, v0, v1, r) => { B.lathe(u, w, [[0.46, v0], [0.42, v1]], 8, () => pick(SLATE, r())); B.lathe(u, w, [[0.54, v1], [0.54, v1 + 0.1]], 8, 0x59646a); for (const g of [-1, 1]) B.bar([u + g * 0.16, v1 + 0.05, w], [u, v1 + 0.5, w], 0.05, 0.3, 0x59646a); };
+  const stack = (u, w, v0, v1, r) => { D.smoke(u, v1 + 0.5, w, 0.22); B.lathe(u, w, [[0.46, v0], [0.42, v1]], 8, () => pick(SLATE, r())); B.lathe(u, w, [[0.54, v1], [0.54, v1 + 0.1]], 8, 0x59646a); for (const g of [-1, 1]) B.bar([u + g * 0.16, v1 + 0.05, w], [u, v1 + 0.5, w], 0.05, 0.3, 0x59646a); };
 
   // ---- the crag's rock: one broken face laid over the land. Buttresses a few metres wide, each its own depth and its own beds;
   // every bed is cut under at its foot, stands out, and ends in a ledge; the joints between lean, and so do the beds. ----

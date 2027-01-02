@@ -376,3 +376,14 @@ They are kept outside the repository. Three files on Commons had first come from
 - **Looked at** (`build-zone/scripts/hours-sheet.js`: one place at several hours): England's market street, sea terrace and mill valley, an inn in the Riviera's firs, the Riviera and Greek sea fronts, Japan's city, town and farms, at 18:00, 21:00 and 2:00.
 - **Not checked**: far stand-ins of villages (they may still go by the street lamps), the Mani and the rim village by eye, frame times.
 
+
+### Smoke and steam with the wind (2 January 2027)
+
+- **Chimneys with a fire** in England, the Riviera and Greece. Each kit says where its pots are (`D.smoke(u, v, w, share, size)`, harbour.js) and what share of them burn: 12 % of English stacks, 22 to 30 % in the cove and by the lake, 40 % in the mill valley, 12 to 15 % in the perched village and the vineyards (farms 30 %), 30 % in the slate villages, 60 % at the inns in the firs, 5 % on the sea fronts and the white rim.
+  Lit in the cold months (all in winter, most in autumn, few in spring, none in summer), about 6 to 9 and 16 to 23, each at its own minute; a third keep the fire in all winter's day.
+- **Drawn as the sky's clouds are**: twelve solid faceted lumps in a joined row, in the clouds' own colours of the hour (`SKY.lit`, `halfTone`, `dark`), swelling, bending with the real wind (`CL.wind`), then shrinking away. Never see-through. The first try, soft see-through blurs, read as smudges.
+- **Japan's** thatched farms smoke from the gable morning and evening, all year, the same way; a bath's steam is a few thin strands.
+- **An old fault found on the way**: since roads are banked (`lean`), every steam mesh had its bounds worked out again from the bare lump at the world's origin, so it was culled: no steam or farm smoke had been visible. It keeps its own bounds now and leans by its mouth.
+- Triangles: 32 a lump, 384 a chimney; 25,000 in all around the paddy village.
+- **Looked at** (`smoke-shot.js`: one plume close up; `hours-sheet.js` with `smoke: true`): England's lakeside, market and sea front, the Riviera's high farms and firs, a Greek slate village, a thatched farm and a bath, in winter and autumn, at 8:00, 13:00, 18:00 and 21:00.
+- **Not checked**: a storm's wind, the cove, mill valley, perched village and vineyards close up, frame times.

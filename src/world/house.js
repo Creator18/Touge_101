@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Solid } from './solid.js';
 import { ROOMS, setRooms } from './hours.js';
+import { SKY } from './sky.js';
 
 // Old houses and what stands on their plots (upgrade items 59 to 63; design/zones/tiled-house.md, thatched-farmhouse.md, storehouse.md,
 // open-air-bath.md, garden-wall.md). World.js says where; every choice comes from the r(n) it hands in (0 to 1, the same each time).
@@ -28,22 +29,39 @@ export function createHouses({ toon, CL }) {
       #include <opaque_fragment>`);
   };
   const pool = toon({ vertexColors: true }); pool.userData.outlineParameters = { visible: false };
-  // Steam: long faceted wisps that slide off with the wind and thin out; soft where they turn away from the eye. All in the vertex shader.
-  const uT = { value: 0 };
-  const steamMat = new THREE.MeshBasicMaterial({ color: 0xf2f1ee, transparent: true, depthWrite: false }); steamMat.userData.outlineParameters = { visible: false };
+  // Steam and smoke: solid faceted lumps in a row, as the sky's clouds are drawn and in their colours of the hour (sky.js SKY): they swell, slide off with the wind and
+  // shrink away to nothing; never see-through. All in the vertex shader.
+  // (aS.z: 1 steam, 2 a farm's smoke, 3 and more a chimney's, by the hearth's own number: lit in the cold months, in the morning and from late afternoon. uWind: m/s, which way the real wind blows.)
+  const uT = { value: 0 }, uWind = { value: new THREE.Vector2() };
+  const steamMat = new THREE.MeshBasicMaterial({ color: 0xffffff }); steamMat.userData.outlineParameters = { visible: false };
   steamMat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uT, uSeason: CL.uSeason ?? { value: new THREE.Vector4(1, 0, 0, 0) }, uLamps: CL.uRetro });
-    s.vertexShader = 'uniform float uT, uLamps; uniform vec4 uSeason; attribute vec4 aC; attribute vec3 aS; varying float vA; varying vec3 vN2, vE;\n' + s.vertexShader.replace('#include <begin_vertex>', `
-      float ph = fract(uT * aS.x + aC.w), sm = step(1.5, aS.z), grow = mix(0.4, 1.7, ph), cold = mix(0.62 + 0.45 * uSeason.w + 0.3 * uLamps, 0.35 + 0.6 * uLamps + 0.25 * uSeason.w, sm);
-      float cs = cos(aC.w * 40.0 + ph * 0.9), sn = sin(aC.w * 40.0 + ph * 0.9);
-      vec3 q = position * aS.y * grow; q.xz = mat2(cs, sn, -sn, cs) * q.xz;
-      vec3 transformed = aC.xyz + q + vec3(ph * ph * 1.5 * aS.y, ph * (1.0 + sm * 0.8) * aS.y * 2.1, ph * 0.5 * aS.y);
-      transformed.x += 0.12 * aS.y * sin(uT * 0.9 + aC.w * 30.0 + transformed.y * 2.0);
-      vA = smoothstep(0.0, 0.18, ph) * (1.0 - smoothstep(0.45, 1.0, ph)) * min(1.0, cold * mix(0.62, 0.5, sm));
-      vec3 nn = normal; nn.xz = mat2(cs, sn, -sn, cs) * nn.xz; vN2 = nn; vE = cameraPosition - transformed;`);
-    s.fragmentShader = 'varying float vA; varying vec3 vN2, vE; uniform float uLamps;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'float fa = abs(dot(normalize(vN2), normalize(vE))); diffuseColor.a = vA * smoothstep(0.15, 1.0, fa); outgoingLight *= mix(1.0, 0.42, uLamps);\n  #include <opaque_fragment>');
+    Object.assign(s.uniforms, { uT, uWind, uHour: CL.uHour, uSeason: CL.uSeason ?? { value: new THREE.Vector4(1, 0, 0, 0) }, uLamps: CL.uRetro, uSun: SKY.sunDir, uLit: SKY.lit, uHalf: SKY.halfTone, uDark: SKY.dark });
+    s.vertexShader = 'uniform float uT, uLamps, uHour; uniform vec2 uWind; uniform vec3 uSun, uLit, uHalf, uDark; uniform vec4 uSeason; attribute vec4 aC; attribute vec3 aS; flat varying vec3 vTone;\n' + s.vertexShader.replace('#include <begin_vertex>', `
+      float ph = fract(uT * aS.x + aC.w), farm = step(1.5, aS.z), ch = step(2.5, aS.z), id = fract(aS.z), wind = length(uWind); vec2 way = uWind / max(wind, 0.01); wind = clamp(wind, 0.6, 5.0);
+      float full = min(1.0, 0.62 + 0.45 * uSeason.w + 0.3 * uLamps);
+      if (farm > 0.5) full = (0.75 + 0.25 * uSeason.w) * max(smoothstep(5.2, 5.8, uHour) * smoothstep(9.2, 8.6, uHour), smoothstep(15.6, 16.2, uHour) * smoothstep(22.0, 21.2, uHour)); // (the hearth under the thatch: morning and evening, all year)
+      if (ch > 0.5) { float e = uHour < 4.0 ? uHour + 24.0 : uHour, on = max(smoothstep(0.0, 0.4, e - 6.1 - id) * smoothstep(0.0, 0.6, 9.3 + id - e), smoothstep(0.0, 0.5, e - 16.0 - 1.6 * id) * smoothstep(0.0, 1.0, 23.4 + 1.5 * id - e)); on = max(on, step(0.62, id) * uSeason.w); full = on * smoothstep(id * 0.5, id * 0.5 + 0.3, uSeason.w + 0.75 * uSeason.z + 0.3 * uSeason.x); } // (some keep the fire in all winter's day)
+      float a = aC.w * 40.0 + ph * 1.3, cs = cos(a), sn = sin(a); mat2 rot = mat2(cs, sn, -sn, cs);
+      float R = aS.y * full * mix(1.0, 0.8 + 0.45 * fract(aC.w * 57.3), farm) * smoothstep(0.0, mix(0.07, 0.03, farm), ph) * (1.0 - smoothstep(0.42, 1.0, ph)) * mix(0.09 + 0.17 * ph, 0.2 + 0.95 * ph, farm);
+      vec3 q = position * R, nn = normal; q.xz = rot * q.xz; nn.xz = rot * nn.xz; q.y *= mix(1.5, 1.25 - 0.5 * ph, farm);
+      vec3 path = mix(vec3(way.x * ph * ph * 1.5 * wind, ph * 2.1, way.y * ph * ph * 1.5 * wind), vec3(way.x * wind * (0.5 * ph + 1.5 * ph * ph), 6.2 * pow(ph, 0.9) / (0.8 + 0.25 * wind), way.y * wind * (0.5 * ph + 1.5 * ph * ph)), farm) * aS.y;
+      path.xz += vec2(-way.y, way.x) * 0.16 * aS.y * ph * sin(uT * 0.9 + ph * 9.0 + id * 30.0);
+      vec3 transformed = aC.xyz + path + q;
+      float k = dot(nn, uSun) * 0.62 + nn.y * 0.3 + 0.08; vTone = (k > 0.24 ? mix(uLit, uHalf, 0.3) : k > -0.08 ? uHalf : uDark) * mix(vec3(0.97), vec3(0.9, 0.91, 0.94), farm);`);
+    s.fragmentShader = 'flat varying vec3 vTone;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = vTone;\n  #include <opaque_fragment>');
   };
-  const wisp = (() => { const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position; for (let n = 0; n < p.count; n++) p.setXYZ(n, p.getX(n) * 1.0, p.getY(n) * 0.42 + 0.16 * Math.sin(p.getX(n) * 2.4), p.getZ(n) * 0.5); return g; })();
+  const wisp = (() => { const g = new THREE.OctahedronGeometry(1, 1), p = g.attributes.position, h = (a, b, c) => { const v = Math.sin(a * 12.9 + b * 78.2 + c * 37.7) * 43758.5; return v - Math.floor(v); }; for (let n = 0; n < p.count; n++) { const [x, y, z] = [p.getX(n), p.getY(n), p.getZ(n)].map((v) => Math.round(v * 50) / 50), k = 0.82 + 0.36 * h(x, y, z); p.setXYZ(n, x * k, y * k, z * k); } g.computeVertexNormals(); return g; })();
+
+  // One mesh of puffs [[x, y, z], when, how fast, size, kind].
+  function puffMesh(puffs, reach = 4) {
+    const V = wisp.attributes.position.count, n3 = V * 3 * puffs.length, g = new THREE.BufferGeometry(), P = new Float32Array(n3), N = new Float32Array(n3), A = new Float32Array(V * 4 * puffs.length), Q = new Float32Array(n3);
+    puffs.forEach(([p, ph, rate, s, k], n) => { P.set(wisp.attributes.position.array, n * V * 3); N.set(wisp.attributes.normal.array, n * V * 3); for (let i = 0; i < V; i++) { A.set([p[0], p[1], p[2], ph], (n * V + i) * 4); Q.set([rate, s, k], (n * V + i) * 3); } });
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aC', new THREE.BufferAttribute(A, 4)); g.setAttribute('aS', new THREE.BufferAttribute(Q, 3));
+    const b = new THREE.Box3(); for (const [p] of puffs) b.expandByPoint(new THREE.Vector3(...p)); g.boundingBox = b.expandByScalar(reach); g.boundingSphere = b.getBoundingSphere(new THREE.Sphere());
+    const m = new THREE.Mesh(g, steamMat); m.name = 'steam'; m.userData.final = true; m.userData.inked = true; return m;
+  }
+  // The smoke of the chimneys a kit D noted (harbour.js smoke()): [[x, y, z], [ax, az], its number, size]. lift: as a kit's.
+  const smoke = (list, lift) => puffMesh(list.flatMap(([p, a, id, s]) => { const y = lift(a[0], p[1], a[1]); return Array.from({ length: 12 }, (_, k) => { const r = (id * (37.7 + k * 11.3)) % 1; return [[p[0], y - 0.3, p[2]], (k + 0.15 * r) / 12, 0.062 + 0.008 * id, s, 3 + Math.min(0.995, id)]; }); }), 14);
 
   function kit(lift = (x, y) => y) { // (lift: where the road's own rise and fall puts a height; the steam goes there by itself)
     const B = new Solid(), G = new Solid(), L = new Solid(), puffs = [], all = [B, G, L];
@@ -319,15 +337,20 @@ export function createHouses({ toon, CL }) {
       for (const [a, w] of [[-1.7, 1.7], [1.72, -1.4], [-1.72, 0.4]]) for (let k = 0; k < 7; k++) { const t = k / 7 * TAU + r(90 + k), l = 0.4 + 0.25 * r(100 + k); B.tri([a - Math.sin(t) * 0.06, 0.02, w + Math.cos(t) * 0.06], [a + Math.sin(t) * 0.06, 0.02, w - Math.cos(t) * 0.06], [a + Math.cos(t) * l, 0.26, w + Math.sin(t) * l], k % 2 ? 0x4f7a3a : 0x426b31); B.tri([a - Math.sin(t) * 0.06, 0.02, w + Math.cos(t) * 0.06], [a + Math.cos(t) * l, 0.26, w + Math.sin(t) * l], [a + Math.sin(t) * 0.06, 0.02, w - Math.cos(t) * 0.06], 0x3c602c); }
       steam(0, v + 0.1, -0.2, { n: 8, size: 1.15, r, spread: [0.9, 1.2] });
     }
-    function steam(u, v, w, { n = 5, size = 1, smoke = false, spread = [0.2, 0.2], r }) { for (let k = 0; k < n; k++) { const p = B.F(u + (r(1400 + k) - 0.5) * 2 * spread[0], v, w + (r(1410 + k) - 0.5) * 2 * spread[1]); p[1] = lift(B.anchor?.[0] ?? p[0], p[1], B.anchor?.[1] ?? p[2]); puffs.push([p, (k + r(1420 + k) * 0.6) / n, (smoke ? 0.055 : 0.075) + 0.03 * r(1430 + k), size * (0.75 + 0.5 * r(1440 + k)), smoke ? 2 : 1]); } }
+    function steam(u, v, w, { n = 5, size = 1, smoke = false, spread = [0.2, 0.2], r }) { // (smoke: one joined plume, as a chimney's; steam: a few thin strands)
+      const T = smoke ? 1 : Math.max(2, Math.round(n / 2)), m = smoke ? 12 : 9;
+      for (let t = 0; t < T; t++) {
+        const p = smoke ? B.F(u, v, w) : B.F(u + ((t + r(1400 + t)) / T - 0.5) * 2 * spread[0], v, w + (r(1410 + t) - 0.5) * 2 * spread[1]), rate = (smoke ? 0.06 : 0.1) + 0.02 * r(1430 + t), s = smoke ? size : size * (0.5 + 0.25 * r(1440 + t)), at = r(1420 + t); p[1] = lift(B.anchor?.[0] ?? p[0], p[1], B.anchor?.[1] ?? p[2]);
+        for (let k = 0; k < m; k++) puffs.push([p, at + (k + 0.15 * r(1450 + k)) / m, rate, s, smoke ? 2 : 1]);
+      }
+    }
 
     function meshes() {
       const out = [], add = (S, mat, name) => { if (!S.p.length) return; const m = new THREE.Mesh(S.geometry(), mat); m.name = name; out.push(m); return m; }; { const m = add(G, paper, 'paper'); if (m) setRooms(m.geometry, G.rooms); } const w = add(L, pool, 'bathwater'); if (w) w.receiveShadow = true;
-      if (puffs.length) { const V = wisp.attributes.position.count, g = new THREE.BufferGeometry(), P = new Float32Array(V * 3 * puffs.length), N = new Float32Array(V * 3 * puffs.length), A = new Float32Array(V * 4 * puffs.length), Q = new Float32Array(V * 3 * puffs.length); puffs.forEach(([p, ph, rate, s, k], n) => { P.set(wisp.attributes.position.array, n * V * 3); N.set(wisp.attributes.normal.array, n * V * 3); for (let i = 0; i < V; i++) { A.set([p[0], p[1], p[2], ph], (n * V + i) * 4); Q.set([rate, s, k], (n * V + i) * 3); } });
-        g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aC', new THREE.BufferAttribute(A, 4)); g.setAttribute('aS', new THREE.BufferAttribute(Q, 3)); const b = new THREE.Box3(); for (const [p] of puffs) b.expandByPoint(new THREE.Vector3(...p)); g.boundingBox = b.expandByScalar(4); g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(g, steamMat); m.name = 'steam'; m.renderOrder = 3; m.userData.final = true; m.userData.inked = true; out.push(m); }
+      if (puffs.length) out.push(puffMesh(puffs, 10));
       return out;
     }
     return { B, G, L, place, anchor, level, base, stepsDown, within: in2, roof, skirt, ridge, pane, old, farm, kura, wood, stones, yard, lowWall, bambooFence, entry, bath, steam, shoji, lattice, boards, lamp, meshes };
   }
-  return { kit, mats: [paper, pool, steamMat], update: (t) => { uT.value = t; } };
+  return { kit, smoke, mats: [paper, pool, steamMat], update: (t) => { uT.value = t; if (CL.wind) uWind.value.set(CL.wind.x, CL.wind.z); } };
 }
