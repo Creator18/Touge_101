@@ -9,8 +9,9 @@ A smooth box with thin flat rectangles stuck 1 to 3 cm off it. An ink line needs
 |---|---|---|
 | Mani (towers, houses, yards, field walls, church) | pale corner rectangles in strict turn, a few loose patches | **done** |
 | Slate villages (houses, barn, church, bell tower, yards, gates, the wall along the road, the road's parapet) | the same, window frames flat too | **done**; stairs, fountain and bridges still plain |
-| Vineyards, olive terraces | a grid of coloured rectangles in straight rows | to do |
-| Perched village, quay, fir pass, ruins, pillars, rim | flat blocks and patches | to do |
+| Vineyards, olive terraces (terrace walls, low road walls, houses, farm, shed, oratory, chapel's base, filling station's wall) | a grid of coloured rectangles in straight rows | **done** |
+| Perched village (houses, street, gate, farms, terrace walls) | flat blocks and patches | **done**; the blank walls closing the gaps between houses, and the houses' sides there, still plain |
+| Quay, fir pass, ruins, pillars, rim | flat blocks and patches | to do |
 | Cove's sea walls and stone houses | one blank face, few patches | to do |
 | Cotswold, boulevard, market (brick), mill | smooth card, no material at all | to do |
 | Mani's and the red coast's parapets, Mani's terrace steps | plain or spotted | to do |
@@ -37,6 +38,14 @@ Zagori's stone is not Mani's (`tsep-3`, `kape-3`): level beds of thin, long, fla
 Found on the way: on road behind the start a flat slab hung in the sky over the slate villages, and the ruins' cliffs had the same fault. Their cliffs pack place and height step into one number; for a negative place
 the remainder was negative and every tower fell flat. Both fixed (`slate.js`, `ruins.js` `cliffAt`); no other zone does it that way.
 
+## Dry walls along the road (`src/world/drywalls.js`)
+`terraces` (faces of terraces, each leaning as the land does), `low` (a wall with two faces and ends), `piece` (a straight length), `ring` (the stones of a round arch). Laid in runs of twelve samples, so no course starts afresh every 2 m.
+The restanques (`rest-3`, `rest-4`, `dry-1`): rough stones of very unlike sizes, no mortar; the vineyards get flat slabs on top, the Greek olive walls a ragged line of small ones. Provence's plastered houses (`quoin-2`): squared blocks at the corners and a rough foot, the stone showing where plaster has gone.
+
+Two older faults found on the way, both mended: a road that **starts inside a zone** had the old coast's cliff standing through that zone's own hill (`world.js` `layoutOf` gave stretch 0 the coast whatever it was); and the perched village's terrace walls within 3 m of the road had no stones, because the point that tells which way a wall faces fell off the land.
+
+`road-sheet.js`: nine views from the road on one page, by metres or by [zone, how far along].
+
 ## Cost (`stone-cost.js`, Mani's big village, the densest place there is)
 | | triangles in the picture | middle time to draw |
 |---|---|---|
@@ -45,3 +54,5 @@ the remainder was negative and every tower fell flat. Both fixed (`slate.js`, `r
 | full near, simple further off | 1.58 M | 7.8 ms |
 
 A second run gave 10.5 ms plain and 7.3 ms with stones: the machine's own ups and downs are larger than the stones' cost, so the times only say it is not large. Not measured: a weak machine, and a drive at speed.
+
+The perched village (79,000 stones laid in reach): 1.9 to 2.3 M triangles plain, 3.0 to 3.1 M with stones. Middle time 7.9 against 21.2 ms in one run and 11.1 against 7.6 in the next; the same picture timed five times over: 10.5 to 11.1 ms. A fair comparison, by turns, is still to be made.

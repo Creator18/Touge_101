@@ -1244,7 +1244,7 @@ export function createWorld(seed = 1, { style = 'coast', past = [], near = 0, co
   // the valley falling to the sea or a cliff (with a headland beyond it, then the sea),
   // the mountain side (−x, MTN) a cliff or a wooded bank; so cliff and trees can swap
   // sides, or you run between trees on both sides, or between two cliffs. Stretch 0 (the
-  // start) is the classic coast. Inside a tunnel one stretch's land morphs into the next,
+  // start) is the classic coast unless it is a zone. Inside a tunnel one stretch's land morphs into the next,
   // out of sight. Each side is a list of [offset from the road edge, height, kind].
   const LAYOUTS = [
     { name: 'coast', val: 'valley', mtn: 'cliff' },
@@ -1261,9 +1261,9 @@ export function createWorld(seed = 1, { style = 'coast', past = [], near = 0, co
     ...Object.fromEntries(ENG_KINDS.map((k) => [k, { name: k, val: k, mtn: k }])),
   };
   const layoutOf = (st) => {
-    if (st === 0) return LAYOUTS[0];
     const reg = path.regionOf(st);
-    if (reg) return REGION_LAYOUT[reg];
+    if (reg) return REGION_LAYOUT[reg]; // (the start too, where it lies in a zone: else the coast's cliff stands through the zone's own hill)
+    if (st === 0) return LAYOUTS[0];
     const u = hash(ch('layout'), st);
     return LAYOUTS[u < 0.34 ? 0 : u < 0.56 ? 1 : u < 0.8 ? 2 : 3];
   };

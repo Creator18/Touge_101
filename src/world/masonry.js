@@ -8,7 +8,7 @@
 //   M.hole(F, u0, u1, v0, v1)                            a door, a window, its frame: the stones stop there
 //   M.frame(F, u, v, a, h, { hex, key })               the dressed stones round an opening, and its hole
 //   M.along([{ p, n, h, top }, …])                      a wall that follows the road: p its foot [x, y, z], n [x, z] out of it, top where it ends above (it may lean) → { L, F, hi }
-//   M.cap(R, { v, half, h, hex, len, key })              loose slabs on top of such a wall, each its own length and height, half m to each side of R
+//   M.cap(R, { v, half, h, hex, len, key })              loose slabs on top of such a wall, each its own length and height, half m to each side of R (front: how far on its outer side, if not the same)
 //   M.done()                                             lays them all (each in the frame it was asked for in)
 //
 // cell: [length, height] of a middling stone, m. cover: how much of the wall shows its stones, 0 … 1; the rest is pointed
@@ -72,7 +72,7 @@ export function createMasonry(B) {
   // The dressed stones round an opening, a half each way and h high from v: a long one over it, a sill, uneven ones up its sides.
   function frame_(F, u, v, a, h, { hex, key = 1, out = 0.05, sill = true, side = 0.2, over = 0.25, lite: far = false }) {
     lite = far; const r = (q) => rnd(key + 1.9, q, 7), pickOf = (q) => hex[Math.floor(r(q) * hex.length)], g = 0.008, e = 0.16 + 0.1 * r(1), e1 = 0.16 + 0.1 * r(2);
-    stone(F, [[u - a - e, v + h + g], [u + a + e1, v + h + g], [u + a + e1 - 0.05 * r(3), v + h + over], [u - a - e + 0.05 * r(4), v + h + over * (0.9 + 0.2 * r(5))]], out * 1.1, 0.02, pickOf(6), 1, [0, 0]);
+    if (over > 0.05) stone(F, [[u - a - e, v + h + g], [u + a + e1, v + h + g], [u + a + e1 - 0.05 * r(3), v + h + over], [u - a - e + 0.05 * r(4), v + h + over * (0.9 + 0.2 * r(5))]], out * 1.1, 0.02, pickOf(6), 1, [0, 0]);
     if (sill) stone(F, [[u - a - 0.13, v - 0.15], [u + a + 0.15, v - 0.15], [u + a + 0.15, v - g], [u - a - 0.13, v - g]], out * 1.7, 0.015, pickOf(7), 1.02, [0, 0]);
     for (const t of [-1, 1]) { const n = Math.max(1, Math.round(h / 0.42)); let y = v; for (let c = 0; c < n; c++) { const q = 10 + c * 5 + (t > 0 ? 60 : 0), z = c === n - 1 ? v + h : v + (h * (c + 1 + 0.35 * (r(q) - 0.5))) / n, l = side * ((c + (t > 0)) & 1 ? 1.35 : 0.8) * (0.85 + 0.3 * r(q + 1)), x = u + t * a, X = u + t * (a + l), Q = [[x, y + g], [X, y + g], [X - t * 0.04 * r(q + 2), z - g], [x, z - g]]; stone(F, Q, out * (0.7 + 0.5 * r(q + 3)), 0.02, pickOf(q + 4), 0.96 + 0.08 * r(q + 2), [0, 0]); y = z; } }
     holesOf(F).push([u - a - side * 1.1, u + a + side * 1.1, v - (sill ? 0.16 : 0.1), v + h + over]);
@@ -84,10 +84,10 @@ export function createMasonry(B) {
     const F = (u, v, d = 0) => { const [a, b, t] = seg(u), nx = mix(a.n[0], b.n[0], t), nz = mix(a.n[1], b.n[1], t); let x = mix(a.p[0], b.p[0], t), z = mix(a.p[2], b.p[2], t); if (a.top && b.top) { const w = clamp(v / Math.max(0.3, mix(tall(a), tall(b), t))); x = mix(x, mix(a.top[0], b.top[0], t), w); z = mix(z, mix(a.top[2], b.top[2], t), w); } return [x + nx * d, mix(a.p[1], b.p[1], t) + v, z + nz * d]; };
     return { L, F, at, hi: (w) => { const [a, b, t] = seg(w * L); return mix(tall(a), tall(b), t); }, out: (g, half) => (u, v, d = 0) => F(u, v, g * (half + d)) }; // (out: its face g = 1 or -1, half its thickness from the middle)
   }
-  function cap(R, { v, half, h = 0.1, hex, len = 0.9, key = 1, rough = 0.035 }) {
+  function cap(R, { v, half, front = half, h = 0.1, hex, len = 0.9, key = 1, rough = 0.035 }) {
     const { F, L } = R, y = (u) => (typeof v === 'function' ? v(u / L) : v); let u = 0;
     for (let c = 0; u < L - 0.02 && c < 400; c++) {
-      const r = (q) => rnd(key + 5.1, c, q); let b = u + len * (0.62 + 0.8 * r(1)); if (L - b < len * 0.45) b = L; const a = u + (c ? 0.008 : 0), z = b < L ? b - 0.008 : L, t = h + rough * (r(2) - 0.4), t1 = t + rough * 0.5 * (r(3) - 0.5), o = half * (1 + 0.14 * (r(4) - 0.3)), i = half * (1 + 0.14 * (r(5) - 0.3)), hx = hex[Math.floor(r(6) * hex.length)], k = 0.95 + 0.1 * r(7), M = F((a + z) / 2, y((a + z) / 2) + t / 2, 0);
+      const r = (q) => rnd(key + 5.1, c, q); let b = u + len * (0.62 + 0.8 * r(1)); if (L - b < len * 0.45) b = L; const a = u + (c ? 0.008 : 0), z = b < L ? b - 0.008 : L, t = h + rough * (r(2) - 0.4), t1 = t + rough * 0.5 * (r(3) - 0.5), o = front * (1 + 0.14 * (r(4) - 0.3)), i = half * (1 + 0.14 * (r(5) - 0.3)), hx = hex[Math.floor(r(6) * hex.length)], k = 0.95 + 0.1 * r(7), M = F((a + z) / 2, y((a + z) / 2) + t / 2, 0);
       const T = [F(a, y(a) + t, o), F(z, y(z) + t1, o * (1 - 0.06 * r(8))), F(z, y(z) + t1, -i), F(a, y(a) + t, -i * (1 - 0.06 * r(9)))], U = [F(a, y(a), o), F(z, y(z), o), F(z, y(z), -i), F(a, y(a), -i)];
       B.quad(...T, hx, M, k * 1.03); for (let q = 0; q < 4; q++) B.quad(U[q], U[(q + 1) % 4], T[(q + 1) % 4], T[q], hx, M, k * 0.93); u = b;
     }
