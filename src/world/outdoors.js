@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Solid } from './solid.js';
 import { inkMaterial } from './ink.js';
+import { STONES } from './masonry.js';
 
 // What people put out and take in again: washing, parasols, café chairs, market goods, a beach's loungers (design/world/177-lived-in.md).
 //
@@ -15,6 +16,7 @@ import { inkMaterial } from './ink.js';
 const night = (h, a, b) => (a < b ? h >= a && h < b : h >= a || h < b);
 // (h: 0-24; w: winter; foul: rain or snow coming down; storm: a hard wind)
 const RULES = {
+  stones: () => true,                                                                // a wall's own stones (masonry.js): always there, in a mesh of their own because they throw no shadow (the wall behind them does) and are not drawn from far off
   sun: (s) => !s.w && !s.foul && !s.storm && night(s.h, 9, 20),                       // a parasol open …
   shut: (s) => !s.w && !RULES.sun(s),                                                // … and the same one tied up
   seat: (s) => !s.foul && !s.storm && (s.w ? night(s.h, 10, 17) : night(s.h, 8.5, 0.5)), // café chairs round the tables …
@@ -60,7 +62,7 @@ export function createOutdoors({ toon, CL, propMat }) {
     for (const [habit, o] of Object.entries(outs ?? {})) {
       if (!o.p.length) continue; const hang = habit.startsWith('wash'), g = Object.assign(new Solid(), { p: o.p, c: o.c, a: o.a }).geometry(), m = new THREE.Mesh(g, hang ? cloth : propMat);
       if (hang) { g.setAttribute('aHang', new THREE.Float32BufferAttribute(o.h, 1)); m.customDepthMaterial = depth; }
-      m.name = 'outdoors'; m.castShadow = m.receiveShadow = true; m.userData.habit = habit; m.userData.shift = shift; m.visible = should(m, state()); all.push(m); L.push(m);
+      m.name = 'outdoors'; m.receiveShadow = true; m.castShadow = habit !== 'stones'; m.userData.habit = habit; m.userData.shift = shift; m.visible = should(m, state()); all.push(m); L.push(m);
     }
     return L;
   }
@@ -74,6 +76,7 @@ export function createOutdoors({ toon, CL, propMat }) {
     const s = state(); if (camera) { camera.getWorldPosition(eye); camera.getWorldDirection(dir); }
     for (let k = all.length - 1; k >= 0; k--) {
       const m = all[k]; if (gone?.(m)) { all.splice(k, 1); continue; }
+      if (m.userData.habit === 'stones') { const b = m.geometry.boundingSphere; if (camera && b) { const d = (C.copy(b.center).applyMatrix4(m.matrixWorld).sub(eye).length() - b.radius) * Math.tan(((camera.fov ?? 55) * Math.PI) / 360) / 0.52; if (m.visible ? d > STONES.far + 20 : d < STONES.far) m.visible = !m.visible; } continue; }
       const to = should(m, s); if (to === m.visible) continue;
       if (!every && camera && m.geometry.boundingSphere) { const b = m.geometry.boundingSphere; C.copy(b.center).applyMatrix4(m.matrixWorld).sub(eye); if (C.length() - b.radius < 260 && C.dot(dir) > -b.radius - 15) continue; }
       m.visible = to;

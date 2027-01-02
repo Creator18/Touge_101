@@ -21,7 +21,7 @@ const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(
 const rnd = (a, b, c = 0) => { const s = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return s - Math.floor(s); };
 const soft = (x, y, k) => { const i = Math.floor(x), j = Math.floor(y), e = (t) => t * t * (3 - 2 * t), u = e(x - i), v = e(y - j); return mix(mix(rnd(i, j, k), rnd(i + 1, j, k), u), mix(rnd(i, j + 1, k), rnd(i + 1, j + 1, k), u), v); };
 
-export const STONES = { on: true, laid: 0 }; // (on: false leaves the plain walls, to measure what the stones cost; laid: how many so far)
+export const STONES = { on: true, laid: 0, far: 200 }; // (on: false leaves the plain walls, to measure what the stones cost; laid: how many so far; far: m from the camera, at the usual lens, beyond which leaving the stones out changes 0.15 % of the picture at most, faintly: outdoors.js draws them no further)
 
 export function createMasonry(B) {
   let jobs = [], lite = false; const faces = new Map();
@@ -118,6 +118,6 @@ export function createMasonry(B) {
     hole: (F, u0, u1, v0, v1) => { holesOf(F).push([Math.min(u0, u1), Math.max(u0, u1), Math.min(v0, v1), Math.max(v0, v1)]); },
     wall: (F, L, v0, v1, o = {}) => { jobs.push({ n: 1, F, L, v0, v1, cell: [0.5, 0.27], cover: 0.5, out: 0.045, key: o.key ?? placed(F, v0), gap: 0.011, fr: frameNow(), ...o }); },
     corner: (F, E, l, v0, v1, o = {}) => { jobs.push({ n: 0, F, E, l, v0, v1, size: [0.66, 0.42], out: 0.04, key: 1, fr: frameNow(), ...o }); },
-    done: () => { if (STONES.on) for (const n of [0, 1]) for (const j of jobs) if (j.n === n && ((lite = !!j.lite), true)) as(j.fr, () => (n ? (j.bond ? bonded(j) : wall(j)) : corner(j))); lite = false; jobs = []; faces.clear(); },
+    done: () => { if (STONES.on && jobs.length) B.out('stones', () => { for (const n of [0, 1]) for (const j of jobs) if (j.n === n && ((lite = !!j.lite), true)) as(j.fr, () => (n ? (j.bond ? bonded(j) : wall(j)) : corner(j))); }); lite = false; jobs = []; faces.clear(); },
   };
 }

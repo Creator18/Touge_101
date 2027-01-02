@@ -8,12 +8,12 @@ A smooth box with thin flat rectangles stuck 1 to 3 cm off it. An ink line needs
 | Place | What is there | State |
 |---|---|---|
 | Mani (towers, houses, yards, field walls, church) | pale corner rectangles in strict turn, a few loose patches | **done** |
-| Slate villages (houses, barn, church, bell tower, yards, gates, the wall along the road, the road's parapet) | the same, window frames flat too | **done**; stairs, fountain and bridges still plain |
+| Slate villages (houses, barn, church, bell tower, yards, gates, the wall along the road, the road's parapet) | the same, window frames flat too | **done**, with the stairs' low walls, the fountain and the old bridges |
 | Vineyards, olive terraces (terrace walls, low road walls, houses, farm, shed, oratory, chapel's base, filling station's wall) | a grid of coloured rectangles in straight rows | **done** |
 | Perched village (houses, street, gate, farms, terrace walls) | flat blocks and patches | **done**; the blank walls closing the gaps between houses, and the houses' sides there, still plain |
-| Quay, fir pass, ruins, pillars, rim | flat blocks and patches | to do |
+| Greek quay and crossroads, fir pass, ruins, pillars, rim | flat blocks and patches | **done** |
 | England: Cotswold cottages, barns, church, dry stone walls, flint walls; boulevard's Bath stone and brick; the cove; the market town; the mill valley | flat patches, strips for corner stones, rectangles in four rows | **done**; painted and plastered fronts stay smooth, walls across far fields stay plain |
-| Mani's and the red coast's parapets, Mani's terrace steps | plain or spotted | to do |
+| Mani's and the red coast's parapets | plain or spotted | **done**; Mani's terrace steps still plain |
 | Fine already | `bank.js` stone, `armour.js`, `bridge.js`, flint wall | keep |
 
 ## What real walls do
@@ -56,6 +56,25 @@ A second run gave 10.5 ms plain and 7.3 ms with stones: the machine's own ups an
 
 The perched village (79,000 stones laid in reach): 1.9 to 2.3 M triangles plain, 3.0 to 3.1 M with stones. Middle time 7.9 against 21.2 ms in one run and 11.1 against 7.6 in the next; the same picture timed five times over: 10.5 to 11.1 ms. A fair comparison, by turns, is still to be made.
 
+### By turns (2 January 2027)
+Plain and stone built in turn at the same spot in the slate village, 202,000 stones in reach, the densest place found:
+
+| | plain | with stones |
+|---|---|---|
+| everything in one mesh (4 rounds) | 2.05 M triangles, 9.9 to 11.5 ms | 3.76 M, 13.2 to 15.2 ms |
+| stones in a mesh of their own (3 rounds) | 2.06 M, 8.6 to 13.4 ms | 3.22 M, 12.2 to 15.3 ms |
+
+So the stones do cost there, roughly 2 to 4 ms on this machine; the earlier "not large" was too kind. Two savings since:
+- They throw no shadow (the wall behind still does), so they are not drawn a second time for the sun: half a million triangles.
+- Beyond 200 m they are not drawn. Left out from there, at 22 views in four zones, at most 0.15 % of the pixels change, all faintly. On the approach to the village that saves up to 1 M triangles; in its middle nothing, for all of it is nearer. On the low quality level the limit is 120 m (0.13 % at most in the twelve slate views; the other zones not measured at 120 m).
+
+Two thirds of the stones there are the houses' own walls. Not measured: a weak machine, and a drive at speed.
+
 ## England, as built
 
 `english.js` has one list of skins (`SKIN`): **brick** (long and short by turns, level courses, seen in patches with smooth pointing between), **bath** (squared blocks, thin joints, close colours), **rustic** (Bath stone's ground floor: deep channels), **block** (bays, gritstone), **cots** (uneven rubble), **barn**, **flint**. `clad(F, L, v0, v1, hex, skin)` lays one on any face; `quoin` turns a corner; `holed` keeps openings clear; `toothed` gives a wall that is built two metres at a time ends that the next length takes up, so no upright joint shows every two metres. `masonry.js` learnt `bond: 'brick' | 'ashlar'` and `free`. The cove's quay and piers are weed-dark as high as the tide, then damp, then dry.
+
+## The rest, as built
+Pillars: river cobbles, retaining rubble, squared corners on the monasteries. Ruins: squared courses at the old sites, dry stone on the plain terraces between them, stone ground floors in the town. Fir pass: walls and parapets. Rim: the lava foot of the houses. Quay: rubble sides, the hill houses' feet, terraces, stairs. Slate: the two bridges' faces up to the ring of each arch, the fountain.
+Found on the way: in the slate village's square the outermost flagstones climbed the wall where it bends and stood there as a row of pyramids; the floor now ends where the wall begins.
+Left plain on purpose: natural rock cuts (Mani's and the vineyards' road cuts). Not looked at close: the monasteries, the quay's town front.

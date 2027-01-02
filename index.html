@@ -169,6 +169,7 @@
     import { createRadio } from './src/audio/radio.js';
     import { createSpeedLens } from './src/render/lens.js';
     import { createQuality } from './src/render/quality.js';
+    import { STONES } from './src/world/masonry.js';
     import { cullCasters } from './src/render/cull.js'; // (every camera: only what it can see is drawn)
     import { createHud } from './src/ui/hud.js';
     import { createFirstDrive } from './src/ui/firstdrive.js';
@@ -1450,6 +1451,7 @@
       lens.setSize();
       rings?.setLimit(q.rings);
       climate?.setView?.(q.view);
+      STONES.far = 200 * q.view; // (how far off a wall's stones are still drawn, m)
       const map = q.shadow;
       if (sun.shadow.mapSize.x !== map) { sun.shadow.mapSize.set(map, map); sun.shadow.map?.dispose(); sun.shadow.map = null; }
       farShadow.size(map);
