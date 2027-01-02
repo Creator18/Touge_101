@@ -420,3 +420,19 @@ Two more things on the same rules (`outdoors.js`: `leaves` for a window's pair o
 - **Looked at** (`wash-shot.js` with `habit`, `hours-sheet.js` with `out`): the Greek sea front at 10:00, 14:00 and 23:36; the Riviera's sea front and the perched village at 10:00, 14:30, 23:30 and a winter's 18:30; the old capital at 12:00 and 23:00.
 - **Not checked**: the vineyards' and olive farms' shutters close up, rain and storm by eye, frame times.
 - **Found on the way**: since Greece opened, no road came to the Riviera's own sea front (zones/sea-front.md): every shore road it had a share in went to England or Greece. Put right the same day (world/r0-countries.md): the road from England to the Riviera is that front again. Looked at on seeds 3, 5 and 8, both ends; no holes in 342,000 points (seed 3, 16.7 to 17.5 km).
+
+### Birds (done 2 January 2027)
+`src/world/birds.js`. 36 photos looked at (`refs/birds/*.txt`, Commons; the pictures stay out of the repo).
+
+| Bird | What the photos show | Where | When |
+|---|---|---|---|
+| Gull (span 1.4 m, drawn 1.6 times larger) | Head-on an M: arm up, hand down; white, grey back, black tips | Harbours and the cove always; most shore roads and the port; some on causeways, the red coast, the white rim, the lake | Daylight; not in hard wind or heavy rain |
+| Black kite (1.5 m) | Flat wings, fingered ends, a pale patch before them, tail with a shallow notch; glides nearly all the time | 34 to 56 m over Japan's harbours, paddies and tea | The same |
+| Swallow (0.33 m, drawn 0.55) | Scythe wings, dark above, white below, two streamers | Above the street in Japan's villages and towns, the perched village, slate villages, olives, the Cotswold and market towns | Spring and summer, daylight, no rain |
+
+- A flock belongs to a spot on the road (every 180 m), each bird to its own wandering loop; the shader works out place, bank (from the turn itself), beat and glide from the time alone. They go in and come out only far off or behind the camera.
+- **Nothing between car and camera:** gulls stay 12 m or more to the sea's side, kites far up, swallows above about 7 m.
+- Real sizes were dots from a car, so gulls and swallows are larger than life. Speeds follow the wind-tunnel study of swallows (4 to 14 m/s, cheapest near 9; Park, Rosén and Hedenström 2001); **wing beats a second are set by eye**: the papers that measure them could not be read.
+- Cost: at most one draw a kind, 70 to 102 triangles a bird, no shadows.
+- **Looked at** (`bird-shot.js`): each kind close up; the cove, the harbour and the Riviera's front from behind the car. Out or in tested at 5:00, 11:00 and 23:00, in all seasons and three kinds of weather.
+- **Not checked**: in motion at speed, frame times, a swallow's loop against the highest roofs. No birds sit on roofs or wires yet.

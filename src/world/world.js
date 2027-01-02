@@ -93,6 +93,7 @@ import { createBridges } from './bridge.js';
 import { WIDE, NOSE, APPROACH, outOf, beltOf, profile, freewayLegs, avenueLegs } from './lanes.js';
 import { createRealms } from './realms.js';
 import { createOutdoors } from './outdoors.js';
+import { createBirds } from './birds.js';
 import { Cache, remember } from './memory.js';
 import { glareCards, cardMaterial } from '../effects/lamps.js';
 
@@ -1821,6 +1822,7 @@ export function createWorld(seed = 1, { style = 'coast', past = [], near = 0, co
   lightLens.userData.shared = lightBeam.userData.shared = true;
   const lightBeamMat = new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }); lightBeamMat.userData.outlineParameters = { visible: false };
   const outdoors = createOutdoors({ toon, CL, propMat });
+  const birds = createBirds({ toon, CL, S, hash, ch, pt, elevation: (z) => elevation(z), regionW, country: (i) => path.realms.owner(S(i).st).id, side: VAL }); group.add(birds.group);
   const nightGroups = []; // groups shown only after dark (the ramen stalls)
   // Light you can see: soft additive beams (sun shafts through the trees, the cones under
   // the tunnel lamps) and pools of lamplight on the tunnel's road and walls.
@@ -4238,7 +4240,7 @@ export function createWorld(seed = 1, { style = 'coast', past = [], near = 0, co
     { const a = zagor.arch(i); surf.archAt.uArch.value.set(a ? a.w : 0, a ? a.h : 1, 0, a ? a.L : 0); if (a) surf.archAt.uSpan.value.set(a.x, a.z, a.t[0], a.t[1]); }
     roofs(i);
     { const y = teeth.mist(view.i) ?? zagor.mist(view.i); MISTS.at = y === null ? null : SEA + y; MISTS.more = 2; }
-    surf.tick(time); rice.tick(time); docks.update(time); works.update(time); houses.update(time); outdoors.update(time, camera, (m) => gone(m.userData, m));
+    surf.tick(time); rice.tick(time); docks.update(time); works.update(time); houses.update(time); outdoors.update(time, camera, (m) => gone(m.userData, m)); birds.update(time, i, camera);
     waterfalls.update(time, CL.lamps, CL.uSeason.value.w);
     // Light and shade follow a point a little ahead of the camera (about where the car is).
     const fx = c.x + tmp.x * 6, fz = c.z + tmp.z * 6;
@@ -4330,7 +4332,7 @@ export function createWorld(seed = 1, { style = 'coast', past = [], near = 0, co
     paintMarks: (a, b) => paint.marks(Math.floor(a / DS), Math.ceil(b / DS)).map(({ i, ...o }) => ({ m: i * DS, ...o })), // (paint.js: lines, words, crossings)
     dirtMarks: (a, b) => dirt.marks(Math.floor(a / DS), Math.ceil(b / DS)).map(({ i, ...o }) => ({ m: i * DS, ...o })), // (dirt.js: kinds of track, drains, heaps)
     iceMarks: (a, b) => ice.marks(Math.floor(a / DS), Math.ceil(b / DS)), // (ice.js: where a cold night's black ice lies)
-    outdoors, // (what is put out and taken in: .now(), .all)
+    birds, outdoors, // (what is put out and taken in: .now(), .all)
     asphaltMarks: (a, b) => asphalt.marks(Math.floor(a / DS), Math.ceil(b / DS)).map(({ i, ...o }) => ({ m: i * DS, ...o })), // (asphalt.js: lengths, repairs, nets, covers)
     tunnelMarks: () => tunnelwork.marks(), bridgeMarks: (a, b) => bridgework.marks(a / DS, b / DS), // (bridge.js)
     gorgeMarks: (a, b) => gorge.marks(a / DS, b / DS), // (gorge.js: the valleys under the bridges)
